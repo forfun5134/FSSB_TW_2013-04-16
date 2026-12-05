@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Generate docs/host_layer.md — per-field cross-check for the host-authority
+(10xxx/11xx/12xx/65xx/66xx/67xx) and social (63xx/64xx) packet ranges.
+
+Sources: official client/server handlers (official_handlers.json + structs2.json)
+and the exe dispatch tables.  Regenerate after either table changes.
+"""
+import json
+import os
+import re
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+TOOLS = os.path.join(ROOT, 'tools')
+FSSB = os.environ.get('FSSB', '/tmp/fssb')
+
+official = json.load(open(f'{TOOLS}/official_handlers.json'))
+structs = json.load(open(f'{TOOLS}/structs2.json'))
+master = json.load(open(f'{TOOLS}/master_table.json'))
+dispatch = json.load(open(f'{TOOLS}/dispatch_map.json'))
+
+
+def load_defs(path):
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for n, v in re.findall(r'(?m)^[ \t]*#define\s+([A-Za-z0-9_]+)\s+(\d+)',
+                           open(path, encoding='latin-1').read()):
+        out[n] = int(v)
+    return out
+
+
+defs = {}
+defs.update(load_defs(f'{FSSB}/program/client/Current/Source/GameEx/PacketDef.h'))
+defs.update(load_defs(f'{FSSB}/program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h'))
+name2id = {}
+for n, i in defs.items():
+    name2id.setdefault(i, []).append(n)
+
+
+def dec_of(i):
+    out = []
+    for disp, cases in dispatch.items():
+        for k, v in cases.items():
+            try:
+                kk = int(k)
+            except (TypeError, ValueError):
+                continue
+            if kk == i:
+                h = v.get('handlers') or []
+                if v.get('goto'):
+                    h = h + [f"goto:{v['goto']}"]
+                out.append(f'`{disp}:{",".join(h)}`')
+    return '; '.join(out)
+
+
+def row(i):
+    names = sorted(name2id.get(i, []))
+    m = master.get(str(i), {})
+    name = ', '.join(names) or m.get('client') or m.get('server') or '—'
+    handler = ''
+    reads = ''
+    for n in names:
+        h = official['client'].get(n)
+        if h:
+            handler = f'`{h[1]}` ({h[0]})'
+            e = structs.get(h[1])
+            if e:
+                for x in e:
+                    if x['file'] == h[0]:
+                        reads = ', '.join(x.get('reads') or []) \
+                            or ', '.join(x.get('adds') or [])
+            break
+    if not reads:
+        for n in names:
+            h = official['server'].get(n)
+            if h:
+                handler = f'`{h[1]}` ({h[0]}) [server]'
+                e = structs.get(h[1])
+                if e:
+                    for x in e:
+                        if x['file'] == h[0]:
+                            reads = ', '.join(x.get('reads') or [])
+                break
+    return f'| {i} | {name} | {handler} | {reads} | {dec_of(i)} |'
+
+
+SECTIONS = [
+    ('1. 角色動作（1000–1035，C2H/H2C）', 1000, 1036,
+     'Host 權威的角色動作。官方 client handler 的 `Read` 序列即 payload。'
+     '注意 1003/1004/1013/1014/1023/1024 與認證 ID 共用（方向不同）。'),
+    ('2. 球場狀態／使用者（1101–1201，C2H/H2C）', 1100, 1202,
+     '6017 之前由 host 廣播的使用者/球狀態。'),
+    ('3. AI（6500–6501，H2C）', 6500, 6502, 'AI 角色的事件通知。'),
+    ('4. 場景／違例（6600–6706，C2H/H2C）', 6600, 6707,
+     'PlayGround（PG）場景流程：開始、得分、違例、角色資訊。'),
+    ('5. 社群（6300–6342，好友/信件/禮物）', 6300, 6343, '服务器權威的社群通知。'),
+    ('6. 俱樂部（6411–6494）', 6411, 6495, '俱樂部會員/公告/球衣/隊標。'),
+    ('7. 遊戲層（7001–7110）', 7001, 7111,
+     '詳細語意在 [game_layer.md](game_layer.md)；此表列官方 handler 與 exe 分派。'
+     '7001/7005/7007/7009/7011/7017/7021/7023/7025/7037/7039/7043/7045/7054/'
+     '7066/7068 官方查無 send site（dead ID）。'),
+]
+
+out = []
+out.append('# 主機層與社群層逐欄對照（Host / Social）')
+out.append('')
+out.append('本文件把 `1000–1035`、`1101–1201`、`6300–6494`、`6500–6706` 等**非主流程**')
+out.append('封包逐欄與官方 JCE source 交叉核查。主索引在')
+out.append('[packet_reference.md](packet_reference.md)，語意說明在')
+out.append('[packet_semantics.md](packet_semantics.md)。')
+out.append('')
+out.append('- `官方 handler`：官方 client（或 server）端的解析函式。')
+out.append('- `payload`：該函式 `Read`/`Add` 的欄位序列（廻圈以 `[]` 表示）。')
+out.append('- `exe 分派`：`FreeStyleU_DEVM.exe` 對該 ID 的處理位址（`LABEL_133` = 丟棄）。')
+out.append('')
+out.append('> **慣例**：表格為**官方 source**的欄位；凡官方與 TW exe 不同版時，')
+out.append('> 以 exe 的 compose/decomposer 為準（見 [packet_semantics.md](packet_semantics.md) §0）。')
+out.append('')
+
+for title, lo, hi, note in SECTIONS:
+    out.append(f'## {title}')
+    out.append('')
+    out.append(note)
+    out.append('')
+    out.append('| ID | 官方名稱 | 官方 handler | payload | exe 分派 |')
+    out.append('|---:|---|---|---|---|')
+    for i in range(lo, hi):
+        if not name2id.get(i) and str(i) not in master:
+            continue
+        out.append(row(i))
+    out.append('')
+
+open('docs/host_layer.md', 'w').write('\n'.join(out))
+print('wrote docs/host_layer.md')

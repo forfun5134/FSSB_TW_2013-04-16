@@ -3,19 +3,22 @@
 由 `FreeStyleU_DEVM.exe` (Hex-Rays 反編譯) 逆向，並以 JCE 官方 FSSB 原始碼
 (`iurymds/FreeStyleBasketball`) 的 `FSGameCommon.h` / `PacketDef.h` 交叉核對。
 
-- 封包 ID 總數: 407
-- C->S: 158  S->C: 171  其他: 78
+- 封包 ID 總數: **683**（官方名稱 405、server handler 143、client handler 197、exe 分派 377、payload 93）
+- 主索引: [packet_reference.md](packet_reference.md)（方向型 payload + exe compose 點）
+- 語意總覽: [packet_semantics.md](packet_semantics.md)
 
 ## 目錄
 
 1. [協定總覽](protocol_overview.md) — 連線握手、封包框架、加密、分派器
-2. [C->S 封包](packets_c2s.md) — 158 個
-3. [S->C 封包](packets_s2c.md) — 171 個
-4. [其他方向](packets_other.md) — 78 個
-5. [遊戲層封包](game_layer.md) — 7001–7110、C2H/H2C 主機權威封包
+2. [封包總表](packet_reference.md) — 683 ID 主索引
+3. [封包語意](packet_semantics.md) — 每個 ID 的用途、payload、狀態
+4. [主機層/社群層逐欄](host_layer.md) — 10xxx/11xx/12xx/63xx/64xx/65xx/66xx/67xx
+5. [遊戲層封包](game_layer.md) — 7001–7110
 6. [登入/大廳/房間流程](login_flow.md) — 封包時序與版本差異
 7. [大廳/房間層協定](lobby_room.md) — 3001–3012、6007–6012、6038–6039 逐欄剖析與 exe 分派器
 8. [房內層協定](room_layer.md) — 6015–6070 房內封包、6017/6030 版面差異、時序與模擬器實作
+9. [C->S 封包](packets_c2s.md) · [S->C 封包](packets_s2c.md) · [其他方向](packets_other.md) — 舊版 407 ID 分類表
+10. [Server 實作](../server_ts/README.md) — TypeScript 7.1 + Bun + SQLite
 
 ## 產生方式
 
@@ -25,6 +28,11 @@ python3 tools/build_master.py       # 交鋒比對 -> tools/master_table.json
 python3 tools/gen_docs.py           # 產生本目錄 md
 python3 tools/parse_game_dispatch.py # 0xA28430 -> tools/game_dispatch.json
 python3 tools/gen_game_doc.py       # 產生 game_layer.md
+python3 tools/extract_compose.py     # sub_C6E600 呼叫點 -> compose_sites.json
+python3 tools/gen_reference.py       # 產生 packet_reference.md (683 ID)
+python3 tools/gen_host_doc.py        # 產生 host_layer.md
+python3 tools/gen_ts_ids.py          # 產生 server_ts/src/ids.ts
+python3 tools/audit_packets.py       # 涵蓋率/缺口核查
 ```
 
 ## 主要工具
