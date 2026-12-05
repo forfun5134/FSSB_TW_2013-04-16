@@ -308,6 +308,15 @@ class Conn(threading.Thread):
         elif pid == 6058:                                 # C2S_GAME_START_HALFTIME_REQ
             self.send_packet(6059, struct.pack('<B', 0))
             self.send_packet(6060, b'')
+        # ---- in-room item page (docs/room_layer.md §7) ----
+        elif pid == 6063:                                 # C2S_EXIT_ITEMPAGE_REQ
+            self.send_packet(6064, struct.pack('<i', 0))
+        elif pid == 6065:                                 # C2S_USERITEM_LIST_REQ
+            self.on_useritem_list(payload)
+        elif pid == 6067:                                 # C2S_SHOPITEM_LIST_REQ
+            self.on_shopitem_list(payload)
+        elif pid == 6069:                                 # C2S_ITEM_SELECT_REQ
+            self.on_item_select(payload)
         # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
 
     # 1003 ----------------------------------------------------------------
@@ -593,6 +602,28 @@ class Conn(threading.Thread):
         slot, pos = struct.unpack_from('<hh', payload, 0) if len(payload) >= 4 else (0, 0)
         print(f"[{self.addr}] change position slot={slot} pos={pos}")
         self.send_packet(6056, struct.pack('<hh', slot, pos))
+
+    # 6065 -> 6066 -------------------------------------------------------
+    def on_useritem_list(self, payload):
+        # exe sends 3 ints (iCategory, iPage, iOp=0); official reads 2
+        iCategory = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iPage = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        print(f"[{self.addr}] user item list cat={iCategory} page={iPage}")
+        self.send_packet(6066, struct.pack('<iii', 0, iPage, 0))
+
+    # 6067 -> 6068 -------------------------------------------------------
+    def on_shopitem_list(self, payload):
+        iKind = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iCategory = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        iPage = struct.unpack_from('<i', payload, 8)[0] if len(payload) >= 12 else 0
+        print(f"[{self.addr}] shop item list kind={iKind} cat={iCategory} page={iPage}")
+        self.send_packet(6068, struct.pack('<iiii', 0, iKind, iPage, 0))
+
+    # 6069 -> 6070 -------------------------------------------------------
+    def on_item_select(self, payload):
+        iItemNum = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] item select count={iItemNum} ({len(payload)}B)")
+        self.send_packet(6070, struct.pack('<iiii', 0, 0, 0, 0))
 
 
 def main():

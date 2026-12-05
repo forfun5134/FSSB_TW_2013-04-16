@@ -313,7 +313,35 @@ client                          server
 
 ---
 
-## 7. 模擬器實作
+## 7. 房內道具頁（6061–6070）
+
+item 頁在多層之間跳轉（大廳 `CInterfaceLayer_Lobby` → `CInterfaceLayer_Item`），
+exe 分派見 `CInterfaceLayer_Item::sub_AF4640`（行 838269）：
+
+| id | 官方名 | 方向 | exe handler / compose | payload（官方） |
+|---|---|---|---|---|
+| 6061 | C2S_ENTER_ITEMPAGE_REQ | C→S | compose 見 00646020/006D2230/0085B960… | — |
+| 6062 | S2C_ENTER_ITEMPAGE_RES | S→C | 006F4690 / 00740BF0 / 00856660… | `int iCode, int iCategory` |
+| 6063 | C2S_EXIT_ITEMPAGE_REQ | C→S | `sub_AF9340` | 空 |
+| 6064 | S2C_EXIT_ITEMPAGE_RES | S→C | `sub_AF8F80`（讀 `int`） | `int iSuccess` |
+| 6065 | C2S_USERITEM_LIST_REQ | C→S | `sub_AF9150` | `int iCategory, int iPage, int iOp(0)`（官方讀 2 int，exe 送 3） |
+| 6066 | S2C_USERITEM_LIST_RES | S→C | `sub_AF63A0` | `int iItemKind, int iPage, int iItemNum, N×(iItemIndex, iItemCode, iSellPrice, iState, iPropertyType, [iDay,iHour,iMin,iRemainCount], iPropertyKind, [iExpBonus,iPointBonus], N2×(iStat,iValue))` |
+| 6067 | C2S_SHOPITEM_LIST_REQ | C→S | `sub_AF9040` | `int iKind, int iCategory, int iPage` |
+| 6068 | S2C_SHOPITEM_LIST_RES | S→C | `sub_AF5B50` | `int iSex, int iItemKind, int iPage, int iItemNum, N×(iSlotNo, aiItemCode[5], iSellType, iBuyPrice, iIsNew, iIsInMyItem, iLevel, iPropertyKind, btPCBang, iSellOut, iItemKind)` |
+| 6069 | C2S_ITEM_SELECT_REQ | C→S | `sub_AFA670`/`sub_AF27B0` | `int iItemNum, N×(int iOp, int iItemIndex)` |
+| 6070 | S2C_ITEM_SELECT_RES | S→C | `sub_AF7170` | `int iOpCode, [int iSuccess, int iItem, int iPointBonus, int iOpCodeNext]` |
+
+server 端處理在 `CItemshopProcessPacket.cpp`（`Process_FSIExitItemPage`/
+`Process_FSIUserItemList`/`Process_FSIShopItemList`/`Process_FSIItemSelect`），
+其余 6077/6080 為泳池/球褲等延伸（`sub_AF6790`/`sub_AF6220`）。
+
+> 6066/6068 的 item 記錄在 exe 中複製到 149-byte 元素（`this + 149*i + 61`），
+> 與官方 `SShopItemInfo`/`SUserItemInfo` 版面相近但不完全相同；且 6065 exe 多送
+> 一個 `int 0`。實作前需再以 exe 逐欄核對。
+
+---
+
+## 8. 模擬器實作
 
 `server/emulator.py` 已實作：6018→6017、6020→6017、6022→6023、6032→6033、
 6034→6034+6041、6040→6041、6044→6045、6046→6047、6053→6054、6055→6056、

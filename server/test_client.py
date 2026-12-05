@@ -281,6 +281,33 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 6029, '6028 -> 6029 S2C_SCORE_ADD_RES')
     print(f"    len={len(body)}")
 
+    # === in-room item page (docs/room_layer.md §7) =====================
+    # --- 6063 -> 6064 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6063, b''))
+    body = expect(s, coder, 6064, '6063 -> 6064 S2C_EXIT_ITEMPAGE_RES')
+    print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6065 -> 6066 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6065, struct.pack('<iii', 0, 1, 0)))
+    body = expect(s, coder, 6066, '6065 -> 6066 S2C_USERITEM_LIST_RES')
+    print(f"    iItemKind={struct.unpack_from('<i', body, 0)[0]} "
+          f"iPage={struct.unpack_from('<i', body, 4)[0]} "
+          f"iItemNum={struct.unpack_from('<i', body, 8)[0]}")
+
+    # --- 6067 -> 6068 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6067, struct.pack('<iii', 0, 0, 1)))
+    body = expect(s, coder, 6068, '6067 -> 6068 S2C_SHOPITEM_LIST_RES')
+    print(f"    iSex={struct.unpack_from('<i', body, 0)[0]} "
+          f"iItemKind={struct.unpack_from('<i', body, 4)[0]} "
+          f"iPage={struct.unpack_from('<i', body, 8)[0]} "
+          f"iItemNum={struct.unpack_from('<i', body, 12)[0]}")
+
+    # --- 6069 -> 6070 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6069, struct.pack('<iii', 1, 0, 5)))
+    body = expect(s, coder, 6070, '6069 -> 6070 S2C_ITEM_SELECT_RES')
+    print(f"    iOpCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iSuccess={struct.unpack_from('<i', body, 4)[0]}")
+
     s.close()
     print("OK")
 
