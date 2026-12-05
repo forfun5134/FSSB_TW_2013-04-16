@@ -90,24 +90,31 @@ export function enterRankingPayload(league: number, year: number, month: number)
 export type RankRow = { grade: number; id: string; value: number };
 
 /**
- * 6154 `S2C_TOTAL_RANKING_RES`, **exe layout** (`sub_7D3550`):
+ * 6154 `S2C_TOTAL_RANKING_RES`, **exe layout** (`sub_7D3550`).
  *
- *   int iGameMode       (read but unused by this client build)
- *   int iType           → `v69[51]`
- *   int iLeague         → `v69[51]` comparison only
- *   int iCategory       → `v69[52]`
- *   int iPage           → `v69[53]`, also the scroll position
- *   int iTotalRows      → `v69[47]`, drives `((rows - 1) / 15) + 1` pages
- *   int iNumRank        → row loop bound (rows are read only while j < iNumRank)
- *   rows[14]            { int iGrade, char id[15], int iValue }
- *   [iPage == 0]        { int iGrade, char id[15], int iValue }   ← "my row"
+ * The header is **six** ints, not seven — verified with `objdump` on the shipped
+ * binary: after the `push $0x4` that feeds `sub_7E69B0` there are exactly five
+ * more `push $0x4` reads (`$7D35C8 … $7D3667`), i.e. 24 header bytes.
+ *
+ *   int 0               → `v102` → `sub_7E69B0` (the rank mode selector)
+ *   int 1  iLeague      → `v109` / `v69[51]`; drives which category label shows
+ *   int 2  iCategory    → `v69[52]`
+ *   int 3  iPage        → `v69[53]`; also the scroll position
+ *   int 4  iType        → `v69[47]`; **page count** = `((iType - 1) / 15) + 1`
+ *   int 5  iNumRank     → `v98`; the row loop runs `while (j < iNumRank)`
+ *
+ * then `iNumRank` rows of `{ int iGrade, char id[15], int iValue }` (23 B), and
+ * — only when `iPage == 0` — one extra "my row" in the same shape.
  *
  * `iGrade == -100` makes the client print the localised "no record" string
  * (`dword_11B69BC == 1 && v112 == -100`), which is what an empty ranking wants.
+ *
+ * The 2006 composer (`CRankProcessPacket.cpp:80`) writes a *different* header
+ * (`iGameMode, iType, iCategory, iPage, iListNum`) and a 23-byte row without the
+ * trailing row count, so it must not be used here either.
  */
 export function totalRankingPayload(
   gameMode: number,
-  type: number,
   league: number,
   category: number,
   page: number,
@@ -117,13 +124,12 @@ export function totalRankingPayload(
   selfId = '',
 ): Uint8Array {
   const w = new Writer()
-    .i32(gameMode)
-    .i32(type)
-    .i32(league)
-    .i32(category)
-    .i32(page)
-    .i32(totalRows)
-    .i32(rows.length);
+    .i32(gameMode) // int 0 → sub_7E69B0
+    .i32(league) // int 1 → v69[51]
+    .i32(category) // int 2 → v69[52]
+    .i32(page) // int 3 → v69[53]; `page === 0` also appends the self row
+    .i32(totalRows) // int 4 → v69[47]: page count = ((totalRows - 1) / 15) + 1
+    .i32(rows.length); // int 5 → v98: the row loop reads while j < iNumRank
   for (const r of rows.slice(0, MAX_RANK_ROWS)) {
     w.i32(r.grade).str(r.id, RANK_ID_FIELD).i32(r.value);
   }
@@ -138,25 +144,57 @@ export function totalRankingPayload(
 }
 
 /**
- * 6158 `S2C_USER_RANKING_RES`, client layout (`Process_RankerInfo`):
+ * 6158 `S2C_USER_RANKING_RES`, **exe layout** (`sub_7D4820`, `push` sizes read with
+ * objdump — `$4` at `0x7D4857`, `$0xF` at `0x7D4883`, then six `$4`s at
+ * `0x7D48A7 / 0x7D48C2 / 0x7D48E0 / 0x7D48FE / 0x7D491C / 0x7D493A`):
  *
- *   int  iCode           (non-zero → the client stops after 4 bytes)
- *   char id[15]
- *   int  iCharacterType
- *   int  iFaceID
- *   int  iItemNum
+ *   int  iCode          non-zero → the handler bails at `je 0x7d4883`/`jmp 0x7d4e69`,
+ *                       so a reject packet is those 4 bytes and nothing more
+ *   char id[15]         memcpy'd to `this+0xa34`; **before** the char-type ints
+ *   int  iCharacterType → `sub_57B400(tbl, iCharType)` + `sub_904100`; the value
+ *                       picks the base `customize\\item\\i*` id
+ *   int  iFace          → `customize\\item\\c%d.xml`
+ *   int  iPosition      → `sub_7DC090(_, iPosition, iTitleIcon, iFameIcon)` →
+ *                       the `vartexture_position` texture id
+ *   int  iTitleIcon     → `s2%d.png` (`sub_5FDE70`) under `sprite_title_icon`
+ *   int  iFameIcon      → `vartexture_fame_small` texture id
+ *   int  iItemNum       loop bound only; each item is one plain int
  *   int  items[iItemNum]
- *   int  seasonRank[17]
- *   int  totalRank[10]
+ *   int  seasonRank[17] one read per slot, bounded by `sub_7E7A10()` = 17
+ *   int  totalRank[10]  one read per slot, bounded by `sub_7E7AE0()` = 10
  *
- * The emulator has no history, so every slot is `-1`.
+ * Four ints between `iFace` and `iItemNum` — an early reading that stopped after
+ * `iItemNum` was wrong and would have fed `iItemNum` into the title sprite.
+ *
+ * Differences from the 2006 composer (`CRankProcessPacket.cpp:255`), which writes
+ * `iCode, iGameIDIndex, id[15], …`: the id comes **before** the type ints (the
+ * source's `iGameIDIndex` has no client consumer at all here), and the 21-byte
+ * alias the source appends after every total slot equal to `1` is simply not read
+ * — the exe reads exactly one int per total slot.
+ *
+ * The client source drops do not match either (their `Process_RankerInfo` has
+ * neither `iGameIDIndex` nor the three texture ints); the binary is the authority.
+ *
+ * The emulator has no history, so every rank slot is `-1` ("no record").
  */
-export function userRankingPayload(code: number, id: string, characterType: number, face: number, items: number[]): Uint8Array {
+export function userRankingPayload(
+  code: number,
+  id: string,
+  characterType: number,
+  face: number,
+  position: number,
+  titleIcon: number,
+  fameIcon: number,
+  items: number[],
+): Uint8Array {
   const w = new Writer().i32(code);
   if (code !== 0) return w.toBytes();
   w.str(id, RANK_ID_FIELD);
   w.i32(characterType);
   w.i32(face);
+  w.i32(position);
+  w.i32(titleIcon);
+  w.i32(fameIcon);
   w.i32(items.length);
   for (const it of items) w.i32(it);
   for (let i = 0; i < MAX_SEASON_RANK; i++) w.i32(-1);

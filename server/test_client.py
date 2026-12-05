@@ -530,13 +530,32 @@ def main(host='127.0.0.1', port=10001):
     # --- 6153 -> 6154 (rank list; exe 6-int header + self row on page 0) --
     s.sendall(coder.encode_cs(6153, struct.pack('<iii', 2, 3, 0)))
     body = expect(s, coder, 6154, '6153 -> 6154 S2C_TOTAL_RANKING_RES')
-    hdr = struct.unpack_from('<iiiiiii', body, 0)
-    print(f"    iGameMode={hdr[0]} iType={hdr[1]} iLeague={hdr[2]} "
-          f"iCategory={hdr[3]} iPage={hdr[4]} iTotal={hdr[5]} iNum={hdr[6]}")
-    grade = struct.unpack_from('<i', body, 28)[0]
-    selfid = body[32:47].split(b'\0')[0].decode()
-    print(f"    self: iGrade={grade} szGameID={selfid!r} len={len(body)}")
+    hdr = struct.unpack_from('<6i', body, 0)  # 24 B header, NOT 28 B
+    print(f"    mode={hdr[0]} iLeague={hdr[1]} iCategory={hdr[2]} "
+          f"iPage={hdr[3]} iTotalRows={hdr[4]} iNumRank={hdr[5]}")
+    assert hdr[2] == 3 and hdr[4] == 2, 'category / type must round-trip'
+    assert len(body) == 24 + 23, 'page 0 = 24 B header + one 23 B self row'
+    grade, selfid, value = struct.unpack_from('<i15si', body, 24)
+    selfid = selfid.split(b'\0')[0].decode()
+    print(f"    self: iGrade={grade} szGameID={selfid!r} iValue={value}")
     assert grade == -100, 'empty ranking -> grade -100 = the "no record" string'
+
+    # page > 0 carries no self row at all
+    s.sendall(coder.encode_cs(6153, struct.pack('<iii', 2, 3, 1)))
+    body = expect(s, coder, 6154, '6153 -> 6154 (page 1)')
+    print(f"    page 1 len={len(body)}")
+    assert len(body) == 24, 'page > 0 = header only (no self row)'
+
+    # --- 6157 -> 6158 (another player's card; id before the index int) ---
+    s.sendall(coder.encode_cs(6157, b'TESTER'.ljust(15, b'\0')))
+    body = expect(s, coder, 6158, '6157 -> 6158 S2C_USER_RANKING_RES')
+    code = struct.unpack_from('<i', body, 0)[0]
+    who = body[4:19].split(b'\0')[0].decode()
+    char_type, face, pos, title, fame, items = struct.unpack_from('<6i', body, 19)
+    print(f"    iCode={code} id={who!r} charType={char_type} face={face} "
+          f"pos={pos} title={title} fame={fame} iItemNum={items} len={len(body)}")
+    assert len(body) == 43 + 27 * 4, 'id, then SIX ints, then the 27 rank slots'
+    assert (char_type, face) != (0, 0), 'type/face pick the avatar + face xml'
 
     # --- 6159 -> 6160 (leave ranking page) ------------------------------
     s.sendall(coder.encode_cs(6159, struct.pack('<i', 0)))

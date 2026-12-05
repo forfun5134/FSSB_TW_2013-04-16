@@ -2737,6 +2737,17 @@ const FR_RES_OK = 2;
 const FR_RES_MYLISTFULL = 3;
 const FR_RES_TARGETLISTFULL = 4;
 const FR_RES_NONE_ID = 5;
+/**
+ * Byte 15 of a friend row.  `CInterfaceLayer_UserListClub:271318` switches on
+ * it to pick the page and the popup menu: 1 = guild member, 2 = pending
+ * request, 4 = friend, 5 = blocked.  Only the `1` branch reads `status`.
+ */
+const FRIEND_RELATION_GUILD = 1;
+const FRIEND_RELATION_REQUEST = 2;
+const FRIEND_RELATION_FRIEND = 4;
+const FRIEND_RELATION_BLOCKED = 5;
+void FRIEND_RELATION_GUILD;
+void FRIEND_RELATION_BLOCKED;
 /** `DEFAULT_FRIEND_CNT` / `MAX_FRIEND_CNT` in `FSCommon.h` — list capacity. */
 const MAX_FRIENDS = 50;
 
@@ -2784,8 +2795,18 @@ function onAddFriend(conn: Conn, payload: Uint8Array): void {
       // Goes through the CenterServer, which stores the pending state on both
       // sides (`USER_ST_WAIT_RES` here, `USER_ST_SHOULD_RES` there) and only
       // then asks the target.  The answer itself arrives later as another 6330.
-      myBox.friends.push({ id: friendID, status: USER_ST_WAIT_RES, position: 0 });
-      theirs.friends.push({ id: conn.gameid, status: USER_ST_SHOULD_RES, position: 0 });
+      myBox.friends.push({
+        id: friendID,
+        relation: FRIEND_RELATION_REQUEST,
+        status: USER_ST_WAIT_RES,
+        position: 0,
+      });
+      theirs.friends.push({
+        id: conn.gameid,
+        relation: FRIEND_RELATION_REQUEST,
+        status: USER_ST_SHOULD_RES,
+        position: 0,
+      });
       // The other client only shows the popup; nothing is added yet.
       target.sendPacket(6331, addFriendPayload(0, conn.gameid));
     }
@@ -2829,11 +2850,21 @@ function onAddFriend(conn: Conn, payload: Uint8Array): void {
 
   // Accepted.  Both sides become real friends; the requester's row goes back to
   // `USER_ST_WAIT_RES` only if it was already there, hence the explicit status.
-  const mine: FriendEntry = { id: friendID, status: USER_ST_ONLINE, position: 0 };
+  const mine: FriendEntry = {
+    id: friendID,
+    relation: FRIEND_RELATION_FRIEND,
+    status: USER_ST_ONLINE,
+    position: 0,
+  };
   const at = myBox.friends.findIndex((f) => f.id === friendID);
   if (at >= 0) myBox.friends[at] = mine;
   else myBox.friends.push(mine);
-  const back: FriendEntry = { id: conn.gameid, status: USER_ST_ONLINE, position: 0 };
+  const back: FriendEntry = {
+    id: conn.gameid,
+    relation: FRIEND_RELATION_FRIEND,
+    status: USER_ST_ONLINE,
+    position: 0,
+  };
   const j = theirs.friends.findIndex((f) => f.id === conn.gameid);
   if (j >= 0) theirs.friends[j] = back;
   else theirs.friends.push(back);
@@ -2919,14 +2950,13 @@ function onTotalRanking(conn: Conn, payload: Uint8Array): void {
   conn.sendPacket(
     6154,
     totalRankingPayload(
-      0, // iGameMode: not modelled
-      type,
-      leagueOf(conn),
-      category,
-      page,
-      0, // iTotalRows: no ranked players
-      [], // rows
-      null, // "my row" -> grade -100 = the localised "no record" string
+      0, // int 0: rank mode selector (not modelled)
+      leagueOf(conn), // int 1 -> v69[51]
+      category, // int 2 -> v69[52]
+      page, // int 3 -> v69[53]; drives the trailing self row
+      type, // int 4 -> v69[47]: page count = ((type - 1) / 15) + 1
+      [], // int 5 = iNumRank, then that many 23-byte rows
+      null, // "my row" against a 23-byte row above
       conn.gameid,
     ),
   );
@@ -2938,14 +2968,16 @@ function onTotalRanking(conn: Conn, payload: Uint8Array): void {
  * The emulator has no history, so `iCode` stays 0 (the client stops on non-zero)
  * and all 27 rank slots are `-1`.  Only reachable when a 6154 row is clicked, so
  * in practice this never fires here.
+ *
+ * `iCharacterType` indexes the client's own character-type table — the same
+ * constant 6011/6039 use — and must not be a game position.  `iPosition` and the
+ * two icon ids are texture lookups, so 1/1/1 keeps them inside the loaded set;
+ * anything outside it leaves the card's sprite unbound.
  */
 function onUserRanking(conn: Conn, payload: Uint8Array): void {
   void payload;
-  // `iCharacterType` / `iFace` are the same two constants 6011 and 6039 use — the
-  // emulator has one avatar shape, and `Process_RankerInfo` indexes the client's
-  // `CharacterType` table with the first one, so it must not be a game position.
   const features = equippedFeatures(conn.world, conn.gameid);
-  conn.sendPacket(6158, userRankingPayload(0, conn.gameid, 1, 1, features));
+  conn.sendPacket(6158, userRankingPayload(0, conn.gameid, 1, 1, 1, 1, 1, features));
 }
 
 /** 6159 `C2S_EXIT_RANKING_REQ(int iCode)` -> 6160 `int iSuccess`. */

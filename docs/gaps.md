@@ -421,25 +421,27 @@ OK=2, MYLISTFULL=3, TARGETLISTFULL=4, NONE_ID=5`），成功必須回 **2**—�
 接受後再各推一個 6340，對應 `CUser::SetAfterSendAcceptFriend`（`User.cpp:108`）。
 `6335` 則雙向移除並各自回 6336（官方成功／失敗路徑都回）。
 
-**6300 / 6340 的列是 28 B，不是 17 B**（本輪以 `objdump` 在指令層改判）：
+**6300 / 6340 的列是 28 B，不是 17 B**，且 **byte 15 是關係類別**（1 公會成員 /
+2 待回覆 / 4 好友 / 5 封鎖），**byte 16 才是 `USER_ST_*`**、byte 17 是 position
+（以 `objdump` 在指令層改判；`CInterfaceLayer_UserListClub:271318` 先依 byte 15
+分支選清單，只有 `1` 的分支才看 byte 16，所以把 status 放 15 會讓整列歸錯類）：
 2006 server（`CFSGameUser::SendFriendList`，`CFSGameUser.cpp:2713`）與所有 client
 source drop（Current / Current_FreeSytle / Migration / Tournament / V1.1e_2）
 都是 `BYTE` 計數 + `id[15]+status+position`（17 B），但出貨 exe 的
 `sub_5FC870`（6300，base handler `sub_5ECE70` 的 `0x189C`）與 `sub_63D2C0`
 （6340）都是 `push $0x4` 讀計數、`$0xF` + 五個 `$1` + 兩個 `$4` 讀列，
-即 `int` 計數 + **28 B 列**。**尾巴 11 B 的語意仍未知**
-（讀成 `int16`+`int16` / `char`+`char`+`WORD` 時剛好對得上
-等級／等級徽章／俱樂部 mark／人氣，但沒有 2013 composer 可證），
-模擬器全填 0；`sub_6B4000` 會**跳過 byte16（position）為 0 的列**。
-註：6340 的 status 在 offset **16**，6300 在 offset **15**，兩者不同。
+即 `int` 計數 + **28 B 列**。**尾巴 10 B（bytes 18-27）的語意仍未知**，模擬器全填 0；
+`sub_6B4000` 只用 id、byte 15、byte 16 與 `btPosition`，
+而且它的 `if (v4 != 0)` 測的是 **byte 16**、不是 position，所以 position 0
+不會被跳過（先前寫「position 0 會被跳過」是誤讀）。
 
 ### 10.10 排行榜（6151–6164，本節新實作）
 
 | ID | 官方 server | client / exe consumer | 模擬器 | 級別 |
 |---|---|---|---|---|
 | 6151 → 6152 | `CLobbyProcessPacket.cpp:1939` / `CClubProcessPacket.cpp:767`（`iLeague, iYear, iMonth`） | `Process_EnterRanking`（Lobby `:2917`、ClubList `:1559`）；exe `sub_458B20`（`case 0x1808`） | 已實作（**`iYear` 兩位數**） | **A** |
-| 6153 → 6154 | `CRankProcessPacket.cpp:80`（`iGameMode, iType, iCategory, iPage, iListNum` + 27 B 列） | `Process_RankList`（`:403`）；exe `sub_7D3550`（`case 0x180A`） | 已實作 **exe 版面** | **B** |
-| 6157 → 6158 | `CRankProcessPacket.cpp:255` | `Process_RankerInfo`（`:578`）；exe `sub_7D4820`（`case 0x180E`） | 已實作（全 `-1` 名次） | **C** |
+| 6153 → 6154 | `CRankProcessPacket.cpp:80`（`iGameMode, iType, iCategory, iPage, iListNum` + 27 B 列） | `Process_RankList`（`:403`）；exe `sub_7D3550`（`case 0x180A`），**6 int 標頭 + 23 B 列** | 已實作 **exe 版面**（TS + Python） | **B** |
+| 6157 → 6158 | `CRankProcessPacket.cpp:255`（`iCode, iGameIDIndex, id[15]`, 每個 total 名次後接 `szAlias[21]`） | `Process_RankerInfo`（`:578`）；exe `sub_7D4820`（`case 0x180E`），**id 在前、六個 type int、無 alias** | 已實作 **exe 版面**（TS + Python），全 `-1` 名次 | **C** |
 | 6159 → 6160 | `CProcessPacket.cpp:1286`（`int iSuccess`） | `Process_ExitRanking`（`:559`）；exe `sub_7D46F0`（`case 0x1810`） | 已實作 | **A** |
 | 6161 → 6162 | `CProcessPacket.cpp:1024` | `Process_ClubRankList`（`:1463`）；exe `sub_7DA800`（`case 0x1812`） | 已實作 **exe 版面**（3 int 標頭 + 37 B 列） | **B** |
 | 6163 → 6164 | `CProcessPacket.cpp:1130` | `Process_ClubRank`（`:1660`）；exe `sub_7DB450`（`case 0x1814`） | **靜默**（俱樂部不存在時官方就是 `return`） | **A** |
@@ -449,12 +451,21 @@ source drop（Current / Current_FreeSytle / Migration / Tournament / V1.1e_2）
 
 1. **6152 的 `iYear` 是兩位數。** `GetSeasonInfo` 給的是 `m_iSeason/100`（`26`），
    兩個 consumer 都做 `iYear += 2000` 之後才顯示。照 `int year` 送 `2026` 會顯示 `4026`。
-2. **6154 的標頭是 6 個 int，不是 5 個。** exe `sub_7D3550` 依序讀
-   `iGameMode, iType, iLeague, iCategory, iPage, iTotalRows, iNumRank`；
-   官方 source 沒有 `iGameMode`（那是 2006-08-31 才加的，只進了 client 的 `C2S` 端）。
+2. **6154 的標頭是 6 個 int（24 B），不是 5 個也不是 7 個。** exe `sub_7D3550`
+   依序讀 `iMode, iLeague, iCategory, iPage, iTotalRows, iNumRank`（objdump 看
+   `push $0x4`：一個進 `sub_7E69B0`，之後**正好五個**）。官方 source 的
+   `iGameMode, iType, iCategory, iPage, iListNum` 兩邊都不對。
    另外 `page == 0` 時一定还会有 **一列「自己」**（`iGrade = -100` → client 顯示
    「無紀錄」字串；官方在查不到名次時送 `-1`）。少送這 23 bytes，client 會把
-   `text_rank` 第 13 格留在上一頁的內容。
+   `text_rank` 第 13 格留在上一頁的內容；多送第 7 個 int，它會被當成第一列的
+   `iGrade`，整份清單錯位。
+2b. **6158 的欄位順序是 `iCode, id[15], iCharacterType, iFace, iPosition,
+   iTitleIcon, iFameIcon, iItemNum, items…`, 而且 id 在前。** exe `sub_7D4820`
+   的讀取序列（`push $4` / `push $0xF` / **六個** `$4` / 每件道具一個 `$4`）就是這樣；
+   2006 source 把 type int 放在 `id` **之前**，照抄會讓每個欄位都位移 15 B；source
+   還會在每個值為 `1` 的 total 名次後多塞 `szAlias[21]`，exe 完全沒有讀。
+   `iPosition`/`iTitleIcon`/`iFameIcon` 中間只讀到 `iItemNum` 為止是常見誤讀 —
+   `push $0x4` 長得一樣，少了這三欄會把道具數當成 title sprite index。
 3. **6162 是「3 個 int 標頭 + 37 B 列」，而且沒有 `iIsMyClub`。**
    exe `sub_7DA800` 讀 `a2[0]`（iType）、`a2[1]`（iCategory）、`a2[2]`（**列數**）
    之後就進列迴圈（`for (Value = 0; Value < 15; ++Value)`），每列

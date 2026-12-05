@@ -1632,10 +1632,11 @@ describe('mail / gift / friend (63xx)', () => {
     expect(dv.getInt32(0, true)).toBe(1); // int count, not u8
     expect(body.length).toBe(4 + 28);
     expect(new TextDecoder().decode(body.subarray(4, 19)).replace(/\0+$/, '')).toBe('BOB');
-    expect(body[19]).toBe(3); // status: USER_ST_ONLINE
-    expect(body[20]).toBe(0); // position
-    // The 11 trailing bytes are carried verbatim; the emulator leaves them 0.
-    expect(Array.from(body.subarray(21, 32))).toEqual(new Array(11).fill(0));
+    expect(body[19]).toBe(4); // relation: 4 = ordinary friend
+    expect(body[20]).toBe(3); // status: USER_ST_ONLINE (offset 16)
+    expect(body[21]).toBe(0); // position (offset 17)
+    // The 10 trailing bytes are carried verbatim; the emulator leaves them 0.
+    expect(Array.from(body.subarray(22, 32))).toEqual(new Array(10).fill(0));
 
     a2.close();
     b.close();
@@ -1679,7 +1680,8 @@ describe('mail / gift / friend (63xx)', () => {
       // exe layout: 28-byte friend record, not the 17-byte 2006 one.
       expect(body.length).toBe(28);
       expect(new TextDecoder().decode(body.subarray(0, 15)).replace(/\0+$/, '')).toBe('ALICE');
-      expect(body[15]).toBe(3); // USER_ST_ONLINE
+      expect(body[15]).toBe(4); // relation: 4 = ordinary friend
+      expect(body[16]).toBe(3); // USER_ST_ONLINE
     }
     {
       const body = await expectPacket(a, 6331, 'a:6331 (peer accepted)');
@@ -1691,7 +1693,8 @@ describe('mail / gift / friend (63xx)', () => {
       const body = await expectPacket(a, 6340, 'a:6340 (peer online)');
       expect(body.length).toBe(28);
       expect(new TextDecoder().decode(body.subarray(0, 15)).replace(/\0+$/, '')).toBe('BOB');
-      expect(body[15]).toBe(3);
+      expect(body[15]).toBe(4); // relation
+      expect(body[16]).toBe(3); // USER_ST_ONLINE
     }
 
     // Adding yourself is rejected outright (official `strcmp` guard): silence.
@@ -1774,9 +1777,9 @@ describe('mail / gift / friend (63xx)', () => {
  *
  * The emulator has no rank server, so every list is empty — but the *shape* is
  * pinned to the TW exe, not to the 2006 server source: `6154` carries a 6-int
- * header (`iGameMode, iType, iLeague, iCategory, iPage, iTotalRows, iNumRank`)
- * and a trailing "my row", and `6162` uses a 17-byte club name field.  See
- * `src/ranking.ts` for the three-column derivation.
+ * header (`mode, iLeague, iCategory, iPage, iTotalRows, iNumRank`) and, on page
+ * 0, a trailing "my row"; `6162` uses a 17-byte club name field.  See
+ * `src/ranking.ts` for the column derivation.
  */
 describe('ranking (6151..6164)', () => {
   async function login(c: Client, gameid: string): Promise<void> {
@@ -1826,24 +1829,25 @@ describe('ranking (6151..6164)', () => {
     c.send(6153, new Uint8Array([2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]));
     const body = await expectPacket(c, 6154, '6153 -> 6154');
     const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
-    expect(dv.getInt32(0, true)).toBe(0); // iGameMode (ignored by the client)
-    expect(dv.getInt32(4, true)).toBe(2); // iType
-    expect(dv.getInt32(8, true)).toBe(0); // iLeague
-    expect(dv.getInt32(12, true)).toBe(3); // iCategory
-    expect(dv.getInt32(16, true)).toBe(0); // iPage
-    expect(dv.getInt32(20, true)).toBe(0); // iTotalRows
-    expect(dv.getInt32(24, true)).toBe(0); // iNumRank
+    // Six ints (24 B) — `objdump` on `sub_7D3550`: one `push $0x4` feeding
+    // `sub_7E69B0`, then exactly five more.
+    expect(dv.getInt32(0, true)).toBe(0); // int 0: rank mode (-> sub_7E69B0)
+    expect(dv.getInt32(4, true)).toBe(0); // int 1: iLeague (-> v69[51])
+    expect(dv.getInt32(8, true)).toBe(3); // int 2: iCategory (-> v69[52])
+    expect(dv.getInt32(12, true)).toBe(0); // int 3: iPage (-> v69[53])
+    expect(dv.getInt32(16, true)).toBe(2); // int 4: iType (-> v69[47], page count)
+    expect(dv.getInt32(20, true)).toBe(0); // int 5: iNumRank (-> v98, row bound)
     // page 0 always appends the self row: grade -100 = the localised "no record"
-    expect(body.length).toBe(28 + 23);
-    expect(dv.getInt32(28, true)).toBe(-100);
-    const selfId = new TextDecoder().decode(body.subarray(32, 32 + 15));
+    expect(body.length).toBe(24 + 23);
+    expect(dv.getInt32(24, true)).toBe(-100);
+    const selfId = new TextDecoder().decode(body.subarray(28, 28 + 15));
     expect(selfId.replace(/\0+$/, '')).toBe('RANKER');
-    expect(dv.getInt32(47, true)).toBe(0); // iValue
+    expect(dv.getInt32(43, true)).toBe(0); // iValue
 
     // page > 0 has no self row at all
     c.send(6153, new Uint8Array([2, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0]));
     const p1 = await expectPacket(c, 6154, '6153 -> 6154 (page 1)');
-    expect(p1.length).toBe(28);
+    expect(p1.length).toBe(24);
 
     // negative page is rejected silently -> sentinel
     c.send(6153, new Uint8Array([2, 0, 0, 0, 3, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]));
@@ -1907,7 +1911,7 @@ describe('ranking (6151..6164)', () => {
     c.close();
   }, 15000);
 
-  test('6157 -> 6158: 0 code, then id/type/face/items and 27 rank slots', async () => {
+  test('6157 -> 6158: id first, then index/face/type/items and 27 rank slots', async () => {
     await start();
     const c = await connect();
     await login(c, 'RANKER');
@@ -1915,16 +1919,21 @@ describe('ranking (6151..6164)', () => {
     c.send(6157, new Uint8Array([...new TextEncoder().encode('RANKER'.padEnd(15, '\0'))]));
     const body = await expectPacket(c, 6158, '6157 -> 6158');
     const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    // exe `sub_7D4820`: id[15] right after iCode, then six ints before the item
+    // array — charType, face, position, titleIcon, fameIcon, iItemNum.
     expect(dv.getInt32(0, true)).toBe(0); // iCode
     expect(
       new TextDecoder().decode(body.subarray(4, 19)).replace(/\0+$/, ''),
     ).toBe('RANKER');
     expect(dv.getInt32(19, true)).toBe(1); // iCharacterType
-    expect(dv.getInt32(23, true)).toBe(1); // iFaceID
-    const itemNum = dv.getInt32(27, true);
+    expect(dv.getInt32(23, true)).toBe(1); // iFace → customize\\item\\c1.xml
+    expect(dv.getInt32(27, true)).toBe(1); // iPosition → vartexture_position
+    expect(dv.getInt32(31, true)).toBe(1); // iTitleIcon → s%d.png
+    expect(dv.getInt32(35, true)).toBe(1); // iFameIcon → vartexture_fame_small
+    const itemNum = dv.getInt32(39, true);
     expect(itemNum).toBe(0); // empty wardrobe
-    // 17 season ranks + 10 total ranks, all -1
-    const tail = 31;
+    // 17 season ranks + 10 total ranks, all -1; no per-slot 21-byte alias
+    const tail = 43;
     expect(body.length).toBe(tail + (17 + 10) * 4);
     for (let i = 0; i < 17 + 10; i++) {
       expect(dv.getInt32(tail + i * 4, true)).toBe(-1);

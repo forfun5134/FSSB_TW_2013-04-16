@@ -385,6 +385,8 @@ class Conn(threading.Thread):
             self.send_packet(6152, struct.pack('<iii', league, now.tm_year % 100, now.tm_mon))
         elif pid == 6153:                                 # C2S_TOTAL_RANKING_REQ
             self.on_total_ranking(payload)
+        elif pid == 6157:                                 # C2S_USER_RANKING_REQ
+            self.on_user_ranking(payload)
         elif pid == 6159:                                 # C2S_EXIT_RANKING_REQ
             self.send_packet(6160, struct.pack('<i', 0))
         elif pid == 6161:                                 # C2S_CLUB_RANK_LIST_REQ
@@ -542,6 +544,9 @@ class Conn(threading.Thread):
         recv = payload[0:15] if len(payload) >= 15 else b''
         self.send_packet(6311, struct.pack('<B', 1) + recv.ljust(15, b'\0'))
 
+    # Friend row layout (exe `sub_5FC870`, 28 B):
+    #   id[15], relation(B15: 1 guild / 2 pending / 4 friend / 5 blocked),
+    #   status(B16: USER_ST_*), position(B17), B18, B19, i32, i32
     def on_add_friend(self, payload):
         """6330 -> 6331 `BYTE opcode, char friendID[15] [, res, position]`."""
         if len(payload) < 17:
@@ -552,17 +557,55 @@ class Conn(threading.Thread):
             self.send_packet(6331, struct.pack('<B', 0) + friendID)
 
     def on_total_ranking(self, payload):
-        """6154 — exe 6-int header + 15-byte self row, grade -100 = "no record"."""
+        """6154 — `sub_7D3550` reads **six** ints, then 23-byte rows.
+
+            int 0  rank mode        -> sub_7E69B0 (unmodelled, 0)
+            int 1  iLeague          -> v69[51]
+            int 2  iCategory        -> v69[52]
+            int 3  iPage            -> v69[53]; iPage == 0 also appends the self row
+            int 4  iTotalRows       -> v69[47]; pages = ((iTotalRows - 1) / 15) + 1
+            int 5  iNumRank         -> v98; the row loop runs while j < iNumRank
+
+        Each row is `int iGrade, char id[15], int iValue` = 23 B.  A seventh int
+        here would be eaten as the first row's iGrade, so the header stops at 24 B.
+        """
         if len(payload) < 12:
             return
         iType, iCategory, iPage = struct.unpack_from('<iii', payload, 0)
         if iPage < 0:
             return
         b = bytearray()
-        b += struct.pack('<7i', 0, iType, 0, iCategory, iPage, 0, 1)
-        b += struct.pack('<i', -100)
-        b += self.gameid.encode().ljust(15, b'\0')[:15]
+        b += struct.pack('<6i', 0, 0, iCategory, iPage, iType, 0)
+        if iPage == 0:
+            # Empty ranking: -100 makes the client print the "no record" string.
+            b += struct.pack('<i', -100)
+            b += self.gameid.encode().ljust(15, b'\0')[:15]
+            b += struct.pack('<i', 0)
         self.send_packet(6154, bytes(b))
+
+    def on_user_ranking(self, payload):
+        r"""6158 — exe `sub_7D4820`, six ints between the id and the item array:
+
+            int  iCode          0 only; non-zero stops after these 4 bytes
+            char szGameID[15]   read *before* the type ints (source puts one first)
+            int  iCharacterType -> sub_57B400 / sub_904100: customize\item\i* base
+            int  iFace          -> customize\item\c%d.xml
+            int  iPosition      -> sub_7DC090 -> vartexture_position
+            int  iTitleIcon     -> sprite_title_icon, `s%d.png`
+            int  iFameIcon      -> vartexture_fame_small
+            int  iItemNum       loop bound; one plain int per item, no size field
+            int  szItem[iItemNum]
+            int  seasonRank[17] all -1 = no record
+            int  totalRank[10]  all -1; the 2006 source's 21-byte alias is absent
+        """
+        b = bytearray()
+        b += struct.pack('<i', 0)
+        b += self.gameid.encode().ljust(15, b'\0')[:15]
+        # charType, face, position, titleIcon, fameIcon, iItemNum
+        b += struct.pack('<6i', 1, 1, 1, 1, 1, 0)
+        b += struct.pack('<17i', *([-1] * 17))
+        b += struct.pack('<10i', *([-1] * 10))
+        self.send_packet(6158, bytes(b))
 
     def on_club_rank_list(self, payload):
         """6162 — exe layout: `int iType, iCategory, iNumRank` (no page)."""

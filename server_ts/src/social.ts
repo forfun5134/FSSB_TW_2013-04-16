@@ -89,18 +89,35 @@ export type MailEntry = {
 export type FriendEntry = {
   id: string;
   /**
-   * Byte 15 of the row.  `FSCenterCommon.h:197` declares
+   * Byte 15 — the **relation / list kind**, not the online state.
+   *
+   * `CInterfaceLayer_UserListClub` uses it to decide which page a row is shown
+   * on and which popup menu opens (`:271318-271343`, mirrored at `:509127`):
+   *
+   *   4 -> "friend" list, opens the invite menu (`sub_5B7610`)
+   *   5 -> "blocked" list (`T_MSG_FRIEND_005` on remove)
+   *   2 -> "pending/sent request" list
+   *   1 -> "guild member" list, and only *that* branch looks at `status`
+   *        below (3 / 1 / 2 / 99 light the row up)
+   *
+   * The 2006 server source calls the same byte `byte 16` and compares it
+   * against `USER_ST_*`, which is how the offset got shifted by one here; the
+   * exe is unambiguous because it tests 1/2/4/5 *and* reads `+16` for the
+   * `USER_ST_*` values.  Default `4` = ordinary friend.
+   */
+  relation: number;
+  /**
+   * Byte 16 — `USER_ST_*` from `FSCenterCommon.h:197`:
    * `OFFLINE=0, WAIT_RES=1, SHOULD_RES=2, ONLINE=3, PLAYING=4, SHOP=5,
-   * DIFFCHANNEL=99`; the exe's popup framer treats 3 and 99 as "connected"
-   * (`sub_71BAF0`) and every client source checks `status == 3 || status == 99`.
+   * DIFFCHANNEL=99`.  Only the `relation == 1` branch inspects it, so an
+   * offline friend still has to be listed (with 0).
    */
   status: number;
-  /** Byte 16 of the row (`btPosition`).  `0` hides the row in `sub_6B4000`. */
+  /** Byte 17 — avatar slot (`btPosition`).  `0` hides the row in `sub_6B4000`. */
   position: number;
-  /** Bytes 17-19: `btChannel`, `btLevel`, `btSex` in the 2006 client. */
-  channel?: number;
-  level?: number;
-  sex?: number;
+  /** Bytes 18-19. */
+  b18?: number;
+  b19?: number;
   /** Bytes 20-23. */
   dword20?: number;
   /** Bytes 24-27. */
@@ -196,11 +213,11 @@ export function friendListPayload(friends: FriendEntry[]): Uint8Array {
   const w = new Writer().i32(friends.length);
   for (const f of friends) {
     w.str(f.id, USERID_FIELD);
+    w.u8(f.relation & 0xff);
     w.u8(f.status & 0xff);
     w.u8(f.position & 0xff);
-    w.u8((f.channel ?? 0) & 0xff);
-    w.u8((f.level ?? 0) & 0xff);
-    w.u8((f.sex ?? 0) & 0xff);
+    w.u8((f.b18 ?? 0) & 0xff);
+    w.u8((f.b19 ?? 0) & 0xff);
     w.i32(f.dword20 ?? 0);
     w.i32(f.dword24 ?? 0);
   }

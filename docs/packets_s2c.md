@@ -738,22 +738,25 @@
 - client handler: `Process_RankList (InterfaceLayer_Rank.cpp)`
 - payload:
 ```c
-  int iGameMode;           // read by the exe, for compatibility only
-  int iType;               // -> m_iRankType
-  int iLeague;
-  int iCategory;           // -> m_iRankCategory
-  int iPage;               // -> m_iRankPage (also the scroll offset)
-  int iTotalRows;          // page count = ((iTotalRows - 1) / 15) + 1
-  int iNumRank;            // row loop bound (< 14 rendered)
-  struct { int iGrade; char szGameID[15]; int iValue; } rows[iNumRank];
+  int iMode;               // -> sub_7E69B0 (rank mode selector, unmodelled)
+  int iLeague;             // -> v69[51]; label selection
+  int iCategory;           // -> v69[52]
+  int iPage;               // -> v69[53]; iPage == 0 also appends `myRow`
+  int iTotalRows;          // -> v69[47]; page count = ((iTotalRows - 1) / 15) + 1
+  int iNumRank;            // -> v98; the row loop runs while j < iNumRank
+  struct { int iGrade; char szGameID[15]; int iValue; } rows[iNumRank];   // 23 B each
   // only when iPage == 0:
   struct { int iGrade; char szGameID[15]; int iValue; } myRow;
 ```
+- note: **the header is 6 ints = 24 B, not 7.**  Verified by disassembling the
+  shipped exe: `sub_7D3550` does one `push $0x4` feeding `sub_7E69B0` and then
+  exactly five more (`0x7D35C8 … 0x7D3667`) — a seventh int would be consumed as
+  the first row's `iGrade` and shift the whole list.
 - note: **the 2006 server source is older than this client.** `CRankProcessPacket.cpp:80`
   sends `iGameMode, iType, iCategory, iPage, iListNum` and 27-byte rows
-  (`iRank, iGameIDIndex, id, iValue`); the exe (`sub_7D3550`, `case 0x180A`) reads
-  the six-int header above and a 23-byte row.  A row with `iGrade == -100` makes the
-  client print the localised "no record" string.
+  (`iRank, iGameIDIndex, id, iValue`); the exe reads the six-int header above and
+  a 23-byte row.  A row with `iGrade == -100` makes the client print the localised
+  "no record" string; `iGrade == -1` means "not on the board".
 - decompiled: dispatcher `0xa60cd0` handler `sub_7D3550`
 
 ### 6156 — S2C_CHANGE_RANK_COMMENT_RES
@@ -768,18 +771,29 @@
 - payload:
 ```c
   int  iCode;              // non-zero -> the client stops after these 4 bytes
-  char szGameID[15];
-  int  iCharacterType;
-  int  iFaceID;
-  int  iItemNum;
-  int  iItem[iItemNum];
+  char szGameID[15];       // read BEFORE the type ints (the 2006 source puts one first)
+  int  iCharacterType;     // sub_57B400 / sub_904100 -> customize\item\i* base
+  int  iFace;              // -> customize\item\c%d.xml
+  int  iPosition;          // sub_7DC090 -> vartexture_position
+  int  iTitleIcon;         // sprite_title_icon, `s%d.png`
+  int  iFameIcon;          // vartexture_fame_small
+  int  iItemNum;           // loop bound; each item is one plain int
+  int  szItem[iItemNum];
   int  seasonRank[17];     // -1 = no record
-  int  totalRank[10];      // -1 = no record
+  int  totalRank[10];      // -1 = no record; no 21-byte alias follows any slot
 ```
+- note: **six ints sit between the id and the item array, not four.** `sub_7D4820`
+  reads `$4`(iCode) → `$0xF`(id) → six `$4` (`0x7D48A7 … 0x7D493A`) → one `$4` per
+  item.  Stopping after `iItemNum` (an easy mis-read: `push $0x4` looks the same
+  either way) feeds the item count into `sprite_title_icon`.
+- note: **three sources, three layouts — the exe wins.** The 2006 composer
+  (`CRankProcessPacket.cpp:255`) writes `iCode, iGameIDIndex, id[15], …` and
+  appends `szAlias[21]` after every total slot whose value is `1`; the client
+  source drops have neither `iGameIDIndex` nor the three texture ints.  Copying
+  any of them shifts every field after the id.
 - note: only reachable when a 6154 row is clicked (`SendRequest_RankerInfo`), so
-  with an empty ranking the client never sends 6157.  `iCharacterType` indexes the
-  client's character-type table and must **not** be a game position.
-- decompiled: dispatcher `0xa60cd0` handler `sub_7D4820`
+  with an empty ranking the client never sends 6157.
+- decompiled: dispatcher `0xa60cd0` handler `sub_7D4820` (`0x7D4857`–`0x7D4947`)
 
 ### 6160 — S2C_EXIT_RANKING_RES
 - server name: `S2C_EXIT_RANKING_RES`
@@ -869,11 +883,11 @@
   int iNumFriend;          // a DWORD, not a BYTE
   struct {
     char szFriendID[15];   // MAX_LOGINID_LENGTH+1
-    BYTE btStatus;         // USER_ST_* (see below)
-    BYTE btPosition;       // avatar slot (0 hides the row in the popup framer)
-    BYTE btChannel;        // ? — trailing 11 bytes are carried verbatim
-    BYTE btLevel;          // ?
-    BYTE btSex;            // ?
+    BYTE btRelation;       // 1 guild member / 2 pending request / 4 friend / 5 blocked
+    BYTE btStatus;         // USER_ST_* (only the relation==1 branch reads it)
+    BYTE btPosition;       // avatar slot (0 = the popup framer skips the row)
+    BYTE btUnk18;          // ? — carried verbatim
+    BYTE btUnk19;          // ?
     int  iUnknown20;       // ?
     int  iUnknown24;       // ?
   } friends[iNumFriend];   // 28 bytes each
@@ -894,10 +908,20 @@
   byte 15..18`, `node+27 = byte 19`, `node+32 = dword@20`, `node+48 = dword@24`,
   and the popup framer `sub_6B4000` copies `row[16..19]` and both dwords verbatim
   while **skipping any row whose byte 16 is 0**.
-- **unknown**: what bytes 17-19 / 20-23 / 24-27 mean.  Read as `int16`+`int16`
-  (20-23) and `char`/`char`/`WORD` (24-27) they line up self-consistently as
-  level / level-emblem index / club mark / fame, but no 2013 composer exists in
-  the recovered sources to confirm it, so the emulator sends zeros there.
+- **`btRelation` (byte 15) is not the online state.**  `CInterfaceLayer_UserListClub`
+  (`:271318-271343`, same logic at `:509127`) branches on it before anything
+  else: `5` -> blocked list, `2` -> pending-request list, `1` -> guild-member
+  list, otherwise -> friend list; and **only the `1` branch** then looks at
+  byte 16, where `3 / 1 / 2 / 99` mean "light the row up".  `4` is the ordinary
+  friend, `5` is what `sub_71C020` removes with `T_MSG_FRIEND_005`.
+  The 2006 server source (`FSCenterCommon.h` `SFRIEND_INFO`) has this byte as
+  `status` and the whole tail one byte shorter, which is how the offset drifted.
+- **`btStatus` (byte 16)** is `USER_ST_*`; an offline friend must still be in the
+  list, otherwise the client keeps showing the previous state.
+- **unknown**: bytes 18-19 / 20-23 / 24-27.  `sub_6B4000` (the friend popup
+  framer) only uses id[15], byte 15, byte 16 and `btPosition`, so the emulator
+  sends zeros there — and it **does not** hide rows with `btPosition == 0`
+  (`if (v4 != 0)` tests byte **16**, not the position).
 - `btStatus` values are `USER_ST_OFFLINE=0, WAIT_RES=1, SHOULD_RES=2` (filtered
   out by the server before sending), `ON_LINE=3, PLAYING=4, SHOP=5,
   DIFFCHANNEL=99` (`FSCenterCommon.h:197`); the client's `< whisper >` notice
@@ -1097,11 +1121,11 @@
 ```c
   struct {                 // 28 bytes, identical to a 6300 row
     char szFriendID[15];
-    BYTE btChannel;        // ?  (byte 15)
-    BYTE btStatus;         // USER_ST_*  (byte 16)
-    BYTE btLevel;          // ?  (byte 17)
-    BYTE btSex;            // ?  (byte 18)
-    BYTE btUnknown19;      // ?  (byte 19)
+    BYTE btRelation;       // 1 guild / 2 pending / 4 friend / 5 blocked (byte 15)
+    BYTE btStatus;         // USER_ST_*                                   (byte 16)
+    BYTE btPosition;       // avatar slot                                 (byte 17)
+    BYTE btUnk18;          // ?                                           (byte 18)
+    BYTE btUnk19;          // ?                                           (byte 19)
     int  iUnknown20;
     int  iUnknown24;
   } friend;
@@ -1116,10 +1140,11 @@
   `push $0x4` (`$63D33A`… ), verified with
   `objdump -D -b binary -m i386`, i.e. **28 bytes**.  Note the status byte is
   the *second* one here (offset 16), not offset 15.
-- note (**direction of travel**): `sub_5B7530(sub_5B73xx)` is the "update an
-  existing node, or add it" path used by `CInfoSys::AddFriend`, not a remove —
-  the remove path is the separate `sub_5B7530` on the *pending* list (used by
-  6336).  A 6340 for an unknown id therefore appends a row.
+- note (dispatch on byte 15): `sub_63D2C0` then picks the list by `btRelation`
+  — `4` -> `sub_5B7610` (friend list), `5` / anything else -> `sub_5B7530`
+  (removes the id from the *pending* list first, then `sub_5B71C0` adds/updates
+  the row).  So a 6340 always lands in the friend list unless the relation says
+  otherwise; the emulator sends `4`.
 - emulator: `friendUpdatePayload` (`server_ts/src/social.ts`); pushed to both
   sides after a successful 6330 accept, mirroring
   `CUser::SetAfterSendAcceptFriend` (`CenterSvr/User.cpp:108`).
