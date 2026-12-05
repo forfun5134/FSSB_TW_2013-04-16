@@ -349,18 +349,40 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | **6048/6050** | 6048 被當成「伺服器送 6049」（方向反了），且從不送 6050 | 6049 是**伺服器主動**要求四個位址對；集滿後廣播 6050＝`iNum` + 每人 `gid[15]` + **4 組** `(IP[16], port)` |
 | **7101** | 回 `iSuccess=1`（＝失敗）且不送 6251 | `iSuccess=0`，且先送 6251 `S2C_CHANNEL_TYPE(short, short)` |
 
-### 10.8 尚未解決的硬編碼 / 缺口清冊
+### 10.8 大廳社交 / 商店 / 公告（本節新實作）
+
+| ID | 官方 server | client consumer | 模擬器 | 級別 |
+|---|---|---|---|---|
+| 3003 → 3004 | `CFSLobby::SendUserList`（`CFSLobby.cpp:106`） | `CInterfaceLayer_UserList::sub_8886F0` | 已實作 OP0/1/4 | **A** |
+| 4003 → 3012 + 4014 | `Process_FSRInviteUser`（`CProcessPacket.cpp:2237`） | `Process_InviteUser`（`:3138`）/ `Process_InviteResult`（`:4507`） | 已實作 iMode 0/2 | **A** |
+| 4005 → 4006 | `Process_FSRForceOutUser`（`CRoomProcessPacket.cpp:285`） | `Process_BanUser` | 已實作（首席限定） | **A** |
+| 5201 → 5202 | `Process_FSNoticeReq`（`CFSLoginThread.cpp:3480`） | `Process_Notice`（`:1721`） | 已實作 | **A** |
+| 6079 → 6080 | `Process_FSIShopItemSelect`（`:965`） | `Command_ShopItemBuy`（`InterfaceLayer_ItemPopup.cpp:43`） | 只回「未上架」 | **B** |
+| 3009 / 3011 | 只改旗標，不回包 | — | 接受後丟棄 | **B** |
+
+三個**很容易寫錯**的地方（都已用測試釘住）：
+
+1. **3004 的記錄是 49 bytes，不是官方 server source 的 28 bytes。**
+   `CFSGameUser::GetUserInfoLobby`（2006）送 `gid[15]+iGamePosition+iLv+bSex+emblem`
+   = 28 bytes；但 TW 2013 client 的 `sub_8886F0` 讀到 **49 bytes**
+   （多出 `iLeague`、`iClubNum`、`iEmblem`、`iCharacterType`、`bUnk`、`iFace`、`iUnk`）。
+   照 server source 送會讓 client 的 `Src` 指標停在記錄中間、後續全部錯亂。
+   → **這條不能用 server source 當權威，必須以 client 為準。**
+2. **`C2S_INVITE_USER` 是 `4003`，不是 `3011`。** `3011` 是 `C2S_REJECT_INVITE`
+   （只清 popup 旗標、不回包），`4014` 才是 `S2C_INVITE_RESULT`。
+3. **5202 不是文字公告。** `NexusCommon.h:237` 的註解
+   （`iNoticeTime, strNoticeTitle, strNoticeContent`）是**過期的**：
+   實際 handler 只送 `iCode(6), iType(3), iNoticeNumber`，
+   而 client 的 `Process_Notice` 只認得 `iCode 3`（PC-bang 旗標）
+   與 `iCode 6`（`bRejectPopup = true`）。所以這是「抑制彈窗」旗標。
+
+### 10.9 尚未解決的硬編碼 / 缺口清冊
 
 依「會不會讓 client 顯示錯誤」分級：
 
 | 項目 | 位置 | 現況 | 級別 |
 |---|---|---|---|
-| 大廳使用者名單 3003→3004 | `handlers.ts` 無 case | client 有 `Process_UserList`，eve 收 3004 三次；模擬器完全沒實作 | **B** |
-| 邀請使用者 3011→3012 | 無 case | `Process_InviteUser`，exe 收 3012 三次 | **B** |
-| 踢人 4005→4006 | 無 case | `Process_BanUser`，exe 收 4006 兩次 | **B** |
-| 邀請結果 4013→4014 | 無 case | `Process_InviteResult` | **C** |
-| 系統公告 5201→5202 | 無 case | `Process_Notice`，exe 收 7 次 | **B** |
-| 商品購買 6079→6080 | 無 case（只有 6069 道具操作） | `Process_ShopItemSelect`，exe 收 5 次；官方版面已查清 | **B** |
+| 商品購買完整目錄 6079→6080 | `onShopItemSelect` | 目前只回 `iOp, itemCode, 0, -1`（未上架）；完整 `Command_ShopItemBuy` 需要商店目錄 | **B** |
 | 制服清單 6121→6122 | 已實作 | 衣櫃空 → 只回空清單；無資料來源 | **C** |
 | `iExpMin/iExpMax` | `levelUpExp()` | 官方表在 cfg，repo 沒有 → 用 `100×1.25^(lv-2)` 近似 | **C** |
 | `GetUserCoin/SkillPoint` | `coinOf()/skillPointOf()` | 硬回 0；DB 無欄位 | **C** |
@@ -375,7 +397,7 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 `6063→6064`、`6103→6104`（頁面離開，官方也只回 iSuccess）與
 `6078→6077`（餘額 0 是真的）。其餘已改為依實際狀態回值。
 
-### 10.9 其餘已知差異（摘要）
+### 10.10 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|

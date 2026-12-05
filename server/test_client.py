@@ -459,6 +459,25 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iMode={struct.unpack_from('<i', body, 0)[0]} "
           f"iTick={struct.unpack_from('<i', body, 4)[0]}")
 
+    # --- 3003 -> 3004 (lobby user list) ---------------------------------
+    s.sendall(coder.encode_cs(3003, b''))
+    body = expect(s, coder, 3004, '3003 -> 3004 OP0_CLEAN')
+    print(f"    iOp={struct.unpack_from('<i', body, 0)[0]} iType={struct.unpack_from('<i', body, 4)[0]}")
+    body = expect(s, coder, 3004, '3003 -> 3004 OP4_END')
+    print(f"    iOp={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 5201 -> 5202 (notice flag) -------------------------------------
+    s.sendall(coder.encode_cs(5201, b''))
+    body = expect(s, coder, 5202, '5201 -> 5202 S2C_NOTICE')
+    print(f"    iCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iType={struct.unpack_from('<i', body, 4)[0]}")
+
+    # --- 6079 -> 6080 (shop item select) --------------------------------
+    s.sendall(coder.encode_cs(6079, struct.pack('<ii', 2, 1001)))
+    body = expect(s, coder, 6080, '6079 -> 6080 S2C_SHOPITEM_SELECT_RES')
+    print(f"    iOp={struct.unpack_from('<i', body, 0)[0]} "
+          f"iItemCode={struct.unpack_from('<i', body, 4)[0]}")
+
     # --- 7202 -> 7201 (position select) ---------------------------------
     # The test account is level 1 with no position, so the official
     # `SetNewPosition` gate rejects the request: iOp=1, iResult=-1, iPos echo.

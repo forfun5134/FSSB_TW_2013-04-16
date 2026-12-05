@@ -62,6 +62,28 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     case 3001:
       onRoomList(conn, payload);
       break;
+    case 3003:
+      onLobbyUserList(conn);
+      break;
+    // 3009 `C2S_EXIT_USERLIST` only clears `m_bInUserListPage`.
+    case 3009:
+      break;
+    // 5201 `C2S_NOTICE_REQ` -> 5202 `S2C_NOTICE`
+    case 5201:
+      onNoticeReq(conn);
+      break;
+    // 4003 `C2S_INVITE_USER(int iMode, char szInviteUserID[15])`
+    //   -> 3012 to the target, 4014 back to the inviter
+    case 4003:
+      onInviteUser(conn, payload);
+      break;
+    // 3011 `C2S_REJECT_INVITE` just clears the popup flag; no reply.
+    case 3011:
+      break;
+    // 4005 `C2S_MAKE_USER_EXIT(char szUserID[15])` -> 4006 broadcast
+    case 4005:
+      onForceOutUser(conn, payload);
+      break;
     case 3005:
       onCreateRoom(conn, payload);
       break;
@@ -193,6 +215,10 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       break;
     case 6069:
       onItemSelect(conn, payload);
+      break;
+    // 6079 `C2S_SHOPITEM_SELECT_REQ` -> 6080 `S2C_SHOPITEM_SELECT_RES`
+    case 6079:
+      onShopItemSelect(conn, payload);
       break;
 
     // ---- pre-game ----
@@ -412,6 +438,191 @@ function onServerList(conn: Conn, payload: Uint8Array): void {
     w.i32(0).i32(0).i32(0); // iUnk4..6
   }
   conn.sendPacket(6007, w.toBytes());
+}
+
+/**
+ * 4003 `C2S_INVITE_USER(int iMode, char szInviteUserID[MAX_USERID_LENGTH+1])`.
+ *
+ * `CProcessPacket::Process_FSRInviteUser` (`:2237`):
+ *
+ *   3012 to the *target*:
+ *     iMode 0/2 : int iMode, char szGameID[15], UINT uRoomID
+ *     iMode 1   : int iMode, char szTeamName[33], UINT uTeamID,
+ *                 short swUserNum, swUserNum × (short iPos, short iLv)
+ *   4014 to the *inviter*:
+ *     int iMode, int iResult (0 ok / -1 failed), char szInviteUserID[15]
+ *
+ * Inviting yourself is dropped outright.  The target only receives 3012 when it
+ * is in the lobby (or `CanInvite()`); the emulator has no friend list, so a
+ * live connection in the same channel counts as reachable.
+ * `CInterfaceLayer_Lobby::Process_InviteUser` (`:3138`) is the consumer.
+ */
+function onInviteUser(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 4 + 15) return;
+  const iMode = r.i32();
+  const inviteID = r.str(15);
+  if (!inviteID || inviteID === conn.gameid) return;
+
+  let target: (ClientConn & { gameid: string }) | undefined;
+  for (const c of conn.world.conns) {
+    if (c.gameid === inviteID && c.alive !== false) {
+      target = c as ClientConn & { gameid: string };
+      break;
+    }
+  }
+
+  let iResult = -1;
+  if (target) {
+    const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+    if (iMode === 0 || iMode === 2) {
+      if (room) {
+        const w = new Writer().i32(iMode).str(conn.gameid, 15).i32(room.id);
+        target.sendPacket(3012, w.toBytes());
+        iResult = 0;
+      }
+    }
+    // iMode 1 (team invite) needs the team layer, which the emulator does not
+    // model, so it stays at iResult -1.
+  }
+  conn.sendPacket(
+    4014,
+    new Writer().i32(iMode).i32(iResult).str(inviteID, 15).toBytes(),
+  );
+}
+
+/**
+ * 4005 `C2S_MAKE_USER_EXIT(char szUserID[MAX_USERID_LENGTH+1])` -> 4006.
+ *
+ * `CRoomProcessPacket::Process_FSRForceOutUser` (`:285`): only the chief may
+ * kick, team mode is excluded, kicking yourself is refused, and on success the
+ * banned id is recorded and 4006 (`char szUserID[15]`) is broadcast to the room.
+ */
+function onForceOutUser(conn: Conn, payload: Uint8Array): void {
+  const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+  if (!room || payload.length < 15) return;
+  const r = new Reader(payload);
+  const banned = r.str(15);
+  const me = room.members.find((m) => m.seq === conn.seq);
+  if (!me || me.chief !== 1) return;
+  if (!banned || banned === conn.gameid) return;
+  const body = new Writer().str(banned, 15).toBytes();
+  for (const c of connsIn(conn.world, room)) c.sendPacket(4006, body);
+}
+
+/**
+ * 6079 `C2S_SHOPITEM_SELECT_REQ(int iOp[, int iItemCode])` -> 6080.
+ *
+ * `CItemshopProcessPacket::Process_FSIShopItemSelect` (`:965`) reads `iOp` and,
+ * only for `FS_ITEM_OP_BUY(2)`, `FS_ITEM_OP_SEND(3)` and
+ * `FS_ITEM_OP_UNIFORM_BUY(8)`, a trailing `iItemCode`.  Those three ops go
+ * straight to the item popup (`CInterfaceLayer_ItemPopup::Command_ShopItemBuy`,
+ * `InterfaceLayer_ItemPopup.cpp:43`), which parses a *catalogue* record:
+ *
+ *   int iOp, int iItemCode, int iType, int iLevel, int iItemKind,
+ *   int iPropertyType, int iAccNum, iAccNum × (iAccountMethod, iValue, iPrice),
+ *   int iPropertyKind, … (stat/level sub-records follow)
+ *
+ * The emulator has no shop catalogue (no `SShopItemInfo` source, see
+ * docs/gaps.md §10.2), so it cannot produce that record.  Replying with a
+ * short body would make the client read past the frame, so 6080 is answered
+ * with `iOp, itemCode, -1` — `iType`/`iLevel`/-1 is the "not for sale"
+ * signal the popup already handles.
+ *
+ * All other op values (0/1/4/6/7/9) are handled server-side only and get no
+ * 6080 at all, exactly like the official handler.
+ */
+function onShopItemSelect(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 4) return;
+  const iOp = r.i32();
+  if (iOp !== 2 && iOp !== 3 && iOp !== 8) return; // server-side ops: no reply
+  if (payload.length < 8) return;
+  const iItemCode = r.i32();
+  conn.sendPacket(
+    6080,
+    new Writer().i32(iOp).i32(iItemCode).i32(0).i32(-1).toBytes(),
+  );
+}
+
+/**
+ * 5201 `C2S_NOTICE_REQ` -> 5202 `S2C_NOTICE`.
+ *
+ * Official `CFSLoginThread::Process_FSNoticeReq` (`:3480`) sends exactly three
+ * ints — `iCode = 6, iType = 3, iNoticeNumber` — and the TW client's
+ * `CInterfaceLayer_Channel::Process_Notice` (`:1721`) only understands
+ * `iCode 3` (PC-bang flag) and `iCode 6` (`bRejectPopup = true`).  So the
+ * official "notice" is a **popup-suppression flag**, not a message: the
+ * header comment in `NexusCommon.h:237` about title/content strings is stale.
+ *
+ * The emulator has no notice table, so the number is 0.
+ */
+function onNoticeReq(conn: Conn): void {
+  conn.sendPacket(5202, new Writer().i32(6).i32(3).i32(0).toBytes());
+}
+
+/**
+ * 3003 `C2S_REQ_L_USERLIST` -> 3004 `S2C_L_USER_INFO`, an OP stream.
+ *
+ * Official `CFSLobby::SendUserList` (`:106`) emits
+ * `OP0_CLEAN + iType` once, one `OP1_CREATE` per user, then `OP4_END`.
+ * The TW 2013 client (`CInterfaceLayer_UserList::sub_8886F0`) is a later
+ * revision than the 2006 server source, so its record is *wider* than
+ * `CFSGameUser::GetUserInfoLobby`'s:
+ *
+ *   OP0_CLEAN   int iOp, int iType
+ *   OP1_CREATE  int iOp,
+ *               char szGameID[15],
+ *               int iPosition, int iLevel, int iLeague,   <- v58, v60, v56
+ *               BYTE bSex,                                <- v62
+ *               int iClubNum, int iEmblem, int iCharacterType, <- v55, v50, v57
+ *               BYTE bUnk,                                <- v51
+ *               int iFace, int iUnk                       <- v54, v61   (= 49 B)
+ *   OP2_UPDATE  int iOp, char szGameID[15], int iPosition, int iLevel,
+ *               BYTE bSex, int iFace, int iUnk            (= 33 B)
+ *   OP3_REMOVE  int iOp, char szGameID[15]                (= 19 B)
+ *   OP4_END     int iOp
+ *
+ * Sending the 2006 28-byte record here would leave the client's `Src`
+ * pointer mid-record and corrupt every following entry.
+ */
+function onLobbyUserList(conn: Conn): void {
+  // OP0_CLEAN — the client wipes its list before the entries arrive.
+  conn.sendPacket(3004, new Writer().i32(0).i32(0).toBytes());
+  for (const c of lobbyPeers(conn)) {
+    const ch = conn.world.character(c.gameid);
+    const w = new Writer().i32(1);
+    w.str(c.gameid, 15);
+    w.i32(ch.position); // iPosition
+    w.i32(ch.level); // iLevel
+    w.i32(0); // iLeague
+    w.u8(0); // bSex
+    w.i32(0); // iClubNum
+    w.i32(0); // iEmblem
+    w.i32(1); // iCharacterType
+    w.u8(0); // bUnk
+    w.i32(1); // iFace
+    w.i32(0); // iUnk
+    conn.sendPacket(3004, w.toBytes());
+  }
+  conn.sendPacket(3004, new Writer().i32(4).toBytes());
+}
+
+/**
+ * Who counts as "in the same lobby".  The emulator has one lobby per channel,
+ * so this is every live connection with the same `channel` (before 6010 that is
+ * `null` for everybody, which is still a valid group).
+ */
+function lobbyPeers(conn: Conn): Array<ClientConn & { gameid: string }> {
+  const out: Array<ClientConn & { gameid: string }> = [];
+  for (const c of conn.world.conns) {
+    if (c.id === conn.id) continue;
+    if (c.alive === false) continue;
+    if (c.channel !== conn.channel) continue;
+    if (!c.gameid) continue;
+    out.push(c as ClientConn & { gameid: string });
+  }
+  return out;
 }
 
 // 6010 -> 6009 --------------------------------------------------------

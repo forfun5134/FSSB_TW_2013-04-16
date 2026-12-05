@@ -1069,6 +1069,63 @@ describe('server integration', () => {
       expect(dv.getInt32(8, true)).toBe(0); // iPoint
     }
 
+    // ---- 3003 -> 3004 (lobby user list OP stream) ------------------------
+    // OP0 clean, one OP1 per *other* user in the channel (49-byte record),
+    // then OP4.  The record is the 2013 client's, not the 2006 server's
+    // 28-byte GetUserInfoLobby shape.
+    a.send(3003, new Uint8Array(0));
+    {
+      const clean = await expectPacket(a, 3004, 'a:3004 OP0');
+      expect(new DataView(clean.buffer, clean.byteOffset).getInt32(0, true)).toBe(0);
+      expect(clean.length).toBe(8); // iOp + iType
+      const create = await expectPacket(a, 3004, 'a:3004 OP1');
+      const dv = new DataView(create.buffer, create.byteOffset, create.byteLength);
+      expect(dv.getInt32(0, true)).toBe(1);
+      expect(create.length).toBe(4 + 49);
+      expect(dec.decode(create.subarray(4, 19)).replace(/\0.*/, '')).toBe('CHATTER_B');
+      const end = await expectPacket(a, 3004, 'a:3004 OP4');
+      expect(new DataView(end.buffer, end.byteOffset).getInt32(0, true)).toBe(4);
+    }
+
+    // ---- 5201 -> 5202 (notice / popup-suppression flag) -------------------
+    a.send(5201, new Uint8Array(0));
+    {
+      const body = await expectPacket(a, 5202, 'a:5202');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(12);
+      expect(dv.getInt32(0, true)).toBe(6); // iCode -> bRejectPopup = true
+      expect(dv.getInt32(4, true)).toBe(3); // iType
+      expect(dv.getInt32(8, true)).toBe(0); // iNoticeNumber
+    }
+
+    // ---- 4003 -> 4014 (invite) and 4005 -> 4006 (kick) -------------------
+    // A is the chief of the room B just left, so A re-invites B: B gets 3012,
+    // A gets 4014 with iResult 0.
+    a.send(4003, new Uint8Array([0, 0, 0, 0, ...enc.encode('CHATTER_B'.padEnd(15, '\0'))]));
+    {
+      const body = await expectPacket(b, 3012, 'b:3012 (invited)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(4 + 15 + 4);
+      expect(dv.getInt32(0, true)).toBe(0); // iMode
+      expect(dec.decode(body.subarray(4, 19)).replace(/\0.*/, '')).toBe('CHATTER_A');
+    }
+    {
+      const body = await expectPacket(a, 4014, 'a:4014 (invite result)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(0); // iMode
+      expect(dv.getInt32(4, true)).toBe(0); // iResult
+      expect(dec.decode(body.subarray(8, 23)).replace(/\0.*/, '')).toBe('CHATTER_B');
+    }
+    // inviting yourself is dropped (no 4014 at all)
+    a.send(4003, new Uint8Array([0, 0, 0, 0, ...enc.encode('CHATTER_A'.padEnd(15, '\0'))]));
+    // 4005 as a non-chief (B is no longer in the room) stays silent too
+    b.send(4005, new Uint8Array(enc.encode('CHATTER_A'.padEnd(15, '\0'))));
+    a.send(6078, new Uint8Array(0));
+    {
+      const p = await a.recv();
+      expect(p.pid).toBe(6077); // A sees nothing from its own self-invite
+    }
+
     // ---- 6121 -> 6122 (+6011) / 6123 -> 6124 ------------------------------
     a.send(6121, new Uint8Array([0, 0, 0, 0]));
     {
