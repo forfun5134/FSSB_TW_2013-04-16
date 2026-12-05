@@ -30,7 +30,8 @@ python3 tools/parse_game_dispatch.py # 0xA28430 -> tools/game_dispatch.json
 python3 tools/gen_game_doc.py       # 產生 game_layer.md
 python3 tools/extract_compose.py     # sub_C6E600 呼叫點 -> compose_sites.json
 python3 tools/gen_reference.py       # 產生 packet_reference.md (683 ID)
-python3 tools/gen_host_doc.py        # 產生 host_layer.md
+python3 tools/extract_dispatchers.py # 11 個分派器 -> dispatch_map_full.json
+python3 tools/gen_host_doc.py        # 產生 host_layer.md（含附錄 A 官方送出點）
 python3 tools/gen_ts_ids.py          # 產生 server_ts/src/ids.ts
 python3 tools/audit_packets.py       # 涵蓋率/缺口核查
 ```
@@ -38,7 +39,8 @@ python3 tools/audit_packets.py       # 涵蓋率/缺口核查
 ## 主要工具
 
 - `tools/parse_packets.py` — 切分 59,141 個函式、統計封包活動
-- `tools/extract_all.py` / `tools/augment_dec.py` — 分派器 case→handler
+- `tools/extract_all.py` / `tools/augment_dec.py` — 分派器 case→handler（`0xA4BE60`/`0xA60CD0`）
+- `tools/extract_dispatchers.py` — 全部 11 個已驗證分派器 → `tools/dispatch_map_full.json`（含 `v -= base` 偏移還原）
 - `tools/build_master.py` — 官方↔反編譯 ID/handler 主表
 - `tools/extract_structs2.py` — handler 的 payload 讀寫序列與型別
 - `tools/parse_game_dispatch.py` — 遊戲層 0xA28430 分派器 ID→handler

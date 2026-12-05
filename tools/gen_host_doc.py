@@ -17,7 +17,12 @@ FSSB = os.environ.get('FSSB', '/tmp/fssb')
 official = json.load(open(f'{TOOLS}/official_handlers.json'))
 structs = json.load(open(f'{TOOLS}/structs2.json'))
 master = json.load(open(f'{TOOLS}/master_table.json'))
-dispatch = json.load(open(f'{TOOLS}/dispatch_map.json'))
+# dispatch_map_full.json is the superset extraction (every verified packet
+# dispatcher); fall back to the original two-dispatcher map if it is absent.
+disp_path = f'{TOOLS}/dispatch_map_full.json'
+if not os.path.exists(disp_path):
+    disp_path = f'{TOOLS}/dispatch_map.json'
+dispatch = json.load(open(disp_path))
 
 
 def scan_server_sends():
@@ -141,6 +146,9 @@ out.append('')
 out.append('- `官方 handler`：官方 client（或 server）端的解析函式。')
 out.append('- `payload`：該函式 `Read`/`Add` 的欄位序列（廻圈以 `[]` 表示）。')
 out.append('- `exe 分派`：`FreeStyleU_DEVM.exe` 對該 ID 的處理位址（`LABEL_133` = 丟棄）。')
+out.append('  涵蓋所有已驗證的 exe 封包分派器（`dispatch_map_full.json`：`0xa4be60`、')
+out.append('  `0xa60cd0`、`0x6f4690`、`0x642ec0`、`0xa28430`、`0x80d250`、`0x5eb290`、')
+out.append('  `0x5ece70`、`0x856660`、`0x75c0f0`）；同一 ID 多層各自處理時會列出多筆。')
 out.append('')
 out.append('> **慣例**：表格為**官方 source**的欄位；凡官方與 TW exe 不同版時，')
 out.append('> 以 exe 的 compose/decomposer 為準（見 [packet_semantics.md](packet_semantics.md) §0）。')
