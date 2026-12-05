@@ -15,7 +15,7 @@
 | 項目 | 數量 |
 |---|---|
 | 所有 ID（聯集） | 683 |
-| 有官方名稱 | 405 |
+| 有官方名稱 | 402 |
 | 有官方 server handler | 143 |
 | 有官方 client handler | 197 |
 | 有 exe 分派 | 377 |
@@ -31,10 +31,10 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | ID | 官方名稱 | 方向 | server handler | client handler | exe 分派 | payload | exe compose |
 |---:|---|---|---|---|---|---|---|
 | 0 | H2C_HOST_CONNECT | Host->C |  | `ProcessPacket_HostConnect` |  |  |  |
-| 1000 | C2H_CHARACTER_INFO, C2H_CHARACTER_STATE | C->Host |  | `Process_CharInfo` | `0xa4be60:sub_A4E430` |  |  |
-| 1001 | C2H_CHARACTER_MOVE, C2H_CHARACTER_STARTPOS | C->Host |  | `ProcessPacket_CharacterMove` | `0xa4be60:sub_A4E620` |  |  |
-| 1002 | C2H_CHARACTER_STOP, C2H_CHARACTER_STOPPOS | C->Host |  |  |  |  |  |
-| 1003 | C2H_CHARACTER_GONEXTSTATE, C2H_CHARACTER_PASSOUT, C2S_REQ_USERCERT | C->S | `Process_FSLogin` | `ProcessPacket_PassOut` | `0xa4be60:sub_A4ECB0` | char szUserID, char szGameID, char szUKey, char szGameKey, char szLocalIPAddress, int iPCStation, BYTE bGroup, BYTE pbyGuidAckMsg | `005F5330` ((_BYTE *)v9 - v13)<br>`00623490` ((_BYTE *)v9 - v13)<br>`00636F30` ((_BYTE *)v10 - v14) |
+| 1000 | C2H_CHARACTER_INFO | C->Host |  | `Process_CharInfo` | `0xa4be60:sub_A4E430` |  |  |
+| 1001 | C2H_CHARACTER_MOVE | C->Host |  | `ProcessPacket_CharacterMove` | `0xa4be60:sub_A4E620` |  |  |
+| 1002 | C2H_CHARACTER_STOP | C->Host |  |  |  |  |  |
+| 1003 | C2H_CHARACTER_PASSOUT, C2S_REQ_USERCERT | C->S | `Process_FSLogin` | `ProcessPacket_PassOut` | `0xa4be60:sub_A4ECB0` | char szUserID, char szGameID, char szUKey, char szGameKey, char szLocalIPAddress, int iPCStation, BYTE bGroup, BYTE pbyGuidAckMsg | `005F5330` ((_BYTE *)v9 - v13)<br>`00623490` ((_BYTE *)v9 - v13)<br>`00636F30` ((_BYTE *)v10 - v14) |
 | 1004 | C2H_CHARACTER_PASSIN, S2C_USERCERT_RESULT | S->C |  | `ProcessPacket_PassIn` | `0xa4be60:sub_A4F3E0`<br>`0xa60cd0:goto:LABEL_133`<br>`game:sub_A37FD0` | dword dwUserID, SVector vecPos |  |
 | 1005 | C2H_CHARACTER_PUTBALL | C->Host |  | `Process_PutBall` |  |  |  |
 | 1006 | C2H_CHARACTER_GETBALL | C->Host |  | `Process_GetBall` |  |  |  |

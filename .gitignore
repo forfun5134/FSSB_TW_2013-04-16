@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / Bun
+node_modules/
+server_ts/dist/
+server_ts/*.db
+server_ts/*.db-shm
+server_ts/*.db-wal
+server_ts/data/
+
+# Editors / OS
+.DS_Store
+*.swp

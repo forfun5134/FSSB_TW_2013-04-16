@@ -30,7 +30,7 @@ def load_defs(path):
     out = {}
     if not os.path.exists(path):
         return out
-    for n, v in re.findall(r'#define\s+([A-Za-z0-9_]+)\s+(\d+)',
+    for n, v in re.findall(r'(?m)^[ \t]*#define\s+([A-Za-z0-9_]+)\s+(\d+)',
                            open(path, encoding='latin-1').read()):
         out[n] = int(v)
     return out

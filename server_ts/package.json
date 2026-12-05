@@ -1,0 +1,19 @@
+{
+  "name": "fssb-server-ts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FreeStyle Street Basketball (TW 2013-04-16) server emulator in TypeScript + Bun + SQLite",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "start": "bun run src/server.ts",
+    "dev": "bun run --watch src/server.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "bun-types": "^1.4.5"
+  },
+  "devDependencies": {
+    "typescript": "7.1.1-rc"
+  }
+}
