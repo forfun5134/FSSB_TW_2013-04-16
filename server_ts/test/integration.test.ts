@@ -1282,6 +1282,16 @@ describe('server integration', () => {
       expect(dv.getInt32(43, true)).toBe(2); // iGamePosition
     }
 
+    // 7307 is a dead request in this build (`CFSGameTeam::ChangeTeamMemberNum`
+    // returns false immediately), so it must not produce a 7308.  The 6077
+    // sentinel is the proof.
+    a.send(
+      7307,
+      new Uint8Array([4, 0, 0, 0, ...new TextEncoder().encode('X'.padEnd(15, '\0'))]),
+    );
+    a.send(6078, new Uint8Array(0));
+    expect((await a.recv()).pid).toBe(6077);
+
     // ---- 6004 -> 6003: known lobby echoes the id, unknown one is silent ----
     a.send(6004, new Uint8Array([0, 0, 0, 0]));
     {
@@ -1298,4 +1308,366 @@ describe('server integration', () => {
 
     a.close();
   }, 15000);
+});
+
+/**
+ * 63xx — mail (6301/6305/6306/6310/6311/6314/6316/6317), gifts
+ * (6302/6307/6308/6309/6341) and friends (6300/6321/6330/6335/6336).
+ *
+ * Every layout here was cross-checked three ways: the official composer
+ * (`CFSGameUser::SendPaperInfo/SendPresentInfo/SendPaperList`, `CProcessPacket::
+ * Process_DelPaperOrPresent/Process_SendPaper/Process_MsgToFriend`) → the
+ * client consumer (`PopupMailBox::Command(n)`, `InterfaceLayer_Lobby::
+ * Process_*`) → the emulator writer (`social.ts`).  Two places where those
+ * disagree with the header are pinned below: 6306 is *not* NUL terminated while
+ * 6308 is, and 6322 is never sent at all (the official code answers with 5002).
+ */
+describe('mail / gift / friend (63xx)', () => {
+  /** 1003 → 1004 with the official short cert layout. */
+  /**
+   * Drain the lobby-entry burst up to the `6078 -> 6077` sentinel, collecting
+   * the mail/friend list pushes (6300/6301/6302) that follow 6009.
+   */
+  async function drainLists(
+    c: Client,
+  ): Promise<Array<{ pid: number; body: Uint8Array }>> {
+    const lists: Array<{ pid: number; body: Uint8Array }> = [];
+    for (;;) {
+      const r = await c.recv();
+      if (r.pid === 6300 || r.pid === 6301 || r.pid === 6302) {
+        lists.push(r);
+        continue;
+      }
+      expect(r.pid, `drain: got ${r.pid}`).toBe(6077);
+      return lists;
+    }
+  }
+
+  async function login(
+    c: Client,
+    gameid: string,
+    mail = true,
+  ): Promise<Array<{ pid: number; body: Uint8Array }>> {
+    const enc = new TextEncoder();
+    const cert = new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0,
+      0,
+    ]);
+    c.send(1003, cert);
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+    // …and then pushes whatever lists the account owns (6301/6302 from
+    // `CLoginProcessPacket:800`, 6300 from the CenterServer).  Because those are
+    // conditional, drain with a `6078 -> 6077` sentinel instead of guessing.
+    c.send(6078, new Uint8Array(0));
+    const lists = await drainLists(c);
+    // Mail is *off* for a fresh account (`m_bEnableOpt` starts zeroed) and
+    // `Process_SendPaper` answers errCode 3 until the recipient opts in.
+    if (mail) {
+      c.send(7103, new Uint8Array([2, 0, 0, 0, 1, 0, 0, 0]));
+      await expectPacket(c, 7104, `${gameid}: 7103 -> 7104`);
+    }
+    return lists;
+  }
+
+  test('paper: 6310 -> 6314 + 6311, 6305 -> 6306, 6316 -> 6317', async () => {
+    await start();
+    const enc = new TextEncoder();
+    const a = await connect();
+    const b = await connect();
+    const z = await connect(); // a third account that keeps mail switched off
+    await login(a, 'SENDER');
+    await login(b, 'RECVER');
+    await login(z, 'NOMAIL', false);
+
+    // 6310 C2S_SEND_PAPER: char recvID[15], char title[21], short textLen, text
+    const body1 = 'hello there';
+    a.send(
+      6310,
+      new Uint8Array([
+        ...enc.encode('RECVER'.padEnd(15, '\0')),
+        ...enc.encode('first mail'.padEnd(21, '\0')),
+        body1.length & 0xff,
+        body1.length >> 8,
+        ...enc.encode(body1),
+      ]),
+    );
+
+    // The recipient learns about it through 6314 (recv paper) — `RecvPaper`
+    // only pushes it when the user is online, which is why offline accounts
+    // see the mail through a 6301 after logging in instead.
+    {
+      const body = await expectPacket(b, 6314, 'b:6314');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getUint8(0)).toBe(0); // index
+      const from = new TextDecoder().decode(body.subarray(1, 1 + 15));
+      expect(from.replace(/\0+$/, '')).toBe('SENDER');
+      const title = new TextDecoder().decode(body.subarray(16, 16 + 21));
+      expect(title.replace(/\0+$/, '')).toBe('first mail');
+      // 1 + 15 + 21 + 4 — note the 15-byte id, which is what sub_4597E0 copies.
+      expect(body.length).toBe(41);
+      expect(dv.getInt32(37, true)).toBeGreaterThan(0); // date
+    }
+    // The sender only gets the result code + the echoed id (16 bytes).
+    {
+      const body = await expectPacket(a, 6311, 'a:6311');
+      expect(body.length).toBe(16);
+      expect(body[0]).toBe(0); // errCode 0 = ok
+      expect(new TextDecoder().decode(body.subarray(1, 16)).replace(/\0+$/, '')).toBe('RECVER');
+    }
+
+    // 6305(0) -> 6306.  `strlen` length, **no** trailing NUL (unlike 6308).
+    b.send(6305, new Uint8Array([0]));
+    {
+      const body = await expectPacket(b, 6306, 'b:6306');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getUint8(0)).toBe(0);
+      expect(dv.getInt16(1, true)).toBe(body1.length);
+      expect(body.length).toBe(3 + body1.length);
+      expect(new TextDecoder().decode(body.subarray(3))).toBe(body1);
+    }
+
+    // Unknown index is silent; the sentinel below proves it.
+    b.send(6305, new Uint8Array([9]));
+
+    // Offline / unknown recipient -> errCode 1 (spGetPaperAll has no such id).
+    a.send(
+      6310,
+      new Uint8Array([
+        ...enc.encode('NOBODY'.padEnd(15, '\0')),
+        ...enc.encode('x'.padEnd(21, '\0')),
+        1, 0,
+        ...enc.encode('x'),
+      ]),
+    );
+    {
+      const body = await expectPacket(a, 6311, 'a:6311 (unknown user)');
+      expect(body[0]).toBe(1);
+    }
+    // Mail switched off -> errCode 3, and nothing is delivered.
+    a.send(
+      6310,
+      new Uint8Array([
+        ...enc.encode('NOMAIL'.padEnd(15, '\0')),
+        ...enc.encode('title'.padEnd(21, '\0')),
+        3, 0,
+        ...enc.encode('hey'),
+      ]),
+    );
+    {
+      const body = await expectPacket(a, 6311, 'a:6311 (mail off)');
+      expect(body[0]).toBe(3);
+    }
+    // Writing to yourself is rejected before any list is touched.
+    a.send(
+      6310,
+      new Uint8Array([
+        ...enc.encode('SENDER'.padEnd(15, '\0')),
+        ...enc.encode('me'.padEnd(21, '\0')),
+        1, 0,
+        ...enc.encode('x'),
+      ]),
+    );
+
+    // 6316 C2S_DEL_PAPER_REQ: BYTE opcode, BYTE cnt, cnt × BYTE index.
+    // Index 9 does not exist and must not be echoed back.
+    b.send(6316, new Uint8Array([0, 2, 0, 9]));
+    {
+      const body = await expectPacket(b, 6317, 'b:6317');
+      expect(Array.from(body)).toEqual([0, 1, 0]);
+    }
+    // A second 6305 on the deleted mail is silent — confirmed by the sentinel.
+    b.send(6305, new Uint8Array([0]));
+    b.send(6078, new Uint8Array(0));
+    expect((await b.recv()).pid).toBe(6077);
+
+    a.close();
+    b.close();
+    z.close();
+  }, 20000);
+
+  test('gift: 6308 layout and 6309 -> 6341', async () => {
+    const world = await start();
+    // No C2S path creates a gift in the official server either (they come from
+    // the shop / GM tool), so seed the box directly and let 6302 carry it.
+    world.mailFor('GIFTER').presents.push({
+      index: 0,
+      isCheck: 0,
+      sendId: 'SYSTEM',
+      title: 'gift',
+      date: 1,
+      text: 'thanks!',
+      itemCode: 9101,
+      level: 3,
+      propertyKind: -1,
+    });
+    const c = await connect();
+    // The seeded present is already in the box, so the login step pushes the
+    // 6302 list before anything else (official `CLoginProcessPacket:807`).
+    const lists = await login(c, 'GIFTER');
+    expect(lists.map((p) => p.pid)).toEqual([6302]);
+
+    // 6307(0) -> 6308.  textLen counts the NUL, then item code / level /
+    // property kind (-1 = none, which is the only tail the emulator emits).
+    c.send(6307, new Uint8Array([0]));
+    {
+      const body = await expectPacket(c, 6308, '6307 -> 6308');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getUint8(0)).toBe(0); // index
+      const textLen = dv.getInt16(1, true);
+      expect(textLen).toBe('thanks!'.length + 1); // includes the NUL
+      expect(new TextDecoder().decode(body.subarray(3, 3 + textLen - 1))).toBe('thanks!');
+      expect(body[3 + textLen - 1]).toBe(0); // the NUL itself
+      expect(dv.getInt32(3 + textLen, true)).toBe(9101); // iItemCode
+      expect(dv.getInt32(3 + textLen + 4, true)).toBe(3); // iLevel
+      expect(dv.getInt32(3 + textLen + 8, true)).toBe(-1); // iPropertyKind
+      expect(dv.getInt32(3 + textLen + 12, true)).toBe(-1); // "no bonus"
+      expect(body.length).toBe(3 + textLen + 16);
+    }
+
+    // 6309(0) -> 6341: first accept 0, second accept -5 (already claimed).
+    c.send(6309, new Uint8Array([0]));
+    {
+      const body = await expectPacket(c, 6341, '6309 -> 6341');
+      expect(body.length).toBe(5);
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(0);
+      expect(dv.getUint8(4)).toBe(0);
+    }
+    // `AcceptPresent` then re-sends the list with bIsCheck = 1 (6302).
+    {
+      const body = await expectPacket(c, 6302, '6309 -> 6302');
+      expect(body[0]).toBe(1); // one present
+      expect(body[1]).toBe(0); // index
+      expect(body[2]).toBe(1); // isCheck
+    }
+    c.send(6309, new Uint8Array([0]));
+    {
+      const body = await expectPacket(c, 6341, '6309 -> 6341 (again)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(-5);
+    }
+
+    c.close();
+  }, 20000);
+
+  test('friends: 6330 / 6335 round trip and 6321 whisper answers with 5002', async () => {
+    await start();
+    const enc = new TextEncoder();
+    const a = await connect();
+    const b = await connect();
+    await login(a, 'ALICE');
+    await login(b, 'BOB');
+
+    // 6330 opcode 0 = ask permission: echoed to the requester, and offered to
+    // the target (whose dialog then answers with opcode 1).
+    a.send(6330, new Uint8Array([0, ...enc.encode('BOB'.padEnd(15, '\0')), 0]));
+    {
+      const body = await expectPacket(a, 6331, 'a:6331 (request)');
+      expect(Array.from(body.subarray(0, 1))).toEqual([0]);
+      expect(body.length).toBe(16); // opcode + id only
+    }
+    {
+      const body = await expectPacket(b, 6331, 'b:6331 (incoming)');
+      expect(Array.from(body.subarray(0, 1))).toEqual([0]);
+      expect(new TextDecoder().decode(body.subarray(1, 16)).replace(/\0+$/, '')).toBe('ALICE');
+    }
+
+    // opcode 1 + res 0 = accept: both sides get the row, the target's carries
+    // res + position (18 bytes), the requester's is the same shape.
+    b.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 0]));
+    {
+      const body = await expectPacket(b, 6331, 'b:6331 (accepted)');
+      expect(body.length).toBe(18);
+      expect(body[0]).toBe(1);
+      expect(body[16]).toBe(0); // res
+      expect(body[17]).toBe(0); // position
+    }
+    {
+      const body = await expectPacket(a, 6331, 'a:6331 (peer accepted)');
+      expect(body.length).toBe(18);
+      expect(new TextDecoder().decode(body.subarray(1, 16)).replace(/\0+$/, '')).toBe('BOB');
+    }
+
+    // Adding yourself is rejected outright (official `strcmp` guard): silence.
+    a.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 0]));
+    // 6321 C2S_MSG_TO_FRIEND -> **5002**, iType 3, not 6322.
+    const msg = 'yo';
+    a.send(
+      6321,
+      new Uint8Array([
+        ...enc.encode('BOB'.padEnd(15, '\0')),
+        msg.length & 0xff,
+        msg.length >> 8,
+        ...enc.encode(msg),
+      ]),
+    );
+    {
+      const body = await expectPacket(b, 5002, 'b:5002');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(3); // iType 3 = whisper
+      expect(new TextDecoder().decode(body.subarray(4, 19)).replace(/\0+$/, '')).toBe('ALICE');
+      expect(dv.getInt32(19, true)).toBe(msg.length);
+      expect(new TextDecoder().decode(body.subarray(23, 23 + msg.length))).toBe(msg);
+    }
+    // Offline target -> iType 5 + iResult -1 + the id (23 bytes, no text).
+    a.send(
+      6321,
+      new Uint8Array([
+        ...enc.encode('NOBODY'.padEnd(15, '\0')),
+        1, 0,
+        ...enc.encode('x'),
+      ]),
+    );
+    {
+      const body = await expectPacket(a, 5002, 'a:5002 (fail)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(5);
+      expect(dv.getInt32(4, true)).toBe(-1);
+      expect(body.length).toBe(23);
+    }
+
+    // 6335 -> 6336 on both sides.
+    a.send(6335, new Uint8Array([...enc.encode('BOB'.padEnd(15, '\0'))]));
+    {
+      const body = await expectPacket(a, 6336, 'a:6336');
+      expect(body.length).toBe(15);
+      expect(new TextDecoder().decode(body).replace(/\0+$/, '')).toBe('BOB');
+    }
+    {
+      const body = await expectPacket(b, 6336, 'b:6336');
+      expect(new TextDecoder().decode(body).replace(/\0+$/, '')).toBe('ALICE');
+    }
+
+    // Both accounts kept their lists, so a re-login replays 6300.
+    a.close();
+    const a2 = await connect();
+    a2.send(1003, new Uint8Array([
+      ...enc.encode('alice'.padEnd(17, '\0')),
+      ...enc.encode('ALICE'.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(a2, 1004, 'a2:1004');
+    a2.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(a2, 6007, 'a2:6007');
+    a2.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(a2, 6009, 'a2:6009');
+    // No friends left -> no 6300 at all; the 6038 reply proves the silence.
+    a2.send(6038, new Uint8Array([0, 0, ...enc.encode('ALICE'.padEnd(15, '\0'))]));
+    expect((await a2.recv()).pid).toBe(6039);
+
+    a2.close();
+    b.close();
+  }, 20000);
 });

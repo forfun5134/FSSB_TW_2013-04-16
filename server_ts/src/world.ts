@@ -9,6 +9,7 @@ import { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Game } from './game.ts';
+import { newMailBox, type MailBox } from './social.ts';
 
 /**
  * The address the client is told to use for the game (P2P) socket.
@@ -202,6 +203,8 @@ export interface ClientConn {
   channel?: number | null;
   channelLobby?: number | null;
   alive?: boolean;
+  /** 7103 `C2S_SET_OPTION_REQ` bits (0 invite / 1 whisper / 2 mail). */
+  options?: Record<number, number>;
   sendPacket(pid: number, payload: Uint8Array): void;
 }
 
@@ -211,6 +214,14 @@ export class World {
   /** Per-room match state (docs/game_layer.md); created on demand. */
   games = new Map<number, Game>();
   conns = new Set<ClientConn>();
+  /**
+   * Per-account mail / gift / friend state, keyed by `gameid` (63xx).
+   *
+   * The official `CFSGameUser` holds `m_paperList` / `m_presentList` /
+   * `m_FriendList` and persists the first two through `CFSGameODBC`; the friend
+   * graph lives on the (absent) CenterServer.  See `social.ts`.
+   */
+  mail = new Map<string, MailBox>();
   private nextRoom = 1000;
   private nextSeq = 1;
 
@@ -608,6 +619,31 @@ export class World {
 
   leave(conn: ClientConn): void {
     this.conns.delete(conn);
+  }
+
+  /**
+   * Mail / gift / friend box for `gameid`, created on first use.
+   *
+   * Accounts are the natural key: the client reconnects with the same
+   * `szGameID` and expects its 6301/6302/6300 lists to survive a re-login, which
+   * the official server gets from `spGetPaperAll` / `spGetPresentAll` /
+   * `SendUserDBInfo`.
+   */
+  mailFor(gameid: string): MailBox {
+    let box = this.mail.get(gameid);
+    if (!box) {
+      box = newMailBox();
+      this.mail.set(gameid, box);
+    }
+    return box;
+  }
+
+  /** The live connection playing `gameid`, if any (mirrors `GetUser(GameID)`). */
+  userByGameId(gameid: string): ClientConn | undefined {
+    for (const c of this.conns) {
+      if (c.gameid === gameid && c.alive !== false) return c;
+    }
+    return undefined;
   }
 
   /** The connection behind a room seat, if it is still attached. */

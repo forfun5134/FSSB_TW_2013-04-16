@@ -6,6 +6,23 @@
  * docs/login_flow.md for the field-by-field breakdowns.
  */
 import { Reader, Writer, MAX_ROOM_NAME_LENGTH } from './protocol.ts';
+import {
+  MAX_CHAT_TEXT,
+  MAX_PAPER_TEXT,
+  acceptPresentPayload,
+  addFriendPayload,
+  delFriendPayload,
+  delPaperPayload,
+  friendListPayload,
+  listPayload,
+  mailDate,
+  paperInfoPayload,
+  presentInfoPayload,
+  recvPaperPayload,
+  sendPaperPayload,
+  type MailBox,
+  type MailEntry,
+} from './social.ts';
 import type { Conn } from './conn.ts';
 import {
   GAME_ADDR,
@@ -83,6 +100,41 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     // 4005 `C2S_MAKE_USER_EXIT(char szUserID[15])` -> 4006 broadcast
     case 4005:
       onForceOutUser(conn, payload);
+      break;
+
+    // ---- friend / paper / present (63xx) ----
+    case 6305: // C2S_PAPER_INFO_REQ(BYTE index) -> 6306
+      onPaperInfo(conn, payload);
+      break;
+    case 6307: // C2S_PRESENT_INFO_REQ(BYTE index) -> 6308
+      onPresentInfo(conn, payload);
+      break;
+    case 6309: // C2S_ACCEPT_PRESENT(BYTE index) -> 6341
+      onAcceptPresent(conn, payload);
+      break;
+    case 6310: // C2S_SEND_PAPER -> 6311
+      onSendPaper(conn, payload);
+      break;
+    case 6316: // C2S_DEL_PAPER_REQ(op, cnt, …) -> 6317
+      onDelPaper(conn, payload);
+      break;
+    case 6321: // C2S_MSG_TO_FRIEND -> 6322
+      onMsgToFriend(conn, payload);
+      break;
+    case 6330: // C2S_ADD_FRIEND_REQ -> 6331
+      onAddFriend(conn, payload);
+      break;
+    case 6335: // C2S_DEL_FRIEND_REQ -> 6336
+      onDelFriend(conn, payload);
+      break;
+
+    // 7307 `C2S_CHANGE_TEAM_MEMBER_NUM_REQ(int iMemberNum, char szGameID[15])`
+    // is a **no-op in this build**: `CFSGameTeam::ChangeTeamMemberNum`
+    // (`CFSGameTeam.cpp:2223`) starts with `return false;  // 통합되면서 …`
+    // and the rest of the body is commented out, so
+    // `Process_FSTChangeTeamMemberNum` never reaches its 7308 broadcast.
+    // The team-member-count change went away with the "unified" build.
+    case 7307:
       break;
     case 3005:
       onCreateRoom(conn, payload);
@@ -636,6 +688,27 @@ function onSelectChannel(conn: Conn, payload: Uint8Array): void {
   w.str(GAME_ADDR.ip, 16);
   w.i32(GAME_ADDR.port);
   conn.sendPacket(6009, w.toBytes());
+  // Mailbox / friend lists.  The official server pushes 6301 + 6302 inside the
+  // same login step (`CLoginProcessPacket.cpp:800` / `:807`) and lets the
+  // CenterServer answer `SendUserDBInfo` with 6300 (`CenterSvrProxy.cpp:136`).
+  // The emulator only sends them when it actually has something to say, so a
+  // fresh account sees the exact same wire trace as before.
+  sendMailboxLists(conn);
+}
+
+/**
+ * Push whatever the account already owns: 6300 `S2C_FRIEND_LIST`,
+ * 6301 `S2C_PAPER_LIST`, 6302 `S2C_PRESENT_LIST`.
+ *
+ * Empty lists are skipped on purpose — the client's `Process_FriendList` calls
+ * `RemoveAllFriend()`, and a stray empty 6301/6302 would clear a list it has
+ * already been fed (e.g. by a live 6314).
+ */
+function sendMailboxLists(conn: Conn): void {
+  const box = conn.world.mailFor(conn.gameid);
+  if (box.friends.length > 0) conn.sendPacket(6300, friendListPayload(box.friends));
+  if (box.papers.length > 0) conn.sendPacket(6301, listPayload(box.papers));
+  if (box.presents.length > 0) conn.sendPacket(6302, listPayload(box.presents));
 }
 
 // 6012 -> 6011 --------------------------------------------------------
@@ -2350,6 +2423,280 @@ function setOptionResult(conn: Conn, iType: number, iOp: number): Uint8Array | n
   if (cur === iOp) return null;
   conn.options[iType] = iOp;
   return new Writer().i32(iType).i32(iOp).i32(0).toBytes();
+}
+
+
+// ---------------------------------------------------------------- 63xx ----
+//
+// Mail / gift / friend.  Every official handler here just forwards to
+// `CCenterSvrProxy` (friend graph) or `CFSGameODBC` (papers, presents), both of
+// which the emulator lacks; the functions below therefore keep the same
+// observable protocol on top of the in-memory model in `social.ts`.
+
+/** The sending account's box; `conn.gameid` is the wire identity everywhere. */
+function boxOf(conn: Conn): MailBox {
+  return conn.world.mailFor(conn.gameid);
+}
+
+function findMail(rows: MailEntry[], index: number): MailEntry | undefined {
+  return rows.find((r) => r.index === index);
+}
+
+/**
+ * 6305 `C2S_PAPER_INFO_REQ(BYTE index)` -> 6306.
+ *
+ * `CProcessPacket::Process_PaperInfo` (:1375) validates the index, marks the
+ * entry read (`bIsCheck = 1`, persisted) and calls `SendPaperInfo`, which streams
+ * the body with `strlen` as the length — no NUL.  An unknown index is silent.
+ */
+function onPaperInfo(conn: Conn, payload: Uint8Array): void {
+  if (payload.length < 1) return;
+  const index = payload[0]!;
+  const paper = findMail(boxOf(conn).papers, index);
+  if (!paper) return;
+  paper.isCheck = 1;
+  conn.sendPacket(6306, paperInfoPayload(paper));
+}
+
+/** 6307 `C2S_PRESENT_INFO_REQ(BYTE index)` -> 6308. */
+function onPresentInfo(conn: Conn, payload: Uint8Array): void {
+  if (payload.length < 1) return;
+  const index = payload[0]!;
+  const present = findMail(boxOf(conn).presents, index);
+  if (!present) return;
+  conn.sendPacket(6308, presentInfoPayload(present));
+}
+
+/**
+ * 6309 `C2S_ACCEPT_PRESENT(BYTE index)` -> 6341 `int iErrorCode, BYTE index`.
+ *
+ * `CFSGameUser::AcceptPresent` (:2512) starts with `iErrorCode = -5` and only
+ * overwrites it when the gift is still unopened **and** the item is known.  With
+ * no item shop the emulator can't grant anything, so it answers `-5` (the
+ * "unknown/failed" code) for a second accept and `0` the first time, marking the
+ * gift claimed so the client's `bIsCheck` bookkeeping matches.
+ */
+function onAcceptPresent(conn: Conn, payload: Uint8Array): void {
+  if (payload.length < 1) return;
+  const index = payload[0]!;
+  const present = findMail(boxOf(conn).presents, index);
+  if (!present) return;
+  let err = -5;
+  if (!present.accepted) {
+    present.accepted = true;
+    present.isCheck = 1;
+    err = 0;
+  }
+  conn.sendPacket(6341, acceptPresentPayload(err, index));
+  // `AcceptPresent` calls `SendPresentList()` after a successful claim, which is
+  // how the client's `GetMailListPresent()` picks up `bIsCheck = 1`.
+  if (err === 0) {
+    conn.sendPacket(6302, listPayload(boxOf(conn).presents));
+  }
+}
+
+/**
+ * 6310 `C2S_SEND_PAPER` -> 6311 (+ 6314 to the recipient).
+ *
+ * `CProcessPacket::Process_SendPaper` (:1416):
+ *
+ *   read  char recvID[15], char title[21], short textLen      (trim both strings)
+ *   guard textLen <= 0 || 256 < textLen                       -> silent
+ *   read  char text[textLen]
+ *   guard strlen(recvID) < 1 || strlen(title) < 1             -> silent
+ *   guard recvID == own user id                               -> silent
+ *   if recipient is not a friend (or a pending one):
+ *       GetGameOption(recvID) ok && !(opt & MAIL) -> 6311 errCode 3
+ *       GetGameOption(recvID) failed              -> 6311 errCode 1
+ *   spAddPaper: 0 ok, 1 no such id, 2 refused
+ *   ret 0 + recipient online -> `RecvPaper` -> 6314 (or 6315 for a gift)
+ *   ret 0 + recipient offline -> CenterServer notify, delivered on next login (6301)
+ *   finally 6311(errCode, recvID)
+ *
+ * Two details the emulator keeps:
+ *  * `errCode 3` is the **default** answer, because `CFSGameUser`'s constructor
+ *    memsets `m_bEnableOpt` to 0 — a fresh account has mail switched *off* and
+ *    only gets paper after a 7103 `iType 2` opt-in.  The official double-sends
+ *    6311 when `GetGameOption` fails (it does not `return` on that branch); this
+ *    emulator sends it once, which is what the client's popup expects.
+ *  * `6314` is only sent when the recipient is online and *not* in a match —
+ *    offline accounts see the mail through 6301 after logging in.
+ */
+function onSendPaper(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 15 + 21 + 2) return;
+  const recvID = r.str(15).trim();
+  const title = r.str(21).trim();
+  const textLen = r.i16();
+  if (textLen <= 0 || textLen > 256) return;
+  if (payload.length < r.pos + textLen) return;
+  const text = r.str(textLen);
+  if (recvID.length === 0 || title.length === 0) return;
+  if (recvID === conn.gameid) return;
+
+  const target = conn.world.userByGameId(recvID);
+  let err = 0;
+  if (!target) {
+    err = 1; // no such id
+  } else if (((target.options?.[2] ?? 0) & 1) === 0) {
+    err = 3; // recipient disabled mail (OPTION_TYPE_MAIL)
+  }
+  if (err === 0 && target) {
+    const box = conn.world.mailFor(recvID);
+    const entry: MailEntry = {
+      index: box.nextMailIndex++ & 0xff,
+      isCheck: 0,
+      sendId: conn.gameid,
+      title,
+      date: mailDate(),
+      text,
+    };
+    box.papers.push(entry);
+    target.sendPacket(6314, recvPaperPayload(entry));
+  }
+  conn.sendPacket(6311, sendPaperPayload(err, recvID));
+}
+
+/**
+ * 6316 `C2S_DEL_PAPER_REQ` -> 6317.
+ *
+ * Wire (client `PopupMailBox::Command(4)`):
+ *   BYTE opcode (0 paper / 1 present), BYTE indexCnt, indexCnt × BYTE index
+ *
+ * The official handler (`Process_DelPaperOrPresent`, :1512) echoes back only the
+ * indices the DB accepted; the client removes exactly what it receives, so a bad
+ * index must not be echoed.
+ */
+function onDelPaper(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 2) return;
+  const opcode = r.u8();
+  const cnt = r.u8();
+  if (payload.length < 2 + cnt) return;
+  const box = boxOf(conn);
+  const rows = opcode === 0 ? box.papers : box.presents;
+  const removed: number[] = [];
+  for (let i = 0; i < cnt; i++) {
+    const index = r.u8();
+    const at = rows.findIndex((x) => x.index === index);
+    if (at < 0) continue;
+    rows.splice(at, 1);
+    removed.push(index);
+  }
+  conn.sendPacket(6317, delPaperPayload(opcode, removed));
+}
+
+/**
+ * 6320 `C2S_MSG_TO_ALLFRIEND` / 6321 `C2S_MSG_TO_FRIEND` -> **5002**, not 6322.
+ *
+ * `CCenterSvrProxy::Process_MsgAtFriend` (:156) has the `S2C_MSG_AT_FRIEND`
+ * composer commented out (`:169-174`) and answers with `S2C_CHAT` instead:
+ *   whisper back      int iType(3), char sendID[15], int len, text
+ *   failure (to all)  int iType(5), int iResult(-1), char recvID[15]
+ * which is exactly the shape `onChat` already produces, so this reuses it.
+ */
+function onMsgToFriend(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 15 + 2) return;
+  const recvID = r.str(15);
+  const msgLen = r.i16();
+  if (msgLen <= 0 || msgLen > MAX_CHAT_TEXT || recvID.length === 0) return;
+  if (payload.length < r.pos + msgLen) return;
+  const text = r.str(msgLen);
+
+  const target = conn.world.userByGameId(recvID);
+  if (!target) {
+    conn.sendPacket(
+      5002,
+      new Writer().i32(5).i32(-1).str(recvID, 15).toBytes(),
+    );
+    return;
+  }
+  const w = new Writer().i32(3).str(conn.gameid, 15).i32(text.length);
+  w.bytes(new TextEncoder().encode(text));
+  w.u8(0);
+  target.sendPacket(5002, w.toBytes());
+}
+
+/**
+ * 6330 `C2S_ADD_FRIEND_REQ` -> 6331.
+ *
+ * C→S: `BYTE opcode, char friendID[15], BYTE res` (res: 0 cancel / 1 ok).
+ * S→C: `BYTE opcode, char friendID[15], [opcode == 1] BYTE res, BYTE position`.
+ *
+ * `opcode == 0` asks the *other* player for permission — that path needs a
+ * popup on their side and goes through the CenterServer, so it is only echoed
+ * back to the requester (the official `CenterSvrProxy.cpp:239` does the same
+ * when the target is busy).  `opcode == 1` is the answer to such a request;
+ * `res` 0 adds the friend on both sides.
+ */
+function onAddFriend(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 15 + 2) return;
+  const opcode = r.u8();
+  const friendID = r.str(15);
+  const res = r.u8();
+  if (friendID.length === 0 || friendID === conn.gameid) return;
+
+  const target = conn.world.userByGameId(friendID);
+  const myBox = boxOf(conn);
+
+  if (opcode === 0) {
+    // Permission request: echo it so the requester's dialog closes.
+    conn.sendPacket(6331, addFriendPayload(0, friendID));
+    if (target) {
+      const theirs = conn.world.mailFor(friendID);
+      if (!theirs.friends.some((f) => f.id === conn.gameid)) {
+        // The other client only shows the popup; nothing is added yet.
+        target.sendPacket(6331, addFriendPayload(0, conn.gameid));
+      }
+    }
+    return;
+  }
+
+  // opcode 1 = answer.  res 0 accept, 1 refused, 2 list full, 3/4 not found,
+  // 5 unknown error (`Process_AddFriend` in InterfaceLayer_Lobby.cpp).
+  let out = res;
+  if (out === 0 && !target) out = 3;
+  if (out === 0) {
+    const position = 0;
+    if (!myBox.friends.some((f) => f.id === friendID)) {
+      myBox.friends.push({ id: friendID, status: 0, position });
+    }
+    if (target) {
+      const theirs = conn.world.mailFor(friendID);
+      if (!theirs.friends.some((f) => f.id === conn.gameid)) {
+        theirs.friends.push({ id: conn.gameid, status: 0, position });
+      }
+      target.sendPacket(6331, addFriendPayload(1, conn.gameid, 0, position));
+    }
+  }
+  conn.sendPacket(6331, addFriendPayload(1, friendID, out, 0));
+}
+
+/**
+ * 6335 `C2S_DEL_FRIEND_REQ(char friendID[15])` -> 6336 `char friendID[15]`.
+ *
+ * The official handler (`Process_DelFriend`, :1610) forwards straight to the
+ * CenterServer, which answers with 6336 on success *and* on "not a friend" — the
+ * client just calls `RemoveFriend(szDelID)` and shows a confirmation, so the
+ * reply is unconditional as long as the id is non-empty.
+ */
+function onDelFriend(conn: Conn, payload: Uint8Array): void {
+  if (payload.length < 15) return;
+  const friendID = s(payload, 0, 15);
+  if (friendID.length === 0) return;
+  const myBox = boxOf(conn);
+  const at = myBox.friends.findIndex((f) => f.id === friendID);
+  if (at >= 0) myBox.friends.splice(at, 1);
+  conn.sendPacket(6336, delFriendPayload(friendID));
+  const target = conn.world.userByGameId(friendID);
+  if (target) {
+    const theirs = conn.world.mailFor(friendID);
+    const j = theirs.friends.findIndex((f) => f.id === conn.gameid);
+    if (j >= 0) theirs.friends.splice(j, 1);
+    target.sendPacket(6336, delFriendPayload(conn.gameid));
+  }
 }
 
 function concat(a: Uint8Array, b: Uint8Array): Uint8Array {

@@ -854,66 +854,114 @@
 ### 6306 — S2C_PAPER_INFO_RES
 - server name: `S2C_PAPER_INFO_RES`
 - client name: `S2C_PAPER_INFO_RES`
-- client handler: `Process_PaperInfo (InterfaceLayer_ClubList.cpp)`
-- payload: (none / not extracted)
+- client handler: `Process_PaperInfo (InterfaceLayer_Lobby.cpp)` → `CInterfaceLayer_PopupMailBox::Command(0)`
+- payload:
+```c
+  BYTE btIndex;
+  short sTextLen;          // strlen(pText) — NO trailing NUL
+  char szText[sTextLen];
+```
+- note: `CFSGameUser::SendPaperInfo` (`CFSGameUser.cpp:2413`) adds `strlen(paper->pText)`
+  and then the raw bytes. Unlike 6308 the length does **not** include a NUL.
+- decompiled: dispatcher `0xa60cd0` handler `sub_459720`
 
 ### 6308 — S2C_PRESENT_INFO_RES
 - server name: `S2C_PRESENT_INFO_RES`
 - client name: `S2C_PRESENT_INFO_RES`
-- client handler: `Process_PresentInfo (InterfaceLayer_ClubList.cpp)`
-- payload: (none / not extracted)
+- client handler: `Process_PresentInfo (InterfaceLayer_Lobby.cpp)` → `CInterfaceLayer_PopupMailBox::Command(1)`
+- payload:
+```c
+  BYTE btIndex;
+  short sTextLen;          // strlen(pText) + 1 — INCLUDES the trailing NUL
+  char szText[sTextLen];
+  int iItemCode;
+  int iLevel;              // ItemShop.iLvCondition
+  int iPropertyKind;       // -1 none, 0 exp bonus, 1 one stat, 2 two stats, 3 char slot
+  // iPropertyKind == 0 : int 0, int iValue0, int iValue1
+  // iPropertyKind == 1 : int 1, int iProperty0, int iValue0
+  // iPropertyKind == 2 : int 2, int iProperty0, int iValue0, int iProperty1, int iValue1
+  // iPropertyKind == 3 : int 3, int iCharSlotBonus
+  // otherwise          : int -1
+```
+- note: a 6307 for an index the account does not own is **silent**
+  (`SendPresentInfo` returns if `m_presentList.Find(index)` is NULL).
+- decompiled: dispatcher `0xa60cd0` handler `sub_459A20`
 
 ### 6311 — S2C_SEND_PAPER
 - server name: `S2C_SEND_PAPER`
 - client name: `S2C_SEND_PAPER_RES`
-- client handler: `Process_SendPaperRes (InterfaceLayer_ClubList.cpp)`
-- payload: (none / not extracted)
-- decompiled: dispatcher `0xa60cd0` handler `sub_A65C40` via `None`
+- client handler: `Process_SendPaperRes (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  BYTE errCode;            // 0 ok, 1 no such id, 2 refused, 3 receiver mail off
+  char szRecvID[15];
+```
+- note: the **error code comes first** — the official composer
+  (`CProcessPacket::Process_SendPaper`, `CProcessPacket.cpp:1496`) adds `errCode`
+  and then `recvID`.  `errCode 3` is the default because `CFSGameUser`'s
+  constructor leaves `m_bEnableOpt` at 0 (mail off until a 7103 `iType 2` opt-in).
+- decompiled: dispatcher `0xa60cd0` handler `sub_459780`
 
 ### 6314 — S2C_RECV_PAPER
 - server name: `S2C_RECV_PAPER`
 - client name: `S2C_RECV_PAPER_RES`
-- client handler: `Process_ReceivePaper (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_ReceivePaper (InterfaceLayer_Lobby.cpp)`
 - payload:
 ```c
   BYTE btIndex;
+  char szSendID[15];
+  char szTitle[21];        // MAX_MSGTITLE_LENGTH + 1
   DWORD dwDate;
-  char szSenderID[];
-  char szTitle[];
 ```
+- note: the id field is **15** bytes here, not the `MAX_USERID_LENGTH + 1 = 16`
+  the header implies — the exe (`sub_4597E0`) does `memcpy(id, a2+1, 0x0F)` then
+  `memcpy(title, a2+16, 0x15)`.  Whole packet = 1 + 15 + 21 + 4 = **41 bytes**.
+  Sent only when the recipient is online (`CFSGameUser::RecvPaper`); offline
+  accounts pick the mail up through 6301 at their next login.
 
 ### 6315 — S2C_RECV_PRESENT
 - server name: `S2C_RECV_PRESENT`
 - client name: `S2C_RECV_PRESENT_RES`
-- client handler: `Process_ReceivePresent (InterfaceLayer_ClubList.cpp)`
-- payload:
-```c
-  BYTE btIndex;
-  DWORD dwDate;
-  char szSenderID[];
-  char szTitle[];
-```
+- client handler: `Process_ReceivePresent (InterfaceLayer_Lobby.cpp)`
+- payload: same shape as 6314 — `BYTE btIndex, char szSendID[15], char szTitle[21], DWORD dwDate`
+- note: emitted by `CFSGameUser::RecvPresent`, i.e. only for an online recipient.
+  The emulator has no gift-sending path, so it never sends this.
 
 ### 6317 — S2C_DEL_PAPER_RES
 - server name: `S2C_DEL_PAPER_RES`
 - client name: `S2C_DEL_PAPER_RES`
-- client handler: `Process_DeletePaper (InterfaceLayer_ClubList.cpp)`
-- payload: (none / not extracted)
+- client handler: `Process_DeletePaper (InterfaceLayer_Lobby.cpp)` → `CInterfaceLayer_PopupMailBox::Command(2)`
+- payload:
+```c
+  BYTE btOpcode;           // 0 paper, 1 present
+  BYTE btIndexCnt;
+  BYTE btIndex[btIndexCnt];   // only the indices the server actually removed
+```
+- note: indices the server rejected are omitted — the client removes exactly
+  what it receives (`GetMailListPaper()->Remove(btIndex)`).
 
 ### 6322 — S2C_MSG_AT_FRIEND
 - server name: `S2C_MSG_AT_FRIEND`
 - client name: `S2C_MSG_AT_FRIEND_RES`
 - payload: (no client handler)
+- note: **dead in this build.**  `CCenterSvrProxy::Process_MsgAtFriend`
+  (`CenterSvrProxy.cpp:169`) has the `S2C_MSG_AT_FRIEND` composer commented out
+  and answers 6321 with `5002 S2C_CHAT` instead — `iType 3` for the whisper echo,
+  `iType 5 + iResult -1` for a failure.  Do **not** send 6322.
 
 ### 6331 — S2C_ADD_FRIEND_RES
 - server name: `S2C_ADD_FRIEND_RES`
 - client name: `S2C_ADD_FRIEND_RES`
-- client handler: `Process_AddFriend (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_AddFriend (InterfaceLayer_Lobby.cpp)`
 - payload:
 ```c
-  BYTE btOpcode;
-  char m_szAddFriendID[];
+  BYTE btOpcode;           // 0 = permission request, 1 = answer
+  char szFriendID[15];
+  // only when btOpcode == 1:
+  BYTE btRes;              // 0 ok, 1 refused, 2 list full, 3/4 not found, 5 error
+  BYTE btPosition;
 ```
+- note: 16 bytes for opcode 0, 18 for opcode 1.
 - decompiled: dispatcher `0xa60cd0` handler `sub_A66810` via `None`
 
 ### 6336 — S2C_DEL_FRIEND_RES
@@ -941,11 +989,15 @@
 ### 6341 — S2C_ACCEPT_PRESENT_RESULT
 - server name: `S2C_ACCEPT_PRESENT_RESULT`
 - client name: `S2C_ACCEPT_PRESENT_RESULT`
-- client handler: `Process_AcceptPresent (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_AcceptPresent (InterfaceLayer_Lobby.cpp)` → `CInterfaceLayer_PopupMailBox::Command(5)`
 - payload:
 ```c
-  int iError;
+  int  iErrorCode;         // 0 ok, -5 unknown / already claimed
+  BYTE btIndex;
 ```
+- note: `CFSGameUser::AcceptPresent` (`:2512`) starts at `-5` and only clears it
+  when the gift is unopened and the item is known.  After success the server also
+  re-sends 6302 so the client's `bIsCheck` bookkeeping matches.
 
 ### 6342 — S2C_CHANGE_FRIEND_USERID
 - name: `S2C_CHANGE_FRIEND_USERID`

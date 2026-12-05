@@ -376,7 +376,46 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
    而 client 的 `Process_Notice` 只認得 `iCode 3`（PC-bang 旗標）
    與 `iCode 6`（`bRejectPopup = true`）。所以這是「抑制彈窗」旗標。
 
-### 10.9 尚未解決的硬編碼 / 缺口清冊
+### 10.9 好友 / 信件 / 禮物（63xx，本節新實作）
+
+| ID | 官方 server | client consumer | 模擬器 | 級別 |
+|---|---|---|---|---|
+| 6305 → 6306 | `Process_PaperInfo`（`CProcessPacket.cpp:1375`）→ `SendPaperInfo`（`CFSGameUser.cpp:2401`） | `PopupMailBox::Command(0)` | 已實作 | **A** |
+| 6307 → 6308 | `Process_PresentInfoReq` → `SendPresentInfo`（`:2462`） | `PopupMailBox::Command(1)` | 已實作（`iPropertyKind = -1` 尾巴） | **A** |
+| 6309 → 6341 | `Process_AcceptPresent`（`CProcessPacket.cpp:1395`）→ `AcceptPresent`（`:2512`） | `PopupMailBox::Command(5)` | 已實作；成功後補送 6302 | **B** |
+| 6310 → 6311 (+6314) | `Process_SendPaper`（`:1416`） | `Process_SendPaperRes`（`:5428`）/ `sub_4597E0`（6314） | 已實作 | **A** |
+| 6316 → 6317 | `Process_DelPaperOrPresent`（`:1502`） | `PopupMailBox::Command(2)` | 已實作 | **A** |
+| 6320/6321 → **5002** | `Process_MsgToFriend`（`:1561`）→ `CenterSvrProxy::Process_MsgAtFriend`（`:156`） | `Process_Chat`（5002） | 已實作（走 5002） | **A** |
+| 6330 → 6331 | `Process_AddFriend`（`:1581`）→ CenterServer | `Process_AddFriend`（`:5245`） | 已實作（opcode 0/1） | **B** |
+| 6335 → 6336 | `Process_DelFriend`（`:1610`）→ CenterServer | `Process_DelFriend`（`:5361`） | 已實作（雙向） | **A** |
+| 6300 / 6301 / 6302 | 登入時 `SendPaperList`/`SendPresentList`（`CLoginProcessPacket.cpp:800/807`）、`SendFriendList`（`CenterSvrProxy.cpp:150`） | `Process_PaperList`（`:5389`）/`Process_PresentList`（`:5464`）/`Process_FriendList`（`:5532`） | 已實作（僅在非空時推） | **B** |
+
+四個**很容易寫錯**的地方（都已用測試釘住）：
+
+1. **6306 沒有 NUL、6308 有 NUL。** `SendPaperInfo` 用 `strlen(pText)`，
+   `SendPresentInfo` 用 `strlen(pText)+1`；client 兩邊都讀 `short` 長度後 `GET_ARRAY`，
+   所以 6308 的長度欄位**包含**結尾 NUL，6306 不包含。寫成一致就會多／少一個 byte。
+2. **6314 的 id 欄位是 15 bytes，不是 16。** exe `sub_4597E0` 是
+   `memcpy(id, a2+1, 0x0F)` 後 `memcpy(title, a2+16, 0x15)`，
+   而 `PacketDef.h` 的 `MAX_USERID_LENGTH+1` 會讓人以為是 16。整包是
+   `1+15+21+4 = 41` bytes。
+3. **6322 `S2C_MSG_AT_FRIEND` 是死封包。** 官方 `CenterSvrProxy.cpp:170` 的 composer
+   被註解掉了，實際回的是 `5002 S2C_CHAT`（密語成功 `iType 3`、失敗 `iType 5 + iResult -1`）。
+   照 `FSGameCommon.h` 的定義去送 6322 的話 client 不會有任何反應。
+4. **`6310` 的預設答案是 errCode 3，不是 0。** `CFSGameUser` 建構子把
+   `m_bEnableOpt` 清成 0，所以**新帳號的信箱是關的**，要等 client 送
+   `7103 iType 2, iOp 1` 才會變成可收信。這也是為什麼 `Process_SendPaper`
+   在「不是好友」的分支裡預設回 3。模擬器照這個語意實作
+   （`test/integration.test.ts` 有一條 dedicated 的 `NOMAIL` 帳號）。
+   附註：官方在 `GetGameOption` 失敗時**不 return**，會連續送兩個 6311；
+   模擬器只送一次（client popup 只需要一次）。
+
+**好友與「假 success」**：`6330 opcode 0` 在官方是「向對方請求授權」，
+真正的加好友要等對方回 `opcode 1`；模擬器沒有 CenterServer，
+所以 opcode 0 只回給請求者（官方在對方忙碌時也是這樣）並轉發一份給對方，
+`6335` 則雙向移除並各自回 6336（官方 `CenterSvrProxy` 的成功／失敗路徑都回）。
+
+### 10.10 尚未解決的硬編碼 / 缺口清冊
 
 依「會不會讓 client 顯示錯誤」分級：
 
@@ -389,7 +428,10 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | `IsClubMember` | 6011/6039 | 硬回 0；無俱樂部模型 | **C** |
 | `iLeague` | 6011/6039 | 硬回 0；無聯賽/升降級 | **C** |
 | `iCharacterType/iFace` | 6011/6039 | 硬回 1/1；無創角流程（`C2S_FS_AVATAR_CREATE_REQ` 未實作） | **C** |
-| 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模） | **C** |
+| 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模）；7308 的上游 7307 在官方是死碼（§10.11） | **C** |
+| 60xx 俱樂部 / 排行榜 6411–6493、6151–6164 | 無 case | 26 個請求、client 全部有 consumer，但沒有俱樂部/排名資料模型（官方靠 ClubServer/RankManager） | **C** |
+| 團隊區 8001–8041 | 無 case | 18 個請求；官方 handler 已定位在 `CTeamProcessPacket.cpp`，模擬器未建模團隊（需要另一套房間狀態機） | **C** |
+| 好友/信件**持久化** | `src/social.ts` | 只存在 process 記憶體，重開 server 清空（官方存 ODBC / CenterServer） | **C** |
 | `world.leave()` | `world.ts:480` | 仍只 `conns.delete`；斷線不會清 seat（4001 才會） | **B** |
 | `catalog` / 商店目錄 | 6068 | 6068 只回 4-int 表頭 + 空列表 | **C** |
 
@@ -397,7 +439,24 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 `6063→6064`、`6103→6104`（頁面離開，官方也只回 iSuccess）與
 `6078→6077`（餘額 0 是真的）。其餘已改為依實際狀態回值。
 
-### 10.10 其餘已知差異（摘要）
+### 10.11 官方 server「死碼」：不必實作，但**必須知道為什麼**
+
+以下請求在官方 2006 原始碼裡有 handler，看起來像缺口，實際上這版 binary 不會產生
+client 可見的結果。實作它們等於送一個官方從不送的封包。
+
+| 請求 | 官方位置 | 為什麼是死的 | 模擬器 |
+|---|---|---|---|
+| **7307** `C2S_CHANGE_TEAM_MEMBER_NUM_REQ` | `CTeamProcessPacket.cpp:1784` → `CFSGameTeam::ChangeTeamMemberNum`（`CFSGameTeam.cpp:2223`） | 函式**第一行就是 `return false;`**（`//// 통합되면서 …`，韓文註解「整合後不能再改」），整個 body 被註解掉 → 永遠不會 broadcast 7308 | 明列 `case 7307: break;`（不回包） |
+| **6314 / 6315** 以外的 6322 | `CenterSvrProxy.cpp:169` | `S2C_MSG_AT_FRIEND` 的 composer 被註解掉，改送 `5002 S2C_CHAT` | 走 5002（見 §10.9） |
+| **6153/6157/6159 排行榜** | `CRankProcessPacket.cpp:80/255` | 需要 `CFSRankManager` + 排名 DB；`GetRankPageIdx` 失敗時**直接 return**（連空清單都不送）。`6154` 的 tail（自己的排名 + 14 筆好友排名）沒有資料源 | **未實作**（client 有 consumer，但只能送「什麼都沒有」） |
+| **6016** `C2S_FS_AVATAR_INFO_REQ` | 官方 `LoginServer/FSLoginCommon.h` 註解掉；GameServer 沒有 handler | exe 有 compose（`sub_711D60`）但 server 從不回 6015 → 沒有實際流量 | **不回**（照官方） |
+| **1005/1006/1100/1200** | Launcher/LoginServer | exe 內完全不存在（`sub_C6E600` 與 `case 0x…u` 命中 0） | N/A |
+
+**教訓**：`master_table.json` 的 `dir = C->S` + `id+1` 有 client handler
+**不等於**「該實作」。這一輪逐一回到官方 handler 讀第一行，才發現 7307 是
+`return false;`。剩下的 40 個「有 consumer 的缺口」要照同樣方法一個一個確認。
+
+### 10.12 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|

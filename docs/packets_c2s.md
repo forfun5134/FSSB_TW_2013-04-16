@@ -1010,10 +1010,11 @@
   BYTE index;
 ```
 - response(s):
-  - ids: 6341 (S2C_ACCEPT_PRESENT_RESULT)
+  - ids: 6341 (S2C_ACCEPT_PRESENT_RESULT) — and a refreshed 6302 on success
   - fields:
 ```c
-    int iErrorCode;
+    int  iErrorCode;    // 0 ok, -5 unknown index / already claimed
+    BYTE btIndex;
 ```
 
 ### 6310 — C2S_SEND_PAPER
@@ -1027,12 +1028,14 @@
   short textLen;
   char text[256];
 ```
+- guards: `textLen` must be 1..256; `recvID` and `title` must be non-empty
+  (`FSStrTrim`'d); a mail to your own id is dropped without an answer.
 - response(s):
-  - ids: 6311 (S2C_SEND_PAPER)
+  - ids: 6311 (S2C_SEND_PAPER), plus 6314 (S2C_RECV_PAPER) to an online recipient
   - fields:
 ```c
+    BYTE errCode;        // NOTE: the code comes FIRST, then the id
     char recvID[MAX_USERID_LENGTH+1];
-    BYTE errCode;
 ```
 
 ### 6316 — C2S_DEL_PAPER_REQ
@@ -1071,28 +1074,62 @@
 - request payload:
 ```c
   char recvID[MAX_USERID_LENGTH+1];
-  short msgLen;
-  char msg[128];
+  short msgLen;            // 1..128 (`msgLen <= 0 || 128 < msgLen` -> drop)
+  char msg[msgLen];
 ```
+- response(s):
+  - ids: **5002 (S2C_CHAT)**, *not* 6322
+  - fields:
+```c
+    // success (to the recipient)
+    int iType;             // 3 = whisper
+    char szSendID[15];
+    int iLen;
+    char szText[iLen];     // NUL terminated by the composer chain
+    // failure (back to the sender)
+    int iType;             // 5
+    int iResult;           // -1
+    char szRecvID[15];     // no text
+```
+- note: `CenterSvrProxy.cpp:169` has the 6322 composer commented out; the live
+  path is 5002.  See also 6320 `C2S_MSG_TO_ALLFRIEND` (`short msgLen, char msg[128]`)
+  which goes through the same `S2C_CHAT` route.
 
 ### 6330 — C2S_ADD_FRIEND_REQ
 - server name: `C2S_ADD_FRIEND_REQ`
 - client name: `C2S_ADD_FRIEND_REQ`
-- server handler: `Process_AddFriend (CProcessPacket.cpp)`
+- server handler: `Process_AddFriend (CProcessPacket.cpp)` → `CCenterSvrProxy::SendAddFriend`
 - request payload:
 ```c
-  BYTE OpCode;
+  BYTE OpCode;             // 0 = ask the other player, 1 = answer
   char friendID[MAX_USERID_LENGTH+1];
-  BYTE res;
+  BYTE res;                // 0 = cancel, 1 = ok (only meaningful for OpCode 1)
+```
+- guards: `friendID` equal to your own id, or empty, is dropped silently.
+- response(s):
+  - ids: 6331 (S2C_ADD_FRIEND_RES)
+  - fields:
+```c
+    BYTE OpCode;
+    char friendID[MAX_USERID_LENGTH+1];
+    // only when OpCode == 1:
+    BYTE res;
+    BYTE btPosition;
 ```
 
 ### 6335 — C2S_DEL_FRIEND_REQ
 - server name: `C2S_DEL_FRIEND_REQ`
 - client name: `C2S_DEL_FRIEND_REQ`
-- server handler: `Process_DelFriend (CProcessPacket.cpp)`
+- server handler: `Process_DelFriend (CProcessPacket.cpp)` → `CCenterSvrProxy::SendDelFriend`
 - request payload:
 ```c
-  char friendID[MAX_USERID_LENGTH+1];
+  char friendID[MAX_USERID_LENGTH+1];   // empty -> dropped
+```
+- response(s):
+  - ids: 6336 (S2C_DEL_FRIEND_RES)
+  - fields:
+```c
+    char friendID[MAX_USERID_LENGTH+1];
 ```
 
 ### 6382 — C2S_ANTICPSVR_ACK

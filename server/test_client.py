@@ -478,6 +478,46 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iOp={struct.unpack_from('<i', body, 0)[0]} "
           f"iItemCode={struct.unpack_from('<i', body, 4)[0]}")
 
+    # --- 63xx mail / gift / friend --------------------------------------
+    # Mail is off for a fresh account (`m_bEnableOpt` starts zeroed), so this
+    # opt-in comes first; without it every 6310 answers errCode 3.
+    s.sendall(coder.encode_cs(7103, struct.pack('<ii', 2, 1)))
+    body = expect(s, coder, 7104, '7103 -> 7104 SET_OPTION (mail on)')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]} "
+          f"iOp={struct.unpack_from('<i', body, 4)[0]} "
+          f"iResult={struct.unpack_from('<i', body, 8)[0]}")
+
+    # 6310 C2S_SEND_PAPER: char recvID[15], char title[21], short textLen, text.
+    # The target is offline (this client is the only connection), so delivery
+    # stays local: errCode 1 = no such id.
+    title, text = b'hello', b'first mail'
+    s.sendall(coder.encode_cs(
+        6310,
+        b'NOBODY'.ljust(15, b'\0') + title.ljust(21, b'\0')
+        + struct.pack('<h', len(text)) + text))
+    body = expect(s, coder, 6311, '6310 -> 6311 S2C_SEND_PAPER')
+    print(f"    errCode={body[0]} "
+          f"recvID={body[1:16].split(chr(0).encode())[0].decode()!r}")
+
+    # 6335 -> 6336 C2S_DEL_FRIEND_REQ: char friendID[15] -> char friendID[15]
+    s.sendall(coder.encode_cs(6335, b'NOBODY'.ljust(15, b'\0')))
+    body = expect(s, coder, 6336, '6335 -> 6336 S2C_DEL_FRIEND_RES')
+    print(f"    szDelID={body[0:15].split(chr(0).encode())[0].decode()!r}")
+
+    # 6330 -> 6331 C2S_ADD_FRIEND_REQ: BYTE opcode, char friendID[15], BYTE res.
+    # opcode 0 (permission request) is echoed back as opcode 0 + the id (16 B).
+    s.sendall(coder.encode_cs(
+        6330, struct.pack('<B', 0) + b'NOBODY'.ljust(15, b'\0') + struct.pack('<B', 0)))
+    body = expect(s, coder, 6331, '6330 -> 6331 S2C_ADD_FRIEND_RES')
+    print(f"    opcode={body[0]} "
+          f"friendID={body[1:16].split(chr(0).encode())[0].decode()!r} len={len(body)}")
+
+    # 6305 -> 6306 / 6307 -> 6308 are silent for an index the box does not own;
+    # the next expected packet doubles as the sentinel.
+    s.sendall(coder.encode_cs(6305, struct.pack('<B', 0)))
+    s.sendall(coder.encode_cs(6078, b''))
+    body = expect(s, coder, 6077, '6305 (unknown index) -> silent')
+
     # --- 7202 -> 7201 (position select) ---------------------------------
     # The test account is level 1 with no position, so the official
     # `SetNewPosition` gate rejects the request: iOp=1, iResult=-1, iPos echo.
