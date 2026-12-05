@@ -824,16 +824,18 @@
 ### 6151 — C2S_ENTER_RANKING_REQ
 - server name: `C2S_ENTER_RANKING_REQ`
 - client name: `C2S_ENTER_RANKING_REQ`
-- server handler: `Process_FSCEnterRakingPage (CClubProcessPacket.cpp)`
+- server handler: `Process_FSREnterRakingPage (CLobbyProcessPacket.cpp)` /
+  `Process_FSCEnterRakingPage (CClubProcessPacket.cpp)`
 - request payload:
 ```c
+  int iCode;               // always 0 (`InterfaceLayer_ClubList.cpp:1161`)
 ```
 - response(s):
   - ids: 6152 (S2C_ENTER_RANKING_RES)
   - fields:
 ```c
-    int iLeague;
-    int iYear;
+    int iLeague;           // GetChannelType()
+    int iYear;             // TWO digits (client does iYear += 2000)
     int iMonth;
 ```
 
@@ -848,19 +850,22 @@
   int iCategory;
   int iPage;
 ```
+- guards: `iPage >= 0` and `0 <= iGameMode <= 1`; the official handler then needs
+  `CRankManager::GetRankPageIdx` and **returns silently** when the page does not exist.
 - response(s):
   - ids: 6154 (S2C_TOTAL_RANKING_RES)
-  - fields:
+  - fields (**exe layout**, differs from the 2006 source — see `packets_s2c.md`):
 ```c
     int iGameMode;
     int iType;
+    int iLeague;
     int iCategory;
     int iPage;
-    int iListNum;
-    SRankInfo UserRank;
-    int iRank;
-    int iValue;
-    int iIsRank;
+    int iTotalRows;
+    int iNumRank;
+    rows[iNumRank]: { int iGrade; char id[15]; int iValue; }
+    // iPage == 0 only:
+    { int iGrade; char id[15]; int iValue; }        // "my row", -100 = no record
 ```
 
 ### 6155 — C2S_CHANGE_RANK_COMMENT_REQ
@@ -878,27 +883,28 @@
   int iGameIDIndex;
   char szGameID[MAX_USERID_LENGTH+1];
 ```
+- note: the client only sends this when a 6154 row is selected
+  (`SendRequest_RankerInfo`), so an empty ranking never reaches here.
 - response(s):
   - ids: 6158 (S2C_USER_RANKING_RES)
-  - fields:
+  - fields (**client layout**: no `iGameIDIndex`, no `szAlias`):
 ```c
-    int iSuccess;
-    int iGameIDIndex;
-    char szGameID[MAX_USERID_LENGTH+1];
-    int iCharacterType;
-    int iFace;
-    int iCount;
-    int RankInfoSeason[MAX_SEASON_RANK_NUM];
-    int RankInfoTotal[MAX_TOTAL_RANK_NUM];
-    char szAlias[MAX_ALIAS_LENGTH+1];
+    int  iCode;            // != 0 -> nothing follows
+    char szGameID[15];
+    int  iCharacterType;
+    int  iFaceID;
+    int  iItemNum;
+    int  iItem[iItemNum];
+    int  seasonRank[17];  int totalRank[10];     // -1 = no record
 ```
 
 ### 6159 — C2S_EXIT_RANKING_REQ
 - server name: `C2S_EXIT_RANKING_REQ`
 - client name: `C2S_EXIT_RANKING_REQ`
-- server handler: `Process_FSRExitRankingPage (CClubProcessPacket.cpp)`
+- server handler: `Process_FSRExitRankingPage (CProcessPacket.cpp:1286)`
 - request payload:
 ```c
+  int iCode;               // always 0 (`SendRequest_ExitRanking`)
 ```
 - response(s):
   - ids: 6160 (S2C_EXIT_RANKING_RES)
@@ -921,12 +927,10 @@
   - ids: 6162 (S2C_CLUB_RANK_LIST_RES)
   - fields:
 ```c
-    int iType;
-    int iCategory;
-    int iPage;
-    int iListNum;
-    SClubRankInfo RankInfo;
-    int iIsMyClub;
+    int iType; int iCategory; int iPage; int iNumRank;
+    rows[iNumRank]: { int iClubSN; int iClubMark; char name[17];
+                      int iGrade; int iValue; }
+    int iIsMyClub;                                    // 0 = no club
 ```
 
 ### 6163 — C2S_CLUB_RANK_REQ
@@ -937,16 +941,19 @@
 ```c
   char szClubName[MAX_USERID_LENGTH+1];
 ```
+- note: **no reply at all** when the club is unknown (`FindClub` fails ->
+  `return`), which is the only path the emulator can take.
 - response(s):
   - ids: 6164 (S2C_CLUB_RANK_RES)
   - fields:
 ```c
-    int iClubSN;
-    char szAddDate[11];
-    int iCharacterType;
-    int iFace;
-    int iCount;
-    int iRank;
+    int  iClubSN;
+    char szMasterID[15];
+    char szOpenDate[11];
+    int  iCharacterType; int iFaceID; int iItemNum; int iItem[iItemNum];
+    int  iClubUniformMark;                            // -1 = none
+    int  iSeasonNum; int seasonRank[iSeasonNum];
+    int  iTotalNum;  int totalRank[iTotalNum];
 ```
 
 ### 6201 — C2S_CHARACTER_SLOT_INFO_REQ

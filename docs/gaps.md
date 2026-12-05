@@ -415,7 +415,37 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 所以 opcode 0 只回給請求者（官方在對方忙碌時也是這樣）並轉發一份給對方，
 `6335` 則雙向移除並各自回 6336（官方 `CenterSvrProxy` 的成功／失敗路徑都回）。
 
-### 10.10 尚未解決的硬編碼 / 缺口清冊
+### 10.10 排行榜（6151–6164，本節新實作）
+
+| ID | 官方 server | client / exe consumer | 模擬器 | 級別 |
+|---|---|---|---|---|
+| 6151 → 6152 | `CLobbyProcessPacket.cpp:1939` / `CClubProcessPacket.cpp:767`（`iLeague, iYear, iMonth`） | `Process_EnterRanking`（Lobby `:2917`、ClubList `:1559`）；exe `sub_458B20`（`case 0x1808`） | 已實作（**`iYear` 兩位數**） | **A** |
+| 6153 → 6154 | `CRankProcessPacket.cpp:80`（`iGameMode, iType, iCategory, iPage, iListNum` + 27 B 列） | `Process_RankList`（`:403`）；exe `sub_7D3550`（`case 0x180A`） | 已實作 **exe 版面** | **B** |
+| 6157 → 6158 | `CRankProcessPacket.cpp:255` | `Process_RankerInfo`（`:578`）；exe `sub_7D4820`（`case 0x180E`） | 已實作（全 `-1` 名次） | **C** |
+| 6159 → 6160 | `CProcessPacket.cpp:1286`（`int iSuccess`） | `Process_ExitRanking`（`:559`）；exe `sub_7D46F0`（`case 0x1810`） | 已實作 | **A** |
+| 6161 → 6162 | `CProcessPacket.cpp:1024` | `Process_ClubRankList`（`:1463`）；exe `sub_7DA800`（`case 0x1812`） | 已實作（空清單 + `iIsMyClub=0`） | **B** |
+| 6163 → 6164 | `CProcessPacket.cpp:1130` | `Process_ClubRank`（`:1660`）；exe `sub_7DB450`（`case 0x1814`） | **靜默**（俱樂部不存在時官方就是 `return`） | **A** |
+| 6155 / 6156 | `CRankProcessPacket.cpp:52` 整段註解掉 | 無 | 不實作（死碼） | — |
+
+**這一區的官方 source 比 TW client 舊**，三處不能照抄：
+
+1. **6152 的 `iYear` 是兩位數。** `GetSeasonInfo` 給的是 `m_iSeason/100`（`26`），
+   兩個 consumer 都做 `iYear += 2000` 之後才顯示。照 `int year` 送 `2026` 會顯示 `4026`。
+2. **6154 的標頭是 6 個 int，不是 5 個。** exe `sub_7D3550` 依序讀
+   `iGameMode, iType, iLeague, iCategory, iPage, iTotalRows, iNumRank`；
+   官方 source 沒有 `iGameMode`（那是 2006-08-31 才加的，只進了 client 的 `C2S` 端）。
+   另外 `page == 0` 時一定还会有 **一列「自己」**（`iGrade = -100` → client 顯示
+   「無紀錄」字串；官方在查不到名次時送 `-1`）。少送這 23 bytes，client 會把
+   `text_rank` 第 13 格留在上一頁的內容。
+3. **6162 的俱樂部名稱是 17 bytes。** 官方用 `MAX_CLUB_NAME_LENGTH+1`，
+   exe 是 `memcpy(..., 0x11)`；兩者都是 buffer，但列寬決定後面兩個 int 的位置，
+   寫錯了 `iGrade/iValue` 就會整排錯開。
+
+**6163 故意不回包**：`Process_FSClubRank` 先 `FindClub(iClubSN)`，找不到就 `return`
+（連錯誤碼都沒有）。模擬器沒有俱樂部，所以任何名字都查不到 → 靜默是唯一正確行為；
+送一包全 0 的 6164 會讓 client 去載入 `c0.xml` 並把角色清空。
+
+### 10.11 尚未解決的硬編碼 / 缺口清冊
 
 依「會不會讓 client 顯示錯誤」分級：
 
@@ -429,7 +459,8 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | `iLeague` | 6011/6039 | 硬回 0；無聯賽/升降級 | **C** |
 | `iCharacterType/iFace` | 6011/6039 | 硬回 1/1；無創角流程（`C2S_FS_AVATAR_CREATE_REQ` 未實作） | **C** |
 | 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模）；7308 的上游 7307 在官方是死碼（§10.11） | **C** |
-| 60xx 俱樂部 / 排行榜 6411–6493、6151–6164 | 無 case | 26 個請求、client 全部有 consumer，但沒有俱樂部/排名資料模型（官方靠 ClubServer/RankManager） | **C** |
+| 60xx 俱樂部 6411–6493 | 無 case | 23 個請求、client 全部有 consumer，但沒有俱樂部資料模型（官方靠 ClubServer） | **C** |
+| 排行榜的**實際名次** | `src/ranking.ts` | 版面已照 exe 實作，但沒有對局記錄表 → 所有清單為空、名次全 `-1` | **C** |
 | 團隊區 8001–8041 | 無 case | 18 個請求；官方 handler 已定位在 `CTeamProcessPacket.cpp`，模擬器未建模團隊（需要另一套房間狀態機） | **C** |
 | 好友/信件**持久化** | `src/social.ts` | 只存在 process 記憶體，重開 server 清空（官方存 ODBC / CenterServer） | **C** |
 | `world.leave()` | `world.ts:480` | 仍只 `conns.delete`；斷線不會清 seat（4001 才會） | **B** |
@@ -439,7 +470,7 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 `6063→6064`、`6103→6104`（頁面離開，官方也只回 iSuccess）與
 `6078→6077`（餘額 0 是真的）。其餘已改為依實際狀態回值。
 
-### 10.11 官方 server「死碼」：不必實作，但**必須知道為什麼**
+### 10.12 官方 server「死碼」：不必實作，但**必須知道為什麼**
 
 以下請求在官方 2006 原始碼裡有 handler，看起來像缺口，實際上這版 binary 不會產生
 client 可見的結果。實作它們等於送一個官方從不送的封包。
@@ -456,7 +487,7 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 **不等於**「該實作」。這一輪逐一回到官方 handler 讀第一行，才發現 7307 是
 `return false;`。剩下的 40 個「有 consumer 的缺口」要照同樣方法一個一個確認。
 
-### 10.12 其餘已知差異（摘要）
+### 10.13 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|

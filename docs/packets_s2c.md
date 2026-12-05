@@ -698,13 +698,17 @@
 ### 6152 — S2C_ENTER_RANKING_RES
 - server name: `S2C_ENTER_RANKING_RES`
 - client name: `S2C_ENTER_RANKING_RES`
-- client handler: `Process_EnterRanking (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_EnterRanking (InterfaceLayer_Lobby.cpp / InterfaceLayer_ClubList.cpp)`
 - payload:
 ```c
   int iLeague;
-  int iYear;
+  int iYear;               // TWO digits — the client does iYear += 2000
   int iMonth;
 ```
+- note: `CFSGameUser::GetSeasonInfo` returns `m_iSeason / 100` and `% 100`, so a
+  server that sends a 4-digit year makes the client show `4026`.  The exe consumer
+  is `sub_458B20` (`case 0x1808`) and reads exactly these three ints.
+- decompiled: dispatcher `0xa60cd0` handler `sub_458B20`
 
 ### 6154 — S2C_TOTAL_RANKING_RES
 - server name: `S2C_TOTAL_RANKING_RES`
@@ -712,14 +716,23 @@
 - client handler: `Process_RankList (InterfaceLayer_Rank.cpp)`
 - payload:
 ```c
-  int iRankType;
-  int m_iRankCategory;
-  int m_iRankPage;
-  int iNumRank;
-  int iGrade;
-  int iValue;
-  char szGameID[];
+  int iGameMode;           // read by the exe, for compatibility only
+  int iType;               // -> m_iRankType
+  int iLeague;
+  int iCategory;           // -> m_iRankCategory
+  int iPage;               // -> m_iRankPage (also the scroll offset)
+  int iTotalRows;          // page count = ((iTotalRows - 1) / 15) + 1
+  int iNumRank;            // row loop bound (< 14 rendered)
+  struct { int iGrade; char szGameID[15]; int iValue; } rows[iNumRank];
+  // only when iPage == 0:
+  struct { int iGrade; char szGameID[15]; int iValue; } myRow;
 ```
+- note: **the 2006 server source is older than this client.** `CRankProcessPacket.cpp:80`
+  sends `iGameMode, iType, iCategory, iPage, iListNum` and 27-byte rows
+  (`iRank, iGameIDIndex, id, iValue`); the exe (`sub_7D3550`, `case 0x180A`) reads
+  the six-int header above and a 23-byte row.  A row with `iGrade == -100` makes the
+  client print the localised "no record" string.
+- decompiled: dispatcher `0xa60cd0` handler `sub_7D3550`
 
 ### 6156 — S2C_CHANGE_RANK_COMMENT_RES
 - server name: `S2C_CHANGE_RANK_COMMENT_RES`
@@ -732,16 +745,19 @@
 - client handler: `Process_RankerInfo (InterfaceLayer_Rank.cpp)`
 - payload:
 ```c
-  int iCode;
-  int iCharacterType;
-  int iFaceID;
-  int iItemNum;
-  int iItem;
-  int m_aSeasonRecord[17];
-  int m_aTotalRecord[11];
-  char m_RankerID[];
-  char szAlias[];
+  int  iCode;              // non-zero -> the client stops after these 4 bytes
+  char szGameID[15];
+  int  iCharacterType;
+  int  iFaceID;
+  int  iItemNum;
+  int  iItem[iItemNum];
+  int  seasonRank[17];     // -1 = no record
+  int  totalRank[10];      // -1 = no record
 ```
+- note: only reachable when a 6154 row is clicked (`SendRequest_RankerInfo`), so
+  with an empty ranking the client never sends 6157.  `iCharacterType` indexes the
+  client's character-type table and must **not** be a game position.
+- decompiled: dispatcher `0xa60cd0` handler `sub_7D4820`
 
 ### 6160 — S2C_EXIT_RANKING_RES
 - server name: `S2C_EXIT_RANKING_RES`
@@ -749,8 +765,9 @@
 - client handler: `Process_ExitRanking (InterfaceLayer_Rank.cpp)`
 - payload:
 ```c
-  int iCode;
+  int iSuccess;            // 0 -> the client pops back to the lobby
 ```
+- decompiled: dispatcher `0xa60cd0` handler `sub_7D46F0`
 
 ### 6162 — S2C_CLUB_RANK_LIST_RES
 - server name: `S2C_CLUB_RANK_LIST_RES`
@@ -758,17 +775,20 @@
 - client handler: `Process_ClubRankList (InterfaceLayer_Rank.cpp)`
 - payload:
 ```c
-  int iRankType;
-  int m_iRankCategory;
-  int m_iRankPage;
+  int iType;
+  int iCategory;
+  int iPage;
   int iNumRank;
-  int iClubSerialNum;
-  int iClubMark;
-  int iGrade;
-  int iValue;
-  int iIsMyClub;
-  char szClubName[];
+  struct { int iClubSN; int iClubMark; char szName[17]; int iGrade; int iValue; }
+    rows[iNumRank];                     // 33 bytes each
+  int iIsMyClub;                        // 0 = the account is in no club
+  // only when iIsMyClub == 1:
+  struct { int iClubSN; int iClubMark; char szName[17]; int iGrade; int iValue; } myClub;
 ```
+- note: the name field is **17** bytes (`memcpy(..., 0x11)` in `sub_7DA800`); the
+  official composer uses `MAX_CLUB_NAME_LENGTH + 1`, which shifts every following
+  int if the two differ.
+- decompiled: dispatcher `0xa60cd0` handler `sub_7DA800`
 
 ### 6164 — S2C_CLUB_RANK_RES
 - server name: `S2C_CLUB_RANK_RES`
@@ -776,19 +796,20 @@
 - client handler: `Process_ClubRank (InterfaceLayer_Rank.cpp)`
 - payload:
 ```c
-  int iClubSerialNum;
-  int iCharacterType;
-  int iFaceID;
-  int iItemNum;
-  int iItem;
-  int iClubUniformMark;
-  int iSeasonNum;
-  int m_aSeasonRecord[17];
-  int iTotalNum;
-  int m_aTotalRecord[11];
-  char m_RankerID[];
-  char m_szOpenClub[];
+  int  iClubSN;
+  char szMasterID[15];
+  char szOpenDate[11];     // "2006.5.31\0"
+  int  iCharacterType;
+  int  iFaceID;
+  int  iItemNum;
+  int  iItem[iItemNum];
+  int  iClubUniformMark;   // -1 = no uniform
+  int  iSeasonNum; int seasonRank[iSeasonNum];   // 17 slots
+  int  iTotalNum;  int totalRank[iTotalNum];     // 10 slots
 ```
+- note: `Process_FSClubRank` **returns without a packet** when the club is unknown,
+  which is the only reachable case in the emulator (no club manager).
+- decompiled: dispatcher `0xa60cd0` handler `sub_7DB450`
 
 ### 6206 — S2C_SELECT_GAMEMODE_RES
 - name: `S2C_SELECT_GAMEMODE_RES`

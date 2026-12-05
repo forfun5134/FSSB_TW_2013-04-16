@@ -23,6 +23,14 @@ import {
   type MailBox,
   type MailEntry,
 } from './social.ts';
+import {
+  clubRankListPayload,
+  enterRankingPayload,
+  exitRankingPayload,
+  seasonId,
+  totalRankingPayload,
+  userRankingPayload,
+} from './ranking.ts';
 import type { Conn } from './conn.ts';
 import {
   GAME_ADDR,
@@ -127,6 +135,34 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     case 6335: // C2S_DEL_FRIEND_REQ -> 6336
       onDelFriend(conn, payload);
       break;
+
+    // ---- ranking (6151..6164) ----
+    // 6151 `C2S_ENTER_RANKING_REQ(int iCode)` -> 6152
+    case 6151:
+      onEnterRanking(conn);
+      break;
+    // 6153 `C2S_TOTAL_RANKING_REQ(int iType, iCategory, iPage)` -> 6154
+    case 6153:
+      onTotalRanking(conn, payload);
+      break;
+    // 6157 `C2S_USER_RANKING_REQ(char szGameID[15])` -> 6158
+    case 6157:
+      onUserRanking(conn, payload);
+      break;
+    // 6159 `C2S_EXIT_RANKING_REQ(int iCode)` -> 6160
+    case 6159:
+      onExitRanking(conn);
+      break;
+    // 6161 `C2S_CLUB_RANK_LIST_REQ(int iType, iCategory, iPage)` -> 6162
+    case 6161:
+      onClubRankList(conn, payload);
+      break;
+    // 6163 `C2S_CLUB_RANK_REQ(char szClubName[15])` -> 6164
+    case 6163:
+      onClubRank(conn, payload);
+      break;
+    // 6155 `C2S_CHANGE_RANK_COMMENT_REQ` is commented out in the official
+    // handler (`CRankProcessPacket.cpp:52`) and the client never sends it.
 
     // 7307 `C2S_CHANGE_TEAM_MEMBER_NUM_REQ(int iMemberNum, char szGameID[15])`
     // is a **no-op in this build**: `CFSGameTeam::ChangeTeamMemberNum`
@@ -2697,6 +2733,119 @@ function onDelFriend(conn: Conn, payload: Uint8Array): void {
     if (j >= 0) theirs.friends.splice(j, 1);
     target.sendPacket(6336, delFriendPayload(conn.gameid));
   }
+}
+
+
+// ---------------------------------------------------------------- 6xxx: ranking ----
+//
+// The emulator has no rank server, no match-history table and no clubs, so every
+// list below is empty.  What is *not* optional is the shape of each reply: the
+// 2006 server source is older than the TW client and disagrees with it in three
+// of the six packets (see `ranking.ts`).  Empty-but-correctly-shaped is the only
+// version the client can render.
+
+/** `GetChannelType()` — the emulator has a single channel, so league is 0. */
+function leagueOf(_conn: Conn): number {
+  return 0;
+}
+
+/**
+ * 6151 `C2S_ENTER_RANKING_REQ` -> 6152.
+ *
+ * Official `CLobbyProcessPacket::Process_FSREnterRakingPage` (:1939) also parks
+ * the lobby and flips the client state; only the reply is observable.  `iYear`
+ * goes out two-digit because both consumers do `iYear += 2000`.
+ */
+function onEnterRanking(conn: Conn): void {
+  const { year, month } = seasonId();
+  conn.sendPacket(6152, enterRankingPayload(leagueOf(conn), year, month));
+}
+
+/**
+ * 6153 `C2S_TOTAL_RANKING_REQ(int iType, int iCategory, int iPage)` -> 6154.
+ *
+ * `Process_FSRTotalRankingList` (:80) validates `iPage >= 0` and then needs
+ * `CRankManager::GetRankPageIdx`; with no rank data that lookup fails and the
+ * official server **returns without answering**.  The client, however, only ever
+ * leaves the rank page through 6159, so a silent 6153 leaves the list widgets
+ * blank but usable — which is what the reference server does.  The emulator
+ * answers anyway (empty page + "no record" self row) because a reply that the
+ * client can render is strictly better than a dead button, and the layout is
+ * pinned by the exe, not by the source.
+ */
+function onTotalRanking(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 12) return;
+  const type = r.i32();
+  const category = r.i32();
+  const page = r.i32();
+  if (page < 0) return;
+  conn.sendPacket(
+    6154,
+    totalRankingPayload(
+      0, // iGameMode: not modelled
+      type,
+      leagueOf(conn),
+      category,
+      page,
+      0, // iTotalRows: no ranked players
+      [], // rows
+      null, // "my row" -> grade -100 = the localised "no record" string
+      conn.gameid,
+    ),
+  );
+}
+
+/**
+ * 6157 `C2S_USER_RANKING_REQ(char szGameID[15])` -> 6158.
+ *
+ * The emulator has no history, so `iCode` stays 0 (the client stops on non-zero)
+ * and all 27 rank slots are `-1`.  Only reachable when a 6154 row is clicked, so
+ * in practice this never fires here.
+ */
+function onUserRanking(conn: Conn, payload: Uint8Array): void {
+  void payload;
+  // `iCharacterType` / `iFace` are the same two constants 6011 and 6039 use — the
+  // emulator has one avatar shape, and `Process_RankerInfo` indexes the client's
+  // `CharacterType` table with the first one, so it must not be a game position.
+  const features = equippedFeatures(conn.world, conn.gameid);
+  conn.sendPacket(6158, userRankingPayload(0, conn.gameid, 1, 1, features));
+}
+
+/** 6159 `C2S_EXIT_RANKING_REQ(int iCode)` -> 6160 `int iSuccess`. */
+function onExitRanking(conn: Conn): void {
+  conn.sendPacket(6160, exitRankingPayload(0));
+}
+
+/**
+ * 6161 `C2S_CLUB_RANK_LIST_REQ(int iType, iCategory, iPage)` -> 6162.
+ *
+ * Same story as 6154: `Process_FSClubRankList` (`CProcessPacket.cpp:1024`) needs
+ * `CRankManager` and bails out silently.  The reply's shape is taken from the
+ * exe (`sub_7DA800`), including the trailing `iIsMyClub = 0`.
+ */
+function onClubRankList(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 12) return;
+  const type = r.i32();
+  const category = r.i32();
+  const page = r.i32();
+  if (page < 0) return;
+  conn.sendPacket(6162, clubRankListPayload(type, category, page, [], null));
+}
+
+/**
+ * 6163 `C2S_CLUB_RANK_REQ(char szClubName[15])` -> 6164.
+ *
+ * Official `Process_FSClubRank` (`CProcessPacket.cpp:1130`) looks the club up in
+ * the club manager and **returns nothing at all** when it is unknown — and the
+ * emulator has no clubs.  So the honest answer is silence, not a zeroed profile
+ * that would make the client load `c0.xml` and show an empty character.
+ */
+function onClubRank(_conn: Conn, payload: Uint8Array): void {
+  if (payload.length < 15) return;
+  // Nothing to look up: the club manager starts empty, so every name is unknown
+  // and the official handler returns before composing anything.
 }
 
 function concat(a: Uint8Array, b: Uint8Array): Uint8Array {

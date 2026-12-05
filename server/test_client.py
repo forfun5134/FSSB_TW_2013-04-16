@@ -518,6 +518,43 @@ def main(host='127.0.0.1', port=10001):
     s.sendall(coder.encode_cs(6078, b''))
     body = expect(s, coder, 6077, '6305 (unknown index) -> silent')
 
+    # --- 6151 -> 6152 (enter ranking page) ------------------------------
+    # int iLeague, int iYear (two digits!), int iMonth
+    s.sendall(coder.encode_cs(6151, struct.pack('<i', 0)))
+    body = expect(s, coder, 6152, '6151 -> 6152 S2C_ENTER_RANKING_RES')
+    lg, yr, mo = struct.unpack_from('<iii', body, 0)
+    print(f"    iLeague={lg} iYear={yr} iMonth={mo}")
+    assert 0 <= yr < 100, 'iYear must be two digits (client adds 2000)'
+
+    # --- 6153 -> 6154 (rank list; exe 6-int header + self row on page 0) --
+    s.sendall(coder.encode_cs(6153, struct.pack('<iii', 2, 3, 0)))
+    body = expect(s, coder, 6154, '6153 -> 6154 S2C_TOTAL_RANKING_RES')
+    hdr = struct.unpack_from('<iiiiiii', body, 0)
+    print(f"    iGameMode={hdr[0]} iType={hdr[1]} iLeague={hdr[2]} "
+          f"iCategory={hdr[3]} iPage={hdr[4]} iTotal={hdr[5]} iNum={hdr[6]}")
+    grade = struct.unpack_from('<i', body, 28)[0]
+    selfid = body[32:47].split(b'\0')[0].decode()
+    print(f"    self: iGrade={grade} szGameID={selfid!r} len={len(body)}")
+    assert grade == -100, 'empty ranking -> grade -100 = the "no record" string'
+
+    # --- 6159 -> 6160 (leave ranking page) ------------------------------
+    s.sendall(coder.encode_cs(6159, struct.pack('<i', 0)))
+    body = expect(s, coder, 6160, '6159 -> 6160 S2C_EXIT_RANKING_RES')
+    print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6161 -> 6162 (club rank list; empty + iIsMyClub = 0) ------------
+    s.sendall(coder.encode_cs(6161, struct.pack('<iii', 1, 0, 0)))
+    body = expect(s, coder, 6162, '6161 -> 6162 S2C_CLUB_RANK_LIST_RES')
+    t, cat, page, num = struct.unpack_from('<iiii', body, 0)
+    mine = struct.unpack_from('<i', body, 16)[0]
+    print(f"    iType={t} iCategory={cat} iPage={page} iNumRank={num} iIsMyClub={mine}")
+    assert mine == 0 and len(body) == 20
+
+    # --- 6163 (unknown club) is silent ----------------------------------
+    s.sendall(coder.encode_cs(6163, b'NOCLUB'.ljust(15, b'\0')))
+    s.sendall(coder.encode_cs(6078, b''))
+    body = expect(s, coder, 6077, '6163 (unknown club) -> silent')
+
     # --- 7202 -> 7201 (position select) ---------------------------------
     # The test account is level 1 with no position, so the official
     # `SetNewPosition` gate rejects the request: iOp=1, iResult=-1, iPos echo.

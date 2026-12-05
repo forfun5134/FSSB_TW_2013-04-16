@@ -45,7 +45,7 @@ bun run src/server.ts --port 10001 --reset
 ## 驗證
 
 ```bash
-bun test                    # 19 個測試：coder 向量 + 端對端（含整場對局、63xx 社交）
+bun test                    # 23 個測試：coder 向量 + 端對端（含整場對局、63xx 社交、排行榜）
 cd ../server && python3 test_client.py 127.0.0.1 10001
 ```
 
@@ -74,7 +74,8 @@ Python 的 `server/test_client.py` 可直接對 TS server 跑（同一協定）�
 - 持久化：accounts / rooms / room_members / items / skills（SQLite，`--reset` 清空）。
 - 尚未實作：observer 路徑的 7052/7070、EXP/skill point 實值、球場內物理
   （client 端權威，host 中繼）、LoginServer-only 的重複 GameID 檢查（8100–8105）、
-  **Nexus UDP/P2P（32xxx）**、排行/俱樂部的商業邏輯、以及好友/信件的**持久化**
+  **Nexus UDP/P2P（32xxx）**、排行榜的**實際名次**（無對局記錄表 → 清單全空）、
+  俱樂部（6411–6493）與團隊（8001–8041）的商業邏輯、以及好友/信件的**持久化**
   （63xx 目前只存在 process 記憶體，重開 server 就清空；官方存在 ODBC/CenterServer）。
   - 32xxx 的 payload 佈局已從 exe 反向整理在
     `docs/packet_semantics.md` §15（含 §15.1 解析端、§15.2 host/遊戲層組框），

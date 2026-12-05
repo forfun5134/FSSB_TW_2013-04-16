@@ -1671,3 +1671,146 @@ describe('mail / gift / friend (63xx)', () => {
     b.close();
   }, 20000);
 });
+
+/**
+ * Ranking (6151–6164).
+ *
+ * The emulator has no rank server, so every list is empty — but the *shape* is
+ * pinned to the TW exe, not to the 2006 server source: `6154` carries a 6-int
+ * header (`iGameMode, iType, iLeague, iCategory, iPage, iTotalRows, iNumRank`)
+ * and a trailing "my row", and `6162` uses a 17-byte club name field.  See
+ * `src/ranking.ts` for the three-column derivation.
+ */
+describe('ranking (6151..6164)', () => {
+  async function login(c: Client, gameid: string): Promise<void> {
+    const enc = new TextEncoder();
+    c.send(1003, new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+  }
+
+  test('6151 -> 6152 carries a two-digit year', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RANKER');
+
+    c.send(6151, new Uint8Array([0, 0, 0, 0]));
+    const body = await expectPacket(c, 6152, '6151 -> 6152');
+    expect(body.length).toBe(12);
+    const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    expect(dv.getInt32(0, true)).toBe(0); // iLeague
+    const year = dv.getInt32(4, true);
+    const month = dv.getInt32(8, true);
+    // Both client consumers do `iYear += 2000`; sending 2026 would show 4026.
+    expect(year).toBeGreaterThanOrEqual(0);
+    expect(year).toBeLessThan(100);
+    expect(month).toBeGreaterThanOrEqual(1);
+    expect(month).toBeLessThanOrEqual(12);
+
+    c.close();
+  }, 15000);
+
+  test('6153 -> 6154 uses the exe 6-int header and a "no record" self row', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RANKER');
+
+    // iType 2, iCategory 3, iPage 0
+    c.send(6153, new Uint8Array([2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]));
+    const body = await expectPacket(c, 6154, '6153 -> 6154');
+    const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    expect(dv.getInt32(0, true)).toBe(0); // iGameMode (ignored by the client)
+    expect(dv.getInt32(4, true)).toBe(2); // iType
+    expect(dv.getInt32(8, true)).toBe(0); // iLeague
+    expect(dv.getInt32(12, true)).toBe(3); // iCategory
+    expect(dv.getInt32(16, true)).toBe(0); // iPage
+    expect(dv.getInt32(20, true)).toBe(0); // iTotalRows
+    expect(dv.getInt32(24, true)).toBe(0); // iNumRank
+    // page 0 always appends the self row: grade -100 = the localised "no record"
+    expect(body.length).toBe(28 + 23);
+    expect(dv.getInt32(28, true)).toBe(-100);
+    const selfId = new TextDecoder().decode(body.subarray(32, 32 + 15));
+    expect(selfId.replace(/\0+$/, '')).toBe('RANKER');
+    expect(dv.getInt32(47, true)).toBe(0); // iValue
+
+    // page > 0 has no self row at all
+    c.send(6153, new Uint8Array([2, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0]));
+    const p1 = await expectPacket(c, 6154, '6153 -> 6154 (page 1)');
+    expect(p1.length).toBe(28);
+
+    // negative page is rejected silently -> sentinel
+    c.send(6153, new Uint8Array([2, 0, 0, 0, 3, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]));
+    c.send(6078, new Uint8Array(0));
+    expect((await c.recv()).pid).toBe(6077);
+
+    c.close();
+  }, 15000);
+
+  test('6159 -> 6160, 6161 -> 6162 and 6163 is silent', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RANKER');
+
+    c.send(6159, new Uint8Array([0, 0, 0, 0]));
+    {
+      const body = await expectPacket(c, 6160, '6159 -> 6160');
+      expect(body.length).toBe(4);
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(0, true)).toBe(0);
+    }
+
+    c.send(6161, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    {
+      const body = await expectPacket(c, 6162, '6161 -> 6162');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(1); // iType
+      expect(dv.getInt32(4, true)).toBe(0); // iCategory
+      expect(dv.getInt32(8, true)).toBe(0); // iPage
+      expect(dv.getInt32(12, true)).toBe(0); // iNumRank
+      expect(dv.getInt32(16, true)).toBe(0); // iIsMyClub = 0 (no club)
+      expect(body.length).toBe(20);
+    }
+
+    // 6163 for an unknown club -> the official handler returns without a reply.
+    c.send(6163, new Uint8Array([...new TextEncoder().encode('NOCLUB'.padEnd(15, '\0'))]));
+    c.send(6078, new Uint8Array(0));
+    expect((await c.recv()).pid).toBe(6077);
+
+    c.close();
+  }, 15000);
+
+  test('6157 -> 6158: 0 code, then id/type/face/items and 27 rank slots', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RANKER');
+
+    c.send(6157, new Uint8Array([...new TextEncoder().encode('RANKER'.padEnd(15, '\0'))]));
+    const body = await expectPacket(c, 6158, '6157 -> 6158');
+    const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    expect(dv.getInt32(0, true)).toBe(0); // iCode
+    expect(
+      new TextDecoder().decode(body.subarray(4, 19)).replace(/\0+$/, ''),
+    ).toBe('RANKER');
+    expect(dv.getInt32(19, true)).toBe(1); // iCharacterType
+    expect(dv.getInt32(23, true)).toBe(1); // iFaceID
+    const itemNum = dv.getInt32(27, true);
+    expect(itemNum).toBe(0); // empty wardrobe
+    // 17 season ranks + 10 total ranks, all -1
+    const tail = 31;
+    expect(body.length).toBe(tail + (17 + 10) * 4);
+    for (let i = 0; i < 17 + 10; i++) {
+      expect(dv.getInt32(tail + i * 4, true)).toBe(-1);
+    }
+
+    c.close();
+  }, 15000);
+});
