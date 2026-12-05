@@ -7,7 +7,7 @@
  */
 import { Reader, Writer, MAX_ROOM_NAME_LENGTH } from './protocol.ts';
 import type { Conn } from './conn.ts';
-import { GAME_ADDR, type Room, type World } from './world.ts';
+import { GAME_ADDR, type ClientConn, type Room, type World } from './world.ts';
 import type { Game } from './game.ts';
 import {
   computeEstimates,
@@ -62,6 +62,47 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       break;
     case 6038:
       onUserInfoReq(conn, payload);
+      break;
+    case 6073:
+      onResetFeature(conn);
+      break;
+    case 6078:
+      onCashInfo(conn);
+      break;
+
+    // ---- lobby chat (5001/5002) ----
+    case 5001:
+      onChat(conn, payload);
+      break;
+    // 6091 `C2S_SELECT_CHAT_TAB_REQ` only stores the tab (`SetChatMode`) and
+    // answers nothing, so it is accepted and dropped.
+    case 6091:
+      break;
+    // 4001 `C2S_REQ_EXIT_ROOM` -> 4002 (+ 6017 OP3 to the rest of the room).
+    case 4001:
+      onExitRoom(conn);
+      break;
+    // 6116/6114 already cover the skill pages; 6101/6061 are the lobby-side
+    // page entries and answer 6102/6062.
+    case 6061:
+      // `Process_FSIEnterItemPage`: 6062, then SendUserGold(6077), then
+      // SendAvatarInfo(1) -> 6011.
+      conn.sendPacket(6062, new Writer().i32(0).i32(0).toBytes());
+      conn.sendPacket(6077, new Writer().i32(-1).i32(0).i32(0).toBytes());
+      conn.sendPacket(6011, avatarInfoPayload(conn));
+      break;
+    case 6101:
+      conn.sendPacket(6102, new Writer().i32(0).toBytes());
+      conn.sendPacket(6011, avatarInfoPayload(conn)); // SendAvatarInfo(2)
+      conn.sendPacket(6110, statChangePayload(conn)); // SendUserStat
+      conn.sendPacket(6077, new Writer().i32(-1).i32(0).i32(0).toBytes());
+      break;
+    // 7305 `C2S_PING_CHECK_REQ` -> 7306 `C2S_PING_CHECK_RES`
+    case 7305:
+      onPingCheck(conn, payload);
+      break;
+    // 7302 `C2S_TEAM_INFO_IN_ROOM` only feeds the team-match lobby; accepted.
+    case 7302:
       break;
 
     // ---- in-room ----
@@ -334,11 +375,22 @@ function onSelectChannel(conn: Conn, payload: Uint8Array): void {
 }
 
 // 6012 -> 6011 --------------------------------------------------------
-function onSelectAvatar(conn: Conn, payload: Uint8Array): void {
-  const r = new Reader(payload);
-  const iDir = payload.length >= 4 ? r.i32() : 1;
+/**
+ * 6011 `S2C_FS_AVATAR_SELECT_RES` (exe `sub_64C070`, docs/lobby_room.md §3).
+ *
+ * Official `CProcessPacket::SendAvatarInfo(pFSClient, iPlace)` builds the same
+ * body; `iPlace` only chooses *which* avatar snapshot is read (0 = current,
+ * 1 = item page, 2 = skill page).  The emulator has a single avatar, so all
+ * three call sites share this builder:
+ *
+ *   6012 `C2S_FS_AVATAR_SELECT_REQ` -> `Process_FSChooseAvatarInfo`
+ *   6061 `C2S_ENTER_ITEMPAGE_REQ`   -> `Process_FSIEnterItemPage`  (Place 1)
+ *   6073 `C2S_RESET_FEATURE_REQ`    -> `Process_FSIResetFeature`   (Place 1)
+ *   6101 `C2S_ENTER_SKILLPAGE_REQ`  -> `Process_FSSEnterSkillPage`  (Place 2)
+ */
+function avatarInfoPayload(conn: Conn): Uint8Array {
   const w = new Writer();
-  w.i32(1); // iCode
+  w.i32(1); // iCode (= iResult)
   w.i32(1); // iIsChar
   w.i32(0); // iSlotType
   w.i32(1); // iCurSlotNum
@@ -353,7 +405,98 @@ function onSelectAvatar(conn: Conn, payload: Uint8Array): void {
   w.i16(0).i16(0); // sUnkC, sUnkD
   w.i32(0); // iItemNum
   w.i32(0).i32(0); // iUnkE, iUnkF
-  conn.sendPacket(6011, w.toBytes());
+  return w.toBytes();
+}
+
+function onSelectAvatar(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  void r;
+  conn.sendPacket(6011, avatarInfoPayload(conn));
+}
+
+/**
+ * 6078 `C2S_CASH_INFO_REQ` -> 6077 `S2C_MONEY_CHANGE_RES`.
+ *
+ * `CProcessPacket::Process_FSCashInfo` (:588) refreshes the cash balance from
+ * the billing server and answers with `SendUserGold(pFSClient, -1, coin,
+ * point)`, i.e. `int iOp, int iCoin, int iPoint`.  With no billing backend the
+ * balances stay 0, but the packet still has to arrive — the lobby's coin/point
+ * labels only update from 6077.
+ */
+function onCashInfo(conn: Conn): void {
+  conn.sendPacket(6077, new Writer().i32(-1).i32(0).i32(0).toBytes());
+}
+
+/**
+ * 6073 `C2S_RESET_FEATURE_REQ(int iCode)` -> 6011.
+ *
+ * `CItemshopProcessPacket::Process_FSIResetFeature` (:1304) restores the
+ * character's feature selection (`RestoreFeatureInfo`) and replies with
+ * `SendAvatarInfo(pFSClient, 1)`.  It is a no-op while the item page holds
+ * unsaved changes (`GetMode() == 1`), which the emulator does not model.
+ */
+function onResetFeature(conn: Conn): void {
+  conn.sendPacket(6011, avatarInfoPayload(conn));
+}
+
+/**
+ * 6110 `S2C_STAT_CHANGE_REQ` (S→C only; official `CProcessPacket::SendUserStat`,
+ * `:658`):
+ *
+ *   char szGameID[15]
+ *   int  iSkill0, iSkill1
+ *   14 × int  iStat     (run, jump, str, pass, dribble, rebound, block, steal,
+ *                        2pt, 3pt, drive, close, +2 spare — MAX_STAT_NUM = 14)
+ *   14 × int  iAddStat  (the item/skill bonuses)
+ *
+ * The client (`CInterfaceLayer_Lobby::Process_StatInfo`, `:5045`) reads the
+ * 12/12 split plus the two spare slots, so the length has to be exact or the
+ * stat panel shows garbage.  Sent on entering the skill page and after any
+ * item that changes a stat.
+ */
+function statChangePayload(conn: Conn): Uint8Array {
+  const w = new Writer();
+  w.str(conn.gameid, 15);
+  w.i32(0).i32(0); // iSkill0, iSkill1
+  for (let i = 0; i < 14; i++) w.i32(0); // iStat[MAX_STAT_NUM]
+  for (let i = 0; i < 14; i++) w.i32(0); // iAddStat[MAX_STAT_NUM]
+  return w.toBytes();
+}
+
+/**
+ * 7305 `C2S_PING_CHECK_REQ` -> 7306 `C2S_PING_CHECK_RES`
+ * (`CRoomProcessPacket::Process_FSRUserPingInfo`, `:742`).
+ *
+ *   iMode == 0 : read iTick, echo `int iMode, DWORD iTick` to the sender
+ *   iMode == 1 : read iTick, iFrameTime, store it on the user and *broadcast*
+ *                `int iMode, DWORD iTick, int iFrameTime` to the whole room
+ *
+ * Note the reply ID is the `C2S_` one (7306) — the official header never
+ * defines an `S2C_PING_CHECK_*`, the server simply reuses the C→S constant.
+ * The client consumes it through its normal packet dispatcher.
+ */
+function onPingCheck(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 4) return;
+  const iMode = r.i32();
+  if (iMode === 0) {
+    if (payload.length < 8) return;
+    const iTick = r.i32();
+    conn.sendPacket(7306, new Writer().i32(iMode).i32(iTick).toBytes());
+    return;
+  }
+  if (iMode === 1) {
+    if (payload.length < 12) return;
+    const iTick = r.i32();
+    const iFrameTime = r.i32();
+    const body = new Writer().i32(iMode).i32(iTick).i32(iFrameTime).toBytes();
+    const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+    if (!room) {
+      conn.sendPacket(7306, body);
+      return;
+    }
+    for (const c of connsIn(conn.world, room)) c.sendPacket(7306, body);
+  }
 }
 
 // 3001 -> 3002 --------------------------------------------------------
@@ -478,6 +621,162 @@ function onUserInfoReq(conn: Conn, payload: Uint8Array): void {
   w.i32(0); // iDisconnectPoint
   w.i32(0); // iExp
   conn.sendPacket(6039, w.toBytes());
+}
+
+/**
+ * 5001 `C2S_CHAT` -> 5002 `S2C_CHAT` (official `CLobbyProcessPacket::Process_FSLChat`
+ * and, inside a room, `CRoomProcessPacket::Process_FSRChat`).
+ *
+ * C→S:
+ *   int  iType                 0 = 全體, 1 = 朋友, 2 = 俱樂部, 3 = 悄悄話,
+ *                              4 = 隊頻, 5 = 回報, 6 = 巨集
+ *   [iType == 3] char szToGameID[15]
+ *   [iType == 6] int  iMacroNum
+ *   [else]       int  iChatSize ; char szText[iChatSize + 1]
+ *
+ * S→C (iType != 5):
+ *   int iType ; char szUserID[15] ; int iLen ; char szText[iLen + 1]
+ * S→C (iType == 5, whisper failure):
+ *   int iType ; int iResult ; char szToGameID[15] ; int iLen ; char szText[…]
+ *
+ * Two things the old emulator got wrong are fixed here: the sender field is
+ * `MAX_LOGINID_LENGTH + 1` (= 15) and the text is length-prefixed **and**
+ * NUL-terminated, so the client's `B_PACKET_GET_CHARS` (`strcpy`) advances by
+ * `strlen + 1`, not by `iLen`.
+ */
+function onChat(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const iType = payload.length >= 4 ? r.i32() : 0;
+  if (iType < 0 || iType > 6) return;
+  let toGameID = '';
+  let iMacroNum = 0;
+  let text = '';
+  // `if (3 == iType)` and `if (6 == iType) ... else ...` are **two separate**
+  // tests in the official handler: iType 3 reads the recipient *and then*
+  // falls into the size/text branch (3 is not 6).
+  if (iType === 3) {
+    if (payload.length < 4 + 15) return;
+    toGameID = r.str(15);
+  }
+  if (iType === 6) {
+    if (payload.length < 8) return;
+    iMacroNum = r.i32();
+  } else {
+    if (payload.length < r.pos + 4) return;
+    let iChatSize = r.i32();
+    if (iChatSize < 0) return;
+    if (iChatSize > 256) iChatSize = 256; // MAX_CHATBUFF_LENGTH
+    if (payload.length < r.pos + iChatSize) return;
+    text = s(payload, r.pos, iChatSize);
+  }
+
+  const body = (type: number, extra: Uint8Array | null): Uint8Array => {
+    const w = new Writer().i32(type);
+    if (extra) w.bytes(extra);
+    return w.toBytes();
+  };
+  const line = (type: number, sender: string): Uint8Array => {
+    const w = new Writer().i32(type).str(sender, 15).i32(text.length);
+    w.bytes(new TextEncoder().encode(text));
+    w.u8(0);
+    return w.toBytes();
+  };
+
+  const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+  switch (iType) {
+    case 0: {
+      // 全體：房間內廣播，不在房間時送給整個頻道連線
+      if (room) {
+        for (const c of connsIn(conn.world, room)) c.sendPacket(5002, line(0, conn.gameid));
+      } else {
+        for (const c of conn.world.conns) {
+          if (c.channel === conn.channel) c.sendPacket(5002, line(0, conn.gameid));
+        }
+      }
+      return;
+    }
+    case 2: {
+      // 俱樂部頻道：模擬器沒有俱樂部，靜默丟棄（官方 `CSN <= 0` 時 return）
+      return;
+    }
+    case 3: {
+      // 悄悄話：自己不能密自己；對方不在線上時回 iType 5 + iResult -1
+      if (toGameID.length === 0 || toGameID === conn.gameid) return;
+      let target: ClientConn | undefined;
+      for (const c of conn.world.conns) {
+        if (c.gameid === toGameID && c.alive !== false) {
+          target = c;
+          break;
+        }
+      }
+      if (!target) {
+        const w = new Writer()
+          .i32(5)
+          .i32(-1)
+          .str(toGameID, 15)
+          .i32(text.length);
+        w.bytes(new TextEncoder().encode(text));
+        w.u8(0);
+        conn.sendPacket(5002, w.toBytes());
+        return;
+      }
+      target.sendPacket(5002, line(3, conn.gameid));
+      return;
+    }
+    case 4: {
+      // 隊頻：只送給同隊的人
+      if (!room) return;
+      const me = room.members.find((m) => m.seq === conn.seq);
+      if (!me) return;
+      for (const c of connsIn(conn.world, room)) {
+        const m = room.members.find((x) => x.seq === c.seq);
+        if (m && m.team === me.team) c.sendPacket(5002, line(4, conn.gameid));
+      }
+      return;
+    }
+    case 6: {
+      // 巨集：只帶 iMacroNum，沒有文字
+      if (!room) return;
+      const w = new Writer().i32(6).str(conn.gameid, 15).i32(iMacroNum);
+      for (const c of connsIn(conn.world, room)) c.sendPacket(5002, w.toBytes());
+      void body;
+      return;
+    }
+    default:
+      // iType 1 (朋友) / 5 (回報) 在官方 handler 裡就是空分支
+      return;
+  }
+}
+
+/**
+ * 4001 `C2S_REQ_EXIT_ROOM` -> 4002 `S2C_EXIT_ROOM_RESULT(int iResult)`.
+ *
+ * Official `CRoomProcessPacket::Process_FSRExitRoom` (`:171`): `GameRoomExit`
+ * removes the seat, the room broadcasts 6017 `OP3_REMOVE` to whoever is left
+ * (`CFSGameRoom::BroadcastExitTeam`, `:2611`), and the leaver finally gets
+ * 4002 with `iResult = 0`.  `iResult = -1` is only sent when the exit itself
+ * failed (e.g. a match still running, `ErrorCode == -5` is silent).
+ */
+function onExitRoom(conn: Conn): void {
+  const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+  if (!room) {
+    conn.sendPacket(4002, new Writer().i32(-1).toBytes());
+    return;
+  }
+  const me = room.members.find((m) => m.seq === conn.seq);
+  const seq = conn.seq;
+  // `BroadcastExitTeam` — OP3 + teamIdx + gameid[15] to everyone still inside.
+  if (me) {
+    const w = new Writer().i32(3).i32(me.team).str(me.gameid, 15).toBytes();
+    for (const c of connsIn(conn.world, room)) {
+      if (c.id !== conn.id) c.sendPacket(6017, w);
+    }
+  }
+  conn.world.removeMember(room, seq);
+  conn.roomId = null;
+  // Drop the room once the last seat is gone (`CloseRoom`).
+  if (room.members.length === 0) conn.world.rooms.delete(room.id);
+  conn.sendPacket(4002, new Writer().i32(0).toBytes());
 }
 
 // ---- in-room helpers ------------------------------------------------

@@ -847,4 +847,187 @@ describe('server integration', () => {
     a.close();
     b.close();
   }, 15000);
+
+  /**
+   * 5001 -> 5002 chat, 5001 whisper (iType 3) success/failure and 4001 -> 4002
+   * room exit.  Mirrors `CLobbyProcessPacket::Process_FSLChat` (:1815) and
+   * `CRoomProcessPacket::Process_FSRExitRoom` (:171).
+   */
+  test('chat 5001/5002 and room exit 4001/4002', async () => {
+    await start();
+    const a = await connect();
+    const b = await connect();
+    const enc = new TextEncoder();
+    const dec = new TextDecoder('latin1');
+
+    const cert = (gid: string) =>
+      new Uint8Array([
+        ...enc.encode('tester'.padEnd(17, '\0')),
+        ...enc.encode(gid.padEnd(17, '\0')),
+        ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+        ...enc.encode('A187FC0631150D53'),
+        ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+        0, 0, 0, 0,
+        0,
+      ]);
+
+    for (const [c, gid] of [[a, 'CHATTER_A'], [b, 'CHATTER_B']] as const) {
+      c.send(1003, cert(gid));
+      await expectPacket(c, 1004, `${gid}:1004`);
+    }
+    // A creates the room, B joins it
+    a.send(3005, new Uint8Array([
+      0, 0, 0, 0,
+      ...enc.encode('Chat'.padEnd(33, '\0')),
+      ...new Uint8Array(17),
+      8, 0, 0, 0,
+      1, 0, 0, 0,
+    ]));
+    await expectPacket(a, 3006, 'a:3006');
+    b.send(3007, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    await expectPacket(b, 3008, 'b:3008');
+
+    // ---- 5001 iType 0 -> 5002 to the whole room (sender included) ----------
+    const text = enc.encode('hello room');
+    // iType(4) + iChatSize(4) + szText[iChatSize] + NUL
+    a.send(5001, new Uint8Array([
+      0, 0, 0, 0,
+      text.length, 0, 0, 0,
+      ...text, 0,
+    ]));
+    for (const [c, who] of [[a, 'a'], [b, 'b']] as const) {
+      const body = await expectPacket(c, 5002, `${who}:5002 (all)`);
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(0); // iType
+      // szUserID is MAX_LOGINID_LENGTH+1 = 15, not 17
+      expect(dec.decode(body.subarray(4, 4 + 15)).replace(/\0.*/, '')).toBe('CHATTER_A');
+      expect(dv.getInt32(4 + 15, true)).toBe(text.length); // iLen
+      // iLen + a NUL terminator (`B_PACKET_GET_CHARS` strcpy)
+      expect(dec.decode(body.subarray(4 + 19, body.length - 1))).toBe('hello room');
+      expect(body[body.length - 1]).toBe(0);
+    }
+
+    // ---- 5001 iType 3 (whisper) to an online user -------------------------
+    b.send(1003, cert('CHATTER_B'));
+    await expectPacket(b, 1004, 'b:1004 again');
+    const wtext = enc.encode('psst');
+    a.send(5001, new Uint8Array([
+      3, 0, 0, 0,
+      ...enc.encode('CHATTER_B'.padEnd(15, '\0')),
+      4, 0, 0, 0,
+      ...wtext, 0,
+    ]));
+    {
+      const body = await expectPacket(b, 5002, 'b:5002 (whisper)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(3);
+      expect(dec.decode(body.subarray(4, 19)).replace(/\0.*/, '')).toBe('CHATTER_A');
+      expect(dec.decode(body.subarray(23, body.length - 1))).toBe('psst');
+    }
+
+    // ---- whisper to an offline user -> iType 5 + iResult -1 ---------------
+    a.send(5001, new Uint8Array([
+      3, 0, 0, 0,
+      ...enc.encode('NOBODY'.padEnd(15, '\0')),
+      2, 0, 0, 0,
+      104, 105, 0,
+    ]));
+    {
+      const body = await expectPacket(a, 5002, 'a:5002 (whisper fail)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(5); // iType
+      expect(dv.getInt32(4, true)).toBe(-1); // iResult
+      expect(dec.decode(body.subarray(8, 23)).replace(/\0.*/, '')).toBe('NOBODY');
+      expect(dv.getInt32(23, true)).toBe(2); // iLen
+      expect(dec.decode(body.subarray(27, body.length - 1))).toBe('hi');
+    }
+
+    // ---- 4001 -> 4002 (self) + 6017 OP3 to the rest of the room -----------
+    b.send(4001, new Uint8Array(0));
+    {
+      const body = await expectPacket(b, 4002, 'b:4002');
+      expect(body.length).toBe(4);
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(0, true)).toBe(0);
+    }
+    {
+      const body = await expectPacket(a, 6017, 'a:6017 (b exited)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(3); // OP3_REMOVE
+      expect(dv.getInt32(4, true)).toBe(0); // iTeamIdx
+      expect(dec.decode(body.subarray(8, 23)).replace(/\0.*/, '')).toBe('CHATTER_B');
+    }
+    // a second exit from B (no room any more) is answered with -1
+    b.send(4001, new Uint8Array(0));
+    {
+      const body = await expectPacket(b, 4002, 'b:4002 (no room)');
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(0, true)).toBe(-1);
+    }
+
+    // ---- 6061 -> 6062 / 6101 -> 6102 (lobby page entries) -----------------
+    // `Process_FSIEnterItemPage` sends 6062, then SendUserGold(6077) and
+    // SendAvatarInfo(6011) — all three, in that order.
+    a.send(6061, new Uint8Array(0));
+    {
+      const body = await expectPacket(a, 6062, 'a:6062');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(8);
+      expect(dv.getInt32(0, true)).toBe(0); // iSuccess
+      expect(dv.getInt32(4, true)).toBe(0); // iCategory (PPL tab bits)
+    }
+    await expectPacket(a, 6077, 'a:6077 (enter item page)');
+    await expectPacket(a, 6011, 'a:6011 (enter item page)');
+
+    // `Process_FSSEnterSkillPage` sends 6102, then 6011, 6110 and 6077.
+    a.send(6101, new Uint8Array(0));
+    {
+      const body = await expectPacket(a, 6102, 'a:6102');
+      expect(body.length).toBe(4);
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(0, true)).toBe(0);
+    }
+    await expectPacket(a, 6011, 'a:6011 (enter skill page)');
+    {
+      const body = await expectPacket(a, 6110, 'a:6110 (stat)');
+      // 15 (gid) + 2 + 14 + 14 ints
+      expect(body.length).toBe(15 + 4 * 30);
+    }
+    await expectPacket(a, 6077, 'a:6077 (enter skill page)');
+
+    // ---- 6073 -> 6011 / 6078 -> 6077 --------------------------------------
+    a.send(6073, new Uint8Array([0, 0, 0, 0]));
+    let body = await expectPacket(a, 6011, 'a:6011 (6073)');
+    const plain6012 = body.length;
+    expect(plain6012).toBe(4 * 5 + 15 + 4 * 4 + 4 + 4 + 4 + 4 + 4 + 2 + 2 + 4 + 8);
+    a.send(6012, new Uint8Array([1, 0, 0, 0]));
+    body = await expectPacket(a, 6011, 'a:6011 (6012)');
+    expect(body.length).toBe(plain6012); // same builder, same length
+
+    a.send(6078, new Uint8Array(0));
+    body = await expectPacket(a, 6077, 'a:6077');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(12);
+      expect(dv.getInt32(0, true)).toBe(-1); // iOp
+      expect(dv.getInt32(4, true)).toBe(0); // iCoin
+      expect(dv.getInt32(8, true)).toBe(0); // iPoint
+    }
+
+    // ---- 6091 is accepted and answers nothing ----------------------------
+    a.send(6091, new Uint8Array([1, 0, 0, 0]));
+    a.send(6078, new Uint8Array(0));
+    const after6091 = await a.recv();
+    expect(after6091.pid).toBe(6077); // no 6092 in between
+
+    // ---- 7305 -> 7306 ping check -----------------------------------------
+    a.send(7305, new Uint8Array([0, 0, 0, 0, 42, 0, 0, 0]));
+    body = await expectPacket(a, 7306, 'a:7306 (mode 0)');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(8);
+      expect(dv.getInt32(0, true)).toBe(0); // iMode
+      expect(dv.getInt32(4, true)).toBe(42); // iTick echoed
+    }
+
+    a.close();
+    b.close();
+  }, 15000);
 });

@@ -426,6 +426,51 @@ def main(host='127.0.0.1', port=10001):
           f"iKind={struct.unpack_from('<i', body, 4)[0]} "
           f"iOp={struct.unpack_from('<i', body, 8)[0]}")
 
+    # --- 6061 / 6101 (lobby page entries) -------------------------------
+    # item page: 6062 + 6077 + 6011 / skill page: 6102 + 6011 + 6110 + 6077
+    s.sendall(coder.encode_cs(6061, b''))
+    body = expect(s, coder, 6062, '6061 -> 6062 S2C_ENTER_ITEMPAGE_RES')
+    print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]} "
+          f"iCategory={struct.unpack_from('<i', body, 4)[0]}")
+    body = expect(s, coder, 6077, '6061 -> 6077 S2C_MONEY_CHANGE_RES')
+    print(f"    iOp={struct.unpack_from('<i', body, 0)[0]}")
+    body = expect(s, coder, 6011, '6061 -> 6011 S2C_FS_AVATAR_SELECT_RES')
+    print(f"    len={len(body)}")
+    s.sendall(coder.encode_cs(6101, b''))
+    body = expect(s, coder, 6102, '6101 -> 6102 S2C_ENTER_SKILLPAGE_RES')
+    print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]}")
+    body = expect(s, coder, 6011, '6101 -> 6011')
+    print(f"    len={len(body)}")
+    body = expect(s, coder, 6110, '6101 -> 6110 S2C_STAT_CHANGE_REQ')
+    print(f"    len={len(body)}")
+    body = expect(s, coder, 6077, '6101 -> 6077')
+    print(f"    iOp={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 7305 -> 7306 (ping check) --------------------------------------
+    s.sendall(coder.encode_cs(7305, struct.pack('<ii', 0, 1234)))
+    body = expect(s, coder, 7306, '7305 -> 7306 C2S_PING_CHECK_RES')
+    print(f"    iMode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iTick={struct.unpack_from('<i', body, 4)[0]}")
+
+    # --- 5001 -> 5002 (chat) --------------------------------------------
+    # S2C_CHAT: int iType, char szUserID[15], int iLen, szText[iLen+1]
+    msg = b'hello'
+    s.sendall(coder.encode_cs(5001, struct.pack('<ii', 0, len(msg)) + msg + b'\0'))
+    body = expect(s, coder, 5002, '5001 -> 5002 S2C_CHAT')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]} "
+          f"szUserID={body[4:19].split(chr(0).encode())[0].decode()!r} "
+          f"iLen={struct.unpack_from('<i', body, 19)[0]} "
+          f"text={body[23:-1].decode()!r}")
+
+    # whisper to an offline user -> iType 5 + iResult -1
+    s.sendall(coder.encode_cs(
+        5001,
+        struct.pack('<i', 3) + b'NOBODY'.ljust(15, b'\0')
+        + struct.pack('<i', 2) + b'hi\0'))
+    body = expect(s, coder, 5002, '5001 -> 5002 S2C_CHAT (whisper fail)')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]} "
+          f"iResult={struct.unpack_from('<i', body, 4)[0]}")
+
     # === AntiCp 6381-6386 (docs/protocol_overview.md §6) ===============
     # --- 6382 -> 6383 ---------------------------------------------------
     s.sendall(coder.encode_cs(6382, b'\0' * 40))

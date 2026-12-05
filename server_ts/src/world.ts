@@ -112,10 +112,18 @@ export interface Room {
 }
 
 /** Minimal connection surface the world needs (avoids a circular import). */
+/**
+ * What `World` needs to know about a connection.  The concrete `Connection`
+ * class satisfies it structurally; the optional members are what the lobby
+ * chat / whisper path (5001 -> 5002) needs on top of the room bookkeeping.
+ */
 export interface ClientConn {
   id: number;
   roomId: number | null;
   seq: number;
+  gameid?: string;
+  channel?: number | null;
+  alive?: boolean;
   sendPacket(pid: number, payload: Uint8Array): void;
 }
 

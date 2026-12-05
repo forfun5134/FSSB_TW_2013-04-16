@@ -264,7 +264,35 @@ CFSGameTeam::CheckGameBonusMode()     // 真正的送出點
 模擬器沒有跨場連勝與戰力值，旗標永遠 false，因此 6085 不回任何封包 —— 這是
 正確行為，不是缺功能。
 
-### 10.5 其餘已知差異（摘要）
+### 10.5 大廳聊天 / 頁面進出 / 房間離開（本輪新實作）
+
+| ID | 官方 server | exe / client | 模擬器 | 級別 |
+|---|---|---|---|---|
+| 5001 → 5002 | `Process_FSLChat`（`CLobbyProcessPacket.cpp:1815`）/ 房內 `Process_FSRChat`（`CRoomProcessPacket.cpp:1621`） | `sub_5EB9C0` → `sub_5E8E??`；`Process_Chat`（`InterfaceLayer_Lobby.cpp:3041`） | 已實作 iType 0/3/4/6 | **A** |
+| 4001 → 4002 | `Process_FSRExitRoom`（`:171`）→ `BroadcastExitTeam`（`CFSGameRoom.cpp:2611`） | `Process_RoomExit`（`InterfaceLayer_Room.cpp:3143`） | 已實作（4002 + 6017 OP3） | **A** |
+| 6061 → 6062 | `Process_FSIEnterItemPage`（`:1971`） | `SendRequest` + `Process_EnterItem` | 已實作 6062 + 6077 + 6011 | **A** |
+| 6101 → 6102 | `Process_FSSEnterSkillPage`（`:2014`） | — | 已實作 6102 + 6011 + 6110 + 6077 | **A** |
+| 6073 → 6011 | `Process_FSIResetFeature`（`:1304`） | — | 已實作 | **B** |
+| 6078 → 6077 | `Process_FSCashInfo`（`CProcessPacket.cpp:588`） | — | 已實作（餘額 0） | **B** |
+| 6110（S→C） | `SendUserStat`（`:658`） | `Process_StatInfo`（`:5045`） | 已實作 | **A** |
+| 7305 → 7306 | `Process_FSRUserPingInfo`（`CRoomProcessPacket.cpp:742`） | — | 已實作（mode 0/1） | **A** |
+| 6091 / 7302 | 只寫入狀態、不回包 | — | 接受後丟棄 | **B** |
+
+兩個**容易寫錯**的細節（都已用測試釘住）：
+
+1. **5002 的 `szUserID` 是 15 bytes（`MAX_LOGINID_LENGTH+1`），不是 17。**
+   舊實作沿用 17 會讓 `iLen`/文字整段錯位。文字是「長度 + NUL」雙重終止：
+   官方送 `Add(&iChatSize)` 後 `Add(szText, iChatSize + 1)`，client 端
+   `B_PACKET_GET_CHARS` 是 `strcpy`（按 `strlen + 1` 推進）。
+2. **5001 的 `iType == 3` 與 `iType == 6` 是兩個獨立的 `if`。**
+   `if (3 == iType) { 讀 recvID }` 之後接的是 `if (6 == iType) { 讀 iMacroNum }
+   else { 讀 size + text }`，所以悄悄話**同時**帶 recvID 與 size/text。
+   把它們寫成 `else if` 會讓悄悄話的文字永遠讀不到（本輪真的踩到）。
+
+另外，`S2C_PING_CHECK_RES` 在官方 header **不存在**；`Process_FSRUserPingInfo`
+直接拿 `C2S_PING_CHECK_RES`（7306）當回應 ID 送出，所以 7306 是雙向常數。
+
+### 10.6 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|
