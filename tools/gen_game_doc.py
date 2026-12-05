@@ -198,7 +198,9 @@ out.append("| 0xA4BE60 | `sub_A4BE60` | UI/介面層（72 case） |")
 out.append("| 0xA60CD0 | `sub_A60CD0` | 主要遊戲封包（263 key / 91 handler） |")
 out.append("")
 out.append("`sub_A28430` 分兩層：第一層 `v21`（UI/介面，6017–15010），第二層 `v14`")
-out.append("（房間/遊戲，3008–10023、7013–7112），且 `*(this+352) != 1`（m_nPlayerNum≠1）才走第二層。")
+out.append("（房間/遊戲，3008–10023、7013–7112），且 `*(this+352) != 1` 才走第二層")
+out.append("（推測 `this+352` 為 `m_nPlayerNum`，對應官方 `ProcessTCPPacket_Decompose` 的")
+out.append("`if( m_nPlayerNum == 1 ) break;`，即 observer 不處理第二層）。")
 out.append("")
 
 # ---------------------------------------------------------------- sub_A28430 table

@@ -116,4 +116,8 @@ server 端 `CRoomProcessPacket::ProcessPacket`，遊戲層詳見
 - 官方 server 的 `SendLoginResult` 與 client 的 `Process_UserCertResult` 欄位不一致。
 - exe 的 1004 handler（`sub_A37FD0`，0xA37FD0）只讀 `int`（-18/-19 時顯示錯誤訊息），
   與 server 的 `iErrorCode + int` 相符。
+- 6009 `S2C_FS_GAMESVR_SELECT_RES`：server `SendDestGameSvr` compose 順序為
+  `szGameID[]`, `szIP[]`, `usPort`；client `Process_GameServerSelect` 讀
+  `sPort`, `szGameID[]`, `szIPAddress[]`（**順序相反**）。實作時以 exe 的
+  decomposer 順序為準。
 - 7019/7071/7073/7075/7112 不在官方 header，屬 TW 2013-04-16 版特有。
