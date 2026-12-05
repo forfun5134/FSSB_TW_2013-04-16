@@ -36,11 +36,16 @@ import {
 } from './ranking.ts';
 import {
   CLUB_CREATE_PRICE,
+  CLUB_NAME_FREE,
+  CLUB_NAME_INVALID,
   ClubCreateResult,
   clubCreatePayload,
+  clubDuplicateNamePayload,
   clubListPayload,
+  clubNameCheckPayload,
   clubNameField,
   clubPrListPayload,
+  clubRenamePayload,
   clubResultPayload,
   isValidClubName,
 } from './club.ts';
@@ -539,6 +544,31 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
         7108,
         new Writer().i32(iType).i32(1).zeros(128).toBytes(),
       );
+      break;
+    }
+
+    // ---- club rename handshake (10010..10014) ----
+    // These three are the *club page* rename flow.  10010 asks "may my club be
+    // renamed at all", 10012 checks a candidate name and 10014 commits it.  The
+    // emulator has no club, so: variable-length "no", then "free", then refuse.
+    case 10010: {
+      // 10011: BYTE btResult... the "no" form is one byte, not an int.
+      conn.sendPacket(10011, clubDuplicateNamePayload(0, new Uint8Array(0)));
+      break;
+    }
+    case 10012: {
+      // 10013: int iResult, and the value is 1 when the name is *free*.
+      const r = new Reader(payload);
+      const name = clubNameField(payload);
+      conn.sendPacket(
+        10013,
+        clubNameCheckPayload(name.length && isValidClubName(name) ? CLUB_NAME_FREE : CLUB_NAME_INVALID),
+      );
+      break;
+    }
+    case 10014: {
+      // 10015: int iResult, 1 = committed.  No club -> always 0.
+      conn.sendPacket(10015, clubRenamePayload(0));
       break;
     }
 

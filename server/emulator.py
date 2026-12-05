@@ -139,6 +139,25 @@ def _room_info_in_room_exe(room):
     return bytes(b)
 
 
+def _club_name_ok(name):
+    """`CProcessPacket::CheckID` — ASCII alnum or a KS X 1001 hangul pair."""
+    i = 0
+    while i < len(name):
+        b = name[i]
+        if b & 0x80:
+            if i + 1 >= len(name):
+                return False
+            if not (0xB0A1 <= ((b << 8) | name[i + 1]) <= 0xC8FE):
+                return False
+            i += 2
+            continue
+        ch = chr(b)
+        if not (ch.isascii() and ch.isalnum()):
+            return False
+        i += 1
+    return True
+
+
 class Conn(threading.Thread):
     def __init__(self, sock, addr):
         super().__init__(daemon=True)
@@ -372,6 +391,13 @@ class Conn(threading.Thread):
         elif pid in (8003, 8005, 8007, 8009, 8011, 8013, 8015, 8017,
                      8021, 8023, 8025, 8027, 8029):
             pass                                          # need a team room
+        # ---- club rename handshake (docs/packets_c2s.md 10010..10014) ----
+        elif pid == 10010:                                # C2S_DUPLICATION_CLUBNAME_REQ
+            self.send_packet(10011, b'\0')                # 1-byte "not renameable"
+        elif pid == 10012:                                # C2S_CHECK_DUPLICATION_CLUBNAME_REQ
+            self.on_check_club_name(payload)
+        elif pid == 10014:                                # C2S_SET_DUPLICATION_CLUBNAME_REQ
+            self.send_packet(10015, struct.pack('<i', 0))  # no club -> not committed
         elif pid == 7103:                                 # C2S_SET_OPTION_REQ
             self.send_packet(7104, struct.pack('<iii',
                 struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 2,
@@ -671,6 +697,18 @@ class Conn(threading.Thread):
         # `strlen(m_listPageInfo.str)+1` — the NUL is part of the payload, so
         # "no search" is `01 00`, not `00` (`CFSGameUser.cpp:2885`).
         self.send_packet(6443, struct.pack('<BB', 0, length + 1) + word + b'\0')
+
+    def on_check_club_name(self, payload):
+        """10013 — `int iResult`, and **1 means the name is free**.
+
+        Official `Process_FSCheckDuplicationClubName` (`CClubProcessPacket.cpp:890`)
+        reads the whole 15-byte field (no length prefix) and maps the ODBC answer
+        `-10` -> `1` (free), `0` -> `0` (taken).  A name `CheckID` rejects is
+        `-1`.  The emulator has no club table, so a well-formed name is "free".
+        """
+        name = payload[0:15].split(b'\0')[0]
+        result = 1 if name and _club_name_ok(name) else -1
+        self.send_packet(10013, struct.pack('<i', result))
 
     def on_club_create(self, payload):
         """6451 `char szClubName[15], BYTE btResult` (2 = CheckID, 3 = points)."""

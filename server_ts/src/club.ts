@@ -218,3 +218,71 @@ export function clubCreatePayload(name: Uint8Array, result: number): Uint8Array 
   }
   return w.u8(result).toBytes();
 }
+
+/**
+ * 10011 `S2C_DUPLICATION_CLUBNAME_RES` —
+ * `Process_FSGetDuplicationClubName` (`CClubProcessPacket.cpp:851`).
+ *
+ * The request asks "is my club one of the two renameable kinds?", and the answer
+ * is a **variable-length** 1- or 17-byte record, not an int:
+ *
+ *   BYTE btResult;                    // 0 = not renameable, 1 = renameable
+ *   [btResult == 1] BYTE btCamp;
+ *   [btResult == 1] char szClubName[15];
+ *
+ * The server only says yes when the player is the club master **and** the name
+ * already ends in `_p` or `_J`; those suffixes mark the clubs the service let
+ * players rename.  Nothing about a player's own club is modelled here, so the
+ * answer is always the 1-byte "no".
+ */
+export function clubDuplicateNamePayload(camp: number, name: Uint8Array): Uint8Array {
+  if (!name.length) return new Uint8Array([0]);
+  const out = new Uint8Array(1 + 1 + CLUB_CREATE_NAME_FIELD);
+  out[0] = 1;
+  out[1] = camp & 0xff;
+  out.set(name.subarray(0, CLUB_CREATE_NAME_FIELD), 2);
+  return out;
+}
+
+/**
+ * 10013 `S2C_CHECK_DUPLICATION_CLUBNAME_RES` — `int iResult`
+ * (`Process_FSCheckDuplicationClubName`, `:890`).
+ *
+ * **The sign convention is inverted from what "result" suggests**: the ODBC call
+ * returns `-10` for "name is free" and `0` for "already taken", and the handler
+ * maps them to `1` and `0` respectively.  So:
+ *
+ *   1  name is free (client proceeds)
+ *   0  name is taken
+ *  -1  `CheckID` rejected the name, or the ODBC call failed
+ *
+ * The request carries the **whole 15-byte field**, NUL-padded, not a length-
+ * prefixed string (`Read(…, MAX_USERID_LENGTH+1)`).
+ */
+export const CLUB_NAME_FREE = 1;
+export const CLUB_NAME_TAKEN = 0;
+export const CLUB_NAME_INVALID = -1;
+
+export function clubNameCheckPayload(result: number): Uint8Array {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setInt32(0, result, true);
+  return b;
+}
+
+/**
+ * 10015 `S2C_SET_DUPLICATION_CLUBNAME_RES` — `int iResult`
+ * (`Process_FSSetDuplicationClubName`, `:918`).
+ *
+ * Same field on the wire (15 raw bytes) but a **different result encoding**:
+ * here `1` means the rename was committed and anything else means it was not.
+ * On success the official server also asks the club server to broadcast the new
+ * name (`SendRequestClubNameChange`), which this emulator cannot do.
+ */
+export const CLUB_RENAME_OK = 1;
+export const CLUB_RENAME_FAILED = 0;
+
+export function clubRenamePayload(result: number): Uint8Array {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setInt32(0, result, true);
+  return b;
+}

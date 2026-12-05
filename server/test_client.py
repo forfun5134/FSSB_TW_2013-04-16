@@ -557,6 +557,27 @@ def main(host='127.0.0.1', port=10001):
     assert len(body) == 43 + 27 * 4, 'id, then SIX ints, then the 27 rank slots'
     assert (char_type, face) != (0, 0), 'type/face pick the avatar + face xml'
 
+    # --- club rename handshake (10010..10014) ---------------------------
+    s.sendall(coder.encode_cs(10010, b''))
+    body = expect(s, coder, 10011, '10010 -> 10011 S2C_DUPLICATION_CLUBNAME_RES')
+    print(f"    btResult={body[0]} len={len(body)}")
+    assert len(body) == 1, 'the "not renameable" form is one byte, not an int'
+
+    s.sendall(coder.encode_cs(10012, b'NEWCLUB'.ljust(15, b'\0')))
+    body = expect(s, coder, 10013, '10012 -> 10013 (free)')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]}")
+    assert struct.unpack_from('<i', body, 0)[0] == 1, '1 means FREE here'
+
+    s.sendall(coder.encode_cs(10012, b'BAD NAME'.ljust(15, b'\0')))
+    body = expect(s, coder, 10013, '10012 -> 10013 (invalid)')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]}")
+    assert struct.unpack_from('<i', body, 0)[0] == -1, 'a bad name is -1'
+
+    s.sendall(coder.encode_cs(10014, b'NEWCLUB'.ljust(15, b'\0')))
+    body = expect(s, coder, 10015, '10014 -> 10015 S2C_SET_DUPLICATION_CLUBNAME_RES')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]}")
+    assert struct.unpack_from('<i', body, 0)[0] == 0, 'no club -> not committed (0)'
+
     # --- 8001 -> 8002 (team lobby: empty OP stream, 5-int clean) --------
     s.sendall(coder.encode_cs(8001, struct.pack('<4i', 0, 1, 0, 0)))
     body = expect(s, coder, 8002, '8001 -> 8002 S2C_WAIT_TEAM_LIST_RES (clean)')

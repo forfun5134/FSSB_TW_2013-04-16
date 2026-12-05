@@ -1968,37 +1968,46 @@
 
 ### 10010 — C2S_DUPLICATION_CLUBNAME_REQ
 - name: `C2S_DUPLICATION_CLUBNAME_REQ`
-- server handler: `Process_FSGetDuplicationClubName (CClubProcessPacket.cpp)`
-- request payload:
-```c
-```
+- server handler: `Process_FSGetDuplicationClubName (CClubProcessPacket.cpp:851)`
+- request payload: (none — the server takes the club from the user object)
 - response(s):
   - ids: 10011 (S2C_DUPLICATION_CLUBNAME_RES)
+  - note: **variable length**, `BYTE btResult` alone when the answer is "no"
+    (see `packets_s2c.md`).
+- simulator: 1-byte "no".
 
 ### 10012 — C2S_CHECK_DUPLICATION_CLUBNAME_REQ
 - name: `C2S_CHECK_DUPLICATION_CLUBNAME_REQ`
-- server handler: `Process_FSCheckDuplicationClubName (CClubProcessPacket.cpp)`
+- server handler: `Process_FSCheckDuplicationClubName (CClubProcessPacket.cpp:890)`
 - request payload:
 ```c
-  char szClubName_After[MAX_USERID_LENGTH+1];
+  char szClubName_After[15];   // whole field, NUL-padded, no length prefix
 ```
 - response(s):
   - ids: 10013 (S2C_CHECK_DUPLICATION_CLUBNAME_RES)
   - fields:
 ```c
-    int iResult;
+    int iResult;               // 1 = free, 0 = taken, -1 = CheckID/ODBC failure
 ```
+- note: **`1` means the name can be used** — the ODBC call's `-10`/`0` are
+  swapped by the handler.  Sending an int-shaped `iResult` from a boolean
+  "isDuplicate" produces the exact opposite of what the client expects.
+- simulator: `1` / `-1` via `CheckID`.
 
 ### 10014 — C2S_SET_DUPLICATION_CLUBNAME_REQ
 - name: `C2S_SET_DUPLICATION_CLUBNAME_REQ`
-- server handler: `Process_FSSetDuplicationClubName (CClubProcessPacket.cpp)`
+- server handler: `Process_FSSetDuplicationClubName (CClubProcessPacket.cpp:918)`
 - request payload:
 ```c
-  char szClubName_After[MAX_USERID_LENGTH+1];
+  char szClubName_After[15];   // whole field, NUL-padded
 ```
 - response(s):
   - ids: 10015 (S2C_SET_DUPLICATION_CLUBNAME_RES)
   - fields:
 ```c
-    int iResult;
+    int iResult;               // 1 = committed, 0 = refused
 ```
+- note: on success the official server also sends `SendRequestClubNameChange` to
+  the club server so every member sees the new name; an emulator without clubs
+  stays at `0`.
+- simulator: `0`.

@@ -1936,12 +1936,45 @@
 
 ### 10011 — S2C_DUPLICATION_CLUBNAME_RES
 - name: `S2C_DUPLICATION_CLUBNAME_RES`
-- payload: (no client handler)
+- server composer: `Process_FSGetDuplicationClubName (CClubProcessPacket.cpp:851)`
+- payload (**variable length — 1 B or 17 B**):
+```c
+  BYTE btResult;           // 0 = not renameable, 1 = renameable
+  // only when btResult == 1:
+  BYTE btCamp;
+  char szClubName[15];     // MAX_USERID_LENGTH + 1
+```
+- note: the "no" answer is a **single byte**, not an int.  The catalogued
+  `1 + camp + name[15]` form only appears when the player is the club master and
+  the club name already ends in `_p` or `_J` (`:873-880`) — those suffixes mark
+  the clubs the retail service allowed players to rename, so a normal club never
+  gets the 17-byte form.
+- simulator: 1-byte "no" (`clubDuplicateNamePayload(0, empty)`).
 
 ### 10013 — S2C_CHECK_DUPLICATION_CLUBNAME_RES
 - name: `S2C_CHECK_DUPLICATION_CLUBNAME_RES`
-- payload: (no client handler)
+- server composer: `Process_FSCheckDuplicationClubName (CClubProcessPacket.cpp:890)`
+- payload:
+```c
+  int iResult;             // 1 = free, 0 = taken, -1 = CheckID rejected / ODBC error
+```
+- note: **the sign is inverted from intuition.**  `spfsCheckDuplicationClubName`
+  returns `-10` when the name is available and `0` when it is taken; the handler
+  rewrites those to `1` and `0` (`:907-909`).  So `1` means *proceed*.
+- note: the C2S side carries the **whole 15-byte field**, NUL-padded, with no
+  length prefix (`Read(…, MAX_USERID_LENGTH+1)`), unlike the 6440/6442 search
+  words which are `BYTE len` + bytes.
+- simulator: `1` for a name `CheckID` accepts, `-1` otherwise.
 
 ### 10015 — S2C_SET_DUPLICATION_CLUBNAME_RES
 - name: `S2C_SET_DUPLICATION_CLUBNAME_RES`
-- payload: (no client handler)
+- server composer: `Process_FSSetDuplicationClubName (CClubProcessPacket.cpp:918)`
+- payload:
+```c
+  int iResult;             // 1 = committed, 0 = refused
+```
+- note: **a third encoding for the same "result"** — `0` here is a refusal, while
+  `0` on 10013 means "name taken".  On success the official server also asks the
+  club server to broadcast the change (`SendRequestClubNameChange`), which an
+  emulator without clubs cannot do.
+- simulator: always `0` (nothing to rename).

@@ -2215,3 +2215,78 @@ describe('team lobby (80xx)', () => {
     c.close();
   }, 15000);
 });
+
+/**
+ * Club rename handshake (10010..10014).
+ *
+ * Three ids that look alike but do **not** share a result encoding:
+ *   10011 is a 1-byte "no" (or 1 + camp + name[15] for the yes form),
+ *   10013 uses `int` where **1 means free** (the ODBC call returns -10 for
+ *   free and 0 for taken, and the handler swaps them),
+ *   10015 uses `int` where 1 means committed.
+ */
+describe('club rename (10010..10014)', () => {
+  async function login(c: Client, gameid: string): Promise<void> {
+    const enc = new TextEncoder();
+    c.send(1003, new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+  }
+
+  test('10011 is a variable-length refusal, not an int', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RENAMER');
+
+    c.send(10010, new Uint8Array(0));
+    const body = await expectPacket(c, 10011, '10010 -> 10011');
+    // The "no" form is exactly one byte.  The 17-byte "yes" form would make the
+    // client read a camp byte and a name that the emulator does not have.
+    expect(body.length).toBe(1);
+    expect(body[0]).toBe(0);
+
+    c.close();
+  }, 15000);
+
+  test('10013 / 10015: 1 means free / committed, -1 means bad name', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RENAMER');
+    const enc = new TextEncoder();
+
+    const field = (s: string) => {
+      const b = new Uint8Array(15);
+      b.set(enc.encode(s).subarray(0, 15));
+      return b;
+    };
+
+    // A plain ASCII name passes CheckID, so the answer is "free" = 1.
+    c.send(10012, field('NEWCLUB'));
+    let body = await expectPacket(c, 10013, '10012 -> 10013 (free)');
+    expect(body.length).toBe(4);
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(1);
+
+    // A space fails `CheckID` -> -1, not 0.
+    c.send(10012, field('BAD NAME'));
+    body = await expectPacket(c, 10013, '10012 -> 10013 (invalid)');
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(-1);
+
+    // 10014 commits the rename; with no club it can only fail (0, not -1).
+    c.send(10014, field('NEWCLUB'));
+    body = await expectPacket(c, 10015, '10014 -> 10015');
+    expect(body.length).toBe(4);
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(0);
+
+    c.close();
+  }, 15000);
+});
