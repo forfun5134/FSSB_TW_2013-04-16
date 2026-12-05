@@ -540,3 +540,19 @@ server 端處理在 `CItemshopProcessPacket.cpp`（`Process_FSIExitItemPage`/
 **6083/6084→6030→6031→6025→6024**（§6.1）、6028→6029、
 6063→6064、6065→6066、6067→6068、6069→6070、6089→6087+6090。
 `server/test_client.py` 與 `server_ts/test/integration.test.ts` 都有對應的往返測試。
+
+`6089 → 6087 + 6090` 已依官方 `CFSGameUser::SendUniformInfo` 收斂：6087
+`S2C_UNIFORM_ENABLE(int iEnable)` 只在 `iMode == 0`（進房／換頁時）送出，**不是**
+6089 的回應；6089 進來的 `iMode == 1` 只有在 `iType` 真的改變狀態時才回 6090
+（`iType == 1` 需要 `m_iClubUniformCode > 0`、`iType == 0` 需要目前是開著的）。
+模擬器沒有俱樂部球衣，所以 6089 不回任何封包。
+
+`6085 → 6086` 同理：`GameStartOK` 只呼叫空的 `CFSGameRoom::CheckGameBonusMode`，
+6086 來自 `CFSGameTeam::CheckGameBonusMode` 且需要 `m_bFiveWinBonusMode`（由
+`CFSGameTeamRoom::SetWinContinue` 在連勝 ≥ 5 且戰力差 ≤ 2 時設定），所以 1v1
+永遠看不到 6086。
+
+`6055 → 6056` 是**房間廣播**且有三道前置：`IsTeamChief()`、`ChangePosition()`
+回 0、以及 `CFSGameTeam` 內部的座位表狀態；通過後 `BroadCast` 給全房，不是只回
+發送者。`6056` 的 `sSlotNum` 是「該隊座位表的索引」，`sPos` 是**座位的新位置**
+（不是請求值，`ChangePosition` 失敗時兩者可能不同）。

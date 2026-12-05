@@ -76,6 +76,17 @@ export interface Game {
   extra: boolean;
   /** team of a seat, mirrored from `Room.members` when the game starts. */
   teamOf: Map<number, number>;
+  /**
+   * `iShootSeed` from 6085 `C2S_GAME_START_OK_REQ`.  The official server only
+   * uses it as a `rand()` seed for the "big ball"/event rolls inside
+   * `CFSGameRoom::GameStartOK`; we keep it so a replay can be deterministic.
+   */
+  shootSeed: number;
+  /**
+   * `CFSGameTeam::m_iHalfTimeStatus`, one counter per team (0 = not yet asked,
+   * 1 = 6059 sent, 2 = 6060 sent).  See `onStartHalfTime`.
+   */
+  halfTime: Map<number, number>;
 }
 
 export function newRecord(): PlayerRecord {
@@ -109,6 +120,8 @@ export function newGame(roomId: number): Game {
     playTime: 0,
     extra: false,
     teamOf: new Map(),
+    shootSeed: 0,
+    halfTime: new Map(),
   };
 }
 
@@ -183,6 +196,8 @@ export function resetGame(g: Game): void {
   g.playTime = 0;
   g.extra = false;
   g.teamOf.clear();
+  g.shootSeed = 0;
+  g.halfTime.clear();
 }
 
 // ---------------------------------------------------------------- builders

@@ -10,8 +10,34 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Game } from './game.ts';
 
-export const GAME_PORT = 10002;
-export const GAME_IP = '127.0.0.1';
+/**
+ * The address the client is told to use for the game (P2P) socket.
+ *
+ * The TW client hard-codes *its own* ports (10001 for the TCP host, 10011 for
+ * RakNet) in `InterfaceLayer_Room.cpp`, so the only part of the address
+ * handshake a server can influence is the pair below.  Three packets carry it:
+ *
+ *   6009 `S2C_FS_GAMESVR_SELECT_RES`  int iCode + szGameID[15] + szIP[16] + int iPort
+ *   6025 `S2C_GAMESTART_RES`          int iErrorCode + szIP[16] + u16 usPort + int iNetworkOption
+ *   6049 `S2C_USER_IPADDRESS_REQ`     int iNetworkCode + szIP[16] + u16 usPort (+BYTE bNAT)
+ *
+ * Note the mixed widths: 6009 sends the port as an `int` (the exe reads
+ * `*(int *)(a2 + 35)` in `sub_61FB00`), 6025/6049 as a `u16`.  Both were
+ * verified against the exe, not against the official header — see
+ * docs/gaps.md §10.1.
+ *
+ * Override with `--game-ip` / `--game-port` on the command line, or with
+ * `FSSB_GAME_IP` / `FSSB_GAME_PORT` in the environment.
+ */
+export const GAME_ADDR = {
+  ip: process.env.FSSB_GAME_IP ?? '127.0.0.1',
+  port: Number(process.env.FSSB_GAME_PORT ?? 10002),
+};
+
+export function setGameAddr(ip?: string, port?: number): void {
+  if (ip) GAME_ADDR.ip = ip;
+  if (port !== undefined && Number.isFinite(port)) GAME_ADDR.port = port;
+}
 
 export interface Channel {
   iProcessID: number;
@@ -43,6 +69,33 @@ export interface RoomMember {
   level: number;
   position: number;
   ready?: number;
+}
+
+/**
+ * One item as `6066 S2C_USERITEM_LIST_RES` carries it.
+ *
+ * `prop` is the wire's `iPropertyType`: 1 = 期限 (then `day/hour/min` follow),
+ * 2 = 次數 (then one `iRemainCount` follows), anything else = no extra ints.
+ * `kind` is `iPropertyKind`: 0 -> two bonus ints, >= 1 -> `kind` × (stat,value).
+ */
+export interface ItemRecord {
+  slot: number;
+  item: number;
+  /** wire `iState`: 0 = 使用中, 1 = 未使用 (the official server maps 1->0 / 2->1). */
+  status: number;
+  day: number;
+  hour: number;
+  min: number;
+  /** wire `iSellPrice`. */
+  price: number;
+  /** wire `iRemainCount`, only when `prop === 2`. */
+  remain: number;
+  /** wire `iPropertyType`. */
+  prop: number;
+  kind: number;
+  expBonus: number;
+  pointBonus: number;
+  stats: Array<{ stat: number; value: number }>;
 }
 
 export interface Room {
@@ -116,7 +169,39 @@ export class World {
         min INTEGER NOT NULL DEFAULT 0,
         price INTEGER NOT NULL DEFAULT 0,
         prop INTEGER NOT NULL DEFAULT 0,
+        remain INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (gameid, slot)
+      );
+      /*
+       * 6066 S2C_USERITEM_LIST_RES item fields the items table cannot express
+       * (docs/gaps.md §10.1).  The exe reads, per item:
+       *
+       *   int32 iItemIndex            -> items.slot
+       *   int32 iItemCode             -> items.item
+       *   int32 iSellPrice            -> items.price
+       *   int32 iState                -> items.status
+       *   int32 iPropertyType         -> items.prop
+       *   [iPropertyType == 1]  iDay, iHour, iMin      -> columns below
+       *   [iPropertyType == 2]  iRemainCount           -> items.remain
+       *   int32 iPropertyKind         -> item_extra.kind
+       *   [kind == 0]         iExpBonus, iPointBonus
+       *   [kind >= 1]         kind * (iStat, iValue)
+       */
+      CREATE TABLE IF NOT EXISTS item_extra (
+        gameid TEXT NOT NULL,
+        slot INTEGER NOT NULL,
+        kind INTEGER NOT NULL DEFAULT 0,
+        exp_bonus INTEGER NOT NULL DEFAULT 0,
+        point_bonus INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (gameid, slot)
+      );
+      CREATE TABLE IF NOT EXISTS item_stats (
+        gameid TEXT NOT NULL,
+        slot INTEGER NOT NULL,
+        idx INTEGER NOT NULL,
+        stat INTEGER NOT NULL,
+        value INTEGER NOT NULL,
+        PRIMARY KEY (gameid, slot, idx)
       );
       CREATE TABLE IF NOT EXISTS skills (
         gameid TEXT NOT NULL,
@@ -131,7 +216,9 @@ export class World {
   /** Drop all volatile state (used by `server.ts --reset`). */
   reset(): void {
     this.db.exec(
-      'DELETE FROM room_members; DELETE FROM rooms; DELETE FROM items; DELETE FROM skills; DELETE FROM accounts;',
+      'DELETE FROM room_members; DELETE FROM rooms; DELETE FROM items; ' +
+        'DELETE FROM item_extra; DELETE FROM item_stats; ' +
+        'DELETE FROM skills; DELETE FROM accounts;',
     );
     this.rooms.clear();
     this.nextRoom = 1000;
@@ -269,17 +356,15 @@ export class World {
   }
 
   // ---- items / skills ------------------------------------------------
-  items(gameid: string): Array<{
-    slot: number;
-    item: number;
-    status: number;
-    day: number;
-    hour: number;
-    min: number;
-    price: number;
-    prop: number;
-  }> {
-    return this.db
+  /**
+   * One 6066 item record, flattened from `items` + `item_extra` + `item_stats`.
+   *
+   * Field names follow the exe consumer (`sub_AF63A0`), not the official
+   * `SUserItemInfo` (the two differ: the wire has `iSellPrice` where the
+   * struct has `iType`, and the property block is variable length).
+   */
+  items(gameid: string): ItemRecord[] {
+    const rows = this.db
       .query('SELECT * FROM items WHERE gameid = ? ORDER BY slot')
       .all(gameid) as Array<{
       slot: number;
@@ -290,7 +375,83 @@ export class World {
       min: number;
       price: number;
       prop: number;
+      remain: number;
     }>;
+    const extra = new Map(
+      (
+        this.db
+          .query('SELECT * FROM item_extra WHERE gameid = ?')
+          .all(gameid) as Array<{
+          slot: number;
+          kind: number;
+          exp_bonus: number;
+          point_bonus: number;
+        }>
+      ).map((e) => [e.slot, e]),
+    );
+    const stats = new Map<number, Array<{ stat: number; value: number }>>();
+    for (const s of this.db
+      .query('SELECT * FROM item_stats WHERE gameid = ? ORDER BY slot, idx')
+      .all(gameid) as Array<{
+      slot: number;
+      stat: number;
+      value: number;
+    }>) {
+      const list = stats.get(s.slot) ?? [];
+      list.push({ stat: s.stat, value: s.value });
+      stats.set(s.slot, list);
+    }
+    return rows.map((r) => ({
+      ...r,
+      kind: extra.get(r.slot)?.kind ?? 0,
+      expBonus: extra.get(r.slot)?.exp_bonus ?? 0,
+      pointBonus: extra.get(r.slot)?.point_bonus ?? 0,
+      stats: stats.get(r.slot) ?? [],
+    }));
+  }
+
+  /** Insert/replace one item (tests and tooling; no game code calls this). */
+  putItem(gameid: string, it: ItemRecord): void {
+    this.db
+      .query(
+        `INSERT INTO items
+           (gameid, slot, item, status, day, hour, min, price, prop, remain)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(gameid, slot) DO UPDATE SET item=excluded.item,
+           status=excluded.status, day=excluded.day, hour=excluded.hour,
+           min=excluded.min, price=excluded.price, prop=excluded.prop,
+           remain=excluded.remain`,
+      )
+      .run(
+        gameid,
+        it.slot,
+        it.item,
+        it.status,
+        it.day,
+        it.hour,
+        it.min,
+        it.price,
+        it.prop,
+        it.remain,
+      );
+    this.db
+      .query(
+        `INSERT INTO item_extra (gameid, slot, kind, exp_bonus, point_bonus)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(gameid, slot) DO UPDATE SET kind=excluded.kind,
+           exp_bonus=excluded.exp_bonus, point_bonus=excluded.point_bonus`,
+      )
+      .run(gameid, it.slot, it.kind, it.expBonus, it.pointBonus);
+    this.db
+      .query('DELETE FROM item_stats WHERE gameid = ? AND slot = ?')
+      .run(gameid, it.slot);
+    it.stats.forEach((s, i) => {
+      this.db
+        .query(
+          'INSERT INTO item_stats (gameid, slot, idx, stat, value) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(gameid, it.slot, i, s.stat, s.value);
+    });
   }
 
   skills(gameid: string): Array<{ slot: number; skill: number }> {

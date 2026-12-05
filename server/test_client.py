@@ -260,12 +260,25 @@ def main(host='127.0.0.1', port=10001):
     print(f"    sSlotNum={struct.unpack_from('<h', body, 0)[0]} "
           f"sPos={struct.unpack_from('<h', body, 2)[0]}")
 
-    # --- 6058 -> 6059 + 6060 --------------------------------------------
+    # --- 6058 (x2) -> 6059 + 6060 ---------------------------------------
+    # SendStartHalfTime stages per team: 1st request -> 6059 (BYTE bStatus),
+    # 2nd request -> empty 6060.  The chief is the only one who may drive it.
     s.sendall(coder.encode_cs(6058, b''))
     body = expect(s, coder, 6059, '6058 -> 6059 S2C_GAME_START_HALFTIME_RES')
     print(f"    bStatus={body[0]}")
+    s.sendall(coder.encode_cs(6058, b''))
     body = expect(s, coder, 6060, '6058 -> 6060 HALFTIME_NOW_RES')
     print(f"    len={len(body)}")
+    # 3rd request: both teams are already at stage 2 -> silently ignored
+    s.sendall(coder.encode_cs(6058, b''))
+    s.settimeout(0.6)
+    try:
+        extra = s.recv(4096)
+        raise AssertionError(f'unexpected reply after 3rd 6058: {extra!r}')
+    except socket.timeout:
+        print("  6058 (3rd) -> no answer OK")
+    finally:
+        s.settimeout(5)
 
     # === match start (docs/game_layer.md §6) ============================
     # official chain: chief SetReady -> 6083 -> client 6084 iType 0 -> 6083
@@ -352,17 +365,32 @@ def main(host='127.0.0.1', port=10001):
     # match-start handshake exercised above: C2S_CHECK_ALIVE_REQ is 6084's
     # sibling 6083 on the server side, but the TW client never sends 6083.
 
-    # --- 6089 -> 6087 + 6090 -------------------------------------------
+    # --- 6089 -----------------------------------------------------------
+    # 6087 (iEnable) is not an answer to 6089: SendUniformInfo(0, _) sends it
+    # when the room is entered.  6090 only goes out when iType==1 actually has
+    # a club uniform to switch to, which the emulator never has.
     s.sendall(coder.encode_cs(6089, struct.pack('<i', 1)))
-    body = expect(s, coder, 6087, '6089 -> 6087 S2C_UNIFORM_ENABLE')
-    print(f"    iEnable={struct.unpack_from('<i', body, 0)[0]}")
-    body = expect(s, coder, 6090, '6089 -> 6090 S2C_SELECT_UNIFORM_RES')
-    print(f"    iType={struct.unpack_from('<i', body, 0)[0]}")
+    s.settimeout(0.6)
+    try:
+        extra = s.recv(4096)
+        raise AssertionError(f'unexpected reply to 6089: {extra!r}')
+    except socket.timeout:
+        print("  6089 -> no answer OK (no club uniform)")
+    finally:
+        s.settimeout(5)
 
-    # --- 6085 -> 6086 ---------------------------------------------------
+    # --- 6085 -----------------------------------------------------------
+    # 6085 GameStartOK itself has no answer; 6086 needs FiveWinBonusMode,
+    # which GameStartOK only rolls for rooms with >= 6 players.
     s.sendall(coder.encode_cs(6085, struct.pack('<i', 1234)))
-    body = expect(s, coder, 6086, '6085 -> 6086 S2C_GAME_BONUS_NOTICE_REQ')
-    print(f"    len={len(body)}")
+    s.settimeout(0.6)
+    try:
+        extra = s.recv(4096)
+        raise AssertionError(f'unexpected reply to 6085: {extra!r}')
+    except socket.timeout:
+        print("  6085 -> no answer OK (no 6086)")
+    finally:
+        s.settimeout(5)
 
     # === skill shop 6101-6124 (docs/room_layer.md §8) =================
     # --- 6103 -> 6104 ---------------------------------------------------

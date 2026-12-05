@@ -18,6 +18,14 @@ export interface Conn {
   channel: number | null;
   roomId: number | null;
   seq: number;
+  /**
+   * 7103 `C2S_SET_OPTION_REQ` bits, indexed by `iType`
+   * (0 = invite, 1 = whisper, 2 = mail), 1 = enabled.  Mirrors
+   * `CFSGameUser::m_bEnableOpt[OPTION_TYPE_*]`, which the constructor clears
+   * with `memset(m_bEnableOpt, 0, sizeof(MAX_OPTION_LIST))` — i.e. **all off**
+   * — and which `LoadGameOption` restores from `MAX_OPTION_LIST` bits.
+   */
+  options: Record<number, number>;
   alive: boolean;
   sendPacket(pid: number, payload: Uint8Array): void;
   /** Handle a plaintext frame (handshake phase). */
@@ -52,6 +60,7 @@ export class Connection implements Conn {
   channel: number | null = null;
   roomId: number | null = null;
   seq = 0;
+  options: Record<number, number> = { 0: 0, 1: 0, 2: 0 };
   alive = true;
 
   private sock: Sock;

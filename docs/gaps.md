@@ -197,7 +197,86 @@ chief 6022 → SetReady(:299) → 6083(iType 0 + 房長 gid)
 `C2S_CHECK_ALIVE_REQ`），但 TW client **不會主動送 6083**——它只送 6084。
 因此模擬器把 6083 當純 S→C，C→S 6083 走既有的 alive 回覆。
 
-## 10. 建議的下一步（依價值排序）
+## 10. 三方對照矩陣（官方 server × exe client × 模擬器）
+
+本節把「同一件事在三端各自長什麼樣」並排，只列**三端不一致**或**模擬器刻意
+留白**的項目。判讀強度沿用 §0 的 A/B/C。實作權威是 `server_ts/src/handlers.ts`，
+每條的來由都寫在對應 handler 的 docstring 裡。
+
+### 10.1 道具頁 6065–6070
+
+| ID | 官方 server（`CItemshopProcessPacket.cpp`） | exe client（`sub_AF63A0` / `sub_AF5B50`） | 模擬器 | 級別 |
+|---|---|---|---|---|
+| 6065 C→S | 讀 `iCategory, iPage`（`Process_FSIUserItemList:113`） | 送 `iItemKind, iPage`（`SendRequest_UserItemList:1993`） | 同 exe，`iPage < 0` 直接 return | **A** |
+| 6066 S→C | `iCategory, iPage, iItemNum` + 每筆 `iItemIdx, iItemCode0, iSellPrice, iState, iPropertyType, …` | 同左，但第一欄存進 `this+59`（kind，9 = 俱樂部頁） | 同 exe，第一欄回填請求的 `iItemKind` | **A** |
+| 6066 property 區塊 | `iPropertyKind == 0 或 5 或 6` → 2 int；`1..2` → 各 (stat,value) | `kind == 0` → 2 int；`kind >= 1` → `kind × 2 int` | 同 exe（`kind == 0` → exp/point bonus，其餘 `kind × 2`） | **B** |
+| 6067 C→S | 讀成 `iKind, iCategory, iPage`（`:249`） | 送 `iSex, iItemKind, iPage`（`SendRequest_ShopItemList:1984`） | 同 exe | **A** |
+| 6068 S→C | `iKind, iCategory, iPage, iItemNum` | `iSex, iItemKind, iPage, iItemNum` | 同 exe | **A** |
+| 6069 C→S | 先讀 `iItemNum`，再逐筆 `iOp, iItemIndex`；`3`/`8` 另補參數 | 只送 `iItemNum = 1` + 一筆 | 逐筆解析，但不解 op 參數 | **A** |
+| 6070 S→C | 逐筆 `iOp, iSuccess, iItemIndex`（`11`/`12` 補 `iEventPoint`），最後 `iEndOp = -1`；`iOp == 3` 再補 `BYTE res + recvID[15]` | `sub_AF7170` 以 `-1` 收尾 | 同官方版面，但 `iSuccess` 一律 `-1`（沒有道具庫） | **A** |
+
+三端共同的**語意**陷阱：
+
+- 6066 的第一欄官方叫 `iCategory`、exe 當 `iItemKind`；6067/6068 的第一欄官方
+  叫 `iKind`、exe 當 `iSex`。名稱不同但寬度相同，所以不會有長度問題，只有
+  取值語意不同 —— 模擬器一律跟 exe（唯一的實際消費者）。
+- 6066 的 property 區塊是**唯一**會讓 6066 變成 variable-length 的地方；
+  官方與 exe 對 `iPropertyKind == 5 / 6`（`ITEM_PROPERTY_KIND_PCROOM_EXP_POINT`
+  / `_WIN_TATOO`）的處理不同（官方在**送出的 kind** 先改成 0 再走 2-int 分支）。
+  模擬器沒有這兩種道具，所以分支沒被觸發；若日後要支援要回頭補。
+- 6070 的 `-1` 是 `iEndOp`，不是「失敗」；舊實作把它當固定 4 int，client 會在
+  第二筆 op 開始錯位。
+
+### 10.2 6068 沒有商店目錄（模擬器留白）
+
+`CFSItemShop::GetItemList(iPage, iKind, iCondition, …)` 需要 `SShopItemInfo`
+資料表與 `CFGCODE_*` 售價設定，repo 內沒有這份資料，所以模擬器的 6068 只有
+4-int 標頭、`iItemNum = 0`。官方在 `iPage > 0 && iItemNum == 0` 時**整個 packet
+不送**（`:285`），模擬器目前仍送空清單 —— 這一點是有意的（讓前端一定收到回應、
+不會卡住轉圈），但和官方不同，屬於 **B** 級差異。
+
+### 10.3 6116 兩端順序不一致（**B**，刻意跟官方 client）
+
+| 端 | 讀法 |
+|---|---|
+| 官方 server `CFSGameUserSkill::SendSkillListSlot:1998` | `iSlotCount, iRemainDate0(short), iRemainDate1(short), iUseSkillNum`, 每筆 `iType, iSkillNo`；`iSlotCount == 5 或 10` 時送 `+2` |
+| 官方 client `CInterfaceLayer_MySkill::Process_GameSkillList:959` | `iMaxSlotNum, stPeriod, stPeriod2, iNum` —— 與上面**相同** |
+| exe `sub_762260`（`CInterfaceLayer_MySkillShop` 的 `0x17E4`） | `int, int, iNum × int, 3 × short, int, …` —— 順序不同 |
+
+三份程式碼裡有兩份（官方 server + 官方 client）一致，只有 exe 的
+`sub_762260` 不一樣，且那個函式屬於 `CInterfaceLayer_MySkillShop`（技能**商店**層）
+而非 `CInterfaceLayer_MySkill`（我的技能層）。所以模擬器採用官方版面：
+`int iSlotCount, short, short, int iUseSkillNum`。這一條留 **B** 是因為無法排除
+exe 那份對應的是另一個 ID 分支（`0x17D6` = 6102 已由 `sub_75F650` 處理）。
+
+### 10.4 6086 的觸發條件（模擬器永不送）
+
+```
+CFSGameRoom::GameStartOK(seed)        // 6085 進來後呼叫
+  └─ CheckGameBonusMode()             // CFSGameRoom 版：空函式！
+CFSGameTeam::CheckGameBonusMode()     // 真正的送出點
+  └─ if (m_bFiveWinBonusMode) → 6086(int iType = 0)，然後清旗標
+       m_bFiveWinBonusMode 由 CFSGameTeamRoom::SetWinContinue() 設定：
+       iWinContinue >= 5 && iPowerDiff <= 2
+```
+
+也就是說 6086 是**上一場**連勝 5 場以上、且兩隊戰力差 ≤ 2 時，下一場開局才送。
+模擬器沒有跨場連勝與戰力值，旗標永遠 false，因此 6085 不回任何封包 —— 這是
+正確行為，不是缺功能。
+
+### 10.5 其餘已知差異（摘要）
+
+| 項目 | 差異 | 級別 |
+|---|---|---|
+| 6045 `iGamePosition` | 官方送 `AvatarInfo.Status.iGamePosition`；模擬器先前寫死 1，現改送 `room_members.position` | **A** |
+| 6056 廣播 | 官方 `BroadCast` 全房 + `IsTeamChief()` 前置；模擬器同 | **A** |
+| 6030 record | 113 B／筆（官方 `SG2S`/`S2C` snapshot 對齊），欄位值多為 0 | **B** |
+| 6025 `iNetworkOption` | 0 = TCP、1 = UDP（client 會 `+1` 再比對） | **A** |
+| 7103 / 7104 選項 | 三個 option 由 `CFSGameUser` 建構子 `memset` 成 **0**；`iType` 未知 → `iResult = -1`；值沒變 → **不回包** | **A** |
+| 7052 計分 | `rawEff = Σ w_i × stat` → 隊內排名 → `clamp(rank + iEstEFFAdd, 0, 6)`；權重表缺 `CFGCODE` | **C** |
+| 32xxx P2P | 完全未實作（含 32100–32117） | — |
+
+## 11. 建議的下一步（依價值排序）
 
 1. **實作層**：`server_ts/` 已涵蓋大廳/房間/道具/技能、**開局握手（6083/6084 →
    6030 → 6031 → 6025 → 6024）**與**遊戲層對局記錄**（6028/7014/7012/7028/

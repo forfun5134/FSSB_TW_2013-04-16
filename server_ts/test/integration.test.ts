@@ -157,7 +157,7 @@ describe('server integration', () => {
   });
 
   test('full login/channel/lobby/room flow', async () => {
-    await start();
+    const world = await start();
     const c = await connect();
     const enc = new TextEncoder();
 
@@ -274,21 +274,145 @@ describe('server integration', () => {
     body = await expectPacket(c, 6064, '6063 -> 6064');
     expect(body.length).toBe(4);
 
-    c.send(6065, new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]));
+    // 6065 is (iItemKind, iPage) — the old 12-byte request had a stray 3rd int
+    c.send(6065, new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0]));
     body = await expectPacket(c, 6066, '6065 -> 6066');
-    expect(body.length).toBe(12);
+    {
+      // empty page: iItemKind, iPage, iItemNum = 3 ints
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(12);
+      expect(dv.getInt32(0, true)).toBe(0); // iItemKind
+      expect(dv.getInt32(4, true)).toBe(1); // iPage
+      expect(dv.getInt32(8, true)).toBe(0); // iItemNum
+    }
+
+    // 6066 with a 期限 item (iPropertyType=1) and a stat item (iPropertyKind=2)
+    {
+      world.putItem('TESTER', {
+        slot: 0,
+        item: 120000,
+        status: 0,
+        day: -1,
+        hour: 0,
+        min: 0,
+        price: 400,
+        prop: 1,
+        kind: 0,
+        expBonus: 10,
+        pointBonus: 20,
+        remain: 0,
+        stats: [],
+      });
+      world.putItem('TESTER', {
+        slot: 1,
+        item: 130000,
+        status: 0,
+        day: 0,
+        hour: 0,
+        min: 0,
+        price: 0,
+        prop: 0,
+        kind: 2,
+        expBonus: 0,
+        pointBonus: 0,
+        remain: 0,
+        stats: [
+          { stat: 3, value: 5 },
+          { stat: 4, value: 7 },
+        ],
+      });
+    }
+    c.send(6065, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
+    body = await expectPacket(c, 6066, '6065 -> 6066 (2 items)');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(8, true)).toBe(2); // iItemNum
+      // item 0: slot, code, sellPrice, state, prop=1, day/hour/min, kind=0,
+      //         expBonus, pointBonus  -> 11 ints
+      let off = 12;
+      const read = (n: number) => {
+        const v = Array.from({ length: n }, (_, i) => dv.getInt32(off + i * 4, true));
+        off += n * 4;
+        return v;
+      };
+      expect(read(5)).toEqual([0, 120000, 400, 0, 1]);
+      expect(read(3)).toEqual([-1, 0, 0]); // iDay, iHour, iMin
+      expect(read(3)).toEqual([0, 10, 20]); // kind, expBonus, pointBonus
+      // item 1: prop=0 -> no day/hour/min, kind=2 -> 2×(stat,value)
+      expect(read(5)).toEqual([1, 130000, 0, 0, 0]);
+      expect(read(3)).toEqual([2, 3, 5]);
+      expect(read(2)).toEqual([4, 7]);
+      expect(off).toBe(body.length);
+    }
 
     c.send(6105, new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0]));
     body = await expectPacket(c, 6106, '6105 -> 6106');
     expect(body.length).toBe(12);
 
-    c.send(6107, new Uint8Array(12));
+    // 6108: iSuccess, iCategory, iSkillNo — the emulator has no skill shop, so
+    // it answers the official "buying disabled" code -14 rather than 0.
+    c.send(6107, new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]));
     body = await expectPacket(c, 6108, '6107 -> 6108');
-    expect(body.length).toBe(12);
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(12);
+      expect(dv.getInt32(0, true)).toBe(-14);
+      expect(dv.getInt32(4, true)).toBe(0); // iCategory
+      expect(dv.getInt32(8, true)).toBe(1); // iSkillNo
+    }
 
+    // 6085 -> 6086 only on a real 5-win bonus; a 2-player room never gets one
+    // (official `CheckGameBonusMode`), so the next packet must be something else.
     c.send(6085, new Uint8Array([7, 0, 0, 0]));
-    body = await expectPacket(c, 6086, '6085 -> 6086');
+    c.send(6205, new Uint8Array([1, 0]));
+    body = await expectPacket(c, 6206, '6085 -> (no 6086) -> 6206');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt16(0, true)).toBe(1);
+      expect(dv.getInt16(2, true)).toBe(1);
+    }
+
+    // 6113/6115 must answer with a readable header, not an empty payload
+    c.send(6113, new Uint8Array(0));
+    body = await expectPacket(c, 6114, '6113 -> 6114');
     expect(body.length).toBe(4);
+    c.send(6115, new Uint8Array(0));
+    body = await expectPacket(c, 6116, '6115 -> 6116');
+    expect(body.length).toBe(12); // i32 + i16 + i16 + i32
+
+    // 6058 half time: only the chief, and it is per-team state, not a reply
+    // pair.  `me.team` is 0 here, so the first request sends 6059 with
+    // `bStatus = 0` and the second one sends an empty 6060.
+    c.send(6058, new Uint8Array(0));
+    body = await expectPacket(c, 6059, '6058 -> 6059');
+    expect(body.length).toBe(1);
+    expect(body[0]).toBe(0);
+    c.send(6058, new Uint8Array(0));
+    body = await expectPacket(c, 6060, '6058 -> 6060');
+    expect(body.length).toBe(0);
+
+    // 6089 uniform: no club uniform exists, so 6087 is 0 and 6090 is not sent.
+    c.send(6089, new Uint8Array([0, 0, 0, 0]));
+    body = await expectPacket(c, 6087, '6089 -> 6087');
+    expect(new DataView(body.buffer).getInt32(0, true)).toBe(0);
+
+    // 6069 -> 6070: op stream in, op stream out ending with -1.
+    c.send(
+      6069,
+      new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 2, 0, 0, 0, 7, 0, 0, 0]),
+    );
+    body = await expectPacket(c, 6070, '6069 -> 6070');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(28); // 2×(op, success, item) + ending -1
+      expect(dv.getInt32(0, true)).toBe(0); // iOp
+      expect(dv.getInt32(4, true)).toBe(-1); // iSuccess
+      expect(dv.getInt32(8, true)).toBe(5); // iItem
+      expect(dv.getInt32(12, true)).toBe(2); // iOp of the 2nd op (iOpNext)
+      expect(dv.getInt32(16, true)).toBe(-1); // iSuccess of 2nd op
+      expect(dv.getInt32(20, true)).toBe(7); // iItem of 2nd op
+      expect(dv.getInt32(24, true)).toBe(-1); // iEndOp
+    }
 
     c.send(6382, new Uint8Array(40));
     body = await expectPacket(c, 6383, '6382 -> 6383');
@@ -304,14 +428,24 @@ describe('server integration', () => {
     }
 
     // game layer control (docs/game_layer.md §4)
-    c.send(7103, new Uint8Array([1, 0, 0, 0, 2, 0, 0, 0]));
+    // 7103: all three options start at 0 (`CFSGameUser` ctor memsets
+    // `m_bEnableOpt`), so asking for 0 is a no-op and `Process_FSSetOption`
+    // returns **without any packet**.
+    c.send(7103, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0]));
+    c.send(7103, new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0]));
     body = await expectPacket(c, 7104, '7103 -> 7104');
     {
       const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
-      expect(dv.getInt32(0, true)).toBe(1);
-      expect(dv.getInt32(4, true)).toBe(2);
-      expect(dv.getInt32(8, true)).toBe(0);
+      expect(dv.getInt32(0, true)).toBe(1); // iType (whisper)
+      expect(dv.getInt32(4, true)).toBe(1); // iOp
+      expect(dv.getInt32(8, true)).toBe(0); // iResult = 0
     }
+    // unknown iType -> iResult = -1
+    c.send(7103, new Uint8Array([9, 0, 0, 0, 1, 0, 0, 0]));
+    body = await expectPacket(c, 7104, '7103 -> 7104 (-1)');
+    expect(
+      new DataView(body.buffer, body.byteOffset).getInt32(8, true),
+    ).toBe(-1);
 
     c.send(7107, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
     body = await expectPacket(c, 7108, '7107 -> 7108');
@@ -389,6 +523,54 @@ describe('server integration', () => {
     const aGot = await a.recv();
     expect(aGot.pid).toBe(6017);
     expect(new DataView(aGot.body.buffer).getInt32(0, true)).toBe(2);
+
+    // ---- 6044 -> 6045: the per-member `iGamePosition` is the stored one -----
+    // `CFSGameRoom::SendRoomMemberList` sends `AvatarInfo.Status.iGamePosition`,
+    // not a constant (the old handler sent a literal 1).
+    a.send(6044, new Uint8Array([0, 0, 0, 0, 232, 3, 0, 0]));
+    let body = await expectPacket(a, 6045, 'a:6045');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(0); // iMode
+      expect(dv.getInt32(4, true)).toBe(1000); // iRoomID
+      const n = dv.getInt32(8, true);
+      expect(body.length).toBe(12 + n * 19);
+      // first seat's position (default 1)
+      expect(dv.getInt32(12 + 15, true)).toBe(1);
+    }
+
+    // ---- 6055 -> 6056: chief only, broadcast to the room -------------------
+    // A is the chief, B is not.  A asks slot 0 -> pos 3; both must see the same
+    // `short sSlotNum, short sPos`.
+    a.send(6055, new Uint8Array([0, 0, 3, 0]));
+    body = await expectPacket(a, 6056, 'a:6056');
+    expect(body.length).toBe(4);
+    expect(new DataView(body.buffer, body.byteOffset).getInt16(0, true)).toBe(0);
+    expect(new DataView(body.buffer, body.byteOffset).getInt16(2, true)).toBe(3);
+    body = await expectPacket(b, 6056, 'b:6056 (broadcast)');
+    expect(new DataView(body.buffer, body.byteOffset).getInt16(2, true)).toBe(3);
+
+    // the stored position changed, so a fresh 6045 shows 3 too
+    a.send(6044, new Uint8Array([0, 0, 0, 0, 232, 3, 0, 0]));
+    body = await expectPacket(a, 6045, 'a:6045 (after 6055)');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      const n = dv.getInt32(8, true);
+      const positions: number[] = [];
+      for (let i = 0; i < n; i++) {
+        positions.push(dv.getInt32(12 + i * 19 + 15, true));
+      }
+      expect(positions).toContain(3);
+    }
+
+    // B is not the chief -> `IsTeamChief()` gate, so its 6055 is dropped.
+    // Ordering probe: the next thing B sees must be the chief's own move
+    // (pos 5), not a leaked answer to B's rejected request (pos 4).
+    b.send(6055, new Uint8Array([0, 0, 4, 0]));
+    a.send(6055, new Uint8Array([0, 0, 5, 0]));
+    body = await expectPacket(b, 6056, 'b:6056 (chief move only)');
+    expect(new DataView(body.buffer, body.byteOffset).getInt16(2, true)).toBe(5);
+    await expectPacket(a, 6056, 'a:6056 (chief move)');
 
     a.close();
     b.close();

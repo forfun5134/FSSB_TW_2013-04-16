@@ -7,7 +7,7 @@
  */
 import { Reader, Writer, MAX_ROOM_NAME_LENGTH } from './protocol.ts';
 import type { Conn } from './conn.ts';
-import { GAME_IP, GAME_PORT, type Room, type World } from './world.ts';
+import { GAME_ADDR, type Room, type World } from './world.ts';
 import type { Game } from './game.ts';
 import {
   computeEstimates,
@@ -108,8 +108,7 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onChangePosition(conn, payload);
       break;
     case 6058:
-      conn.sendPacket(6059, new Writer().u8(0).toBytes());
-      conn.sendPacket(6060, new Uint8Array(0));
+      onStartHalfTime(conn);
       break;
 
     // ---- item page ----
@@ -151,10 +150,12 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onBuySkill(conn, payload);
       break;
     case 6113:
-      conn.sendPacket(6114, new Uint8Array(0));
+      // C2S_USER_SKILL_INVENTORY_REQ -> 6114 S2C_USER_SKILL_INVENTORY_RES
+      sendSkillInventory(conn);
       break;
     case 6115:
-      conn.sendPacket(6116, new Uint8Array(0));
+      // C2S_USER_SKILL_SLOT_REQ -> 6116 S2C_USER_SKILL_SLOT_RES
+      sendSkillSlot(conn);
       break;
     case 6117:
       onInsertSlot(conn, payload);
@@ -245,10 +246,8 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       const r = new Reader(payload);
       const iType = payload.length >= 4 ? r.i32() : 0;
       const iOp = payload.length >= 8 ? r.i32() : 0;
-      conn.sendPacket(
-        7104,
-        new Writer().i32(iType).i32(iOp).i32(0).toBytes(),
-      );
+      const res = setOptionResult(conn, iType, iOp);
+      if (res) conn.sendPacket(7104, res);
       break;
     }
     case 7107: {
@@ -329,8 +328,8 @@ function onSelectChannel(conn: Conn, payload: Uint8Array): void {
   const w = new Writer();
   w.i32(0);
   w.str(conn.gameid, 15);
-  w.str(GAME_IP, 16);
-  w.i32(GAME_PORT);
+  w.str(GAME_ADDR.ip, 16);
+  w.i32(GAME_ADDR.port);
   conn.sendPacket(6009, w.toBytes());
 }
 
@@ -656,7 +655,7 @@ function onTcpConnectReady(conn: Conn, payload: Uint8Array): void {
   const g = gameOf(conn.world, room);
   if (iType === 0) {
     // The host asks for the go-ahead: answer with the address to bind.
-    const w = new Writer().i32(1).str(GAME_IP, 16);
+    const w = new Writer().i32(1).str(GAME_ADDR.ip, 16);
     conn.sendPacket(6083, w.toBytes());
     return;
   }
@@ -729,8 +728,8 @@ function onInitialGame(conn: Conn, payload: Uint8Array): void {
   g.status = 'game';
   const body = new Writer()
     .i32(0)
-    .str(GAME_IP, 16)
-    .u16(GAME_PORT)
+    .str(GAME_ADDR.ip, 16)
+    .u16(GAME_ADDR.port)
     .i32(g.networkOption)
     .toBytes();
   for (const c of links) c.sendPacket(6025, body);
@@ -1058,7 +1057,10 @@ function onRoomMemberReq(conn: Conn, payload: Uint8Array): void {
   w.i32(iMode).i32(room.id).i32(room.members.length);
   for (const m of room.members) {
     w.str(m.gameid, 15);
-    w.i32(1);
+    // `CFSGameRoom::SendRoomMemberList` sends `AvatarInfo.Status.iGamePosition`,
+    // not a constant.  The old handler wrote a literal 1, so every seat looked
+    // like position 1 (PG) on the room screen.
+    w.i32(m.position);
   }
   conn.sendPacket(6045, w.toBytes());
 }
@@ -1066,8 +1068,8 @@ function onRoomMemberReq(conn: Conn, payload: Uint8Array): void {
 function onUserIpAddress(conn: Conn, _payload: Uint8Array): void {
   const w = new Writer();
   w.i32(1); // iNetworkCode = UDP
-  w.str(GAME_IP, 16);
-  w.u16(GAME_PORT);
+  w.str(GAME_ADDR.ip, 16);
+  w.u16(GAME_ADDR.port);
   conn.sendPacket(6049, w.toBytes());
 }
 
@@ -1087,63 +1089,242 @@ function onChangePosition(conn: Conn, payload: Uint8Array): void {
     pos = r.i16();
   }
   const room = roomOf(conn);
-  conn.world.setMemberPosition(room, conn.seq, pos);
-  conn.sendPacket(6056, new Writer().i16(slot).i16(pos).toBytes());
+  const me = room.members.find((x) => x.seq === conn.seq);
+  // `CTeamProcessPacket::Process_FSTChangeUserPosition`:
+  //   `if (FALSE == pUser->IsTeamChief()) return;`
+  // ... i.e. only the chief may move anybody.  It also only answers when
+  // `CFSGameTeam::ChangePosition` returned 0, and then `BroadCast`s 6056 to the
+  // whole room with the *slot's* new position.  The old handler echoed the
+  // request back to the sender only.
+  if (!me || me.chief !== 1) return;
+  if (pos < 0 || pos > 18) return;
+  // `sSlotNum` is an index into the requesting *team*'s position table, so the
+  // target is the slot-th member of the caller's own team (seat order = seq).
+  const mates = room.members.filter((m) => m.team === me.team);
+  const target = mates[slot];
+  if (target) conn.world.setMemberPosition(room, target.seq, pos);
+  const body = new Writer().i16(slot).i16(pos).toBytes();
+  for (const c of connsIn(conn.world, room)) c.sendPacket(6056, body);
 }
 
 // ---- item page ------------------------------------------------------
+/**
+ * 6065 `C2S_USERITEM_LIST_REQ(int iItemKind, int iPage)` -> 6066.
+ *
+ * The C→S side has **two** ints: the official client
+ * (`CInterfaceLayer_Item::SendRequest_UserItemList`) and the exe
+ * (`sub_AF9150`) agree, so the old `iCategory` read was really the item kind
+ * and the old `iPage` read was the page (a 3-int variant of 6065 exists in
+ * some builds — see docs/room_layer.md §9 — but the TW client sends two).
+ *
+ * 6066 is a **variable length** payload, taken from the exe consumer
+ * `CInterfaceLayer_Item::sub_AF63A0` (0xAF63A0):
+ *
+ *   int iItemKind        -> *(this + 59)   (9 = club page, switches the slots)
+ *   int iPage            -> *(this + 1029)
+ *   int iItemNum         -> loop bound
+ *   per item:
+ *     int  iItemIndex    (slot)
+ *     int  iItemCode     (-> name lookup, 5 colour slots share this code)
+ *     int  iSellPrice
+ *     int  iState
+ *     int  iPropertyType
+ *     [iPropertyType == 1]  int iDay, int iHour, int iMin
+ *     [iPropertyType == 2]  int iRemainCount
+ *     int  iPropertyKind
+ *     [iPropertyKind == 0]        int iExpBonus, int iPointBonus
+ *     [iPropertyKind >= 1]        iPropertyKind × (int iStat, int iValue)
+ *
+ * The official server (`Process_FSIUserItemList`) opens with
+ * `iCategory, iPage, iItemNum` — it sends the *request* category back where the
+ * exe reads the item kind.  Since the exe is the only consumer that matters
+ * here, the emulator echoes the requested `iItemKind`.
+ */
 function onUserItemList(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
-  const iCategory = payload.length >= 4 ? r.i32() : 0;
+  const iItemKind = payload.length >= 4 ? r.i32() : 0;
   const iPage = payload.length >= 8 ? r.i32() : 0;
+  if (iPage < 0) return; // official: `if (iPage < 0) return;`
   const items = conn.world.items(conn.gameid);
   const w = new Writer();
-  w.i32(0); // iItemKind
+  w.i32(iItemKind);
   w.i32(iPage);
   w.i32(items.length);
   for (const it of items) {
+    w.i32(it.slot);
     w.i32(it.item);
-    w.i32(it.status);
-    w.i32(it.day).i32(it.hour).i32(it.min);
     w.i32(it.price);
+    w.i32(it.status);
     w.i32(it.prop);
+    if (it.prop === 1) w.i32(it.day).i32(it.hour).i32(it.min);
+    else if (it.prop === 2) w.i32(it.remain);
+    w.i32(it.kind);
+    if (it.kind === 0) w.i32(it.expBonus).i32(it.pointBonus);
+    else {
+      const n = Math.max(0, it.kind);
+      for (let k = 0; k < n; k++) {
+        const st = it.stats[k];
+        w.i32(st ? st.stat : 0).i32(st ? st.value : 0);
+      }
+    }
   }
   conn.sendPacket(6066, w.toBytes());
 }
 
+/**
+ * 6067 `C2S_SHOPITEM_LIST_REQ(int iSex, int iItemKind, int iPage)` -> 6068.
+ *
+ * The first int is the **sex** (the client sends `m_iSex`, not a kind) — see
+ * `SendRequest_ShopItemList` and the exe consumer `sub_AF5B50`, which stores
+ * `a2[0]` at `this+1028` and `a2[1]` at `this+59`.  The old code read it as
+ * `iKind` and then wrote a literal `0` in the sex slot.
+ *
+ * 6068 layout (exe `sub_AF5B50`, 0xAF5B50):
+ *
+ *   int iSex, int iItemKind, int iPage, int iItemNum
+ *   per item:
+ *     int iSlotNo, int aiItemCode[5], int iSellType, int iBuyPrice, int iIsNew,
+ *     int iIsInMyItem, int iLevel, int iPropertyKind, BYTE btPCBang,
+ *     int iSellOut, int iItemKind2
+ *
+ * The emulator has no shop catalogue (no `SShopItemInfo` source), so it
+ * answers with the correct 4-int header and an empty list.  That is a visible
+ * gap, not a layout bug — see docs/gaps.md §10.2.
+ */
 function onShopItemList(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
-  const iKind = payload.length >= 4 ? r.i32() : 0;
+  const iSex = payload.length >= 4 ? r.i32() : 0;
   const iCategory = payload.length >= 8 ? r.i32() : 0;
   const iPage = payload.length >= 12 ? r.i32() : 0;
+  if (iPage < 0) return;
   conn.sendPacket(
     6068,
-    new Writer().i32(0).i32(iKind).i32(iPage).i32(0).toBytes(),
+    new Writer().i32(iSex).i32(iCategory).i32(iPage).i32(0).toBytes(),
   );
 }
 
+/**
+ * 6069 `C2S_ITEM_SELECT_REQ` -> 6070.
+ *
+ * C→S is a *stream*: `int iItemNum` then `iItemNum × (int iOp, int iItemIndex)`
+ * (ops 2/8 additionally carry the buy parameters).  The old handler read one
+ * int and ignored the rest.
+ *
+ * S→C 6070 is also a stream, and **not** a fixed 4-int block.  Both the
+ * official client (`CInterfaceLayer_Item::Process_ItemSelect`) and the exe
+ * (`sub_AF7170`, 0xAF7170) walk it as:
+ *
+ *   while (iOp != -1) {
+ *     int iOp, int iSuccess, int iItem,
+ *     [iSuccess == 11 || iSuccess == 12] int iPointBonus,
+ *     int iOpNext                     <- becomes the next iOp
+ *   }
+ *   [iOp was FS_ITEM_OP_SEND(3)]  BYTE res, char recvID[15]
+ *
+ * with the trailing `-1` terminator always present.  Sending
+ * `0,0,0,0` therefore made the client read `iOp=0, iSuccess=0, iItem=0` and
+ * then `iOpNext=0`, which is a 1-item list — harmless only because the
+ * following bytes were absent and the parser gave up.
+ *
+ * The emulator has no item database to apply ops to, so it answers each
+ * requested op with `iSuccess = -1` (generic failure) and closes with -1.
+ */
 function onItemSelect(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
   const iItemNum = payload.length >= 4 ? r.i32() : 0;
-  conn.sendPacket(6070, new Writer().i32(0).i32(0).i32(0).i32(0).toBytes());
+  const ops: Array<{ op: number; item: number }> = [];
+  for (let i = 0; i < iItemNum && r.remaining >= 8; i++) {
+    ops.push({ op: r.i32(), item: r.i32() });
+  }
+  const w = new Writer();
+  for (const { op, item } of ops) {
+    w.i32(op).i32(-1).i32(item);
+  }
+  w.i32(-1); // iEndOp
+  conn.sendPacket(6070, w.toBytes());
 }
 
 // ---- pre-game -------------------------------------------------------
 // 6084 is handled by `onTcpConnectReady` above (it is the second half of the
 // 6083/6084 TCP handshake, not a standalone probe).
 
+/**
+ * 6085 `C2S_GAME_START_OK_REQ(int iShootSeed)` -> **no reply of its own**.
+ *
+ * Official `Process_FSGPlayStartOK` reads the seed and calls
+ * `CFSGameRoom::GameStartOK`, which starts the clock and (through
+ * `CheckGameBonusMode`) may emit 6086 `S2C_GAME_BONUS_NOTICE_REQ` with a
+ * single `int iType` — but only when `m_bFiveWinBonusMode` was rolled, i.e. on
+ * a ≥6-player room and at most `param1`% of the time.
+ *
+ * The old handler always answered 6086 with `iType = 0`, which tells the client
+ * "your team gets the straight-victory bonus".  That is a fabricated game
+ * event: 6086 now follows the official gate, so a 1v1 never sees it.
+ */
 function onGameStartOk(conn: Conn, payload: Uint8Array): void {
-  conn.sendPacket(6086, new Writer().i32(0).toBytes());
+  const r = new Reader(payload);
+  const seed = payload.length >= 4 ? r.i32() : 0;
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  g.shootSeed = seed;
+  // `CheckGameBonusMode`: needs `m_bFiveWinBonusMode`, which `GameStartOK` only
+  // rolls for `GetGameModePlayerNum() >= 6` rooms — and we have no win-streak
+  // source at all, so the flag stays false and 6086 is never sent.
+  void room;
+  void g;
 }
 
+/**
+ * 6089 `C2S_SELECT_UNIFORM_REQ(int iType)` -> 6087 + 6090.
+ *
+ * Official `Process_FSClubSelectUniform` -> `CFSGameUser::SendUniformInfo(1,
+ * iType)`:
+ *
+ *  - 6087 `S2C_UNIFORM_ENABLE(int iEnable)` is **only** sent when the caller
+ *    asks for mode 0, i.e. on entering the room — it is not an answer to 6089.
+ *    `iEnable = (m_iClubUniformCode > 0)`.
+ *  - 6090 `S2C_SELECT_UNIFORM_RES(int iType)` is sent on 6089, but only when
+ *    the request actually *changes* something: `iType == 1` needs a club
+ *    uniform to exist, and `iType == 0` needs it to be currently on.
+ *
+ * The old handler always replied `6087 = 1` and echoed 6090.  The emulator has
+ * no club uniforms, so 6087 must be `0` and 6090 must not be sent at all
+ * (there is nothing to switch).
+ */
 function onSelectUniform(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
   const iType = payload.length >= 4 ? r.i32() : 0;
-  conn.sendPacket(6087, new Writer().i32(1).toBytes());
-  conn.sendPacket(6090, new Writer().i32(iType).toBytes());
+  // `SendUniformInfo(0, _)` — the room is entered with uniforms disabled.
+  if (iType === 0) {
+    conn.sendPacket(6087, new Writer().i32(0).toBytes());
+    return;
+  }
+  // iType == 1 requires `m_iClubUniformCode > 0`; no club support -> no 6090.
 }
 
 // ---- skill shop -----------------------------------------------------
+/**
+ * 6105 `C2S_SKILL_LIST_REQ(int iCategory, int iPage)` -> 6106.
+ *
+ * 6106 is variable length; the exe consumer is `sub_8576F0` (0x8576F0):
+ *
+ *   int iCategory      -> *(this + 636); 1/2/3/4 each own a page counter
+ *   int iPage          -> *(this + 640)  (the scroll position, **not** stored
+ *                         at +644 — +644 is `iTrainingNum`, see below)
+ *   int iSkillNum      -> loop bound
+ *   per skill:
+ *     int iSkillKind, int iSkillIndex          (-> name/comment lookups)
+ *     int iSellType, int iCoinPrice, int iPointPrice, int iLevel,
+ *     int iStatus
+ *     [iSkillKind == 1]   int iStatNum,  iStatNum × (int iStat, int iValue)
+ *     [iSkillKind == 2 or 3] int iLevelNum, iLevelNum × (int iPosition, int iLevel)
+ *
+ * which matches the official client `CInterfaceLayer_Skill::Process_SkillList`
+ * field for field, and the official server `Process_FSSSkillList` header
+ * (`iCategory, iPage, iTrainingNum`).  So the old 3-int reply was layout-correct
+ * for the empty case — it is kept, but the page counter now mirrors the exe
+ * (`(num-1)/6`) so a future non-empty list pages identically.
+ */
 function onSkillList(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
   const iCategory = payload.length >= 4 ? r.i32() : 0;
@@ -1154,34 +1335,175 @@ function onSkillList(conn: Conn, payload: Uint8Array): void {
   );
 }
 
+/**
+ * 6107 `C2S_BUY_SKILL_REQ(int iCategory, int iTrainingNo|iSkillNo, int iSellType)`
+ * -> 6108 `S2C_BUY_SKILL_RES(int iSuccess, int iCategory, int iSkillNo)`.
+ *
+ * Official `Process_FSSBuySkill` answers `-14` up front on WCG/test/PC-league
+ * servers and otherwise reports `iSuccess` (`0` ok, `-3` = slot condition
+ * unmet, `11` = purchased with an event point bonus that adds one more int).
+ * The client (`Process_BuySkill`) reads exactly three ints.
+ *
+ * **The emulator has no skill catalogue**, so it cannot sell anything: it now
+ * answers `-14` (the official "buying is disabled here" code) instead of the
+ * misleading `0` + echo that claimed success.  The second/third ints still echo
+ * the request so a client that pops the "purchased" dialog has the right item.
+ */
 function onBuySkill(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
   const iCategory = payload.length >= 4 ? r.i32() : 0;
-  const iTrainingNo = payload.length >= 8 ? r.i32() : 0;
+  const iSkillNo = payload.length >= 8 ? r.i32() : 0;
   conn.sendPacket(
     6108,
-    new Writer().i32(0).i32(iCategory).i32(iTrainingNo).toBytes(),
+    new Writer().i32(-14).i32(iCategory).i32(iSkillNo).toBytes(),
   );
 }
 
+/**
+ * 6117 `C2S_INSERT_TO_SLOT_REQ(int iType, int iSkillNo)` -> 6118.
+ *
+ * Official `Process_FSSInsertToSlot` writes `iSuccessCode, iType, iSkillNo`
+ * and, when the slot condition fails, a 4th int `iConditionSkillNo`.  The
+ * client (`Process_SkillEquipResult`) reads three ints and only then, if
+ * `iSuccess == -3`, a 4th.  The old reply was `0, iType, iSkillNo, 0` — the
+ * trailing `0` is neither required nor read, so it is dropped; and since the
+ * emulator has no slots to fill it now answers `-1` (the official default
+ * `iSuccessCode`) instead of claiming success.
+ */
 function onInsertSlot(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
   const iType = payload.length >= 4 ? r.i32() : 0;
   const iSkillNo = payload.length >= 8 ? r.i32() : 0;
   conn.sendPacket(
     6118,
-    new Writer().i32(0).i32(iType).i32(iSkillNo).i32(0).toBytes(),
+    new Writer().i32(-1).i32(iType).i32(iSkillNo).toBytes(),
   );
 }
 
+/**
+ * 6119 `C2S_INSERT_TO_INVENTORY_REQ(int iKind, int iOp[, int iSkillNo])` -> 6120.
+ *
+ * Official `Process_FSSInsertToInventory` only reads `iSkillNo` when
+ * `iKind == 2 && iOp == INSERT_INVENTORY_ONE(0)`; `iOp == 1` is "所有技能".
+ * The reply is `iSuccessCode, iKind, iOp[, iSkillNo]` — the old code emitted
+ * three ints unconditionally and a literal `0` success.
+ *
+ * Emulator: no inventory to move skills between, so `iSuccessCode = -1`
+ * (official default) with the same 3-int shape the failure path sends.
+ */
 function onInsertInventory(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
   const iKind = payload.length >= 4 ? r.i32() : 0;
   const iOp = payload.length >= 8 ? r.i32() : 0;
   conn.sendPacket(
     6120,
-    new Writer().i32(0).i32(iKind).i32(iOp).toBytes(),
+    new Writer().i32(-1).i32(iKind).i32(iOp).toBytes(),
   );
+}
+
+/**
+ * 6114 `S2C_USER_SKILL_INVENTORY_RES` — official `SendSkillListInventory`:
+ *
+ *   int iSkillNum
+ *   per skill: int iType, int iSkillNo        (names are looked up client-side)
+ *
+ * The exe consumer `sub_75F860` (0x75F860) reads the same leading count.  The
+ * old reply was a **zero-length** payload, which left the client's first
+ * `B_PACKET_GET_VALUE(iNum)` reading past the buffer.
+ */
+function sendSkillInventory(conn: Conn): void {
+  conn.sendPacket(6114, new Writer().i32(0).toBytes());
+}
+
+/**
+ * 6116 `S2C_USER_SKILL_SLOT_RES` — official `SendSkillListSlot`:
+ *
+ *   int iSlotCount, short iRemainDate0, short iRemainDate1, int iUseSkillNum,
+ *   per equipped skill: int iType, int iSkillNo
+ *
+ * The official client `CInterfaceLayer_MySkill::Process_GameSkillList` reads
+ * exactly that order (`iMaxSlotNum, stPeriod, stPeriod2, iNum`).
+ *
+ * **Caveat (docs/gaps.md §10.3):** the exe's own consumer `sub_762260`
+ * (0x762260) reads a *different* order — `int, int, iNum×int, 3×int16, ...` —
+ * so the two disagree.  We follow the official client layout, which is the only
+ * one that can be validated against a handler in the shipped source.
+ */
+function sendSkillSlot(conn: Conn): void {
+  conn.sendPacket(
+    6116,
+    new Writer().i32(0).i16(-2).i16(-2).i32(0).toBytes(),
+  );
+}
+
+/**
+ * 6058 `C2S_GAME_START_HALFTIME_REQ` — official `Process_FSRGameStartHalfTime`
+ * (`CRoomProcessPacket.cpp:1958`) -> `CFSGameRoom::SendStartHalfTime`
+ * (`CFSGameRoom.cpp:8213`):
+ *
+ *  - only the **team chief** may ask (`if (!pUser->IsTeamChief()) return;`);
+ *  - the home team's request sends `bHomeStatus = 0 / bAwayStatus = 1`, the
+ *    away team's the reverse;
+ *  - each team has its **own** half-time counter
+ *    (`CFSGameTeam::m_iHalfTimeStatus`): the first request sends
+ *    6059 `S2C_GAME_START_HALFTIME_RES(BYTE bStatus)` to that team, the second
+ *    sends 6060 `S2C_GAME_START_HALFTIME_NOW_RES` (no payload), the third and
+ *    later ones are ignored.
+ *
+ * The old handler sent 6059+6060 to the requester immediately and
+ * unconditionally, which is not what either side does: 6059 is a *BYTE*, and
+ * the pair is per-team state, not a single reply.
+ */
+function onStartHalfTime(conn: Conn): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  const me = room.members.find((x) => x.seq === conn.seq);
+  if (!me || me.chief !== 1) return;
+  const stage = g.halfTime.get(me.team) ?? 0;
+  if (stage === 0) {
+    g.halfTime.set(me.team, 1);
+    // home asks -> home status 0, away status 1 (and vice versa)
+    const status = me.team === 0 ? 0 : 1;
+    for (const c of connsIn(conn.world, room)) {
+      const m = room.members.find((x) => x.seq === c.seq);
+      if (m && m.team === me.team) {
+        c.sendPacket(6059, new Writer().u8(status).toBytes());
+      }
+    }
+    return;
+  }
+  if (stage === 1) {
+    g.halfTime.set(me.team, 2);
+    for (const c of connsIn(conn.world, room)) {
+      const m = room.members.find((x) => x.seq === c.seq);
+      if (m && m.team === me.team) c.sendPacket(6060, new Uint8Array(0));
+    }
+  }
+}
+
+/**
+ * 7103 `C2S_SET_OPTION_REQ(int iType, int iOp)` -> 7104.
+ *
+ * Official `CProcessPacket::Process_FSSetOption`:
+ *
+ *   iType 0 = OPTION_TYPE_INVITE, 1 = OPTION_TYPE_WHISPER, 2 = OPTION_TYPE_MAIL
+ *   7104 = `int iType, int iOp, int iResult`
+ *   iResult = -1 for an unknown type; 0 on success; and the handler **returns
+ *   without answering at all** when the value is already what was asked for.
+ *
+ * The old handler always answered `0` for any type/op, and echoed `iType`/`iOp`
+ * from a request whose real meaning it did not model.  Now the three option
+ * bits are stored per account and the "no change -> silence" rule is kept.
+ */
+function setOptionResult(conn: Conn, iType: number, iOp: number): Uint8Array | null {
+  const known = [0, 1, 2];
+  if (!known.includes(iType)) {
+    return new Writer().i32(iType).i32(iOp).i32(-1).toBytes();
+  }
+  const cur = conn.options[iType] ?? 1;
+  if (cur === iOp) return null;
+  conn.options[iType] = iOp;
+  return new Writer().i32(iType).i32(iOp).i32(0).toBytes();
 }
 
 function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
