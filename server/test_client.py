@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Test client that mimics FreeStyleU_DEVM.exe's handshake, used to validate
-server/emulator.py.  Not part of the emulator itself."""
+"""Test client that mimics FreeStyleU_DEVM.exe's handshake + login sequence,
+used to validate server/emulator.py.  Not part of the emulator itself."""
 import os
 import socket
 import struct
@@ -27,6 +27,14 @@ def plain_packet(pid, payload=b''):
     return bytes(H) + payload
 
 
+def read_sc(s, coder):
+    """Read one encrypted S->C packet."""
+    H = recvn(s, 8)
+    length = ((H[2] | (H[4] << 8)) ^ coder.s2_key) & 0xFFFF
+    rest = recvn(s, length) if length else b''
+    return coder.decode_sc(H + rest)
+
+
 def main(host='127.0.0.1', port=10001):
     s = socket.create_connection((host, port), timeout=5)
     coder = Coder()
@@ -47,16 +55,32 @@ def main(host='127.0.0.1', port=10001):
     # 4. now encrypted
     coder.m_b_encrypt = True
     coder.m_b_decrypt = True
-    wire = coder.encode_cs(6038, struct.pack('<i', 1))
-    s.sendall(wire)
-    # read response (encrypted S->C)
-    H = recvn(s, 8)
-    length = ((H[2] | (H[4] << 8)) ^ coder.s2_key) & 0xFFFF
-    rest = recvn(s, length) if length else b''
-    cmd, body = coder.decode_sc(H + rest)
-    print(f"response id={cmd} len={len(body)} body={body.hex()}")
+
+    # --- login sequence --------------------------------------------------
+    # C2S_REQ_USERCERT (1003): userid / gameid / ukey / gamekey / ip / flags
+    cert = b''.join([
+        b'tester'.ljust(17, b'\0'),          # szUserID[MAX_LOGINID_LENGTH+1]
+        b'TESTER'.ljust(17, b'\0'),          # szGameID
+        b'0123456789abcdef'.ljust(17, b'\0'),  # szUKey
+        b'A187FC0631150D53',                 # szGameKey[17]
+        b'127.0.0.1'.ljust(17, b'\0'),       # szIPAddress
+        struct.pack('<i', 0),                # iIsPCRoom
+        struct.pack('<B', 0),                # bySvrGroup
+    ])
+    s.sendall(coder.encode_cs(1003, cert))
+    cmd, body = read_sc(s, coder)
+    print(f"1004 S2C_USERCERT_RESULT len={len(body)} body={body.hex()}")
+    assert cmd == 1004, cmd
+
+    # C2S_USER_INFO_REQ (6038)
+    s.sendall(coder.encode_cs(6038, struct.pack('<i', 1)))
+    cmd, body = read_sc(s, coder)
+    print(f"6039 S2C_USER_INFO_RES len={len(body)} body={body.hex()}")
+    assert cmd == 6039, cmd
+
     s.close()
+    print("OK")
 
 
 if __name__ == '__main__':
-    main(*( [sys.argv[1], int(sys.argv[2])] if len(sys.argv) > 2 else [] ))
+    main(*([sys.argv[1], int(sys.argv[2])] if len(sys.argv) > 2 else []))

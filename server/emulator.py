@@ -139,9 +139,16 @@ class Conn(threading.Thread):
         e = DISPATCH.get(str(pid), {})
         print(f"[{self.addr}] <- {pid} {e.get('name','?')} "
               f"handler={e.get('srv_handler')} len={len(payload)}")
+        # --- login / cert sequence (protocol-level stubs) -----------------
+        if pid == 1003:  # C2S_REQ_USERCERT
+            self.send_packet(1004, struct.pack('<ii', 0, 0))  # iErrorCode, iBeginner
+        elif pid == 1023:  # C2S_REQ_USERCERT2
+            self.send_packet(1024, struct.pack('<i', 0))
+        elif pid == 1013:  # C2S_REQ_USERLOGIN
+            self.send_packet(1014, struct.pack('<ii', 0, 0))
+        elif pid == 6038:  # C2S_USER_INFO_REQ
+            self.send_packet(6039, struct.pack('<i', 0))  # S2C_USER_INFO_RES stub
         # default: no response.  Game logic goes here.
-        if pid == 6038:  # C2S_USER_INFO_REQ
-            self.send_packet(6039, b'\x00' * 4)  # S2C_USER_INFO_RES stub
 
 
 def main():

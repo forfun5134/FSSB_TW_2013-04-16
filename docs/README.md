@@ -13,6 +13,7 @@
 3. [S->C 封包](packets_s2c.md) — 171 個
 4. [其他方向](packets_other.md) — 78 個
 5. [遊戲層封包](game_layer.md) — 7001–7110、C2H/H2C 主機權威封包
+6. [登入/大廳/房間流程](login_flow.md) — 封包時序與版本差異
 
 ## 產生方式
 

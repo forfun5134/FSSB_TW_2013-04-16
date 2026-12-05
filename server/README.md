@@ -19,8 +19,18 @@ python3 -u server/emulator.py --port 10001 --bind 0.0.0.0
 python3 -u server/test_client.py 127.0.0.1 10001   # 另一個 terminal
 ```
 
-測試客戶端已驗證：握手（10→11→12）、加密 C→S 封包（6038）解碼、
-S→C 回應（6039）加密，往返正確。
+測試客戶端已驗證：握手（10→11→12）、加密 C→S 封包解碼、S→C 回應加密，
+往返正確。目前覆蓋：
+
+- `1003 C2S_REQ_USERCERT` → `1004 S2C_USERCERT_RESULT`（`iErrorCode=0, iBeginner=0`）
+- `6038 C2S_USER_INFO_REQ` → `6039 S2C_USER_INFO_RES`（stub）
+
+## 遊戲層
+
+遊戲進行期的 S2C/C2S（7001–7110）由主程式 `sub_A28430`（0xA28430）分派，
+不由 `sub_A4BE60`/`sub_A60CD0` 處理；C2H/H2C 主機權威封包由
+`CLogicLayer_Game::sub_A25300`（0xA25300）處理。完整 ID→handler 表與
+payload 欄位見 `docs/game_layer.md`（`7019/7071/7073/7075/7112` 屬 TW 版特有 ID）。
 
 ## 協定重點
 
@@ -31,8 +41,8 @@ S→C 回應（6039）加密，往返正確。
 
 ## 待辦
 
-- [ ] 實作登入（1003/1013/1023 …）與 channel/room 流程
-- [ ] 補齊 7001–7110 遊戲層封包（主程式由 `CLogicLayer_Game` 的 vtable 分派，
-      不在 `sub_A4BE60`/`sub_A60CD0` 內）
+- [x] 握手 / 加密 / 1003→1004、6038→6039 協議級 stub
+- [ ] channel 選擇（6007/6010/6009）與大廳（3001/3002/3005/3006/3007/3008）流程
+- [ ] 遊戲層 7001–7110 handler（分派表已剖析，見 `docs/game_layer.md`）
 - [ ] 接力（relay）/ P2P（9001–9013）
 - [ ] 資料庫（帳號、角色、道具、俱樂部）
