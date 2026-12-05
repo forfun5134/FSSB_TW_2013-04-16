@@ -20,10 +20,19 @@ python3 -u server/test_client.py 127.0.0.1 10001   # 另一個 terminal
 ```
 
 測試客戶端已驗證：握手（10→11→12）、加密 C→S 封包解碼、S→C 回應加密，
-往返正確。目前覆蓋：
+往返正確。目前覆蓋（全部通过 `test_client.py` 實測）：
 
-- `1003 C2S_REQ_USERCERT` → `1004 S2C_USERCERT_RESULT`（`iErrorCode=0, iBeginner=0`）
-- `6038 C2S_USER_INFO_REQ` → `6039 S2C_USER_INFO_RES`（stub）
+- `1003 C2S_REQ_USERCERT` → `1004 S2C_USERCERT_RESULT`（`iErrorCode=0`）
+- `1023` → `1024`、`1013` → `1014`
+- `6008 C2S_FS_GAMESVR_LIST_REQ` → `6007 S2C_FS_GAMESVR_LIST_RES`（exe 78-byte entry）
+- `6010 C2S_FS_GAMESVR_SELECT_REQ` → `6009 S2C_FS_GAMESVR_SELECT_RES`
+- `6012 C2S_FS_AVATAR_SELECT_REQ` → `6011 S2C_FS_AVATAR_SELECT_RES`
+- `3001 C2S_REQ_ROOMLIST` → `3002 S2C_ROOM_INFO`（OP0 / OP1… / OP4）
+- `3005 C2S_REQ_CREATE_ROOM` → `3006 S2C_CREATE_ROOM_RESULT`（建立後會實際開房）
+- `3007 C2S_REQ_JOIN_ROOM` → `3008 S2C_JOIN_ROOM_RESULT`
+- `6038 C2S_USER_INFO_REQ` → `6039 S2C_USER_INFO_RES`
+
+房間為 process 內全域狀態（`ROOMS`），所以不同連線之間會看到彼此開的房。
 
 ## 遊戲層
 
@@ -42,7 +51,8 @@ payload 欄位見 `docs/game_layer.md`（`7019/7071/7073/7075/7112` 屬 TW 版�
 ## 待辦
 
 - [x] 握手 / 加密 / 1003→1004、6038→6039 協議級 stub
-- [ ] channel 選擇（6007/6010/6009）與大廳（3001/3002/3005/3006/3007/3008）流程
+- [x] channel 選擇（6008/6007/6010/6009）與大廳（3001/3002/3005/3006/3007/3008）流程
+      （payload 依 exe 版layout，見 `docs/lobby_room.md`）
 - [ ] 遊戲層 7001–7110 handler（分派表已剖析，見 `docs/game_layer.md`）
 - [ ] 接力（relay）/ P2P（9001–9013）
 - [ ] 資料庫（帳號、角色、道具、俱樂部）

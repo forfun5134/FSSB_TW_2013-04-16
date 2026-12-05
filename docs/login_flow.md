@@ -47,10 +47,14 @@ userid / gameid / ukey / IP 等，最後加 `iIsPCRoom` 與 `bySvrGroup`（1003�
 
 ## 2. 選伺服器（Channel）
 
+> 本層（含 3001–3012、6007–6012、6038–6039）的**逐欄 payload 與 exe layout**
+> 請見 [lobby_room.md](lobby_room.md)。
+
 server 端 `CFSGameThread` / `CLoginProcessPacket`：
 
 | 方向 | ID | 名稱 | 說明 |
 |---|---|---|---|
+| C→S | 6008 | `C2S_FS_GAMESVR_LIST_REQ` | `int iLeague` |
 | S→C | 6007 | `S2C_FS_GAMESVR_LIST_RES` | 遊戲伺服器列表 |
 | C→S | 6010 | `C2S_FS_GAMESVR_SELECT_REQ` | `int iProcessID` |
 | S→C | 6009 | `S2C_FS_GAMESVR_SELECT_RES` | 選定結果 |

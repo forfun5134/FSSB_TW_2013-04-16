@@ -1,6 +1,18 @@
 #!/usr/bin/env python3
 """Test client that mimics FreeStyleU_DEVM.exe's handshake + login sequence,
-used to validate server/emulator.py.  Not part of the emulator itself."""
+used to validate server/emulator.py.  Not part of the emulator itself.
+
+Walks the whole documented flow:
+    10 -> 11 -> 12           handshake
+    1003 -> 1004             user cert
+    6010 -> 6009             select channel
+    6012 -> 6011             select avatar
+    3001 -> 3002 (OP0/OP1/OP4)
+    3005 -> 3006             create room
+    3001 -> 3002             room list again (now 1 room)
+    3007 -> 3008             join room
+    6038 -> 6039             user info
+"""
 import os
 import socket
 import struct
@@ -35,6 +47,14 @@ def read_sc(s, coder):
     return coder.decode_sc(H + rest)
 
 
+def expect(s, coder, pid, what):
+    cmd, body = read_sc(s, coder)
+    status = 'OK' if cmd == pid else f'FAIL (got {cmd})'
+    print(f"  {what}: {cmd} len={len(body)} {status}")
+    assert cmd == pid, f"expected {pid}, got {cmd}"
+    return body
+
+
 def main(host='127.0.0.1', port=10001):
     s = socket.create_connection((host, port), timeout=5)
     coder = Coder()
@@ -56,27 +76,99 @@ def main(host='127.0.0.1', port=10001):
     coder.m_b_encrypt = True
     coder.m_b_decrypt = True
 
-    # --- login sequence --------------------------------------------------
-    # C2S_REQ_USERCERT (1003): userid / gameid / ukey / gamekey / ip / flags
+    # --- 1003 C2S_REQ_USERCERT ------------------------------------------
     cert = b''.join([
-        b'tester'.ljust(17, b'\0'),          # szUserID[MAX_LOGINID_LENGTH+1]
-        b'TESTER'.ljust(17, b'\0'),          # szGameID
+        b'tester'.ljust(17, b'\0'),            # szUserID
+        b'TESTER'.ljust(17, b'\0'),            # szGameID
         b'0123456789abcdef'.ljust(17, b'\0'),  # szUKey
-        b'A187FC0631150D53',                 # szGameKey[17]
-        b'127.0.0.1'.ljust(17, b'\0'),       # szIPAddress
-        struct.pack('<i', 0),                # iIsPCRoom
-        struct.pack('<B', 0),                # bySvrGroup
+        b'A187FC0631150D53',                   # szGameKey[17]
+        b'127.0.0.1'.ljust(17, b'\0'),         # szIPAddress
+        struct.pack('<i', 0),                  # iIsPCRoom
+        struct.pack('<B', 0),                  # bySvrGroup
     ])
     s.sendall(coder.encode_cs(1003, cert))
-    cmd, body = read_sc(s, coder)
-    print(f"1004 S2C_USERCERT_RESULT len={len(body)} body={body.hex()}")
-    assert cmd == 1004, cmd
+    body = expect(s, coder, 1004, '1003 -> 1004 S2C_USERCERT_RESULT')
+    print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]}")
 
-    # C2S_USER_INFO_REQ (6038)
-    s.sendall(coder.encode_cs(6038, struct.pack('<i', 1)))
-    cmd, body = read_sc(s, coder)
-    print(f"6039 S2C_USER_INFO_RES len={len(body)} body={body.hex()}")
-    assert cmd == 6039, cmd
+    # --- 6008 game server list ------------------------------------------
+    s.sendall(coder.encode_cs(6008, struct.pack('<i', 0)))
+    body = expect(s, coder, 6007, '6008 -> 6007 S2C_FS_GAMESVR_LIST_RES')
+    iCode, iNum = struct.unpack_from('<ii', body, 0)
+    print(f"    iCode={iCode} iNum={iNum}")
+    off = 8
+    for _ in range(iNum):
+        pid_, = struct.unpack_from('<i', body, off)
+        name_ = body[off + 4:off + 45].split(b'\0')[0].decode()
+        cur, mx, lmin, lmax = struct.unpack_from('<iiii', body, off + 45)
+        print(f"    channel {pid_} {name_!r} {cur}/{mx} lv{lmin}-{lmax}")
+        off += 78
+
+    # --- 6010 select channel --------------------------------------------
+    s.sendall(coder.encode_cs(6010, struct.pack('<i', 1)))
+    body = expect(s, coder, 6009, '6010 -> 6009 S2C_FS_GAMESVR_SELECT_RES')
+    gameid = body[4:19].split(b'\0')[0].decode()
+    ip = body[19:35].split(b'\0')[0].decode()
+    port = struct.unpack_from('<i', body, 35)[0]
+    print(f"    gameid={gameid!r} ip={ip!r} port={port}")
+
+    # --- 6012 select avatar ---------------------------------------------
+    s.sendall(coder.encode_cs(6012, struct.pack('<i', 1)))
+    body = expect(s, coder, 6011, '6012 -> 6011 S2C_FS_AVATAR_SELECT_RES')
+    print(f"    iCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iIsChar={struct.unpack_from('<i', body, 4)[0]} "
+          f"iCharacterType={struct.unpack_from('<i', body, 4+4+4+4+4+15+4*6)[0]}")
+
+    # --- 3001 room list (empty) -----------------------------------------
+    s.sendall(coder.encode_cs(3001, struct.pack('<iiii', 0, 0, 0, 1)))
+    ops = []
+    while True:
+        cmd, body = read_sc(s, coder)
+        assert cmd == 3002, cmd
+        iRoomType, iCode = struct.unpack_from('<ii', body, 0)
+        ops.append(iCode)
+        if iCode == 4:
+            break
+    print(f"  3001 -> 3002 OP sequence: {ops} OK")
+
+    # --- 3005 create room -----------------------------------------------
+    room = b''.join([
+        struct.pack('<i', 0),                              # iRoomType
+        b'Test Room'.ljust(33, b'\0'),                     # szName
+        b''.ljust(17, b'\0'),                              # szPass
+        struct.pack('<i', 8),                              # uMaxUser
+        struct.pack('<i', 1),                              # iRoomLv
+    ])
+    s.sendall(coder.encode_cs(3005, room))
+    body = expect(s, coder, 3006, '3005 -> 3006 S2C_CREATE_ROOM_RESULT')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]} "
+          f"iErrorCode={struct.unpack_from('<i', body, 4)[0]}")
+
+    # --- 3001 room list (1 room) ----------------------------------------
+    s.sendall(coder.encode_cs(3001, struct.pack('<iiii', 0, 0, 0, 1)))
+    ops = []
+    while True:
+        cmd, body = read_sc(s, coder)
+        assert cmd == 3002, cmd
+        iRoomType, iCode = struct.unpack_from('<ii', body, 0)
+        ops.append(iCode)
+        if iCode == 1:
+            name = body[12:12 + 33].split(b'\0')[0].decode()
+            print(f"    room name={name!r}")
+        if iCode == 4:
+            break
+    print(f"  3001 -> 3002 OP sequence: {ops} OK")
+
+    # --- 3007 join room --------------------------------------------------
+    s.sendall(coder.encode_cs(3007, struct.pack('<iiiii', 0, 0, 1000, 0, 0)))
+    body = expect(s, coder, 3008, '3007 -> 3008 S2C_JOIN_ROOM_RESULT')
+    print(f"    iMode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iResult={struct.unpack_from('<i', body, 4)[0]}")
+
+    # --- 6038 user info --------------------------------------------------
+    info = b''.join([struct.pack('<h', 0), b'TESTER'.ljust(15, b'\0'), b'\0'])
+    s.sendall(coder.encode_cs(6038, info))
+    body = expect(s, coder, 6039, '6038 -> 6039 S2C_USER_INFO_RES')
+    print(f"    btOk={body[0]}")
 
     s.close()
     print("OK")
