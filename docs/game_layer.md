@@ -136,8 +136,9 @@
 
 ### 7003 — C2S_EXTRA_QUARTER_START
 - client 端名稱: `C2S_START_GAMEDARW`
-- server handler: `Process_FSGChangeGameStatus (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- server handler: `Process_FSGChangeGameStatus (CRoomProcessPacket.cpp:1536)`
+- request payload: 空（官方 handler 不 `Read`，只把 room status 設為 `GS_EXTRA`）
+- exe compose: `sub_A488F0` → `sub_C6E600(7003, 0, buf)`（0 byte）
 
 ### 7004 — C2S_PLAY_SCENE_REQ
 - server handler: `Process_FSGPlaySceneRequest (CRoomProcessPacket.cpp)`
@@ -149,18 +150,24 @@
 
 ### 7006 — C2S_PLAY_SCENE_END
 - server handler: `Process_FSGPlaySceneEnd (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload:
+```c
+  int iSceneType;
+  int iSceneIdx;
+```
 
 ### 7008 — C2S_TURN_START_EVENT
 - server handler: `Process_FSGTurnStartEvent (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（官方 handler 整個被註解）
 
 ### 7010 — C2S_TURN_END_EVENT
-- server handler: `Process_FSGTurnEndEvent (CRoomProcessPacket.cpp)`
-- request payload:
+- server handler: `Process_FSGTurnEndEvent (CRoomProcessPacket.cpp:1053)`
+- request payload（官方 `Read` 為條件式，exe 固定送 2 int）:
 ```c
-  int iType;
+  int iType;      // 0 = 得分, 1 = 其它
+  int iValue;     // iType==0 → iDeltaPoint(2/3); iType==1 → iScoredTeamIdx
 ```
+- exe compose: `sub_A2B300(iType, iValue)` → `sub_C6E600(7010, 8, buf)`
 
 ### 7012 — C2S_QUARTER_END_ACK
 - server handler: `Process_FSGQuarterEndAck (CRoomProcessPacket.cpp)`
@@ -181,7 +188,7 @@
 
 ### 7016 — C2S_COUNTER_START
 - server handler: `Process_FSGCounterStart (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（官方 handler 整段被註解）
 
 ### 7020 — C2S_TIME_REQ
 - server handler: `Process_FSGTimeRequest (CRoomProcessPacket.cpp)`
@@ -193,7 +200,7 @@
 
 ### 7028 — C2S_REBOUND
 - server handler: `Process_FSGRebound (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（只記 `GAME_RECORD_REBOUND`）
 
 ### 7030 — C2S_ASIST
 - client 端名稱: `C2S_ASSIST`
@@ -205,15 +212,16 @@
 
 ### 7032 — C2S_STEAL
 - server handler: `Process_FSGSteal (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（只記 `GAME_RECORD_STEAL`）
 
 ### 7034 — C2S_BLOCK
-- server handler: `Process_FSGBlock (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- server handler: `Process_FSGBlock (CRoomProcessPacket.cpp:1364)`
+- request payload: 空（官方不 `Read`，只記 `GAME_RECORD_BLOCK`）
+- exe compose: `sub_A2C4B0` 送 **2 byte**（`sub_A3E120()` 的 short），官方不讀
 
 ### 7036 — C2S_PICKUP_BALL
 - server handler: `Process_FSGPickupBall (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（官方 FSM 呼叫被註解）
 
 ### 7051 — C2S_GAME_RESULT_REQ
 - server handler: `Process_FSGSendGameResult (CRoomProcessPacket.cpp)`
@@ -224,19 +232,22 @@
 
 ### 7053 — C2S_GAME_POG_REQ
 - server handler: (無)
+- client handler: (無)
+- 狀態: **dead ID** — 官方 server/client 原始碼除了 `FSGameCommon.h:471` 的 `#define` 外完全沒有使用；exe 也没有 `sub_C6E600(7053,…)` compose 點。仅保留定義。
 
 ### 7061 — C2S_GAMEEXIT_REQ
 - server handler: `Process_FSGGameExit (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（官方為空函式）
 
 ### 7064 — C2S_GAME_TERMINATED_RES
 - server handler: `Process_FSGTerminateGame (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（處理後 `SendGameResult`）
 
 ### 7065 — C2S_PEER_DISCONNECTED_REQ
 - client 端名稱: `C2S_DISCONNECTED_REQ`
-- server handler: `Process_FSGDisconnectedGame (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- server handler: `Process_FSGDisconnectedGame (CRoomProcessPacket.cpp:1465)`
+- request payload: 官方不 `Read`；exe `sub_A31450(Src)` 送 2 int（`int iUserID, int iElapsedMs`）
+- server 廣播 7063：`int iErrorCode=-1, char szUserID[15]`
 
 ### 7067 — C2S_GAME_TIME_RES
 - server handler: `Process_FSGSetGameTime (CRoomProcessPacket.cpp)`
@@ -247,11 +258,11 @@
 
 ### 7069 — C2S_CHECK_GAME_PLAY_REQ
 - server handler: `Process_FSRCheckGamePlayInput (CRoomProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空（只 `SetPacketEvent`）
 
 ### 7101 — C2S_EXIT_TRAINING_REQ
 - server handler: `Process_FSLExitTraining (CLobbyProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload: 空；server 回 `int ChannelType, int GameMode`
 
 ### 7103 — C2S_SET_OPTION_REQ
 - server handler: `Process_FSSetOption (CProcessPacket.cpp)`
@@ -269,7 +280,10 @@
 
 ### 7105 — C2S_EXIT_USERLIST
 - server handler: `Process_FSLExitUserList (CLobbyProcessPacket.cpp)`
-- request payload: (無 handler / 未萃取)
+- request payload:
+```c
+  int iLobbyID;
+```
 
 ### 7107 — C2S_QUICK_ROOM_INFO_REQ
 - server handler: `Process_FSLRequestRoomORTeamInfo (CLobbyProcessPacket.cpp)`
@@ -338,6 +352,7 @@
 
 ### 7041 — S2C_QUARTER_END_EVENT_REQ
 - client handler: (無；官方 source 未實作)
+- server send site: `CFSGameRoom.cpp:6068` → `int iWin, int iLose`
 
 ### 7043 — S2C_THUMBNAIL_RECORD
 - client handler: `ProcessTCPPacket_ThumNailRecord (LogicLayer_Game.cpp)`
@@ -354,8 +369,58 @@
 - client handler: (無；官方 source 未實作)
 
 ### 7052 — S2C_GAME_RESULT_RES
-- client handler: `ProcessTCPPacket_GameResult (LogicLayer_Game.cpp)`
-- payload: (無 handler / 未萃取)
+- client handler: `ProcessTCPPacket_GameResult` → `Command_GameResult` → `CInterfaceLayer_Result::Command(Com_HalfCourtInit|Com_FullCourtInit)`（`InterfaceLayer_Result.cpp:1711`）
+- server send site: `CFSGameRoom::SendGameResult` / `CFSGameRecord::SendGameResult` + `GetGameResultInfo`（`CFSGameRoom.cpp:6428/6619/6792/6879`、`CFSGameRecord.cpp:57/80`）
+- payload（官方 send 端 + client `B_COM_GET_*` 對照，little-endian）:
+```c
+  short swType;                 // 0 = 自己的成績, 1 = 觀戰/全場
+  short sHomeScore;
+  short sAwayScore;
+  // FullCourt (nID==Com_FullCourtInit) 才有佇列:
+  char  szHomeTeamName[33];     // MAX_TEAM_NAME_LENGTH+1
+  short sHomeMemberNum;
+  for (i < sHomeMemberNum) {
+      char  szGameID[15];       // MAX_LOGINID_LENGTH+1
+      short swPoint;
+      short swRebound;
+      short swAssist;
+      short swSteal;
+      short swBlock;
+      short swEFF;              // GetEstPoint()
+  }
+  // FullCourt 才有:
+  char  szAwayTeamName[33];
+  short sAwayMemberNum;
+  for (i < sAwayMemberNum) { ...same record... }
+
+  if (swType) {                 // 觀戰/全場成績區
+      short swWin;              // 1:勝, 0:敗
+      int   iPointInc;          // 獲得點數
+      short sWinContinuePoint;
+      short sTeamPowerPoint;
+      short iItemBonusPoint;
+      short iPCStationBonusPoint;
+      short iEvtBonusPoint;
+      int   iExpInc;
+      short sWinContinueExp;
+      short sTeamPowerExp;
+      short iItemBonusExp;
+      short iPCStationBonusExp;
+      short iEvtBonusExp;
+      int   iExpCur;
+      int   iExpMin;
+      int   iExpMax;
+      BYTE  bIsLvUp;            // 0/1
+      if (bIsLvUp) {
+          int   iNextMaxExp;
+          short iLv;
+          short iStatUpNum;
+          for (i < iStatUpNum) { short iStat; short iStatUp; }
+      }
+      char  szGameIDPOG[15];    // POG GameID
+  }
+```
+- 註：`CFSGameRecord::SendGameResult` 另有精簡版只送 `int iWin, int iHomeScore, int iAwayScore`（POG/observer 路徑），完整結果走 `GetGameResultInfo`。exe 端由 `sub_A28430` 的 `case 33`（7052）→ vtbl+272 收。
 
 ### 7054 — S2C_GAME_POG_RES
 - client handler: (無；官方 source 未實作)
@@ -375,8 +440,25 @@
 - client handler: (無；官方 source 未實作)
 
 ### 7070 — S2C_OBSERVER_LOG_RES
-- client handler: `ProcessTCPPacket_ObserverRes (LogicLayer_Game.cpp)`
-- payload: (無 handler / 未萃取)
+- client handler: `ProcessTCPPacket_ObserverRes`（`LogicLayer_Game.cpp:6924`，只把 buffer 轉交 `Command(Com_ObserverRes)`）
+- server send site: `CFSGameRoom.cpp:6693`（`SendGameResult` 內，發送給 `m_pObserver[]`）
+- payload:
+```c
+  for (i < MAX_TEAM_NUM /*2*/) {
+      char szTeamName[33];      // MAX_TEAM_NAME_LENGTH+1
+      int  iMemberNum;
+      for (j < iMemberNum) {
+          char szUserID[15];    // MAX_USERID_LENGTH+1
+          int  iAsist;
+          int  iRebound;
+          int  iBlock;
+          int  iSteal;
+          int  iPoint;          // POINT2 + POINT3
+          char szGrade[5];      // "AAA"/"AA"/"A"/"B"/"C"/"D"/"F" + NUL
+      }
+  }
+```
+- exe 端無 `case 7070` 接收（client 不解析此封包，純紀錄用）。
 
 ### 7102 — S2C_EXIT_TRAINING_RES
 - client handler: `ProcessTCPPacket_ExitTrainRoomRes (LogicLayer_Game.cpp)`
