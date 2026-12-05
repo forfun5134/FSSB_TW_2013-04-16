@@ -257,6 +257,26 @@ def main(host='127.0.0.1', port=10001):
     iNetworkCode = struct.unpack_from('<i', body, 0)[0]
     print(f"    iNetworkCode={iNetworkCode} len={len(body)}")
 
+    # --- 8100 -> 8101, 8102 -> 8103, 8104 -> 8105 ------------------------
+    # The TW "duplicate character name" flow.  8100 is *empty* (the exe calls
+    # sub_C6E600(8100, 0, buf)); 8102/8104 take `int slot + char id[15]` = 19 B
+    # on the wire (21 in the header's counting, which pads to 15+1 twice).
+    s.sendall(coder.encode_cs(8100, b''))
+    body = expect(s, coder, 8101, '8100 -> 8101 S2C_GET_DUPLICATION_GAMEID_RES')
+    found, camp = body[0], body[1]
+    slot = struct.unpack_from('<i', body, 2)[0]
+    gid = body[6:21].split(b'\0')[0].decode()
+    lv, pos = struct.unpack_from('<ii', body, 21)
+    print(f"    found={found} camp={camp} slot={slot} gid={gid!r} lv={lv} pos={pos}")
+
+    s.sendall(coder.encode_cs(8102, struct.pack('<i', 0) + b'NEWCH'.ljust(15, b'\0')))
+    body = expect(s, coder, 8103, '8102 -> 8103 S2C_CHECK_DUPLICATION_GAMEID_RES')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]}")
+
+    s.sendall(coder.encode_cs(8104, struct.pack('<i', 0) + b'NEWCH'.ljust(15, b'\0')))
+    body = expect(s, coder, 8105, '8104 -> 8105 S2C_SET_DUPLICATION_GAMEID_RES')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]}")
+
     # --- 6042 / 6320: read-only, no reply ---------------------------------
     # 6042 is a network-quality sample and 6320 is forwarded to the
     # CentreServer; neither ever answers on the game socket.  Send them and

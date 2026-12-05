@@ -1978,6 +1978,50 @@
 - server handler: `Process_FSLClubTeamList (CLobbyProcessPacket.cpp)`
 - request payload: (none / not extracted)
 
+### 8100 — C2S_GET_DUPLICATION_GAMEID_REQ
+- name: `C2S_GET_DUPLICATION_GAMEID_REQ`
+- server handler: `Process_FSGetDuplicationGameID (CFSLoginThread.cpp)`
+- request payload: **empty** (`sub_C6E600(8100, 0, buf)` — 0 bytes)
+- response(s):
+  - ids: 8101 (S2C_GET_DUPLICATION_GAMEID_RES)
+  - fields:
+```c
+    BYTE btResult;                    // 1 = found, 0 = none
+    BYTE bCamp;                       // only when found
+    int  iGameIDIndex;
+    char szGameID[MAX_USERID_LENGTH + 1];
+    int  iLevel;
+    int  iPosition;
+```
+
+### 8102 — C2S_CHECK_DUPLICATION_GAMEID_REQ
+- name: `C2S_CHECK_DUPLICATION_GAMEID_REQ`
+- server handler: `Process_FSCheckDuplicationGameID (CFSLoginThread.cpp)`
+- request payload:
+```c
+  int  iGameIDIndex;
+  char szGameID[MAX_USERID_LENGTH + 1];   // 15 B, not 14
+```
+- response(s):
+  - ids: 8103 (S2C_CHECK_DUPLICATION_GAMEID_RES)
+  - fields:
+```c
+    int iResult;      // 1 = free, 0 = taken, -1 = CheckGameID rejected
+```
+
+### 8104 — C2S_SET_DUPLICATION_GAMEID_REQ
+- name: `C2S_SET_DUPLICATION_GAMEID_REQ`
+- server handler: `Process_FSSetDuplicationGameID (CFSLoginThread.cpp)`
+- request payload: same 19 B as 8102 (`int iGameIDIndex` + `szGameID[15]`)
+- response(s):
+  - ids: 8105 (S2C_SET_DUPLICATION_GAMEID_RES)
+  - fields:
+```c
+    int iResult;      // 1 = renamed, 0 = refused, -1 = invalid name
+```
+- note: on success the official server also tells CentreServer and ClubServer
+  and mails every friend; the emulator only renames the local character.
+
 ### 8036 — C2S_CREATE_AVATAR_REQ
 - name: `C2S_CREATE_AVATAR_REQ`
 - request payload: (no server handler)

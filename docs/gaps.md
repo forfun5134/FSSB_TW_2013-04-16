@@ -644,6 +644,50 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 > 6042 ≠ 6052：前者是網路品質取樣（永遠靜默），後者是讀取失敗回報（一定回 6025）。
 > 兩者先前被並列在同一行 no-response 註解裡，是本輪修掉的實質錯誤。
 
+### 10.17 重複 GameID（81xx）與「client 根本不送」的 20 個 C2S
+
+**81xx 是雙向真封包**（`LoginServer/FSLoginCommon.h:80-86`，2006.08.28 加）：
+
+| ID | 方向 | payload | 實作 |
+|---|---|---|---|
+| 8100 | C2S | **0 B** | `onGetDuplicationGameId` |
+| 8101 | S2C | `BYTE btResult[, BYTE bCamp, int slot, char id[15], int lv, int pos]`（29 B）；找不到時**只有 1 B** | 同上 |
+| 8102 | C2S | `int iGameIDIndex` + `char szGameID[15]` = 19 B | `onCheckDuplicationGameId` |
+| 8103 | S2C | `int iResult`（1 可用 / 0 已存在 / -1 不合法） | 同上 |
+| 8104 | C2S | 同 8102 | `onSetDuplicationGameId` |
+| 8105 | S2C | `int iResult`（1 改名成功 / 0 拒絕 / -1 不合法） | 同上 |
+
+三個回包**都有 exe reader**（8101 `else if (a2 == 8101)` → `sub_6AE790`、
+8103 `case 0x1FA7u` → `sub_6AED50`、8105 `case 0x1FA9u` → `sub_6AF160`），
+所以這不是「送出去沒人讀」的死流程。`docs/id_conflicts.md` §3.4 原本寫
+「三個 `_RES` 從未在 exe 出現」已更正——8101 用的是 `else if`，不是 `case`，
+`grep "case 0x1FA5u"` 會整個漏掉。
+
+**驗證「client 到底送不送」的正確方法**：`sub_C6E600(id, len, buf)` 的第二個
+參數就是 payload 長度（已在 `sub_C72AF0` 確認 `a3 + 8` 寫進封包標頭）。
+用 `grep "sub_C6E600(<id>,"` 掃全 exe 比對 `case` 可靠得多——`case` 只證明
+「有人讀」，`sub_C6E600` 才證明「有人送」。
+
+**剩下 20 個未 handle 的 C2S，其中 11 個 client 根本不送**（`sub_C6E600` 零命中，
+且全檔也沒有該數字的任何形式）：6075、6094、6112、6155、6203、7306、8018、
+32105，加上在 exe 只作為陣列大小出現的 8040（`_BYTE v1[8196]` 之類）與
+8037（`_BYTE v50[8037]`）。這些 id 保留在表裡只是因為官方 header 有定義，
+模擬器**不需要**回應——沒有任何 client 會等。
+
+**真的有送、但需要 LoginServer / 道具表 / P2P 才能正確回答的**：
+
+| ID | client 送出 | 為什麼模擬器仍是靜默 |
+|---|---|---|
+| 6006 `C2S_FS_USERRECORD_LIST_REQ` | `sub_C6E600(6006, 0, …)` | 官方兩個 header 都只有 `//#define`／沒有 `case`，回包由 CenterServer 的戰績庫產生 |
+| 6016 `C2S_FS_AVATAR_INFO_REQ` | `sub_C6E600(6016, 0, …)` | 空請求；資料源是 LoginServer 的 avatar 表 |
+| 8036 `C2S_CREATE_AVATAR_REQ` | `sub_C6E600(8036, len, …)` | 需要 `CFGCODE_AVATAR_*` 設定表才能算身高/體重/12 項能力；建角流程模擬器不支援 |
+| 8038 `C2S_FS_AVATAR_DELETE_REQ` | 19 B（`szGameID[15]` + …） | 需 KS 身分證後 7 碼驗證（`spFSCheckSSN2`），模擬器沒有 |
+| 32101/32103/32107 | UDP 直送 | P2P / RakNet 層，走的是遊戲 socket 不是 30000 控制埠 |
+
+> 這 20 個 id **全部**在 `server_ts/src/handlers.ts` 與 `server/emulator.py` 的
+> 分派裡都落到 default，也就是「不回應」。本節的作用是把「不回應」從猜測變成
+> 有依據的決定。
+
 ### 10.14 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |

@@ -19,7 +19,7 @@
 6. [登入/大廳/房間流程](login_flow.md) — 封包時序與版本差異
 7. [大廳/房間層協定](lobby_room.md) — 3001–3012、6007–6012、6038–6039 逐欄剖析與 exe 分派器
 8. [房內層協定](room_layer.md) — 6015–6070 房內封包、6017/6030 版面差異、時序與模擬器實作
-9. [C->S 封包](packets_c2s.md) · [S->C 封包](packets_s2c.md) · [其他方向](packets_other.md) — 舊版 410 ID 分類表（c2s 158 + s2c 170 + other 82）
+9. [C->S 封包](packets_c2s.md) · [S->C 封包](packets_s2c.md) · [其他方向](packets_other.md) — 舊版 410 ID 分類表（c2s 161 + s2c 173 + other 82）
 10. [ID 衝突](id_conflicts.md) — 同號不同義的官方協議層（Nexus 1xxx–5xxx、Tournament 11xxx）
 11. [缺失與疑慮](gaps.md) — 覆蓋率、推定等級、已知限制（**先讀這份再動手**）
 12. [Server 實作](../server_ts/README.md) — TypeScript 7.1 + Bun + SQLite

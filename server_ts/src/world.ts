@@ -382,6 +382,58 @@ export class World {
     return { gameid: row.gameid, level: row.level, position: row.position, stats };
   }
 
+  /**
+   * All characters of one login account — the emulator's `CFSLoginUser` avatar
+   * list.  `accounts` maps `gameid -> userid`, so every gameid sharing this
+   * `userid` is the same player's character slot.
+   *
+   * The official server keys on `iUserIDIndex` (LoginServer) / `iGameIDIndex`
+   * (8101), which the TW client shows as a character list on the channel page.
+   * Here the slot index is simply the position in this (gameid-sorted) list.
+   */
+  charactersOf(gameid: string): CharacterRecord[] {
+    const acc = this.account(gameid);
+    if (!acc) return [this.character(gameid)];
+    const ids = this.db
+      .query('SELECT gameid FROM accounts WHERE userid = ? ORDER BY gameid')
+      .all(acc.userid) as Array<{ gameid: string }>;
+    if (ids.length === 0) return [this.character(gameid)];
+    return ids.map((r) => this.character(r.gameid));
+  }
+
+  /** `0`-based slot of `gameid` inside `charactersOf`. */
+  slotOf(gameid: string): number {
+    const all = this.charactersOf(gameid);
+    const i = all.findIndex((c) => c.gameid === gameid);
+    return i < 0 ? 0 : i;
+  }
+
+  /**
+   * `8104 C2S_SET_DUPLICATION_GAMEID_REQ(iGameIDIndex, szGameID[15])` — the
+   * official `Process_FSSetDuplicationGameID` renames the *existing* character
+   * at that slot (`fsspSetDuplicationGameID(iUserIDIndex, iGameIDIndex, …)`)
+   * rather than creating one.  Returns `false` when the slot is unknown or the
+   * name is taken, i.e. when `iResult` has to be 0.
+   */
+  renameCharacter(ownerId: string, slot: number, newId: string): boolean {
+    const list = this.charactersOf(ownerId);
+    const cur = list[slot];
+    if (!cur) return false;
+    if (cur.gameid === newId) return true;
+    if (this.account(newId)) return false; // duplicate -> refusal
+    this.db
+      .query('UPDATE accounts SET gameid = ? WHERE gameid = ?')
+      .run(newId, cur.gameid);
+    // `characters` is keyed by gameid: move the row, replacing any stale one.
+    this.db
+      .query('INSERT OR REPLACE INTO characters (gameid, level, position, stats) ' +
+        'SELECT ?, level, position, stats FROM characters WHERE gameid = ?')
+      .run(newId, cur.gameid);
+    this.db.query('DELETE FROM characters WHERE gameid = ?').run(cur.gameid);
+    cur.gameid = newId;
+    return true;
+  }
+
   saveCharacter(rec: CharacterRecord): void {
     this.db
       .query(

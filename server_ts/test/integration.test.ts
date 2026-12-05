@@ -2338,3 +2338,76 @@ describe('game start failure (6052)', () => {
     c.close();
   }, 15000);
 });
+
+/**
+ * 81xx duplicate-gameid flow (LoginServer, added 2006.08.28).
+ *
+ * 8100 -> 8101 (`BYTE found, BYTE camp, int slot, char id[15], int lv, int pos`)
+ * 8102 -> 8103 (`int iResult`, 1 = free)
+ * 8104 -> 8105 (`int iResult`, 1 = renamed)
+ *
+ * The three replies are read by the exe (`sub_6AE790` / `sub_6AED50` /
+ * `sub_6AF160`), so this is a real handshake, not a silent C2S.
+ */
+describe('duplicate gameid (81xx)', () => {
+  async function login(c: Client, gameid: string): Promise<void> {
+    const enc = new TextEncoder();
+    c.send(1003, new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+  }
+
+  test('8100 -> 8101, 8102 -> 8103, 8104 -> 8105', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'RENAMER');
+
+    // 8100 has no payload at all (`sub_C6E600(8100, 0, …)`).
+    c.send(8100, new Uint8Array(0));
+    let body = await expectPacket(c, 8101, '8100 -> 8101');
+    const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    expect(dv.getUint8(0)).toBe(1); // btResult = found
+    expect(dv.getUint8(1)).toBe(0); // bCamp
+    expect(dv.getInt32(2, true)).toBe(0); // iGameIDIndex
+    expect(new TextDecoder().decode(body.subarray(6, 21)).replace(/\0+$/, '')).toBe(
+      'RENAMER',
+    );
+    expect(dv.getInt32(21, true)).toBe(1); // iLevel
+    expect(dv.getInt32(25, true)).toBe(0); // iPosition
+    expect(body.length).toBe(29);
+
+    // 8102 request is `int slot + char id[15]` = 21 B.
+    const req = (slot: number, id: string): Uint8Array => {
+      const b = new Uint8Array(19);
+      new DataView(b.buffer).setInt32(0, slot, true);
+      b.set(new TextEncoder().encode(id.padEnd(15, '\0').slice(0, 15)), 4);
+      return b;
+    };
+
+    c.send(8102, req(0, 'NEWNAME'));
+    body = await expectPacket(c, 8103, '8102 -> 8103 (free)');
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(1);
+
+    // Illegal characters fail `CheckGameID` -> -1.
+    c.send(8102, req(0, 'bad name'));
+    body = await expectPacket(c, 8103, '8102 -> 8103 (invalid)');
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(-1);
+
+    // Commit the rename.
+    c.send(8104, req(0, 'NEWNAME'));
+    body = await expectPacket(c, 8105, '8104 -> 8105');
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(1);
+
+    c.close();
+  }, 15000);
+});

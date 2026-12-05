@@ -1896,6 +1896,35 @@
 ```
 - decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
 
+### 8101 — S2C_GET_DUPLICATION_GAMEID_RES
+- name: `S2C_GET_DUPLICATION_GAMEID_RES`
+- client handler: `sub_6AE790 (FreeStyleU_DEVM.exe.c:343291)`
+- payload: see 8100.  **The "not found" form is a single `BYTE 0`**, not a
+  zeroed 29-byte struct — `Process_FSGetDuplicationGameID` only adds the rest
+  inside its success branch.
+- note: the exe dispatches this id directly (`else if (a2 == 8101)`, `:342991`),
+  so it is *not* one of the "LoginServer sends, client never reads" ids.
+
+### 8103 — S2C_CHECK_DUPLICATION_GAMEID_RES
+- name: `S2C_CHECK_DUPLICATION_GAMEID_RES`
+- client handler: `sub_6AED50 (FreeStyleU_DEVM.exe.c:343397)`
+- payload:
+```c
+  int iResult;
+```
+- note: reader `case 0x1FA7u` (`:342981`).  1 = available, 0 = `T_MSG_CHAR_012`,
+  -1 = `T_MSG_CHAR_013`.
+
+### 8105 — S2C_SET_DUPLICATION_GAMEID_RES
+- name: `S2C_SET_DUPLICATION_GAMEID_RES`
+- client handler: `sub_6AF160 (FreeStyleU_DEVM.exe.c:343493)`
+- payload:
+```c
+  int iResult;
+```
+- note: reader `case 0x1FA9u` (`:342984`).  On 1 the client repeats the 8101
+  query; `T_MSG_CHAR_020` is the failure text.
+
 ### 8037 — S2C_CREATE_AVATAR_RES
 - name: `S2C_CREATE_AVATAR_RES`
 - client handler: `Process_CreateCharRes (InterfaceLayer_CreateChar.cpp)`

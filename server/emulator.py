@@ -158,6 +158,18 @@ def _club_name_ok(name):
     return True
 
 
+def _gameid_ok(name):
+    """`CFSLoginThread::CheckGameID` (`:1963`) for 8102/8104.
+
+    Same acceptance set as the club CheckID above (alnum or a 0xB0A1..0xC8FE
+    pair) but *different* reject rule: an empty string is invalid here.
+    Takes `bytes` (`_club_name_ok` indexes raw bytes for the DBCS check).
+    """
+    if isinstance(name, str):
+        name = name.encode('latin1')
+    return bool(name) and len(name) <= 14 and _club_name_ok(name)
+
+
 class Conn(threading.Thread):
     def __init__(self, sock, addr):
         super().__init__(daemon=True)
@@ -448,6 +460,13 @@ class Conn(threading.Thread):
         elif pid == 6382:                                 # C2S_ANTICPSVR_ACK
             print(f"[{self.addr}] anitcp ack ({len(payload)}B)")
             self.send_packet(6383, struct.pack('<i', 0))
+        # ---- duplicate gameid (81xx, added 2006.08.28) ----
+        elif pid == 8100:                                 # C2S_GET_DUPLICATION_GAMEID_REQ
+            self.on_get_duplication_gameid()
+        elif pid == 8102:                                 # C2S_CHECK_DUPLICATION_GAMEID_REQ
+            self.on_check_duplication_gameid(payload)
+        elif pid == 8104:                                 # C2S_SET_DUPLICATION_GAMEID_REQ
+            self.on_set_duplication_gameid(payload)
         # Explicit "read but never answer" branches.  Keeping them as named
         # cases instead of letting the chain fall through means the next person
         # can tell an intentional silence from a missing handler.
@@ -1091,6 +1110,50 @@ class Conn(threading.Thread):
             self.halftime_stage[team] = 2
             self.send_packet(6060, b'')
         # stage 2 -> silent, exactly like the official `else return;`
+
+    # 81xx duplicate gameid ---------------------------------------------
+    def _dup_target(self):
+        """The character 8100 reports: the *other* slot of this login account.
+
+        The prototype has one character per connection, so it reports its own
+        and `8104` renames it.
+        """
+        gid = self.gameid or ''
+        return 0, gid
+
+    def on_get_duplication_gameid(self):
+        """8100 -> 8101 `BYTE found[, BYTE camp, int slot, char id[15],
+        int lv, int pos]`.  Not found is a *single* zero byte (official
+        `Process_FSGetDuplicationGameID`, `CFSLoginThread.cpp:3343`)."""
+        slot, gid = self._dup_target()
+        if not gid:
+            self.send_packet(8101, b'\0')
+            return
+        b = bytes([1, 0])                              # btResult, bCamp
+        b += struct.pack('<i', slot)
+        b += gid.encode().ljust(15, b'\0')[:15]
+        b += struct.pack('<ii', 1, 0)                  # iLevel, iPosition
+        self.send_packet(8101, b)
+
+    def _dup_name(self, payload):
+        """`int iGameIDIndex, char szGameID[15]` = the 21 B request of 8102/8104."""
+        slot = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        name = payload[4:19].split(b'\0')[0].decode('latin1')
+        return slot, name
+
+    def on_check_duplication_gameid(self, payload):
+        """8102 -> 8103 `int iResult`: 1 = free, 0 = taken, -1 = invalid."""
+        _slot, name = self._dup_name(payload)
+        self.send_packet(8103, struct.pack('<i', 1 if _gameid_ok(name) else -1))
+
+    def on_set_duplication_gameid(self, payload):
+        """8104 -> 8105 `int iResult`: 1 = renamed, 0 = refused, -1 = invalid."""
+        _slot, name = self._dup_name(payload)
+        if not _gameid_ok(name):
+            self.send_packet(8105, struct.pack('<i', -1))
+            return
+        self.gameid = name
+        self.send_packet(8105, struct.pack('<i', 1))
 
     # 6052 -> 6025 (iSuccess = -1) ---------------------------------------
     def on_game_start_fail(self):

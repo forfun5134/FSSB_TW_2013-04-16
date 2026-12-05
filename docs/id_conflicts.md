@@ -114,23 +114,28 @@ LoginServer 的同號定義只在 §3.4 說明；6021 沒有 client 版，故併
 |---:|---|---|---|
 | 5201 | `C2S_NOTICE_REQ` | 送出（`sub_C6E600(5201,…)` @ `006245F0`） | `Process_FSNoticeReq` |
 | 6021 | `S2C_FS_CLUBMEMBER_CNT` | 分派 `0x80d250:sub_80E3B0` | —（LoginServer 送出） |
-| 6202 | `S2C_CHARACTER_SLOT_INFO_RES` | — | — |
+| 6202 | `S2C_CHARACTER_SLOT_INFO_RES` | 分派 `case 0x183Au`（fall-through 群組） | — |
 | 6203 | `C2S_BUY_CHARACTER_SLOT_REQ` | — | — |
-| 6204 | `S2C_BUY_CHARACTER_SLOT_RES` | — | — |
-| 8100 | `C2S_GET_DUPLICATION_GAMEID_REQ` | 送出（3 處） | `Process_FSGetDuplicationGameID` |
-| 8101 | `S2C_GET_DUPLICATION_GAMEID_RES` | — | — |
-| 8102 | `C2S_CHECK_DUPLICATION_GAMEID_REQ` | 送出 | `Process_FSCheckDuplicationGameID` |
-| 8103 | `S2C_CHECK_DUPLICATION_GAMEID_RES` | — | — |
-| 8104 | `C2S_SET_DUPLICATION_GAMEID_REQ` | 送出 | `Process_FSSetDuplicationGameID` |
-| 8105 | `S2C_SET_DUPLICATION_GAMEID_RES` | — | — |
+| 6204 | `S2C_BUY_CHARACTER_SLOT_RES` | 分派 `case 0x183Cu`（fall-through 群組） | — |
+| 8100 | `C2S_GET_DUPLICATION_GAMEID_REQ` | 送出（3 處，**0 B payload**） | `Process_FSGetDuplicationGameID` |
+| 8101 | `S2C_GET_DUPLICATION_GAMEID_RES` | **有 reader**：`else if (a2 == 8101)` → `sub_6AE790` | — |
+| 8102 | `C2S_CHECK_DUPLICATION_GAMEID_REQ` | 送出（19 B） | `Process_FSCheckDuplicationGameID` |
+| 8103 | `S2C_CHECK_DUPLICATION_GAMEID_RES` | **有 reader**：`case 0x1FA7u` → `sub_6AED50` | — |
+| 8104 | `C2S_SET_DUPLICATION_GAMEID_REQ` | 送出（19 B） | `Process_FSSetDuplicationGameID` |
+| 8105 | `S2C_SET_DUPLICATION_GAMEID_RES` | **有 reader**：`case 0x1FA9u` → `sub_6AF160` | — |
 
 被跳過（因為主表已有該號名稱）：6011/6012、6020、6081/6082、6201、
 8036/8037、8040/8041。其中 6020 是 `C2S_TEAM_CHANGE_REQ`（主表）vs
 `C2S_FS_CLUBMEMBER_CNT`（LoginServer）——同名不同義，**不可**讓它覆寫主表。
 
-> 8100–8105 是 TW 版早期的「重複 GameID 檢查」流程：client 只送出
-> 8100/8102/8104（`sub_C6E600` 有字面值），三個 `_RES` 從未在 exe 出現，
-> 因為回包由 LoginServer 產生、client 以 32118 UI 事件轉發。
+> 8100–8105 是 TW 版早期的「重複 GameID 檢查」流程，**雙向都是真的**：
+> client 用 `sub_C6E600(8100, 0, …)` / `(8102, 19, …)` / `(8104, 19, …)` 送出，
+> 並各自有回包 reader（8101 `sub_6AE790`、8103 `sub_6AED50`、8105 `sub_6AF160`）。
+>
+> **先前這一節寫「三個 `_RES` 從未在 exe 出現」是錯的**（2026-12 更正）：8101
+> 在 `:342991` 是 `else if (a2 == 8101)`，不是 `case`，用 `grep "case 0x1FA5u"`
+> 會漏掉；8103/8105 則是 `case 0x1FA7u` / `case 0x1FA9u`。
+> 回包不是靠 32118 UI 事件轉發，而是真的走 S2C dispatch。
 
 ### 3.5 `S2L_CLUB_MEMBERS_LOCATION` (50211)：唯一「無 exe 痕跡」的官方封包
 

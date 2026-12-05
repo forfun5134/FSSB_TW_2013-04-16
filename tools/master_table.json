@@ -4482,5 +4482,65 @@
     "via": "LABEL_133"
    }
   ]
+ },
+ "8100": {
+  "server": null,
+  "client": "C2S_GET_DUPLICATION_GAMEID_REQ",
+  "dir": "C->S",
+  "cli_handler": null,
+  "srv_handler": "Process_FSGetDuplicationGameID (CFSLoginThread.cpp)",
+  "cli_dead": null,
+  "srv_dead": null,
+  "dec": null
+ },
+ "8101": {
+  "server": null,
+  "client": "S2C_GET_DUPLICATION_GAMEID_RES",
+  "dir": "S->C",
+  "cli_handler": "sub_6AE790 (FreeStyleU_DEVM.exe.c)",
+  "srv_handler": null,
+  "cli_dead": null,
+  "srv_dead": null,
+  "dec": null
+ },
+ "8102": {
+  "server": null,
+  "client": "C2S_CHECK_DUPLICATION_GAMEID_REQ",
+  "dir": "C->S",
+  "cli_handler": null,
+  "srv_handler": "Process_FSCheckDuplicationGameID (CFSLoginThread.cpp)",
+  "cli_dead": null,
+  "srv_dead": null,
+  "dec": null
+ },
+ "8103": {
+  "server": null,
+  "client": "S2C_CHECK_DUPLICATION_GAMEID_RES",
+  "dir": "S->C",
+  "cli_handler": "sub_6AED50 (FreeStyleU_DEVM.exe.c)",
+  "srv_handler": null,
+  "cli_dead": null,
+  "srv_dead": null,
+  "dec": null
+ },
+ "8104": {
+  "server": null,
+  "client": "C2S_SET_DUPLICATION_GAMEID_REQ",
+  "dir": "C->S",
+  "cli_handler": null,
+  "srv_handler": "Process_FSSetDuplicationGameID (CFSLoginThread.cpp)",
+  "cli_dead": null,
+  "srv_dead": null,
+  "dec": null
+ },
+ "8105": {
+  "server": null,
+  "client": "S2C_SET_DUPLICATION_GAMEID_RES",
+  "dir": "S->C",
+  "cli_handler": "sub_6AF160 (FreeStyleU_DEVM.exe.c)",
+  "srv_handler": null,
+  "cli_dead": null,
+  "srv_dead": null,
+  "dec": null
  }
 }

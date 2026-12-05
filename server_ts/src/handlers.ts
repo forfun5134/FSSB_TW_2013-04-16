@@ -443,6 +443,21 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onInsertInventory(conn, payload);
       break;
 
+    // ---- duplicate gameid (81xx) ----
+    // Added 2006.08.28 for the TW "duplicate character name" flow.  Unlike the
+    // neighbouring LoginServer-only ids, all three REPLIES have a real reader
+    // in the exe (`8101` -> `sub_6AE790`, `8103` -> `sub_6AED50`, `8105` ->
+    // `sub_6AF160`), so these are answered rather than silenced.
+    case 8100:
+      onGetDuplicationGameId(conn);
+      break;
+    case 8102:
+      onCheckDuplicationGameId(conn, payload);
+      break;
+    case 8104:
+      onSetDuplicationGameId(conn, payload);
+      break;
+
     // ---- lobby / mode ----
     case 6205: {
       // C2S_SELECT_GAMEMODE_REQ -> 6206 S2C_SELECT_GAMEMODE_RES
@@ -3199,6 +3214,169 @@ function onClubRank(_conn: Conn, payload: Uint8Array): void {
   // and the official handler returns before composing anything.
 }
 
+
+// ------------------------------------------------------- 81xx: duplicate gameid ----
+//
+// `LoginServer/FSLoginCommon.h:80-86` (added 2006.08.28).  The client sends
+// `8100` (no payload) when the character-name page opens, `8102` while typing a
+// name, and `8104` when committing the rename.  Every direction of the pair is
+// real: the exe composes 8100/8102/8104 (`sub_C6E600(,,len)`, len 0 / 21 / 19)
+// *and* dispatches 8101 (`== 8101` -> `sub_6AE790`), 8103 (`case 0x1FA7u` ->
+// `sub_6AED50`) and 8105 (`case 0x1FA9u` -> `sub_6AF160`).
+
+/** `8101` result byte 1 = found, 0 = no character (official composer). */
+export const DUP_GAMEID_FOUND = 1;
+export const DUP_GAMEID_NONE = 0;
+
+/** `8103` / `8105` `int iResult`: 1 = usable / committed, 0 = taken / refused. */
+export const DUP_GAMEID_FREE = 1;
+export const DUP_GAMEID_TAKEN = 0;
+
+/** `8105` also reports `-1` when the gameid fails `CheckGameID`. */
+export const DUP_GAMEID_INVALID = -1;
+
+/**
+ * `8101 S2C_GET_DUPLICATION_GAMEID_RES`.
+ *
+ *   BYTE btResult                     // 1 = found
+ *   BYTE bCamp                        // 0 = 木牛 (default), 1 = 青龍
+ *   int  iGameIDIndex                 // slot
+ *   char szGameID[15]                 // NUL padded
+ *   int  iLevel
+ *   int  iPosition
+ *
+ * Official `Process_FSGetDuplicationGameID` (`CFSLoginThread.cpp:3343`) writes
+ * exactly one `BYTE` when the ODBC call fails, so the short form is a single
+ * zero byte — deliberately *not* a zero-filled struct.
+ */
+export function duplicationGameIdPayload(
+  found: boolean,
+  camp: number,
+  slot: number,
+  gameid: string,
+  level: number,
+  position: number,
+): Uint8Array {
+  const w = new Writer().u8(found ? DUP_GAMEID_FOUND : DUP_GAMEID_NONE);
+  if (!found) return w.toBytes();
+  w.u8(camp);
+  w.i32(slot);
+  w.str(gameid, 15);
+  w.i32(level);
+  w.i32(position);
+  return w.toBytes();
+}
+
+/** `8103` / `8105` share the single-`int` reply shape. */
+export function duplicationResultPayload(iResult: number): Uint8Array {
+  return new Writer().i32(iResult).toBytes();
+}
+
+/**
+ * `CheckGameID` (`CFSLoginThread.cpp:1963`): alnum only, or a CP949 range pair
+ * (`0xB0A1`..`0xC8FE`); an empty string is invalid.  The leading byte of a DBCS
+ * pair must itself be >= 0x80 (`szGameID[i] & 0x80`).
+ */
+export function isValidGameId(id: string): boolean {
+  if (!id || id.length === 0 || id.length > 14) return false;
+  for (let i = 0; i < id.length; i++) {
+    const c = id.charCodeAt(i);
+    if (c >= 0x80) {
+      const d = id.charCodeAt(i + 1);
+      if (!d || d >= 0x80) return false;
+      const w = (c << 8) | d;
+      if (w < 0xb0a1 || w > 0xc8fe) return false;
+      i++;
+    } else if (!/[0-9A-Za-z]/.test(id[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * `8100 C2S_GET_DUPLICATION_GAMEID_REQ` — **no payload** (`sub_C6E600(8100, 0,…)`).
+ *
+ * Answers with the *other* character of the same login account: the page that
+ * sends this one is the one that offers to rename it.  With a single character
+ * the official server has nothing to report and writes `BYTE 0`.
+ */
+function onGetDuplicationGameId(conn: Conn): void {
+  const list = conn.world.charactersOf(conn.gameid);
+  const slot = conn.world.slotOf(conn.gameid);
+  // Prefer a *sibling* slot; if the account only has this one, report it.
+  const idx = list.length > 1 ? (slot + 1) % list.length : 0;
+  const target = list[idx];
+  if (!target) {
+    conn.sendPacket(8101, duplicationGameIdPayload(false, 0, 0, '', 0, 0));
+    return;
+  }
+  conn.sendPacket(
+    8101,
+    duplicationGameIdPayload(
+      true,
+      0, // `bCamp`: emulator accounts have no server-camp assignment
+      idx,
+      target.gameid,
+      target.level,
+      target.position,
+    ),
+  );
+}
+
+/**
+ * `8102 C2S_CHECK_DUPLICATION_GAMEID_REQ` -> `8103`.
+ *
+ * Request is `int iGameIDIndex, char szGameID[15]` (21 B — `sub_C6E600(8102, 21,…)`,
+ * and the official handler reads exactly those two fields).  An illegal name
+ * gives 0 in the official code (`CheckGameID` false -> `iResult = -1`, then the
+ * ODBC success path flips 0/1), so the emulator answers
+ * `-1` invalid / `1` free / `0` taken.
+ */
+function onCheckDuplicationGameId(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const slot = payload.length >= 4 ? r.i32() : 0;
+  const name = payload.length >= 4 + 15 ? r.str(15) : '';
+  if (!isValidGameId(name)) {
+    conn.sendPacket(8103, duplicationResultPayload(DUP_GAMEID_INVALID));
+    return;
+  }
+  const list = conn.world.charactersOf(conn.gameid);
+  const cur = list[slot];
+  // Renaming a character to its own name is not a duplicate.
+  const taken = conn.world.account(name) !== null && cur?.gameid !== name;
+  conn.sendPacket(
+    8103,
+    duplicationResultPayload(taken ? DUP_GAMEID_TAKEN : DUP_GAMEID_FREE),
+  );
+}
+
+/**
+ * `8104 C2S_SET_DUPLICATION_GAMEID_REQ` -> `8105`.
+ *
+ * Same 21-byte request as 8102, but this one *commits*: official
+ * `Process_FSSetDuplicationGameID` (`:3397`) renames the slot and, on success,
+ * notifies CentreServer, ClubServer and every friend (a mail each).  The
+ * emulator renames the local character and skips the cross-server fan-out.
+ *
+ * `iResult`: 1 = renamed, 0 = refused (slot unknown / name taken), -1 = the
+ * name fails `CheckGameID` — the official code folds the last case into 0, but
+ * the client renders -1 as "invalid", which is what the player actually did.
+ */
+function onSetDuplicationGameId(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const slot = payload.length >= 4 ? r.i32() : 0;
+  const name = payload.length >= 4 + 15 ? r.str(15) : '';
+  if (!isValidGameId(name)) {
+    conn.sendPacket(8105, duplicationResultPayload(DUP_GAMEID_INVALID));
+    return;
+  }
+  const ok = conn.world.renameCharacter(conn.gameid, slot, name);
+  conn.sendPacket(
+    8105,
+    duplicationResultPayload(ok ? DUP_GAMEID_FREE : DUP_GAMEID_TAKEN),
+  );
+}
 
 // ---------------------------------------------------------------- 64xx: club ----
 //
