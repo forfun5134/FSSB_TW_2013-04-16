@@ -3,7 +3,7 @@
 由 `FreeStyleU_DEVM.exe` (Hex-Rays 反編譯) 逆向，並以 JCE 官方 FSSB 原始碼
 (`iurymds/FreeStyleBasketball`) 的 `FSGameCommon.h` / `PacketDef.h` 交叉核對。
 
-- 封包 ID 總數: **683**（官方名稱 421、server handler 158、client handler 198、exe 分派 521）
+- 封包 ID 總數: **683**（官方名稱 402、server handler 149、client handler 197、exe 分派 430、payload 209）
 - 主索引: [packet_reference.md](packet_reference.md)（方向型 payload + exe compose 點）
 - 語意總覽: [packet_semantics.md](packet_semantics.md)
 - ID 衝突: [id_conflicts.md](id_conflicts.md)（Nexus / Tournament / LoginServer 等未併入的協議層）

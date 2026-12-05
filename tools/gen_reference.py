@@ -18,6 +18,13 @@ master = json.load(open(f'{TOOLS}/master_table.json'))
 official = json.load(open(f'{TOOLS}/official_handlers.json'))
 dispatch = json.load(open(f'{TOOLS}/dispatch_map.json'))
 game_disp = json.load(open(f'{TOOLS}/game_dispatch.json'))
+# Full 11-dispatcher extraction: used for the exe-dispatch *column* only.
+# The ID union below still comes from the original map so the 683-id table
+# does not absorb ids that are not official packet ids.
+try:
+    dispatch_full = json.load(open(f'{TOOLS}/dispatch_map_full.json'))
+except (OSError, ValueError):
+    dispatch_full = {}
 structs = json.load(open(f'{TOOLS}/structs2.json'))
 compose = json.load(open(f'{TOOLS}/compose_sites.json'))
 try:
@@ -79,6 +86,19 @@ for k, v in game_disp.items():
     except ValueError:
         continue
     id2dec.setdefault(i, []).append('game:' + ','.join(v))
+
+id2dec_full = {}
+for disp, cases in dispatch_full.items():
+    for k, v in cases.items():
+        try:
+            i = int(k)
+        except ValueError:
+            continue
+        h = v.get('handlers') or []
+        if v.get('goto'):
+            h = h + [f"goto:{v['goto']}"]
+        id2dec_full.setdefault(i, []).append(
+            disp + ':' + ','.join(h))
 
 
 def guess_type(n):
@@ -190,7 +210,8 @@ out.append('所有 ID 都由以下來源交叉確認：')
 out.append('')
 out.append('- 官方 server `GameServer/FSGameCommon.h`、client `GameEx/PacketDef.h` 的 `#define`')
 out.append('- 官方 handler：`official_handlers.json`（server/client）')
-out.append('- exe 分派器：`dispatch_map.json`（`0xa4be60`/`0xa60cd0`）、`game_dispatch.json`（`sub_A28430`）')
+out.append('- exe 分派器：`dispatch_map_full.json`（全部 11 個已驗證分派器，'
+           '含 `v -= base` 偏移還原）')
 out.append('- payload：`structs2.json`（官方 handler 的 `Read`/`Add` 欄位）')
 out.append('')
 out.append('方向由官方名稱前綴（`C2S`/`S2C`/`C2H`/`H2C`）與 handler 所在檔案決定。')
@@ -201,7 +222,7 @@ out.append('')
 n_name = sum(1 for i in ids if name_of.get(i))
 n_srv = sum(1 for i in ids if id2srv.get(i))
 n_cli = sum(1 for i in ids if id2cli.get(i))
-n_dec = sum(1 for i in ids if id2dec.get(i))
+n_dec = sum(1 for i in ids if id2dec_full.get(i))
 def _dir_of(i):
     names = name_of.get(i, [])
     m = master.get(str(i), {})
@@ -250,7 +271,7 @@ for i in sorted(ids):
     cli = id2cli.get(i)
     srv_s = f'`{srv[0]}`' if srv else ''
     cli_s = f'`{cli[0]}`' if cli else ''
-    dec_s = '<br>'.join(f'`{d}`' for d in id2dec.get(i, []))
+    dec_s = '<br>'.join(f'`{d}`' for d in id2dec_full.get(i, id2dec.get(i, [])))
     # C->S: 官方 server handler 的 reads（server 端解析請求）
     # S->C: 官方 client handler 的 reads（client 端解析回包）
     src = srv if dir_ == 'C->S' else (cli if dir_ == 'S->C' else None)
@@ -267,7 +288,7 @@ out.append('以下 ID 有 exe 分派但**無官方名稱**（官方版未定義�
 out.append('')
 for i in sorted(ids):
     if not name_of.get(i):
-        dec_s = ', '.join(id2dec.get(i, []))
+        dec_s = ', '.join(id2dec_full.get(i, []))
         if dec_s:
             out.append(f'- {i} — `{dec_s}`')
 out.append('')
