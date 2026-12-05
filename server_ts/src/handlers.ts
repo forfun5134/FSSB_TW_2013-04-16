@@ -7,7 +7,15 @@
  */
 import { Reader, Writer, MAX_ROOM_NAME_LENGTH } from './protocol.ts';
 import type { Conn } from './conn.ts';
-import { GAME_ADDR, type ClientConn, type Room, type World } from './world.ts';
+import {
+  GAME_ADDR,
+  GAME_POSITION_UP,
+  statBlockForPosition,
+  type CharacterRecord,
+  type ClientConn,
+  type Room,
+  type World,
+} from './world.ts';
 import type { Game } from './game.ts';
 import {
   computeEstimates,
@@ -96,6 +104,14 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       conn.sendPacket(6011, avatarInfoPayload(conn)); // SendAvatarInfo(2)
       conn.sendPacket(6110, statChangePayload(conn)); // SendUserStat
       conn.sendPacket(6077, new Writer().i32(-1).i32(0).i32(0).toBytes());
+      break;
+    // 6004 `C2S_CHANGE_LOBBY_REQ` -> 6003 `S2C_CHANGE_LOBBY_RES`
+    case 6004:
+      onChangeLobby(conn, payload);
+      break;
+    // 7202 `C2S_POSITION_SELECT_RES` -> 7201 `S2C_POSITION_SELECT_REQ`(iOp 1)
+    case 7202:
+      onSelectPosition(conn, payload);
       break;
     // 7305 `C2S_PING_CHECK_REQ` -> 7306 `C2S_PING_CHECK_RES`
     case 7305:
@@ -396,7 +412,11 @@ function avatarInfoPayload(conn: Conn): Uint8Array {
   w.i32(1); // iCurSlotNum
   w.i32(1); // iTotalSlotNum
   w.str(conn.gameid, 15);
-  w.i32(1).i32(0).i32(1).i32(0); // Lv, League, Position, Point
+  const ch = conn.world.character(conn.gameid);
+  w.i32(ch.level); // Lv
+  w.i32(0); // League
+  w.i32(ch.position); // iGamePosition
+  w.i32(0); // Point
   w.i32(0); // Coin
   w.i32(0); // iUnkA
   w.i32(1); // iCharacterType
@@ -456,9 +476,10 @@ function onResetFeature(conn: Conn): void {
  */
 function statChangePayload(conn: Conn): Uint8Array {
   const w = new Writer();
+  const ch = conn.world.character(conn.gameid);
   w.str(conn.gameid, 15);
   w.i32(0).i32(0); // iSkill0, iSkill1
-  for (let i = 0; i < 14; i++) w.i32(0); // iStat[MAX_STAT_NUM]
+  for (let i = 0; i < 14; i++) w.i32(ch.stats[i] ?? 0); // iStat[MAX_STAT_NUM]
   for (let i = 0; i < 14; i++) w.i32(0); // iAddStat[MAX_STAT_NUM]
   return w.toBytes();
 }
@@ -517,6 +538,10 @@ function onRoomList(conn: Conn, payload: Uint8Array): void {
     );
   }
   conn.sendPacket(3002, new Writer().i32(iRoomType).i32(4).toBytes());
+  // `Process_FSLRequestRoomList` ends with
+  // `CheckPositionSelect(...)` + `CheckLeagueUp(...)` (`:289`), i.e. the
+  // position popup is pushed right after the room list.
+  maybeSendPositionSelect(conn);
 }
 
 /** 3002 OP1 entry, exe layout (docs/lobby_room.md §4). */
@@ -621,6 +646,102 @@ function onUserInfoReq(conn: Conn, payload: Uint8Array): void {
   w.i32(0); // iDisconnectPoint
   w.i32(0); // iExp
   conn.sendPacket(6039, w.toBytes());
+}
+
+/**
+ * Server side of the position dialog, `CFSGameUser::CheckPositionSelect`
+ * (`CFSGameUser.cpp:1632`).  Called right after the room list (official
+ * `Process_FSLRequestRoomList` ends with `CheckPositionSelect`), i.e. from
+ * our `3001` handler.
+ *
+ * Normal servers (`IsWCGServer() == false`):
+ *
+ *   if (iLv >= GAME_POSITION_UP && iGamePosition != 0 && iGamePosition <= 2)
+ *     send 7201: POSITION_TYPE_SEND(0), iGamePosition*2+1, iGamePosition*2+2
+ *
+ * so a level >= 15 guard/forward is asked to pick which of its two
+ * specialisations it wants.  The client shows the popup, the player picks and
+ * answers with 7202.
+ */
+function maybeSendPositionSelect(conn: Conn): void {
+  const ch = conn.world.character(conn.gameid);
+  if (ch.level < GAME_POSITION_UP) return;
+  if (ch.position < 1 || ch.position > 2) return;
+  conn.sendPacket(
+    7201,
+    new Writer()
+      .i32(0) // POSITION_TYPE_SEND
+      .i32(ch.position * 2 + 1)
+      .i32(ch.position * 2 + 2)
+      .toBytes(),
+  );
+}
+
+/**
+ * 7202 `C2S_POSITION_SELECT_RES(int iPosition)` -> 7201 `S2C_POSITION_SELECT_REQ`.
+ *
+ * `CLobbyProcessPacket::Process_FSLSelectPosition` (`:952`) reads **one** int
+ * (the exe sends the final code, 3..6 — `sub_6A3B20`'s `button_pos_p`/
+ * `button_pos_s` buttons), calls `SetNewPosition` and always answers:
+ *
+ *   7201: POSITION_RESULT(1), iResult (0 ok / -1 rejected), iPosition
+ *
+ * `CFSGameUser::SetNewPosition` (`:1365`) rejects the request when
+ *   * `iLv < GAME_POSITION_UP` and the current position is not 1 or 2, or
+ *   * `iPos` is neither `position*2+1` nor `position*2+2`,
+ * and otherwise rewrites the 12 stats as `newBase + (oldTotal - oldBase)`,
+ * i.e. the item/skill bonus survives the position change.
+ */
+function onSelectPosition(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 4) return;
+  const iPos = r.i32();
+  const ch = conn.world.character(conn.gameid);
+  let ok = true;
+  if (ch.level < GAME_POSITION_UP && ch.position !== 1 && ch.position !== 2) {
+    ok = false;
+  } else if (ch.position < 1 || ch.position > 3) {
+    ok = false;
+  } else if (iPos !== ch.position * 2 + 1 && iPos !== ch.position * 2 + 2) {
+    ok = false;
+  }
+  if (ok) {
+    // `SetNewPosition` stores the *base* block for the new specialisation and
+    // keeps the bonus part, but the two `iPos` values of one position share the
+    // same CFGCODE_STAT_* row, so the totals do not move.  Keep them as is.
+    if (statBlockForPosition(iPos) === null) ok = false;
+  }
+  conn.sendPacket(
+    7201,
+    new Writer()
+      .i32(1) // POSITION_RESULT
+      .i32(ok ? 0 : -1)
+      .i32(iPos)
+      .toBytes(),
+  );
+}
+
+/**
+ * 6004 `C2S_CHANGE_LOBBY_REQ(int iLobbyID)` -> 6003 `S2C_CHANGE_LOBBY_RES(int)`.
+ *
+ * `CLobbyProcessPacket::Process_FSLChangeLobby` (`:350`) looks the lobby up in
+ * the channel's lobby array and **returns silently** when the ID is unknown;
+ * on success it answers with `iErrorCode = iLobbyID` (not 0 — the value doubles
+ * as "which lobby you are now in").
+ *
+ * The emulator models a single lobby, so the only known ID is `CHANNEL_LOBBY_ID`
+ * (0).  Note the TW exe never sends 6004 (no `sub_C6E600(6004, …)` and no
+ * `case 0x1774`), so this path exists for protocol completeness only.
+ */
+export const CHANNEL_LOBBY_ID = 0;
+
+function onChangeLobby(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 4) return;
+  const iLobbyID = r.i32();
+  if (iLobbyID !== CHANNEL_LOBBY_ID) return; // unknown lobby -> silence
+  conn.channelLobby = iLobbyID;
+  conn.sendPacket(6003, new Writer().i32(iLobbyID).toBytes());
 }
 
 /**
@@ -772,6 +893,9 @@ function onExitRoom(conn: Conn): void {
       if (c.id !== conn.id) c.sendPacket(6017, w);
     }
   }
+  // `Process_FSRExitRoom`: once the chief is gone the room drops back to
+  // level -1 (`SetRoomLv(-1)`) so it stops advertising the old requirement.
+  if (me && me.chief === 1) conn.world.setRoomLevel(room, -1);
   conn.world.removeMember(room, seq);
   conn.roomId = null;
   // Drop the room once the last seat is gone (`CloseRoom`).

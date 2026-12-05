@@ -452,6 +452,19 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iMode={struct.unpack_from('<i', body, 0)[0]} "
           f"iTick={struct.unpack_from('<i', body, 4)[0]}")
 
+    # --- 7202 -> 7201 (position select) ---------------------------------
+    # The test account is level 1 with no position, so the official
+    # `SetNewPosition` gate rejects the request: iOp=1, iResult=-1, iPos echo.
+    s.sendall(coder.encode_cs(7202, struct.pack('<i', 5)))
+    body = expect(s, coder, 7201, '7202 -> 7201 S2C_POSITION_SELECT_REQ')
+    op, result, pos = struct.unpack_from('<iii', body, 0)
+    print(f"    iOp={op} iResult={result} iPos={pos}")
+
+    # --- 6004 -> 6003 (change lobby) ------------------------------------
+    s.sendall(coder.encode_cs(6004, struct.pack('<i', 0)))
+    body = expect(s, coder, 6003, '6004 -> 6003 S2C_CHANGE_LOBBY_RES')
+    print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]}")
+
     # --- 5001 -> 5002 (chat) --------------------------------------------
     # S2C_CHAT: int iType, char szUserID[15], int iLen, szText[iLen+1]
     msg = b'hello'

@@ -98,6 +98,83 @@ export interface ItemRecord {
   stats: Array<{ stat: number; value: number }>;
 }
 
+/**
+ * Per-character progression, i.e. the subset of the official `SAvatarInfo`
+ * the emulator models: level, the 14 stats and the chosen position.
+ *
+ * Stats are stored as *total* values exactly like `Status.iStatXxx`; the
+ * position table only ever writes the base part, so a position change
+ * preserves the item/skill bonus (`CFSGameUser::SetNewPosition`).
+ */
+export interface CharacterRecord {
+  gameid: string;
+  level: number;
+  /** `Status.iGamePosition`: 0 = unset, 1 = guard, 2 = forward, 3 = center. */
+  position: number;
+  /** Wire order (`iStatRun` … `iStatClose`), 12 entries. */
+  stats: number[];
+}
+
+/**
+ * `SAvatarStatus` field order, which is also the 6110 wire order:
+ * run, jump, str, pass, dribble, rebound, block, steal, 2pt, 3pt, drive, close.
+ */
+export const STAT_ORDER = [
+  'run',
+  'jump',
+  'str',
+  'pass',
+  'dribble',
+  'rebound',
+  'block',
+  'steal',
+  '2point',
+  '3point',
+  'drive',
+  'close',
+] as const;
+
+/** `GAME_POSITION_UP` (`CommonLib/FSCommon.h:155`) — the level that unlocks it. */
+export const GAME_POSITION_UP = 15;
+
+/**
+ * Base stat table from the `CFGCODE_STAT_*` rows (`CommonLib/FSCommon.h:54`);
+ * `CFSGameUser::SetNewPosition` reads `GetCfgListGroup(cfg, …)` and applies
+ * `iParam[0]` when `iParam[1]` is 2 (= base) or 4 (= base + bonus).
+ */
+const STAT_BASE: Record<'center' | 'forward' | 'guard', number[]> = {
+  // CFGCODE_STAT_CENTER
+  center: [15, 15, 40, 35, 30, 45, 40, 35, 35, 20, 30, 45],
+  // CFGCODE_STAT_FOWARD
+  forward: [25, 30, 30, 30, 40, 35, 30, 35, 45, 40, 35, 30],
+  // CFGCODE_STAT_GUARD
+  guard: [40, 35, 20, 40, 45, 25, 25, 45, 30, 45, 40, 25],
+};
+
+/**
+ * `iPos` -> stat block.  The two `iPos` values of a position are its
+ * "specialisation" pair (`SetNewPosition`: `iPos == pos*2+1` or `pos*2+2`),
+ * which the official server maps onto one shared `CFGCODE_STAT_*` row:
+ *
+ *   3 / 4 -> POWER_FOWARD / SMALL_FOWARD  (4 / 5)  => forward
+ *   5 / 6 -> POINT_GUARD  / SHOOT_GUARD   (6 / 7)  => guard
+ *
+ * and position 3 (center) has no selectable pair — it is reached at a higher
+ * level and keeps its own block.  Returns `null` for an unknown/illegal `iPos`.
+ */
+export function statBlockForPosition(iPos: number): number[] | null {
+  switch (iPos) {
+    case 3:
+    case 4:
+      return STAT_BASE.forward;
+    case 5:
+    case 6:
+      return STAT_BASE.guard;
+    default:
+      return null;
+  }
+}
+
 export interface Room {
   id: number;
   name: string;
@@ -123,6 +200,7 @@ export interface ClientConn {
   seq: number;
   gameid?: string;
   channel?: number | null;
+  channelLobby?: number | null;
   alive?: boolean;
   sendPacket(pid: number, payload: Uint8Array): void;
 }
@@ -166,6 +244,15 @@ export class World {
         level INTEGER NOT NULL DEFAULT 1,
         position INTEGER NOT NULL DEFAULT 1,
         PRIMARY KEY (room_id, seq)
+      );
+      -- Per-character progression (CFSGameUser::SetNewPosition /
+      -- GetCurUsedAvatar).  stats is the 12-entry SAvatarStatus block in wire
+      -- order, stored as JSON so a new stat does not need a migration.
+      CREATE TABLE IF NOT EXISTS characters (
+        gameid   TEXT PRIMARY KEY,
+        level    INTEGER NOT NULL DEFAULT 1,
+        position INTEGER NOT NULL DEFAULT 0,
+        stats    TEXT NOT NULL DEFAULT '[]'
       );
       CREATE TABLE IF NOT EXISTS items (
         gameid TEXT NOT NULL,
@@ -226,7 +313,7 @@ export class World {
     this.db.exec(
       'DELETE FROM room_members; DELETE FROM rooms; DELETE FROM items; ' +
         'DELETE FROM item_extra; DELETE FROM item_stats; ' +
-        'DELETE FROM skills; DELETE FROM accounts;',
+        'DELETE FROM skills; DELETE FROM accounts; DELETE FROM characters;',
     );
     this.rooms.clear();
     this.nextRoom = 1000;
@@ -257,6 +344,42 @@ export class World {
       | { gameid: string; userid: string; ukey: string; gamekey: string }
       | undefined;
     return row ?? null;
+  }
+
+  /**
+   * `CFSGameUser::GetCurUsedAvatar` for the emulator: the character a gameid
+   * logs in with.  Created on first use at level 1 with a clean stat block.
+   */
+  character(gameid: string): CharacterRecord {
+    const row = this.db
+      .query('SELECT gameid, level, position, stats FROM characters WHERE gameid = ?')
+      .get(gameid) as
+      | { gameid: string; level: number; position: number; stats: string }
+      | undefined;
+    if (!row) {
+      const rec: CharacterRecord = {
+        gameid,
+        level: 1,
+        position: 0,
+        stats: new Array(12).fill(0),
+      };
+      this.saveCharacter(rec);
+      return rec;
+    }
+    const stats = JSON.parse(row.stats) as number[];
+    while (stats.length < 12) stats.push(0);
+    return { gameid: row.gameid, level: row.level, position: row.position, stats };
+  }
+
+  saveCharacter(rec: CharacterRecord): void {
+    this.db
+      .query(
+        `INSERT INTO characters (gameid, level, position, stats)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(gameid) DO UPDATE SET level=excluded.level,
+           position=excluded.position, stats=excluded.stats`,
+      )
+      .run(rec.gameid, rec.level, rec.position, JSON.stringify(rec.stats));
   }
 
   // ---- rooms ---------------------------------------------------------
@@ -336,6 +459,12 @@ export class World {
     this.db
       .query('DELETE FROM room_members WHERE room_id = ? AND seq = ?')
       .run(room.id, seq);
+  }
+
+  /** `CFSGameRoom::SetRoomLv` — used when the chief leaves (`-1`). */
+  setRoomLevel(room: Room, level: number): void {
+    room.level = level;
+    this.db.query('UPDATE rooms SET level = ? WHERE id = ?').run(level, room.id);
   }
 
   setPasswd(room: Room, passwd: string): void {

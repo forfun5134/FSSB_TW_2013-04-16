@@ -1030,4 +1030,104 @@ describe('server integration', () => {
     a.close();
     b.close();
   }, 15000);
+
+  /**
+   * Position select (7201/7202) and lobby change (6003/6004).
+   *
+   * `CFSGameUser::CheckPositionSelect` only pushes 7201 for
+   * `iLv >= GAME_POSITION_UP(15)` with `1 <= iGamePosition <= 2`, and
+   * `Process_FSLSelectPosition` answers 7201 (iOp 1, iResult, iPos).
+   */
+  test('position select 7201/7202 and lobby change 6003/6004', async () => {
+    const world = await start();
+    const a = await connect();
+    const enc = new TextEncoder();
+    const cert = (gid: string) =>
+      new Uint8Array([
+        ...enc.encode('tester'.padEnd(17, '\0')),
+        ...enc.encode(gid.padEnd(17, '\0')),
+        ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+        ...enc.encode('A187FC0631150D53'),
+        ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+        0, 0, 0, 0,
+        0,
+      ]);
+    a.send(1003, cert('LEVELER'));
+    await expectPacket(a, 1004, 'a:1004');
+
+    // A level-1 character is not asked to pick a position.
+    a.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(a, 6009, 'a:6009');
+    a.send(3001, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    for (;;) {
+      const p = await a.recv();
+      expect(p.pid).toBe(3002); // list chunks only, no 7201
+      const dv = new DataView(p.body.buffer, p.body.byteOffset, p.body.byteLength);
+      if (dv.getInt32(4, true) === 4) break; // OP4 end of list
+    }
+
+    // Promote to 20 with position 2 (forward) and ask again: now 7201 arrives.
+    const rec = world.character('LEVELER');
+    rec.level = 20;
+    rec.position = 2;
+    world.saveCharacter(rec);
+    a.send(3001, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    for (;;) {
+      const p = await a.recv();
+      if (p.pid !== 3002) {
+        // the popup is the last packet of the burst
+        expect(p.pid).toBe(7201);
+        const dv = new DataView(p.body.buffer, p.body.byteOffset, p.body.byteLength);
+        expect(p.body.length).toBe(12);
+        expect(dv.getInt32(0, true)).toBe(0); // POSITION_TYPE_SEND
+        expect(dv.getInt32(4, true)).toBe(5); // position*2+1
+        expect(dv.getInt32(8, true)).toBe(6); // position*2+2
+        break;
+      }
+    }
+
+    // 7202 with the matching specialisation -> 7201 iOp 1, iResult 0, iPos 6
+    a.send(7202, new Uint8Array([6, 0, 0, 0]));
+    {
+      const body = await expectPacket(a, 7201, 'a:7201 (result)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(12);
+      expect(dv.getInt32(0, true)).toBe(1); // POSITION_RESULT
+      expect(dv.getInt32(4, true)).toBe(0); // iResult
+      expect(dv.getInt32(8, true)).toBe(6); // iPos echoed
+    }
+    // a code outside {position*2+1, position*2+2} is rejected with -1
+    a.send(7202, new Uint8Array([3, 0, 0, 0]));
+    {
+      const body = await expectPacket(a, 7201, 'a:7201 (rejected)');
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(4, true)).toBe(-1);
+    }
+
+    // 6011 now reports the promoted level/position
+    a.send(6012, new Uint8Array([1, 0, 0, 0]));
+    {
+      const body = await expectPacket(a, 6011, 'a:6011 (level)');
+      // iCode(0) | iIsChar(4) | iSlotType(8) | iCurSlotNum(12) |
+      // iTotalSlotNum(16) | szGameID[15](20..34) | Lv(35) …
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(35, true)).toBe(20); // Lv
+      expect(dv.getInt32(43, true)).toBe(2); // iGamePosition
+    }
+
+    // ---- 6004 -> 6003: known lobby echoes the id, unknown one is silent ----
+    a.send(6004, new Uint8Array([0, 0, 0, 0]));
+    {
+      const body = await expectPacket(a, 6003, 'a:6003');
+      expect(body.length).toBe(4);
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(0, true)).toBe(0);
+    }
+    a.send(6004, new Uint8Array([7, 0, 0, 0])); // no such lobby -> silence
+    a.send(6078, new Uint8Array(0));
+    {
+      const p = await a.recv();
+      expect(p.pid).toBe(6077); // no 6003 in between
+    }
+
+    a.close();
+  }, 15000);
 });

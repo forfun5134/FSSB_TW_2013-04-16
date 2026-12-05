@@ -292,7 +292,50 @@ CFSGameTeam::CheckGameBonusMode()     // 真正的送出點
 另外，`S2C_PING_CHECK_RES` 在官方 header **不存在**；`Process_FSRUserPingInfo`
 直接拿 `C2S_PING_CHECK_RES`（7306）當回應 ID 送出，所以 7306 是雙向常數。
 
-### 10.6 其餘已知差異（摘要）
+### 10.6 角色等級 / 位置選擇 / 換大廳（本輪新實作）
+
+| ID | 官方 server | 模擬器 | 級別 |
+|---|---|---|---|
+| 7201（S→C） | `CFSGameUser::CheckPositionSelect`（`CFSGameUser.cpp:1632`）+ `Process_FSLSelectPosition`（`:952`） | 3001 收尾時推 popup；7202 回 iOp 1 | **A** |
+| 7202 → 7201 | `SetNewPosition`（`:1365`） | 已實作（等級/位置 gate） | **A** |
+| 6004 → 6003 | `Process_FSLChangeLobby`（`:350`） | 已實作（單一大廳 `iErrorCode = iLobbyID`） | **B** |
+
+**7201 的兩種模式**（同一個 ID，靠第一個 int 區分）：
+
+- `iOp = 0 POSITION_TYPE_SEND`：`iOp, iPositionCode1, iPositionCode2`
+  —— 伺服器**主動**問，代碼是 `iGamePosition*2+1` / `iGamePosition*2+2`
+  （守衛 → 5/6，前鋒 → 3/4），client 依 (3,4) / (5,6) 決定 popup 文案。
+- `iOp = 1 POSITION_RESULT`：`iOp, iResult, iPosition` —— 回覆 7202 的結果。
+
+`CheckPositionSelect` 只在 **普通伺服器** 且
+`iLv >= GAME_POSITION_UP(15)` 且 `1 <= iGamePosition <= 2` 時才推 popup
+（WCG/PCLeague 分支走另一條路，模擬器不建模）。
+
+**7202 只讀一個 int**：exe `sub_6A3B20` 的 `button_pos_p` / `button_pos_s`
+把 `Src` 設成 3/4 或 5/6 後 `sub_C6E600(7202, …)`，所以是**最終代碼**，
+不是「選了哪一個」。`SetNewPosition` 的 gate：
+
+```
+if (iLv < 15 && iGamePosition != 1 && iGamePosition != 2) return FALSE;
+if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
+```
+
+**換位置不會改變總能力值**：`SetNewPosition` 存的是 `newBase + (oldTotal - oldBase)`，
+而同一位置的兩個代碼共用同一個 `CFGCODE_STAT_*` 列
+（3/4 → `CFGCODE_STAT_POWER_FOWARD`/`SMALL_FOWARD`，5/6 → `POINT_GUARD`/`SHOOT_GUARD`），
+所以總值不變、只有 base 歸屬改變。模擬器的 `stats` 直接存總值
+（`world.ts` `CharacterRecord`），因此 7202 成功時不必改數字。
+
+**6004/6003 的 `iErrorCode` 就是 `iLobbyID`**（不是 0/1）：
+`Process_FSLChangeLobby` 找到 lobby 後 `iErrorCode = iLobbyID` 再送出；
+找不到則 **完全不回**。注意 TW exe 從不送 6004
+（`grep -c "sub_C6E600(6004,"` = 0、無 `case 0x1774`），此路徑只是補協議完整性。
+
+**新增 `characters` 表**：`gameid / level / position / stats(JSON)`，
+對應官方 `SAvatarInfo` 的最小集合。6011 的 `Lv` / `iGamePosition`、
+6110 的 12 個 `iStat` 現在都由此讀出（先前固定寫 1 / 0）。
+
+### 10.7 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|

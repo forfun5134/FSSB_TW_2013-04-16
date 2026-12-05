@@ -16,6 +16,12 @@ export interface Conn {
   userid: string;
   gameid: string;
   channel: number | null;
+  /**
+   * 6004 `C2S_CHANGE_LOBBY_REQ` selection.  A channel owns
+   * `CHANNEL_LOBBY_NUM` lobbies; the emulator has one (`CHANNEL_LOBBY_ID`), so
+   * this stays null until a client explicitly asks for lobby 0.
+   */
+  channelLobby: number | null;
   roomId: number | null;
   seq: number;
   /**
@@ -58,6 +64,7 @@ export class Connection implements Conn {
   userid = '';
   gameid = '';
   channel: number | null = null;
+  channelLobby: number | null = null;
   roomId: number | null = null;
   seq = 0;
   options: Record<number, number> = { 0: 0, 1: 0, 2: 0 };
