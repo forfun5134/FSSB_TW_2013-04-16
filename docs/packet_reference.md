@@ -470,7 +470,7 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 7037 | S2C_PLAY_READY_REQ, S2C_SET_PLAY_READY | S->C |  |  |  |  |  |
 | 7039 | S2C_TURN_END | S->C |  |  |  |  |  |
 | 7041 | S2C_QUARTER_END_EVENT_REQ | S->C |  |  |  |  |  |
-| 7043 | S2C_THUMBNAIL_RECORD | S->C |  | `ProcessTCPPacket_ThumNailRecord` | `0xa28430:sub_A2D2A0,vtbl+69` | int nLv, int nPosition, int nCategory, int nValue, char szGameID[] |  |
+| 7043 | S2C_THUMBNAIL_RECORD | S->C |  | `ProcessTCPPacket_ThumNailRecord` | `0xa28430:sub_A2D2A0,vtbl+69` | char szGameID[], int nLv, int nPosition, int nCategory, int nValue |  |
 | 7045 | S2C_DRAW_GAME | S->C |  |  |  |  |  |
 | 7051 | C2S_GAME_RESULT_REQ | C->S | `Process_FSGSendGameResult` |  |  | short sMode | `00A2B660` ((char *)&v2 - (char *)&v1)<br>`00A48BD0` ((char *)&v3 - (char *)&v2) |
 | 7052 | S2C_GAME_RESULT_RES | S->C |  | `ProcessTCPPacket_GameResult` | `0xa28430:sub_A2D2A0,vtbl+68` |  |  |

@@ -688,6 +688,38 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 > 分派裡都落到 default，也就是「不回應」。本節的作用是把「不回應」從猜測變成
 > 有依據的決定。
 
+### 10.18 7025 / 7036 / 7043：三個「有送但不會照預期出現」的封包
+
+用 `tools/server_sends.py` 的實送清單 ∩ exe 的 reader 清單，減掉模擬器已送的，
+得到 23 個候選 S2C。逐一追到 send site 之後只剩**一個真缺口**：
+
+| ID | 官方 send site | 結論 |
+|---|---|---|
+| 7043 `S2C_THUMBNAIL_RECORD` | `CFSGameRoom::SendThumbnailRecord`（`:3008`）← `CheckThumbnailRecord`（`:5947`） | **已實作**（本節） |
+| 7025 `S2C_DISPLAY_COUNTER` | `CFSGameRoom::DisplayCounter`（`:1782`），**唯一呼叫點** `:4486`（`ready` 房倒數） | 刻意不送，見下 |
+| 6036 `S2C_ATTENTION_PLAYER` | `CFSGameRoom::SendAttentionPlayer`（`:2695`），唯一活著的呼叫點在 `CTeamProcessPacket.cpp` | **官方 lobby 路徑整段註解掉**（`CLobbyProcessPacket.cpp:602-612`），只有團隊房會送 |
+| 6086 `S2C_GAME_BONUS_NOTICE_REQ` | `CFSGameTeam::CheckGameBonusMode`（`:1921`） | 需要團隊 5 連勝計數，模擬器沒有團隊 |
+| 8017 `S2C_GOTO_TEAM_MODE_REQ` | `CFSGameTeam::SendGameCancel`（`:1679`） | 只從 `CFSGameTeamRoom`/`CFSGameThread` 呼叫（團隊配對取消），無團隊即不可達 |
+| 7301 `S2C_TEAM_INFO_IN_ROOM` | `CFSGameTeamRoom.cpp:953/994` | 同上；C2S 方向（7302）已接受，S2C 方向改為顯性 no-op |
+| 6021 `S2C_FS_CLUBMEMBER_CNT` | 只有 `LoginServer`（`CFSLoginThread.cpp:3165`、`ClubSvrProxy.cpp:94`） | 走登入伺服器，不在 30000 埠 |
+
+其餘 15 個（8004/8006/8008/8010/8012/8014/8024/8028、6420-6423、6090、6315、
+6381）全部只在**團隊房 / 俱樂部 / 防外掛 / 商城**路徑上，模擬器不建模那些物件。
+
+**7025 為什麼不送**：整包只有兩個 int，而 `iCounterType` 永遠是 `2`
+（`ready` 倒數）。exe `sub_817990` 第一行就是 `if (type != 2) return;`，接著把
+`iCounter` 丟給倒數 UI。模擬器沒有房間計時器——`startNetworkCheck` 在隊長按下
+ready 的同一瞬間就發出 6083，倒數已經是 0，送 `{2,0}` 只會被解析後忽略。
+`handlers.ts` 仍保留 `READY_COUNTER_TYPE` / `readyCounterPayload()`，接上計時器
+時可直接用。
+
+**7043 的觸發條件（已實作）**：`CRoomProcessPacket.cpp:1092-1093` 在 2/3 分進球時
+呼叫 `CheckThumbnailRecord(pUser, RANK_POINT|RANK_3POINT)`。該函式先過門檻
+（`point2+point3 >= 6`、`point3 >= 9`，其餘四類 `>= 3`，`RANK_3POINT` 未達 9 時
+**退回 `RANK_POINT` 判定**），再比 `m_iaMaxGameRecord[]`，每次刷新
+`m_iThumbnailTurn++`，只有 `% 3 == 0` 才 `BroadCast` 並歸零。所以 5 顆三分球
+（15 分）只會產生 **1 個** 7043，這正是測試裡釘住的行為。
+
 ### 10.14 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |

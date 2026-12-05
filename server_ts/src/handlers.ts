@@ -67,6 +67,17 @@ import {
 } from './world.ts';
 import type { Game } from './game.ts';
 import {
+  RANK_3POINT,
+  RANK_ASSIST,
+  RANK_BLOCK,
+  RANK_POINT,
+  RANK_REBOUND,
+  RANK_STEAL,
+  THUMBNAIL_MIN_ASSIST,
+  THUMBNAIL_MIN_POINT,
+  THUMBNAIL_MIN_POINT3,
+} from './game.ts';
+import {
   computeEstimates,
   connsIn,
   displayCounter,
@@ -323,6 +334,11 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       break;
     // 7302 `C2S_TEAM_INFO_IN_ROOM` only feeds the team-match lobby; accepted.
     case 7302:
+      break;
+    // 7301 `S2C_TEAM_INFO_IN_ROOM` is the server->client direction of the same
+    // packet (`CFSGameTeamRoom.cpp:953/994`, team rooms only).  The client never
+    // sends it; accepted as a no-op so a stray echo cannot reach `default`.
+    case 7301:
       break;
 
     // ---- in-room ----
@@ -1906,6 +1922,95 @@ function onGameStartFail(conn: Conn): void {
   for (const c of connsIn(conn.world, room)) c.sendPacket(6025, body);
 }
 
+/**
+ * `CFSGameRoom::CheckThumbnailRecord` (`CFSGameRoom.cpp:5947`) -> 7043.
+ *
+ * The official function is a per-category gate followed by a room-wide record
+ * check:
+ *
+ *   RANK_POINT    needs point2 + point3 >= THUMBNAIL_MIN_POINT (6)
+ *   RANK_3POINT   needs point3 >= 9, else falls back to the RANK_POINT test
+ *   ASIST/REBOUND/BLOCK/STEAL   each needs >= 3
+ *
+ * and then, only when the value beats `m_iaMaxGameRecord[i]`, bumps
+ * `m_iThumbnailTurn` and broadcasts when `turn % 3 == 0` — i.e. **every third
+ * improvement**, then resets the counter.  Anything below the threshold returns
+ * before touching the counter, exactly as here.
+ */
+function checkThumbnailRecord(
+  conn: Conn,
+  g: Game,
+  room: Room,
+  seat: number,
+  category: number,
+): void {
+  const rec = recordOf(g, seat);
+  let i = category;
+  let value: number;
+  if (category === RANK_POINT) {
+    value = rec.point2 + rec.point3;
+    if (value < THUMBNAIL_MIN_POINT) return;
+  } else if (category === RANK_3POINT) {
+    if (rec.point3 < THUMBNAIL_MIN_POINT3) {
+      // Official fallback: re-test the 2+3 total and relabel as RANK_POINT.
+      if (rec.point2 + rec.point3 < THUMBNAIL_MIN_POINT) return;
+      i = RANK_POINT;
+      value = rec.point2 + rec.point3;
+    } else {
+      value = rec.point3;
+    }
+  } else {
+    const field = {
+      [RANK_ASSIST]: rec.assist,
+      [RANK_REBOUND]: rec.rebound,
+      [RANK_BLOCK]: rec.block,
+      [RANK_STEAL]: rec.steal,
+    }[i];
+    if (field === undefined) return;
+    value = field;
+    if (value < THUMBNAIL_MIN_ASSIST) return;
+  }
+  if (g.thumbnail.max[i] >= value) return;
+  g.thumbnail.max[i] = value;
+  g.thumbnail.turn++;
+  if (g.thumbnail.turn % 3 !== 0) return;
+  g.thumbnail.turn = 0;
+  // `SendThumbnailRecord(pUser, iCategory, m_iaMaxGameRecord[i])`
+  const target = room.members.find((m) => m.seq === seat)?.gameid ?? conn.gameid;
+  const body = new Writer()
+    .str(target, 15)
+    .i32(conn.world.character(target).level)
+    .i32(conn.world.character(target).position)
+    .i32(i)
+    .i32(g.thumbnail.max[i])
+    .toBytes();
+  for (const c of connsIn(conn.world, room)) c.sendPacket(7043, body);
+}
+
+/**
+ * 7025 `S2C_DISPLAY_COUNTER(int iCounterType, int iCounter)`, broadcast.
+ *
+ * Official `CFSGameRoom::DisplayCounter` (`CFSGameRoom.cpp:1782`) is a two-int
+ * packet whose **only** call site is `:4486`, inside the `ready` branch of the
+ * room timer:
+ *
+ *   m_ReadyCounter.CountDown();
+ *   DisplayCounter(2, m_ReadyCounter.iCounter);   // type 2 = ready countdown
+ *   if (m_ReadyCounter.iCounter == 0) { ReadyHost(); ... }
+ *
+ * so the ready countdown is the only thing that ever produces it.  The emulator
+ * has no timer: `startNetworkCheck` fires the moment the chief readies, so the
+ * countdown is already 0 by the time 6083 leaves and the packet would only be
+ * `{2, 0}` — sent, parsed (`sub_817990`: `if (type != 2) return;`) and then
+ * ignored.  Documented rather than sent; see docs/gaps.md §10.18.
+ */
+export const READY_COUNTER_TYPE = 2;
+
+/** 7025 body for the ready countdown (`iCounterType` 2). */
+export function readyCounterPayload(iCounter: number): Uint8Array {
+  return new Writer().i32(READY_COUNTER_TYPE).i32(iCounter).toBytes();
+}
+
 // ------------------------------------------------------------ match events
 
 /**
@@ -1942,6 +2047,9 @@ function onScoreAdd(conn: Conn, payload: Uint8Array): void {
         const rec = recordOf(g, seat);
         if (delta === 2) rec.point2 += 2;
         else rec.point3 += 3;
+        // `CRoomProcessPacket.cpp:1092-1093`: a 2/3-pointer immediately runs
+        // `CheckThumbnailRecord(pUser, RANK_POINT)` / `(RANK_3POINT)`.
+        checkThumbnailRecord(conn, g, room, seat, delta === 2 ? RANK_POINT : RANK_3POINT);
       }
     }
   }

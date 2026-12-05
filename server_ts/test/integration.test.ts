@@ -31,6 +31,8 @@ interface Client {
   send(pid: number, payload: Uint8Array): void;
   /** Read the next S->C packet. */
   recv(): Promise<{ pid: number; body: Uint8Array }>;
+  /** Non-blocking: the next packet if one is already buffered, else null. */
+  recvNow(): { pid: number; body: Uint8Array } | null;
   close(): void;
 }
 
@@ -109,6 +111,9 @@ function connect(): Promise<Client> {
             : new Uint8Array([...plainHeader(pid, payload.length), ...payload]),
         );
       },
+      recvNow() {
+        return pending.length ? pending.shift()! : null;
+      },
       recv() {
         if (pending.length) return Promise.resolve(pending.shift()!);
         return new Promise((res, rej) => {
@@ -121,6 +126,26 @@ function connect(): Promise<Client> {
       },
     };
   });
+}
+
+/**
+ * Resolve with `true` when nothing arrived during `ms`.
+ *
+ * It must NOT use `recv()`: racing a `recv()` against a timer leaves a dangling
+ * waiter in the queue, which then swallows the *next* real packet (that is how
+ * `6034 -> 4010` started seeing `6041`).  `recvNow` only looks at packets that
+ * are already buffered.
+ */
+async function quiet(c: Client, ms = 120): Promise<boolean> {
+  await new Promise((res) => setTimeout(res, ms));
+  const had = c.recvNow();
+  if (had) throw new Error(`expected silence, got ${had.pid}`);
+  return !had;
+}
+
+/** little-endian `u32` as a 4-byte array (packet payloads are hand-built here). */
+function u32(v: number): Uint8Array {
+  return new Uint8Array(new Uint32Array([v]).buffer);
 }
 
 function expectPacket(
@@ -313,6 +338,16 @@ describe('server integration', () => {
     c.send(6031, new Uint8Array([1, 0, 0, 0]));
     body = await expectPacket(c, 6025, '6031 -> 6025');
     expect(body.length).toBe(26);
+
+    // 7043 thumbnail record: `CheckThumbnailRecord` only broadcasts on every
+    // *third* improvement, and only after the category threshold is met.
+    // Six 3-pointers take the player to point3 = 18 and the room to RANK_3POINT.
+    c.send(6024, new Uint8Array(0));
+    for (let i = 1; i <= 3; i++) {
+      c.send(6028, new Uint8Array([...u32(1), ...u32(3), ...u32(0)]));
+      await expectPacket(c, 6029, `6028 -> 6029 (#${i})`);
+    }
+    await quiet(c); // turns 1 and 2 stay silent (turn % 3 != 0)
 
     // 6034 -> 4010 + 6041
     c.send(6034, new Uint8Array(0));

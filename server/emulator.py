@@ -183,6 +183,9 @@ class Conn(threading.Thread):
         self.gameid = ''
         self.channel = None
         self.room = None
+        self.thumb_points = [0, 0]      # point2 / point3 running totals
+        self.thumb_max = [-1] * 6       # m_iaMaxGameRecord[6]
+        self.thumb_turn = 0             # m_iThumbnailTurn
         self.user_seq = 1
         self.halftime_stage = {}   # team idx -> 0/1/2, mirrors m_iHalfTimeStatus
         self.tcp_ready = False     # pUser->SetTCPCheck(TRUE)
@@ -320,7 +323,7 @@ class Conn(threading.Thread):
         elif pid == 6024:                                 # C2S_PLAY_READY_OK_REQ
             self.on_play_ready_ok(payload)
         elif pid == 6028:                                 # C2S_SCORE_ADD_REQ
-            self.send_packet(6029, struct.pack('<i', 0))
+            self.on_score_add(payload)
         elif pid == 6031:                                 # C2S_INITIALGAME_RES
             self.on_initial_game(payload)
         elif pid == 6032:                                 # C2S_CHANGE_GAME_MODE_REQ
@@ -1110,6 +1113,43 @@ class Conn(threading.Thread):
             self.halftime_stage[team] = 2
             self.send_packet(6060, b'')
         # stage 2 -> silent, exactly like the official `else return;`
+
+    # 70xx thumbnail record ---------------------------------------------
+    def on_score_add(self, payload):
+        """6028 `C2S_SCORE_ADD_REQ(DWORD userID, DWORD delta, int shootTime)`.
+
+        Answers 6029 immediately, then runs `CheckThumbnailRecord`
+        (`CRoomProcessPacket.cpp:1092-1093`: a 2/3-pointer checks RANK_POINT /
+        RANK_3POINT).  The prototype has no per-player game record, so only the
+        room-wide best counters of the *local* player are tracked.
+        """
+        delta = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        self.send_packet(6029, struct.pack('<i', 0))
+        if delta not in (2, 3):
+            return
+        cat = 0 if delta == 2 else 1                     # RANK_POINT / RANK_3POINT
+        self.thumb_points[cat] += delta                  # point2 / point3 totals
+        total = self.thumb_points[0] + self.thumb_points[1]
+        value = self.thumb_points[0] if cat == 0 else self.thumb_points[1]
+        if cat == 0:
+            if total < 6:                                # THUMBNAIL_MIN_POINT
+                return
+            value = total
+        else:
+            if value < 9:                                # THUMBNAIL_MIN_POINT3
+                if total < 6:
+                    return
+                cat, value = 0, total                    # official fallback
+        if self.thumb_max[cat] >= value:
+            return
+        self.thumb_max[cat] = value
+        self.thumb_turn += 1
+        if self.thumb_turn % 3 != 0:
+            return
+        self.thumb_turn = 0
+        b = (self.gameid or '').encode().ljust(15, b'\0')[:15]
+        b += struct.pack('<iiii', 1, 0, cat, self.thumb_max[cat])
+        self.send_packet(7043, b)
 
     # 81xx duplicate gameid ---------------------------------------------
     def _dup_target(self):

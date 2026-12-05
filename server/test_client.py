@@ -371,10 +371,23 @@ def main(host='127.0.0.1', port=10001):
     # --- 6024 (playground loaded) ---------------------------------------
     s.sendall(coder.encode_cs(6024, b''))
 
-    # --- 6028 -> 6029 ---------------------------------------------------
-    s.sendall(coder.encode_cs(6028, struct.pack('<iii', 1, 2, 3)))
-    body = expect(s, coder, 6029, '6028 -> 6029 S2C_SCORE_ADD_RES')
-    print(f"    len={len(body)}")
+    # --- 6028 -> 6029 (+ 7043 every third improvement) -------------------
+    # `CheckThumbnailRecord` gates on THUMBNAIL_MIN_POINT3 (9) first, so the
+    # first two 3-pointers are dropped outright; from 9 points on every new
+    # maximum bumps m_iThumbnailTurn, and only a multiple of 3 broadcasts.
+    # Five baskets therefore produce 5 x 6029 and exactly one 7043.
+    for _ in range(5):
+        s.sendall(coder.encode_cs(6028, struct.pack('<iii', 1, 3, 0)))
+    got = {}
+    for _ in range(6):
+        pid, body = read_sc(s, coder)
+        got[pid] = got.get(pid, 0) + 1
+        if pid == 7043:
+            gid = body[0:15].split(b'\0')[0].decode()
+            lv, pos, cat, val = struct.unpack_from('<iiii', body, 15)
+            print(f"    7043 szGameID={gid!r} lv={lv} pos={pos} cat={cat} val={val}")
+    assert got.get(6029) == 5, f'expected 5 x 6029, got {got}'
+    assert got.get(7043) == 1, f'expected 1 x 7043, got {got}'
 
     # === in-room item page (docs/room_layer.md §7) =====================
     # --- 6063 -> 6064 ---------------------------------------------------

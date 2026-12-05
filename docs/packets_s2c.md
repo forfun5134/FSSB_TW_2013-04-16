@@ -1587,14 +1587,22 @@
 - server name: `S2C_THUMBNAIL_RECORD`
 - client name: `S2C_THUMBNAIL_RECORD`
 - client handler: `ProcessTCPPacket_ThumNailRecord (LogicLayer_Game.cpp)`
-- payload:
+- payload (**`szGameID` comes first**, 31 B):
 ```c
-  int nLv;
-  int nPosition;
-  int nCategory;
-  int nValue;
-  char szGameID[];
+  char szGameID[MAX_USERID_LENGTH + 1];   // 15 B
+  int  nLv;
+  int  nPosition;
+  int  nCategory;                         // 0 兩分, 1 三分, 2 助攻, 3 籃板, 4 火鍋, 5 抄截
+  int  nValue;
 ```
+- server send site: `CFSGameRoom::SendThumbnailRecord` (`CFSGameRoom.cpp:3008`) —
+  `BroadCast` to the whole room, called **only** from `CheckThumbnailRecord`
+  (`:5947`) and only when `m_iThumbnailTurn % 3 == 0`.
+- note: the `char szGameID[]` at the end in the old table was the compiler's
+  view of the declaration order; the composer writes the id first and the exe
+  reads it first (`nLv, nPosition, nCategory, nValue` follow).  Thresholds are
+  `THUMBNAIL_MIN_POINT 6` / `MIN_POINT3 9` / `MIN_ASIST|REBOUND|BLOCK|STEAL 3`
+  (`FSGameCommon.h:38-43`).
 
 ### 7045 — S2C_DRAW_GAME
 - server name: `S2C_DRAW_GAME`

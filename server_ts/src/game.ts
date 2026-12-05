@@ -47,6 +47,38 @@ export interface PlayerRecord {
   trial3: number;
 }
 
+/**
+ * `CFSGameRoom::m_iaMaxGameRecord[6]` — the room-wide best for the six
+ * thumbnail categories, in the official order
+ * `RANK_POINT(0), RANK_3POINT(1), RANK_ASIST(2), RANK_REBOUND(3), RANK_BLOCK(4),
+ * RANK_STEAL(5)` (`FSGameCommon.h:38-43` has the thresholds).
+ *
+ * `CFSGameRoom::CheckThumbnailRecord` (`:5947`) compares the player's running
+ * total against these, and only broadcasts `7043 S2C_THUMBNAIL_RECORD` every
+ * **third** improvement (`m_iThumbnailTurn % 3 == 0`) so the thumbnail overlay
+ * does not spam.
+ */
+export const THUMBNAIL_MIN_POINT = 6;
+export const THUMBNAIL_MIN_POINT3 = 9;
+export const THUMBNAIL_MIN_ASSIST = 3;
+export const THUMBNAIL_MIN_REBOUND = 3;
+export const THUMBNAIL_MIN_BLOCK = 3;
+export const THUMBNAIL_MIN_STEAL = 3;
+
+export const RANK_POINT = 0;
+export const RANK_3POINT = 1;
+export const RANK_ASSIST = 2;
+export const RANK_REBOUND = 3;
+export const RANK_BLOCK = 4;
+export const RANK_STEAL = 5;
+
+export interface ThumbnailState {
+  /** `m_iaMaxGameRecord[6]` — best value per category, room-wide. */
+  max: number[];
+  /** `m_iThumbnailTurn` — improvements since the last broadcast. */
+  turn: number;
+}
+
 export interface Game {
   roomId: number;
   status: RoomStatus;
@@ -62,6 +94,8 @@ export interface Game {
   ipReported: Set<number>;
   /** connections that acked 6031 (keyed by `Conn.id`). */
   initialAck: Set<number>;
+  /** `m_iaMaxGameRecord` + `m_iThumbnailTurn` for 7043 (see `ThumbnailState`). */
+  thumbnail: ThumbnailState;
   /** the seat the server told everyone is the P2P host. */
   hostSeq: number | null;
   /**
@@ -117,6 +151,7 @@ export function newGame(roomId: number): Game {
     tcpReady: new Set(),
     ipReported: new Set(),
     initialAck: new Set(),
+    thumbnail: { max: new Array(6).fill(-1), turn: 0 },
     hostSeq: null,
     networkOption: 0,
     quarter: 0,
