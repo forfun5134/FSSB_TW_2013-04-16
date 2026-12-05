@@ -1,0 +1,1887 @@
+{
+ "0": {
+  "client": "H2C_HOST_CONNECT",
+  "dir": "Host->C"
+ },
+ "1000": {
+  "client": "C2H_CHARACTER_INFO",
+  "dir": "C->Host"
+ },
+ "1001": {
+  "client": "C2H_CHARACTER_MOVE",
+  "dir": "C->Host"
+ },
+ "1002": {
+  "client": "C2H_CHARACTER_STOP",
+  "dir": "C->Host"
+ },
+ "1003": {
+  "client": "C2S_REQ_USERCERT",
+  "dir": "C->S"
+ },
+ "1004": {
+  "client": "S2C_USERCERT_RESULT",
+  "dir": "S->C"
+ },
+ "1005": {
+  "client": "C2H_CHARACTER_PUTBALL",
+  "dir": "C->Host"
+ },
+ "1006": {
+  "client": "C2H_CHARACTER_GETBALL",
+  "dir": "C->Host"
+ },
+ "1007": {
+  "client": "C2H_CHARACTER_SHOOT",
+  "dir": "C->Host"
+ },
+ "1008": {
+  "client": "C2H_CHARACTER_BLOCK",
+  "dir": "C->Host"
+ },
+ "1009": {
+  "client": "C2H_CHARACTER_STEALIN",
+  "dir": "C->Host"
+ },
+ "1010": {
+  "client": "C2H_CHARACTER_STEALOUT",
+  "dir": "C->Host"
+ },
+ "1011": {
+  "client": "C2H_CHARACTER_REBOUND",
+  "dir": "C->Host"
+ },
+ "1012": {
+  "client": "C2H_CHARACTER_DRIVEIN",
+  "dir": "C->Host"
+ },
+ "1013": {
+  "client": "C2S_REQ_USERLOGIN",
+  "dir": "C->S"
+ },
+ "1014": {
+  "client": "S2C_USERLOGIN_RESULT",
+  "dir": "S->C"
+ },
+ "1015": {
+  "client": "C2H_CHARACTER_HANDCHANGE",
+  "dir": "C->Host"
+ },
+ "1016": {
+  "client": "C2H_CHARACTER_TIPIN",
+  "dir": "C->Host"
+ },
+ "1017": {
+  "client": "C2H_CHARACTER_TIPOUT",
+  "dir": "C->Host"
+ },
+ "1018": {
+  "client": "C2H_CHARACTER_ALLYOOP",
+  "dir": "C->Host"
+ },
+ "1019": {
+  "client": "C2H_CHARACTER_CROSSOVER",
+  "dir": "C->Host"
+ },
+ "1020": {
+  "client": "C2H_CHARACTER_CHECK",
+  "dir": "C->Host"
+ },
+ "1021": {
+  "client": "C2H_CHARACTER_COLLISION",
+  "dir": "C->Host"
+ },
+ "1022": {
+  "client": "C2H_CHARACTER_SCREEN",
+  "dir": "C->Host"
+ },
+ "1023": {
+  "client": "C2S_REQ_USERCERT2",
+  "dir": "C->S"
+ },
+ "1024": {
+  "client": "S2C_USERCERT_RESULT2",
+  "dir": "S->C"
+ },
+ "1025": {
+  "client": "C2H_CHARACTER_BACKDOWN",
+  "dir": "C->Host"
+ },
+ "1026": {
+  "client": "C2H_CHARACTER_PASSREQ",
+  "dir": "C->Host"
+ },
+ "1027": {
+  "client": "C2H_CHARACTER_PIVOT",
+  "dir": "C->Host"
+ },
+ "1028": {
+  "client": "C2H_CHARACTER_DOWN",
+  "dir": "C->Host"
+ },
+ "1029": {
+  "client": "C2H_CHARACTER_BLOCK2",
+  "dir": "C->Host"
+ },
+ "1030": {
+  "client": "C2H_CHARACTER_BLOCKRESULT",
+  "dir": "C->Host"
+ },
+ "1031": {
+  "client": "C2H_CHARACTER_GOALINAFTER",
+  "dir": "C->Host"
+ },
+ "1032": {
+  "client": "C2H_CHARACTER_BALLCLEAR",
+  "dir": "C->Host"
+ },
+ "1033": {
+  "client": "C2H_CHARACTER_POSINFO",
+  "dir": "C->Host"
+ },
+ "1034": {
+  "client": "C2H_CHARACTER_SETSTATE",
+  "dir": "C->Host"
+ },
+ "1035": {
+  "client": "C2H_BROADCAST_SOUND",
+  "dir": "C->Host"
+ },
+ "1050": {
+  "client": "C2H_INPUT_SIGNAL",
+  "dir": "C->Host"
+ },
+ "1060": {
+  "client": "C2H_DASHDRIBBLE_INFO",
+  "dir": "C->Host"
+ },
+ "1100": {
+  "client": "C2H_CHARACTER_CHARSTATE",
+  "dir": "C->Host"
+ },
+ "1101": {
+  "client": "C2H_USER_LOGIN",
+  "dir": "C->Host"
+ },
+ "1102": {
+  "client": "C2H_USER_LOGOUT",
+  "dir": "C->Host"
+ },
+ "1103": {
+  "client": "C2H_USER_REQUEST",
+  "dir": "C->Host"
+ },
+ "1104": {
+  "client": "C2H_WITHBALL_REQUEST",
+  "dir": "C->Host"
+ },
+ "1105": {
+  "client": "C2H_NETWORK_CHECK",
+  "dir": "C->Host"
+ },
+ "1106": {
+  "client": "H2C_NETWORK_CHECK_RES",
+  "dir": "Host->C"
+ },
+ "1200": {
+  "client": "C2H_BALL_BLOCK",
+  "dir": "C->Host"
+ },
+ "1201": {
+  "client": "C2H_BALL_STEAL",
+  "dir": "C->Host"
+ },
+ "2001": {
+  "client": "H2C_CHARACTER_MOVE",
+  "dir": "Host->C"
+ },
+ "3001": {
+  "client": "C2S_REQ_ROOMLIST",
+  "dir": "C->S"
+ },
+ "3002": {
+  "client": "S2C_ROOM_INFO",
+  "dir": "S->C"
+ },
+ "3003": {
+  "client": "C2S_REQ_L_USERLIST",
+  "dir": "C->S"
+ },
+ "3004": {
+  "client": "S2C_L_USER_INFO",
+  "dir": "S->C"
+ },
+ "3005": {
+  "client": "C2S_REQ_CREATE_ROOM",
+  "dir": "C->S"
+ },
+ "3006": {
+  "client": "S2C_CREATE_ROOM_RESULT",
+  "dir": "S->C"
+ },
+ "3007": {
+  "client": "C2S_REQ_JOIN_ROOM",
+  "dir": "C->S"
+ },
+ "3008": {
+  "client": "S2C_JOIN_ROOM_RESULT",
+  "dir": "S->C"
+ },
+ "3012": {
+  "client": "S2C_INVITE_USER",
+  "dir": "S->C"
+ },
+ "4001": {
+  "client": "C2S_REQ_EXIT_ROOM",
+  "dir": "C->S"
+ },
+ "4002": {
+  "client": "S2C_EXIT_ROOM_RESULT",
+  "dir": "S->C"
+ },
+ "4003": {
+  "client": "C2S_INVITE_USER",
+  "dir": "C->S"
+ },
+ "4005": {
+  "client": "C2S_MAKE_USER_EXIT",
+  "dir": "C->S"
+ },
+ "4006": {
+  "client": "S2C_MAKE_USER_EXIT",
+  "dir": "S->C"
+ },
+ "4010": {
+  "client": "S2C_ROOM_INFO_IN_ROOM",
+  "dir": "S->C"
+ },
+ "4014": {
+  "client": "S2C_INVITE_RESULT",
+  "dir": "S->C"
+ },
+ "5001": {
+  "client": "C2S_CHAT",
+  "dir": "C->S"
+ },
+ "5002": {
+  "client": "S2C_CHAT",
+  "dir": "S->C"
+ },
+ "5202": {
+  "client": "S2C_NOTICE",
+  "dir": "S->C"
+ },
+ "6003": {
+  "server": "S2C_CHANGE_LOBBY_RES",
+  "dir": "S->C"
+ },
+ "6004": {
+  "server": "C2S_CHANGE_LOBBY_REQ",
+  "dir": "C->S"
+ },
+ "6005": {
+  "server": "S2C_FS_USERRECORD_LIST",
+  "dir": "S->C",
+  "client": "S2C_FS_USERRECORD_LIST"
+ },
+ "6006": {
+  "server": "C2S_FS_USERRECORD_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_FS_USERRECORD_LIST_REQ"
+ },
+ "6007": {
+  "client": "S2C_FS_GAMESVR_LIST_RES",
+  "dir": "S->C"
+ },
+ "6008": {
+  "client": "C2S_FS_GAMESVR_LIST_REQ",
+  "dir": "C->S"
+ },
+ "6009": {
+  "client": "S2C_FS_GAMESVR_SELECT_RES",
+  "dir": "S->C"
+ },
+ "6010": {
+  "client": "C2S_FS_GAMESVR_SELECT_REQ",
+  "dir": "C->S"
+ },
+ "6011": {
+  "server": "S2C_FS_AVATAR_SELECT_RES",
+  "dir": "S->C",
+  "client": "S2C_FS_AVATAR_SELECT_RES"
+ },
+ "6012": {
+  "server": "C2S_FS_AVATAR_SELECT_REQ",
+  "dir": "C->S",
+  "client": "C2S_FS_AVATAR_SELECT_REQ"
+ },
+ "6013": {
+  "client": "S2C_FS_LOGINSVR_ERROR",
+  "dir": "S->C"
+ },
+ "6015": {
+  "server": "S2C_FS_AVATAR_INFO_RES",
+  "dir": "S->C",
+  "client": "S2C_FS_AVATAR_INFO_RES"
+ },
+ "6016": {
+  "server": "C2S_FS_AVATAR_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_FS_AVATAR_INFO_REQ"
+ },
+ "6017": {
+  "server": "S2C_TEAM_MEMBER_RES",
+  "dir": "S->C",
+  "client": "S2C_TEAM_MEMBER_RES"
+ },
+ "6018": {
+  "server": "C2S_TEAM_MEMBER_REQ",
+  "dir": "C->S",
+  "client": "C2S_TEAM_MEMBER_REQ"
+ },
+ "6020": {
+  "server": "C2S_TEAM_CHANGE_REQ",
+  "dir": "C->S",
+  "client": "C2S_TEAM_CHANGE_REQ"
+ },
+ "6022": {
+  "server": "C2S_READY_REQ",
+  "dir": "C->S",
+  "client": "C2S_READY_REQ"
+ },
+ "6023": {
+  "server": "S2C_READY_RES",
+  "dir": "S->C",
+  "client": "S2C_READY_RES"
+ },
+ "6024": {
+  "server": "C2S_PLAY_READY_OK_REQ",
+  "dir": "C->S",
+  "client": "C2S_GAME_READY_OK_REQ"
+ },
+ "6025": {
+  "server": "S2C_GAMESTART_RES",
+  "dir": "S->C",
+  "client": "S2C_STARTGAME_REQ"
+ },
+ "6026": {
+  "server": "C2S_READYHOST_RES",
+  "dir": "C->S",
+  "client": "C2S_READY_HOST_RES"
+ },
+ "6027": {
+  "server": "S2C_READYHOST_REQ",
+  "dir": "S->C",
+  "client": "S2C_READY_HOST_REQ"
+ },
+ "6028": {
+  "server": "C2S_SCORE_ADD_REQ",
+  "dir": "C->S",
+  "client": "C2S_SCORE_ADD_REQ"
+ },
+ "6029": {
+  "server": "S2C_SCORE_ADD_RES",
+  "dir": "S->C",
+  "client": "S2C_SCORE_ADD_RES"
+ },
+ "6030": {
+  "server": "S2C_INITIALGAME_REQ",
+  "dir": "S->C",
+  "client": "S2C_INITIALGAME_REQ"
+ },
+ "6031": {
+  "server": "C2S_INITIALGAME_RES",
+  "dir": "C->S",
+  "client": "C2S_INITIALGAME_RES"
+ },
+ "6032": {
+  "server": "C2S_CHANGE_GAME_MODE_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_GAME_MODE_REQ"
+ },
+ "6033": {
+  "server": "S2C_CHANGE_GAME_MODE_RES",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_GAME_MODE_RES"
+ },
+ "6034": {
+  "server": "C2S_ROOM_INFO_IN_ROOM_REQ",
+  "dir": "C->S",
+  "client": "C2S_ROOM_INFO_IN_ROOM_REQ"
+ },
+ "6036": {
+  "server": "S2C_ATTENTION_PLAYER",
+  "dir": "S->C",
+  "client": "S2C_ATTENTION_PLAYER"
+ },
+ "6037": {
+  "server": "S2C_CONNECT_HOST_REQ",
+  "dir": "S->C",
+  "client": "S2C_CONNECT_HOST_REQ"
+ },
+ "6038": {
+  "server": "C2S_USER_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_USER_INFO_REQ"
+ },
+ "6039": {
+  "server": "S2C_USER_INFO_RES",
+  "dir": "S->C",
+  "client": "S2C_USER_INFO_RES"
+ },
+ "6040": {
+  "server": "C2S_CHANGE_COURT_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_COURT_REQ"
+ },
+ "6041": {
+  "server": "S2C_CHANGE_COURT_RES",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_COURT_RES"
+ },
+ "6042": {
+  "server": "C2S_UDP_RESPONSE_RES",
+  "dir": "C->S",
+  "client": "C2S_UDP_RESPONSE_RES"
+ },
+ "6043": {
+  "server": "S2C_UDP_RESPONSE_REQ",
+  "dir": "S->C",
+  "client": "S2C_UDP_RESPONSE_REQ"
+ },
+ "6044": {
+  "server": "C2S_ROOM_MEMBER_REQ",
+  "dir": "C->S",
+  "client": "C2S_ROOM_MEMBER_REQ"
+ },
+ "6045": {
+  "server": "S2C_ROOM_MEMBER_RES",
+  "dir": "S->C",
+  "client": "S2C_ROOM_MEMBER_RES"
+ },
+ "6046": {
+  "server": "C2S_GAMESTART_PAUSE_REQ",
+  "dir": "C->S",
+  "client": "C2S_GAMESTART_PAUSE_REQ"
+ },
+ "6047": {
+  "server": "S2C_GAMESTART_PAUSE_RES",
+  "dir": "S->C",
+  "client": "S2C_GAMESTART_PAUSE_REQ"
+ },
+ "6048": {
+  "server": "C2S_USER_IPADDRESS_RES",
+  "dir": "C->S",
+  "client": "C2S_USER_IPADDRESS_RES"
+ },
+ "6049": {
+  "server": "S2C_USER_IPADDRESS_REQ",
+  "dir": "S->C",
+  "client": "S2C_USER_IPADDRESS_REQ"
+ },
+ "6050": {
+  "server": "S2C_ROOM_IPADDRESS_RES",
+  "dir": "S->C",
+  "client": "C2S_ROOM_IPADDRESS_RES"
+ },
+ "6052": {
+  "server": "C2S_GAME_START_FAIL_REQ",
+  "dir": "C->S",
+  "client": "C2S_GAMESTART_FAIL"
+ },
+ "6053": {
+  "server": "C2S_CHANGE_ROOM_PASS_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_ROOM_PASS_REQ"
+ },
+ "6054": {
+  "server": "S2C_CHANGE_ROOM_PASS_RES",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_ROOM_PASS_RES"
+ },
+ "6055": {
+  "server": "C2S_CHANGE_POSITION_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_POSITION_REQ"
+ },
+ "6056": {
+  "server": "S2C_CHANGE_POSITION_RES",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_POSITION_RES"
+ },
+ "6057": {
+  "server": "S2C_CHANGE_POSITION_SLOTNUM_REQ",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_POSITION_SLOTNUM_REQ"
+ },
+ "6058": {
+  "server": "C2S_GAME_START_HALFTIME_REQ",
+  "dir": "C->S",
+  "client": "C2S_GAME_START_HALFTIME_REQ"
+ },
+ "6059": {
+  "server": "S2C_GAME_START_HALFTIME_RES",
+  "dir": "S->C",
+  "client": "S2C_GAME_START_HALFTIME_REQ"
+ },
+ "6060": {
+  "server": "S2C_GAME_START_HALFTIME_NOW_RES",
+  "dir": "S->C",
+  "client": "S2C_GAME_START_HALFTIME_NOW_REQ"
+ },
+ "6061": {
+  "server": "C2S_ENTER_ITEMPAGE_REQ",
+  "dir": "C->S",
+  "client": "C2S_ENTER_ITEMPAGE_REQ"
+ },
+ "6062": {
+  "server": "S2C_ENTER_ITEMPAGE_RES",
+  "dir": "S->C",
+  "client": "S2C_ENTER_ITEMPAGE_RES"
+ },
+ "6063": {
+  "server": "C2S_EXIT_ITEMPAGE_REQ",
+  "dir": "C->S",
+  "client": "C2S_EXIT_ITEMPAGE_REQ"
+ },
+ "6064": {
+  "server": "S2C_EXIT_ITEMPAGE_RES",
+  "dir": "S->C",
+  "client": "S2C_EXIT_ITEMPAGE_RES"
+ },
+ "6065": {
+  "server": "C2S_USERITEM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_USERITEM_LIST_REQ"
+ },
+ "6066": {
+  "server": "S2C_USERITEM_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_USERITEM_LIST_RES"
+ },
+ "6067": {
+  "server": "C2S_SHOPITEM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_SHOPITEM_LIST_REQ"
+ },
+ "6068": {
+  "server": "S2C_SHOPITEM_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_SHOPITEM_LIST_RES"
+ },
+ "6069": {
+  "server": "C2S_ITEM_SELECT_REQ",
+  "dir": "C->S",
+  "client": "C2S_ITEM_SELECT_REQ"
+ },
+ "6070": {
+  "server": "S2C_ITEM_SELECT_RES",
+  "dir": "S->C",
+  "client": "S2C_ITEM_SELECT_RES"
+ },
+ "6071": {
+  "server": "S2C_AVATAR_FEATURE_RES",
+  "dir": "S->C",
+  "client": "S2C_AVATAR_FEATURE_RES"
+ },
+ "6073": {
+  "server": "C2S_RESET_FEATURE_REQ",
+  "dir": "C->S",
+  "client": "C2S_RESET_FEATURE_REQ"
+ },
+ "6075": {
+  "server": "C2S_AVATAR_SELECT_INITEM_REQ",
+  "dir": "C->S"
+ },
+ "6077": {
+  "server": "S2C_MONEY_CHANGE_RES",
+  "dir": "S->C",
+  "client": "S2C_MONEY_CHANGE_RES"
+ },
+ "6078": {
+  "server": "C2S_CASH_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_CASH_INFO_REQ"
+ },
+ "6079": {
+  "server": "C2S_SHOPITEM_SELECT_REQ",
+  "dir": "C->S",
+  "client": "C2S_SHOPITEM_SELECT_REQ"
+ },
+ "6080": {
+  "server": "S2C_SHOPITEM_SELECT_RES",
+  "dir": "S->C",
+  "client": "S2C_SHOPITEM_SELECT_RES"
+ },
+ "6081": {
+  "server": "C2S_LOGOUT_REQ",
+  "dir": "C->S",
+  "client": "C2S_GOBACK_CHANNEL_PAGE_REQ"
+ },
+ "6082": {
+  "server": "S2C_LOGOUT_RES",
+  "dir": "S->C",
+  "client": "S2C_GOBACK_CHANNEL_PAGE_RES"
+ },
+ "6083": {
+  "server": "S2C_TCP_CONNECT_READY_REQ",
+  "dir": "S->C",
+  "client": "C2S_CHECK_ALIVE_REQ"
+ },
+ "6084": {
+  "server": "C2S_TCP_CONNECT_READY_RES",
+  "dir": "C->S",
+  "client": "C2S_TCP_CONNECT_READY_RES"
+ },
+ "6085": {
+  "server": "C2S_GAME_START_OK_REQ",
+  "dir": "C->S",
+  "client": "C2S_GAME_START_OK_REQ"
+ },
+ "6086": {
+  "server": "S2C_GAME_BONUS_NOTICE_REQ",
+  "dir": "S->C",
+  "client": "S2C_GAME_BONUS_NOTICE_REQ"
+ },
+ "6087": {
+  "server": "S2C_UNIFORM_ENABLE",
+  "dir": "S->C",
+  "client": "S2C_UNIFORM_ENABLE"
+ },
+ "6089": {
+  "server": "C2S_SELECT_UNIFORM_REQ",
+  "dir": "C->S",
+  "client": "C2S_SELECT_UNIFORM_REQ"
+ },
+ "6090": {
+  "server": "S2C_SELECT_UNIFORM_RES",
+  "dir": "S->C"
+ },
+ "6091": {
+  "server": "C2S_SELECT_CHAT_TAB_REQ",
+  "dir": "C->S",
+  "client": "C2S_SELECT_CHAT_TAB_REQ"
+ },
+ "6093": {
+  "server": "S2C_LOADGAME_REQ",
+  "dir": "S->C",
+  "client": "S2C_LOADGAME_REQ"
+ },
+ "6094": {
+  "server": "C2S_SEND_CHARACTER_CHECK_REQ",
+  "dir": "C->S"
+ },
+ "6095": {
+  "server": "S2C_SEND_CHARACTER_CHECK_RES",
+  "dir": "S->C"
+ },
+ "6101": {
+  "server": "C2S_ENTER_SKILLPAGE_REQ",
+  "dir": "C->S",
+  "client": "C2S_ENTER_SKILLPAGE_REQ"
+ },
+ "6102": {
+  "server": "S2C_ENTER_SKILLPAGE_RES",
+  "dir": "S->C",
+  "client": "S2C_ENTER_SKILLPAGE_RES"
+ },
+ "6103": {
+  "server": "C2S_EXIT_SKILLPAGE_REQ",
+  "dir": "C->S",
+  "client": "C2S_EXIT_SKILLPAGE_REQ"
+ },
+ "6104": {
+  "server": "S2C_EXIT_SKILLPAGE_RES",
+  "dir": "S->C",
+  "client": "S2C_EXIT_SKILLPAGE_RES"
+ },
+ "6105": {
+  "server": "C2S_SKILL_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_SKILL_LIST_REQ"
+ },
+ "6106": {
+  "server": "S2C_SKILL_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_SKILL_LIST_RES"
+ },
+ "6107": {
+  "server": "C2S_BUY_SKILL_REQ",
+  "dir": "C->S",
+  "client": "C2S_BUY_SKILL_REQ"
+ },
+ "6108": {
+  "server": "S2C_BUY_SKILL_RES",
+  "dir": "S->C",
+  "client": "S2C_BUY_SKILL_RES"
+ },
+ "6110": {
+  "server": "S2C_STAT_CHANGE_REQ",
+  "dir": "S->C",
+  "client": "S2C_STAT_CHANGE_REQ"
+ },
+ "6112": {
+  "server": "C2S_AVATAR_SELECT_INSKILL_REQ",
+  "dir": "C->S"
+ },
+ "6113": {
+  "server": "C2S_USER_SKILL_INVENTORY_REQ",
+  "dir": "C->S",
+  "client": "C2S_USER_SKILL_INVENTORY_REQ"
+ },
+ "6114": {
+  "server": "S2C_USER_SKILL_INVENTORY_RES",
+  "dir": "S->C",
+  "client": "S2C_USER_SKILL_INVENTORY_RES"
+ },
+ "6115": {
+  "server": "C2S_USER_SKILL_SLOT_REQ",
+  "dir": "C->S",
+  "client": "C2S_USER_SKILL_SLOT_REQ"
+ },
+ "6116": {
+  "server": "S2C_USER_SKILL_SLOT_RES",
+  "dir": "S->C",
+  "client": "S2C_USER_SKILL_SLOT_RES"
+ },
+ "6117": {
+  "server": "C2S_INSERT_TO_SLOT_REQ",
+  "dir": "C->S",
+  "client": "C2S_INSERT_TO_SLOT_REQ"
+ },
+ "6118": {
+  "server": "S2C_INSERT_TO_SLOT_RES",
+  "dir": "S->C",
+  "client": "S2C_INSERT_TO_SLOT_RES"
+ },
+ "6119": {
+  "server": "C2S_INSERT_TO_INVENTORY_REQ",
+  "dir": "C->S",
+  "client": "C2S_INSERT_TO_INVENTORY_REQ"
+ },
+ "6120": {
+  "server": "S2C_INSERT_TO_INVENTORY_RES",
+  "dir": "S->C",
+  "client": "S2C_INSERT_TO_INVENTORY_RES"
+ },
+ "6121": {
+  "server": "C2S_UNIFORM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_UNIFORM_LIST_REQ"
+ },
+ "6122": {
+  "server": "S2C_UNIFORM_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_UNIFORM_LIST_RES"
+ },
+ "6123": {
+  "server": "C2S_SET_USE_UNIFORM_REQ",
+  "dir": "C->S",
+  "client": "C2S_SET_USE_UNIFORM_REQ"
+ },
+ "6124": {
+  "server": "S2C_SET_USE_UNIFORM_RES",
+  "dir": "S->C",
+  "client": "S2C_SET_USE_UNIFORM_RES"
+ },
+ "6151": {
+  "server": "C2S_ENTER_RANKING_REQ",
+  "dir": "C->S",
+  "client": "C2S_ENTER_RANKING_REQ"
+ },
+ "6152": {
+  "server": "S2C_ENTER_RANKING_RES",
+  "dir": "S->C",
+  "client": "S2C_ENTER_RANKING_RES"
+ },
+ "6153": {
+  "server": "C2S_TOTAL_RANKING_REQ",
+  "dir": "C->S",
+  "client": "C2S_TOTAL_RANKING_REQ"
+ },
+ "6154": {
+  "server": "S2C_TOTAL_RANKING_RES",
+  "dir": "S->C",
+  "client": "S2C_TOTAL_RANKING_RES"
+ },
+ "6155": {
+  "server": "C2S_CHANGE_RANK_COMMENT_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_RANK_COMMENT_REQ"
+ },
+ "6156": {
+  "server": "S2C_CHANGE_RANK_COMMENT_RES",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_RANK_COMMENT_RES"
+ },
+ "6157": {
+  "server": "C2S_USER_RANKING_REQ",
+  "dir": "C->S",
+  "client": "C2S_USER_RANKING_REQ"
+ },
+ "6158": {
+  "server": "S2C_USER_RANKING_RES",
+  "dir": "S->C",
+  "client": "S2C_USER_RANKING_RES"
+ },
+ "6159": {
+  "server": "C2S_EXIT_RANKING_REQ",
+  "dir": "C->S",
+  "client": "C2S_EXIT_RANKING_REQ"
+ },
+ "6160": {
+  "server": "S2C_EXIT_RANKING_RES",
+  "dir": "S->C",
+  "client": "S2C_EXIT_RANKING_RES"
+ },
+ "6161": {
+  "server": "C2S_CLUB_RANK_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_RANK_LIST_REQ"
+ },
+ "6162": {
+  "server": "S2C_CLUB_RANK_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_RANK_LIST_RES"
+ },
+ "6163": {
+  "server": "C2S_CLUB_RANK_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_RANK_REQ"
+ },
+ "6164": {
+  "server": "S2C_CLUB_RANK_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_RANK_RES"
+ },
+ "6201": {
+  "client": "C2S_CHARACTER_SLOT_INFO_REQ",
+  "dir": "C->S"
+ },
+ "6205": {
+  "client": "C2S_SELECT_GAMEMODE_REQ",
+  "dir": "C->S"
+ },
+ "6206": {
+  "client": "S2C_SELECT_GAMEMODE_RES",
+  "dir": "S->C"
+ },
+ "6251": {
+  "server": "S2C_CHANNEL_TYPE",
+  "dir": "S->C",
+  "client": "S2C_CHANNEL_TYPE"
+ },
+ "6300": {
+  "server": "S2C_FRIEND_LIST",
+  "dir": "S->C",
+  "client": "S2C_FRIEND_LIST_RES"
+ },
+ "6301": {
+  "server": "S2C_PAPER_LIST",
+  "dir": "S->C",
+  "client": "S2C_PAPER_LIST_RES"
+ },
+ "6302": {
+  "server": "S2C_PRESENT_LIST",
+  "dir": "S->C",
+  "client": "S2C_PRESENT_LIST_RES"
+ },
+ "6305": {
+  "server": "C2S_PAPER_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_PAPER_INFO_REQ"
+ },
+ "6306": {
+  "server": "S2C_PAPER_INFO_RES",
+  "dir": "S->C",
+  "client": "S2C_PAPER_INFO_RES"
+ },
+ "6307": {
+  "server": "C2S_PRESENT_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_PRESENT_INFO_REQ"
+ },
+ "6308": {
+  "server": "S2C_PRESENT_INFO_RES",
+  "dir": "S->C",
+  "client": "S2C_PRESENT_INFO_RES"
+ },
+ "6309": {
+  "server": "C2S_ACCEPT_PRESENT",
+  "dir": "C->S",
+  "client": "C2S_ACCEPT_PRESENT_REQ"
+ },
+ "6310": {
+  "server": "C2S_SEND_PAPER",
+  "dir": "C->S",
+  "client": "C2S_SEND_PAPER_REQ"
+ },
+ "6311": {
+  "server": "S2C_SEND_PAPER",
+  "dir": "S->C",
+  "client": "S2C_SEND_PAPER_RES"
+ },
+ "6314": {
+  "server": "S2C_RECV_PAPER",
+  "dir": "S->C",
+  "client": "S2C_RECV_PAPER_RES"
+ },
+ "6315": {
+  "server": "S2C_RECV_PRESENT",
+  "dir": "S->C",
+  "client": "S2C_RECV_PRESENT_RES"
+ },
+ "6316": {
+  "server": "C2S_DEL_PAPER_REQ",
+  "dir": "C->S",
+  "client": "C2S_DEL_PAPER_REQ"
+ },
+ "6317": {
+  "server": "S2C_DEL_PAPER_RES",
+  "dir": "S->C",
+  "client": "S2C_DEL_PAPER_RES"
+ },
+ "6320": {
+  "server": "C2S_MSG_TO_ALLFRIEND",
+  "dir": "C->S",
+  "client": "C2S_MSG_TO_ALLFRIEND_REQ"
+ },
+ "6321": {
+  "server": "C2S_MSG_TO_FRIEND",
+  "dir": "C->S",
+  "client": "C2S_MSG_TO_FRIEND_REQ"
+ },
+ "6322": {
+  "server": "S2C_MSG_AT_FRIEND",
+  "dir": "S->C",
+  "client": "S2C_MSG_AT_FRIEND_RES"
+ },
+ "6330": {
+  "server": "C2S_ADD_FRIEND_REQ",
+  "dir": "C->S",
+  "client": "C2S_ADD_FRIEND_REQ"
+ },
+ "6331": {
+  "server": "S2C_ADD_FRIEND_RES",
+  "dir": "S->C",
+  "client": "S2C_ADD_FRIEND_RES"
+ },
+ "6335": {
+  "server": "C2S_DEL_FRIEND_REQ",
+  "dir": "C->S",
+  "client": "C2S_DEL_FRIEND_REQ"
+ },
+ "6336": {
+  "server": "S2C_DEL_FRIEND_RES",
+  "dir": "S->C",
+  "client": "S2C_DEL_FRIEND_RES"
+ },
+ "6340": {
+  "server": "S2C_USER_STATUS_UPDATE",
+  "dir": "S->C",
+  "client": "S2C_USER_STATUS_UPDATE_RES"
+ },
+ "6341": {
+  "server": "S2C_ACCEPT_PRESENT_RESULT",
+  "dir": "S->C",
+  "client": "S2C_ACCEPT_PRESENT_RESULT"
+ },
+ "6342": {
+  "server": "S2C_CHANGE_FRIEND_USERID",
+  "dir": "S->C"
+ },
+ "6381": {
+  "server": "S2C_ANTICPSVR_REQ",
+  "dir": "S->C",
+  "client": "S2C_ANTICPSVR_REQ"
+ },
+ "6382": {
+  "server": "C2S_ANTICPSVR_ACK",
+  "dir": "C->S",
+  "client": "C2S_ANTICPSVR_ACK"
+ },
+ "6383": {
+  "server": "S2C_ANTICPSVR_RES",
+  "dir": "S->C",
+  "client": "S2C_ANTICPSVR_RES"
+ },
+ "6385": {
+  "server": "C2S_ANTICPGUID_REQ",
+  "dir": "C->S",
+  "client": "C2S_ANTICPGUID_REQ"
+ },
+ "6386": {
+  "server": "S2C_ANTICPGUID_ACK",
+  "dir": "S->C",
+  "client": "S2C_ANTICPGUID_ACK"
+ },
+ "6411": {
+  "server": "C2S_ENTER_CLUB_REQ",
+  "dir": "C->S",
+  "client": "C2S_ENTER_CLUE_REQ"
+ },
+ "6412": {
+  "server": "S2C_ENTER_CLUB_RES",
+  "dir": "S->C",
+  "client": "S2C_ENTER_CLUE_RES"
+ },
+ "6413": {
+  "server": "C2S_EXIT_CLUB_REQ",
+  "dir": "C->S",
+  "client": "C2S_EXIT_CLUE_REQ"
+ },
+ "6414": {
+  "server": "S2C_EXIT_CLUB_RES",
+  "dir": "S->C",
+  "client": "S2C_EXIT_CLUE_RES"
+ },
+ "6420": {
+  "server": "S2C_CLUB_MEMBER_LIST",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MEMBER_LIST"
+ },
+ "6421": {
+  "server": "S2C_CLUB_MEMBER_UPDATE",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MEMBER_UPDATE"
+ },
+ "6422": {
+  "server": "S2C_CLUB_MYADMINLEV_UPDATE",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MYADMINLEV_UPDATE"
+ },
+ "6423": {
+  "server": "S2C_CLUB_MEMBER_DEL",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MEMBER_DEL"
+ },
+ "6424": {
+  "server": "C2S_CLUB_MEMBER_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_MEMBER_REQ"
+ },
+ "6425": {
+  "server": "S2C_CLUB_MEMBER_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MEMBER_RES"
+ },
+ "6426": {
+  "server": "C2S_CLUB_ADMIN_MEMBER_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_ADMIN_MEMBER_REQ"
+ },
+ "6427": {
+  "server": "S2C_CLUB_ADMIN_MEMBER_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_ADMIN_MEMBER_RES"
+ },
+ "6428": {
+  "server": "C2S_CLUB_MEMBER_ADMIN_UPDATE",
+  "dir": "C->S",
+  "client": "C2S_CLUB_MEMBER_ADMIN_UPDATE"
+ },
+ "6429": {
+  "server": "S2C_CLUB_MEMBER_ADMIN_UPDATE",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MEMBER_ADMIN_UPDATE"
+ },
+ "6440": {
+  "server": "C2S_CLUB_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_LIST_REQ"
+ },
+ "6441": {
+  "server": "S2C_CLUB_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_LIST_RES"
+ },
+ "6442": {
+  "server": "C2S_CLUB_PR_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_PR_LIST_REQ"
+ },
+ "6443": {
+  "server": "S2C_CLUB_PR_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_PR_LIST_RES"
+ },
+ "6444": {
+  "server": "C2S_CLUB_ADD_PR",
+  "dir": "C->S",
+  "client": "C2S_CLUB_ADD_PR"
+ },
+ "6445": {
+  "server": "C2S_CLUB_SINFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_SINFO_REQ"
+ },
+ "6446": {
+  "server": "S2C_CLUB_SINFO_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_SINFO_RES"
+ },
+ "6447": {
+  "server": "C2S_CLUB_SINFO_MODIFY_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_SINFO_MODIFY_REQ"
+ },
+ "6448": {
+  "server": "S2C_CLUB_SINFO_MODIFY_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_SINFO_MODIFY_RES"
+ },
+ "6450": {
+  "server": "C2S_CLUB_CREATE_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_CREATE_REQ"
+ },
+ "6451": {
+  "server": "S2C_CLUB_CREATE_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_CREATE_RES"
+ },
+ "6452": {
+  "server": "C2S_CLUB_DESTROY_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_DESTROY_REQ"
+ },
+ "6453": {
+  "server": "S2C_CLUB_DESTROY_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_DESTROY_RES"
+ },
+ "6454": {
+  "server": "C2S_CLUB_JOIN_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_JOIN_REQ"
+ },
+ "6455": {
+  "server": "S2C_CLUB_JOIN_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_JOIN_RES"
+ },
+ "6456": {
+  "server": "C2S_CLUB_BREAK_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_BREAK_REQ"
+ },
+ "6457": {
+  "server": "S2C_CLUB_BREAK_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_BREAK_RES"
+ },
+ "6460": {
+  "server": "C2S_CLUB_NOTICE_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_NOTICE_REQ"
+ },
+ "6461": {
+  "server": "S2C_CLUB_NOTICE_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_NOTICE_RES"
+ },
+ "6462": {
+  "server": "C2S_CLUB_ADD_NOTICE_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_ADMIN_NOTICE_REQ"
+ },
+ "6463": {
+  "server": "S2C_CLUB_ADD_NOTICE_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_ADD_NOTICE_RES"
+ },
+ "6470": {
+  "server": "C2S_CLUB_LINENOTICE_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_LINENOTICE_REQ"
+ },
+ "6471": {
+  "server": "S2C_CLUB_LINENOTICE_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_LINENOTICE_RES"
+ },
+ "6472": {
+  "server": "C2S_CLUB_ADD_LINENOTICE_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_ADMIN_LINENOTICE_REQ"
+ },
+ "6473": {
+  "server": "S2C_CLUB_ADD_LINENOTICE_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_ADD_LINENOTICE_RES"
+ },
+ "6480": {
+  "server": "C2S_CLUB_UNIFORM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_UNIFORM_LIST_REQ"
+ },
+ "6481": {
+  "server": "S2C_CLUB_UNIFORM_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_UNIFORM_LIST_RES"
+ },
+ "6482": {
+  "server": "C2S_CLUB_UNIFORM_USING_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_UNIFORM_USING_REQ"
+ },
+ "6483": {
+  "server": "S2C_CLUB_UNIFORM_USING_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_UNIFORM_USING_RES"
+ },
+ "6484": {
+  "server": "C2S_CLUB_UNIFORM_USE_TRY_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_UNIFORM_USE_TRY_REQ"
+ },
+ "6485": {
+  "server": "S2C_CLUB_UNIFORM_USE_TRY_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_UNIFORM_USE_TRY_RES"
+ },
+ "6490": {
+  "server": "C2S_CLUB_ADD_MARK_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_ADD_MARK_REQ"
+ },
+ "6491": {
+  "server": "S2C_CLUB_ADD_MARK_RES",
+  "dir": "S->C",
+  "client": "S2C_CLUB_ADD_MARK_RES"
+ },
+ "6492": {
+  "server": "C2S_CLUB_ADD_MARK_COMPLEAT",
+  "dir": "C->S",
+  "client": "C2S_CLUB_ADD_MARK_COMPLETE"
+ },
+ "6493": {
+  "server": "S2C_CLUB_MARK_UPDATE",
+  "dir": "S->C",
+  "client": "S2C_CLUB_MARK_UPDATE"
+ },
+ "6494": {
+  "server": "S2C_CHANGE_CLUB_NEMBER_USERID",
+  "dir": "S->C"
+ },
+ "6500": {
+  "client": "H2C_AI_CHARACTER",
+  "dir": "Host->C"
+ },
+ "6501": {
+  "client": "H2C_AI_STATEFIX",
+  "dir": "Host->C"
+ },
+ "6600": {
+  "client": "H2C_PG_PLAYSCENE_FULL",
+  "dir": "Host->C"
+ },
+ "6601": {
+  "client": "H2C_PG_PLAYSCENE",
+  "dir": "Host->C"
+ },
+ "6602": {
+  "client": "H2C_PG_STARTGAME",
+  "dir": "Host->C"
+ },
+ "6603": {
+  "client": "H2C_PG_SCORE",
+  "dir": "Host->C"
+ },
+ "6604": {
+  "client": "H2C_PG_QUARTERTIME",
+  "dir": "Host->C"
+ },
+ "6605": {
+  "client": "H2C_PG_COUNTER",
+  "dir": "Host->C"
+ },
+ "6606": {
+  "client": "H2C_PG_VIOLATION",
+  "dir": "Host->C"
+ },
+ "6607": {
+  "client": "H2C_PG_QUARTEREND",
+  "dir": "Host->C"
+ },
+ "6608": {
+  "client": "H2C_PG_GAMEEND",
+  "dir": "Host->C"
+ },
+ "6609": {
+  "client": "H2C_PG_GAMEDRAW",
+  "dir": "Host->C"
+ },
+ "6610": {
+  "client": "H2C_PG_SCENECNT",
+  "dir": "Host->C"
+ },
+ "6611": {
+  "client": "C2H_PG_BACKCOURTVIOLATION",
+  "dir": "C->Host"
+ },
+ "6612": {
+  "client": "C2H_PG_8SECVIOLATION_CANCEL",
+  "dir": "C->Host"
+ },
+ "6613": {
+  "client": "C2H_PG_5SECVIOLATION_CANCEL",
+  "dir": "C->Host"
+ },
+ "6614": {
+  "client": "H2C_PG_VIOLATION_8SEC",
+  "dir": "Host->C"
+ },
+ "6615": {
+  "client": "H2C_PG_VIOLATION_5SEC",
+  "dir": "Host->C"
+ },
+ "6616": {
+  "client": "H2C_PG_8SECTIME",
+  "dir": "Host->C"
+ },
+ "6617": {
+  "client": "H2C_PG_5SECTIME",
+  "dir": "Host->C"
+ },
+ "6618": {
+  "client": "H2C_PG_BACKCOURT_VIOLATION",
+  "dir": "Host->C"
+ },
+ "6619": {
+  "client": "H2C_PG_PLAYWAITING_FULL",
+  "dir": "Host->C"
+ },
+ "6620": {
+  "client": "C2H_PG_8SECVIOLATION_START",
+  "dir": "C->Host"
+ },
+ "6701": {
+  "client": "C2H_PG_SCENEEND",
+  "dir": "C->Host"
+ },
+ "6702": {
+  "client": "C2H_PG_GOALIN",
+  "dir": "C->Host"
+ },
+ "6703": {
+  "client": "C2H_PG_GOALREQ",
+  "dir": "C->Host"
+ },
+ "6704": {
+  "client": "C2H_PG_GAMEREADY",
+  "dir": "C->Host"
+ },
+ "6705": {
+  "client": "C2H_PG_CONNECTION_CERT",
+  "dir": "C->Host"
+ },
+ "6706": {
+  "client": "H2C_PG_CHARINFO",
+  "dir": "Host->C"
+ },
+ "7001": {
+  "server": "S2C_QUARTER_START",
+  "dir": "S->C",
+  "client": "S2C_QUARTER_START"
+ },
+ "7003": {
+  "server": "C2S_EXTRA_QUARTER_START",
+  "dir": "C->S",
+  "client": "C2S_START_GAMEDARW"
+ },
+ "7004": {
+  "server": "C2S_PLAY_SCENE_REQ",
+  "dir": "C->S",
+  "client": "C2S_PLAY_SCENE_REQ"
+ },
+ "7005": {
+  "server": "S2C_PLAY_SCENE_START",
+  "dir": "S->C",
+  "client": "S2C_PLAY_SCENE_START"
+ },
+ "7006": {
+  "server": "C2S_PLAY_SCENE_END",
+  "dir": "C->S",
+  "client": "C2S_PLAY_SCENE_END"
+ },
+ "7007": {
+  "server": "S2C_TURN_START_EVENT_REQ",
+  "dir": "S->C",
+  "client": "S2C_TURN_START_EVENT_REQ"
+ },
+ "7008": {
+  "server": "C2S_TURN_START_EVENT",
+  "dir": "C->S",
+  "client": "C2S_TURN_START_EVENT"
+ },
+ "7009": {
+  "server": "S2C_TURN_END_EVENT_REQ",
+  "dir": "S->C",
+  "client": "S2C_TURN_END_EVENT_REQ"
+ },
+ "7010": {
+  "server": "C2S_TURN_END_EVENT",
+  "dir": "C->S",
+  "client": "C2S_TURN_END_EVENT"
+ },
+ "7011": {
+  "server": "S2C_QUARTER_END",
+  "dir": "S->C",
+  "client": "S2C_QUARTER_END"
+ },
+ "7012": {
+  "server": "C2S_QUARTER_END_ACK",
+  "dir": "C->S",
+  "client": "C2S_QUARTER_END_ACK"
+ },
+ "7013": {
+  "server": "S2C_GAME_END",
+  "dir": "S->C",
+  "client": "S2C_END_GAME"
+ },
+ "7014": {
+  "server": "C2S_SHOOT",
+  "dir": "C->S",
+  "client": "C2S_SHOOT"
+ },
+ "7016": {
+  "server": "C2S_COUNTER_START",
+  "dir": "C->S",
+  "client": "C2S_COUNTER_START"
+ },
+ "7017": {
+  "server": "S2C_TURN_START",
+  "dir": "S->C",
+  "client": "S2C_TURN_START"
+ },
+ "7020": {
+  "server": "C2S_TIME_REQ",
+  "dir": "C->S"
+ },
+ "7021": {
+  "server": "S2C_TIME_START",
+  "dir": "S->C"
+ },
+ "7023": {
+  "server": "S2C_TIME_END",
+  "dir": "S->C"
+ },
+ "7025": {
+  "server": "S2C_DISPLAY_COUNTER",
+  "dir": "S->C",
+  "client": "S2C_DISPLAY_COUNTER"
+ },
+ "7028": {
+  "server": "C2S_REBOUND",
+  "dir": "C->S",
+  "client": "C2S_REBOUND"
+ },
+ "7030": {
+  "server": "C2S_ASIST",
+  "dir": "C->S",
+  "client": "C2S_ASSIST"
+ },
+ "7032": {
+  "server": "C2S_STEAL",
+  "dir": "C->S",
+  "client": "C2S_STEAL"
+ },
+ "7034": {
+  "server": "C2S_BLOCK",
+  "dir": "C->S",
+  "client": "C2S_BLOCK"
+ },
+ "7036": {
+  "server": "C2S_PICKUP_BALL",
+  "dir": "C->S",
+  "client": "C2S_PICKUP_BALL"
+ },
+ "7037": {
+  "server": "S2C_PLAY_READY_REQ",
+  "dir": "S->C",
+  "client": "S2C_SET_PLAY_READY"
+ },
+ "7039": {
+  "server": "S2C_TURN_END",
+  "dir": "S->C",
+  "client": "S2C_TURN_END"
+ },
+ "7041": {
+  "server": "S2C_QUARTER_END_EVENT_REQ",
+  "dir": "S->C",
+  "client": "S2C_QUARTER_END_EVENT_REQ"
+ },
+ "7043": {
+  "server": "S2C_THUMBNAIL_RECORD",
+  "dir": "S->C",
+  "client": "S2C_THUMBNAIL_RECORD"
+ },
+ "7045": {
+  "server": "S2C_DRAW_GAME",
+  "dir": "S->C",
+  "client": "S2C_DRAW_GAME"
+ },
+ "7051": {
+  "server": "C2S_GAME_RESULT_REQ",
+  "dir": "C->S",
+  "client": "C2S_GAME_RESULT_REQ"
+ },
+ "7052": {
+  "server": "S2C_GAME_RESULT_RES",
+  "dir": "S->C",
+  "client": "S2C_GAME_RESULT_RES"
+ },
+ "7053": {
+  "server": "C2S_GAME_POG_REQ",
+  "dir": "C->S"
+ },
+ "7054": {
+  "server": "S2C_GAME_POG_RES",
+  "dir": "S->C"
+ },
+ "7061": {
+  "server": "C2S_GAMEEXIT_REQ",
+  "dir": "C->S"
+ },
+ "7063": {
+  "server": "S2C_GAME_TERMINATED_REQ",
+  "dir": "S->C",
+  "client": "S2C_GAME_TERMINATED_REQ"
+ },
+ "7064": {
+  "server": "C2S_GAME_TERMINATED_RES",
+  "dir": "C->S",
+  "client": "C2S_GAME_TERMINATED_RES"
+ },
+ "7065": {
+  "server": "C2S_PEER_DISCONNECTED_REQ",
+  "dir": "C->S",
+  "client": "C2S_DISCONNECTED_REQ"
+ },
+ "7066": {
+  "server": "S2C_PEER_DISCONNECTED_RES",
+  "dir": "S->C"
+ },
+ "7067": {
+  "server": "C2S_GAME_TIME_RES",
+  "dir": "C->S",
+  "client": "C2S_GAME_TIME_RES"
+ },
+ "7068": {
+  "server": "S2C_GAME_TIME_RES",
+  "dir": "S->C"
+ },
+ "7069": {
+  "server": "C2S_CHECK_GAME_PLAY_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHECK_GAME_PLAY_REQ"
+ },
+ "7070": {
+  "server": "S2C_OBSERVER_LOG_RES",
+  "dir": "S->C",
+  "client": "S2C_OBSERVER_LOG_RES"
+ },
+ "7101": {
+  "server": "C2S_EXIT_TRAINING_REQ",
+  "dir": "C->S",
+  "client": "C2S_EXIT_TRAINING_REQ"
+ },
+ "7102": {
+  "server": "S2C_EXIT_TRAINING_RES",
+  "dir": "S->C",
+  "client": "S2C_EXIT_TRAINING_RES"
+ },
+ "7103": {
+  "server": "C2S_SET_OPTION_REQ",
+  "dir": "C->S",
+  "client": "C2S_SET_OPTION_REQ"
+ },
+ "7104": {
+  "server": "S2C_SET_OPTION_RES",
+  "dir": "S->C"
+ },
+ "7105": {
+  "server": "C2S_EXIT_USERLIST",
+  "dir": "C->S",
+  "client": "C2S_EXIT_USERLIST"
+ },
+ "7107": {
+  "server": "C2S_QUICK_ROOM_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_QUICK_ROOM_INFO_REQ"
+ },
+ "7108": {
+  "server": "S2C_QUICK_ROOM_INFO_RES",
+  "dir": "S->C",
+  "client": "S2C_QUICK_ROOM_INFO_RES"
+ },
+ "7110": {
+  "server": "S2C_SET_OPTION_LIST",
+  "dir": "S->C",
+  "client": "S2C_SET_OPTION_LIST"
+ },
+ "7201": {
+  "server": "S2C_POSITION_SELECT_REQ",
+  "dir": "S->C",
+  "client": "S2C_POSITION_SELECT_REQ"
+ },
+ "7202": {
+  "server": "C2S_POSITION_SELECT_RES",
+  "dir": "C->S",
+  "client": "C2S_POSITION_SELECT_RES"
+ },
+ "7203": {
+  "server": "S2C_LEAGUE_UP_REQ",
+  "dir": "S->C"
+ },
+ "7204": {
+  "server": "C2S_LEAGUE_UP_RES",
+  "dir": "C->S"
+ },
+ "7301": {
+  "server": "S2C_TEAM_INFO_IN_ROOM",
+  "dir": "S->C",
+  "client": "S2C_TEAM_INFO_IN_ROOM"
+ },
+ "7302": {
+  "server": "C2S_TEAM_INFO_IN_ROOM",
+  "dir": "C->S",
+  "client": "C2S_TEAM_INFO_IN_ROOM_REQ"
+ },
+ "7303": {
+  "server": "C2S_LOADING_PROGRESS_SND",
+  "dir": "C->S",
+  "client": "C2S_LOADING_PROGRESS_SND"
+ },
+ "7304": {
+  "server": "S2C_LOADING_PROGRESS_RES",
+  "dir": "S->C",
+  "client": "S2C_LOADING_PROGRESS_RES"
+ },
+ "7305": {
+  "server": "C2S_PING_CHECK_REQ",
+  "dir": "C->S"
+ },
+ "7306": {
+  "server": "C2S_PING_CHECK_RES",
+  "dir": "C->S"
+ },
+ "7307": {
+  "server": "C2S_CHANGE_TEAM_MEMBER_NUM_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_TEAM_MEMBER_NUM_REQ"
+ },
+ "7308": {
+  "server": "S2C_CHANGE_TEAM_MEMBER_NUM_RES",
+  "dir": "S->C",
+  "client": "S2C_CHANGE_TEAM_MEMBER_NUM_RES"
+ },
+ "8001": {
+  "server": "C2S_WAIT_TEAM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_WAIT_TEAM_LIST_REQ"
+ },
+ "8002": {
+  "server": "S2C_WAIT_TEAM_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_WAIT_TEAM_LIST_RES"
+ },
+ "8003": {
+  "server": "C2S_READY_TEAM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_READY_TEAM_LIST_REQ"
+ },
+ "8004": {
+  "server": "S2C_READY_TEAM_LIST_RES",
+  "dir": "S->C",
+  "client": "S2C_READY_TEAM_LIST_RES"
+ },
+ "8005": {
+  "server": "C2S_ENTER_WAIT_TEAM_REQ",
+  "dir": "C->S",
+  "client": "C2S_ENTER_WAIT_TEAM_REQ"
+ },
+ "8006": {
+  "server": "S2C_ENTER_WAIT_TEAM_RES",
+  "dir": "S->C",
+  "client": "S2C_ENTER_WAIT_TEAM_RES"
+ },
+ "8007": {
+  "server": "C2S_EXIT_WAIT_TEAM_REQ",
+  "dir": "C->S",
+  "client": "C2S_EXIT_WAIT_TEAM_REQ"
+ },
+ "8008": {
+  "server": "S2C_EXIT_WAIT_TEAM_RES",
+  "dir": "S->C",
+  "client": "S2C_EXIT_WAIT_TEAM_RES"
+ },
+ "8009": {
+  "server": "C2S_ENTER_READY_TEAM_REQ",
+  "dir": "C->S",
+  "client": "C2S_ENTER_READY_TEAM_REQ"
+ },
+ "8010": {
+  "server": "S2C_ENTER_READY_TEAM_RES",
+  "dir": "S->C",
+  "client": "S2C_ENTER_READY_TEAM_RES"
+ },
+ "8011": {
+  "server": "C2S_CANCEL_TEAM_MATCH_REQ",
+  "dir": "C->S",
+  "client": "C2S_CANCEL_TEAM_MATCH_REQ"
+ },
+ "8012": {
+  "server": "S2C_CANCEL_TEAM_MATCH_RES",
+  "dir": "S->C",
+  "client": "S2C_CANCEL_TEAM_MATCH_RES"
+ },
+ "8013": {
+  "server": "C2S_REG_TEAM_REQ",
+  "dir": "C->S",
+  "client": "C2S_REG_TEAM_REQ"
+ },
+ "8014": {
+  "server": "S2C_REG_TEAM_RES",
+  "dir": "S->C",
+  "client": "S2C_REG_TEAM_RES"
+ },
+ "8015": {
+  "server": "C2S_CANCEL_REG_TEAM_REQ",
+  "dir": "C->S"
+ },
+ "8016": {
+  "server": "S2C_CANCEL_REG_TEAM_RES",
+  "dir": "S->C"
+ },
+ "8017": {
+  "server": "S2C_GOTO_TEAM_MODE_REQ",
+  "dir": "S->C",
+  "client": "S2C_GOTO_TEAM_MODE_REQ"
+ },
+ "8018": {
+  "server": "C2S_GOTO_TEAM_MODE_RES",
+  "dir": "C->S"
+ },
+ "8019": {
+  "server": "C2S_CREATE_TEAM_REQ",
+  "dir": "C->S",
+  "client": "C2S_CREATE_TEAM_REQ"
+ },
+ "8020": {
+  "server": "S2C_CREATE_TEAM_RES",
+  "dir": "S->C",
+  "client": "S2C_CREATE_TEAM_RES"
+ },
+ "8021": {
+  "server": "C2S_TEAM_POWER_REQ",
+  "dir": "C->S"
+ },
+ "8022": {
+  "server": "S2C_TEAM_POWER_RES",
+  "dir": "S->C"
+ },
+ "8023": {
+  "server": "C2S_TEAM_INFO_IN_TEAM_REQ",
+  "dir": "C->S",
+  "client": "C2S_TEAMINFO_IN_TEAM_REQ"
+ },
+ "8024": {
+  "server": "S2C_TEAM_INFO_IN_TEAM_RES",
+  "dir": "S->C",
+  "client": "S2C_TEAMINFO_IN_TEAM_RES"
+ },
+ "8025": {
+  "server": "C2S_CHANGE_TEAM_INFO_REQ",
+  "dir": "C->S",
+  "client": "C2S_CHANGE_TEAM_INFO_REQ"
+ },
+ "8027": {
+  "server": "C2S_REQUEST_TEAM_MATCH_REQ",
+  "dir": "C->S",
+  "client": "C2S_REQUEST_TEAM_MATCH_REQ"
+ },
+ "8028": {
+  "server": "S2C_REQUEST_TEAM_MATCH_RES",
+  "dir": "S->C",
+  "client": "S2C_REQUEST_TEAM_MATCH_RES"
+ },
+ "8029": {
+  "server": "C2S_CLUB_TEAM_LIST_REQ",
+  "dir": "C->S",
+  "client": "C2S_CLUB_TEAM_LIST_REQ"
+ },
+ "8036": {
+  "client": "C2S_CREATE_AVATAR_REQ",
+  "dir": "C->S"
+ },
+ "8037": {
+  "client": "S2C_CREATE_AVATAR_RES",
+  "dir": "S->C"
+ },
+ "8038": {
+  "client": "C2S_FS_AVATAR_DELETE_REQ",
+  "dir": "C->S"
+ },
+ "8039": {
+  "client": "S2C_FS_AVATAR_DELETE_RES",
+  "dir": "S->C"
+ },
+ "8040": {
+  "client": "C2S_CHECK_EMPTYSLOT_REQ",
+  "dir": "C->S"
+ },
+ "8041": {
+  "client": "S2C_CHECK_EMPTYSLOT_RES",
+  "dir": "S->C"
+ },
+ "9001": {
+  "client": "H2U_PUB_ADDR_REQ",
+  "dir": "Host->UDP"
+ },
+ "9002": {
+  "client": "U2H_PUB_ADDR_RES",
+  "dir": "UDP->Host"
+ },
+ "9010": {
+  "client": "H2C_CLIENT_OPEN_REQ",
+  "dir": "Host->C"
+ },
+ "9011": {
+  "client": "C2H_CLIENT_OPEN_RES",
+  "dir": "C->Host"
+ },
+ "9012": {
+  "client": "C2H_HOST_OPEN_REQ",
+  "dir": "C->Host"
+ },
+ "9013": {
+  "client": "H2C_HOST_OPEN_RES",
+  "dir": "Host->C"
+ },
+ "10010": {
+  "server": "C2S_DUPLICATION_CLUBNAME_REQ",
+  "dir": "C->S"
+ },
+ "10011": {
+  "server": "S2C_DUPLICATION_CLUBNAME_RES",
+  "dir": "S->C"
+ },
+ "10012": {
+  "server": "C2S_CHECK_DUPLICATION_CLUBNAME_REQ",
+  "dir": "C->S"
+ },
+ "10013": {
+  "server": "S2C_CHECK_DUPLICATION_CLUBNAME_RES",
+  "dir": "S->C"
+ },
+ "10014": {
+  "server": "C2S_SET_DUPLICATION_CLUBNAME_REQ",
+  "dir": "C->S"
+ },
+ "10015": {
+  "server": "S2C_SET_DUPLICATION_CLUBNAME_RES",
+  "dir": "S->C"
+ }
+}

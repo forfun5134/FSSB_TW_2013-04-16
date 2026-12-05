@@ -1,0 +1,2444 @@
+{
+ "6003": {
+  "name": "S2C_CHANGE_LOBBY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6004": {
+  "name": "C2S_CHANGE_LOBBY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLChangeLobby (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6005": {
+  "name": "S2C_FS_USERRECORD_LIST",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6006": {
+  "name": "C2S_FS_USERRECORD_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6011": {
+  "name": "S2C_FS_AVATAR_SELECT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_CharacterList (InterfaceLayer_Channel.cpp)"
+ },
+ "6012": {
+  "name": "C2S_FS_AVATAR_SELECT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIAvatarSelectInItem (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6015": {
+  "name": "S2C_FS_AVATAR_INFO_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6016": {
+  "name": "C2S_FS_AVATAR_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6017": {
+  "name": "S2C_TEAM_MEMBER_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomUserList (InterfaceLayer_Room.cpp)"
+ },
+ "6018": {
+  "name": "C2S_TEAM_MEMBER_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRRequestTeamMemberList (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6020": {
+  "name": "C2S_TEAM_CHANGE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRRequestTeamChange (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6022": {
+  "name": "C2S_READY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRRequestReady (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6023": {
+  "name": "S2C_READY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ReadyResult (InterfaceLayer_Room.cpp)"
+ },
+ "6024": {
+  "name": "C2S_PLAY_READY_OK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGPlayReadyOk (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6025": {
+  "name": "S2C_GAMESTART_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_StartGame (InterfaceLayer_Room.cpp)"
+ },
+ "6026": {
+  "name": "C2S_READYHOST_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLStartTraining (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6027": {
+  "name": "S2C_READYHOST_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_HostReadyReq (InterfaceLayer_Room.cpp)"
+ },
+ "6028": {
+  "name": "C2S_SCORE_ADD_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGRequestScoreChange (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6029": {
+  "name": "S2C_SCORE_ADD_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6030": {
+  "name": "S2C_INITIALGAME_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_LoadGame (InterfaceLayer_Lobby.cpp)"
+ },
+ "6031": {
+  "name": "C2S_INITIALGAME_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGInitialGame (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6032": {
+  "name": "C2S_CHANGE_GAME_MODE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRChangeGameMode (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6033": {
+  "name": "S2C_CHANGE_GAME_MODE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_GameModeChange (InterfaceLayer_Room.cpp)"
+ },
+ "6034": {
+  "name": "C2S_ROOM_INFO_IN_ROOM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRRequestRoomInfoInRoom (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6036": {
+  "name": "S2C_ATTENTION_PLAYER",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_HotPlayer (InterfaceLayer_Room.cpp)"
+ },
+ "6037": {
+  "name": "S2C_CONNECT_HOST_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ConnectToHost (InterfaceLayer_Room.cpp)"
+ },
+ "6038": {
+  "name": "C2S_USER_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLRequestUserInfo (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6039": {
+  "name": "S2C_USER_INFO_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UserInfo (InterfaceLayer_ClubList.cpp)"
+ },
+ "6040": {
+  "name": "C2S_CHANGE_COURT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRChangeGameCourt (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6041": {
+  "name": "S2C_CHANGE_COURT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_CourtChange (InterfaceLayer_Room.cpp)"
+ },
+ "6042": {
+  "name": "C2S_UDP_RESPONSE_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRUDPCheckResponse (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6043": {
+  "name": "S2C_UDP_RESPONSE_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6044": {
+  "name": "C2S_ROOM_MEMBER_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLRoomMemberList (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6045": {
+  "name": "S2C_ROOM_MEMBER_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomView (InterfaceLayer_Lobby.cpp)"
+ },
+ "6046": {
+  "name": "C2S_GAMESTART_PAUSE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRRequestGameStartPause (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6047": {
+  "name": "S2C_GAMESTART_PAUSE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_PauseGame (InterfaceLayer_Room.cpp)"
+ },
+ "6048": {
+  "name": "C2S_USER_IPADDRESS_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRUserIPAddress (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6049": {
+  "name": "S2C_USER_IPADDRESS_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UDPAddrCheck (InterfaceLayer_Room.cpp)"
+ },
+ "6050": {
+  "name": "S2C_ROOM_IPADDRESS_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_NetworkCheck (InterfaceLayer_Room.cpp)"
+ },
+ "6052": {
+  "name": "C2S_GAME_START_FAIL_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGGameStartFail (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6053": {
+  "name": "C2S_CHANGE_ROOM_PASS_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRChanageRoomPassword (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6054": {
+  "name": "S2C_CHANGE_ROOM_PASS_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ChangeRoomPass (InterfaceLayer_Room.cpp)"
+ },
+ "6055": {
+  "name": "C2S_CHANGE_POSITION_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTChangeUserPosition (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6056": {
+  "name": "S2C_CHANGE_POSITION_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ChangePosition (InterfaceLayer_Room.cpp)"
+ },
+ "6057": {
+  "name": "S2C_CHANGE_POSITION_SLOTNUM_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ChangePosSlotNum (InterfaceLayer_Room.cpp)"
+ },
+ "6058": {
+  "name": "C2S_GAME_START_HALFTIME_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRGameStartHalfTime (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6059": {
+  "name": "S2C_GAME_START_HALFTIME_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_GameStartHalftimeRes (LogicLayer_Game.cpp)"
+ },
+ "6060": {
+  "name": "S2C_GAME_START_HALFTIME_NOW_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_NextQuarterStart (LogicLayer_Game.cpp)"
+ },
+ "6061": {
+  "name": "C2S_ENTER_ITEMPAGE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIEnterItemPage (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6062": {
+  "name": "S2C_ENTER_ITEMPAGE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_EnterItem (InterfaceLayer_Lobby.cpp)"
+ },
+ "6063": {
+  "name": "C2S_EXIT_ITEMPAGE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIExitItemPage (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6064": {
+  "name": "S2C_EXIT_ITEMPAGE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ExitItem (InterfaceLayer_Item.cpp)"
+ },
+ "6065": {
+  "name": "C2S_USERITEM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIUserItemList (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6066": {
+  "name": "S2C_USERITEM_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UserItemList (InterfaceLayer_Item.cpp)"
+ },
+ "6067": {
+  "name": "C2S_SHOPITEM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIShopItemList (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6068": {
+  "name": "S2C_SHOPITEM_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ShopItemList (InterfaceLayer_Item.cpp)"
+ },
+ "6069": {
+  "name": "C2S_ITEM_SELECT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIItemSelect (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6070": {
+  "name": "S2C_ITEM_SELECT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ItemSelect (InterfaceLayer_Channel.cpp)"
+ },
+ "6071": {
+  "name": "S2C_AVATAR_FEATURE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6073": {
+  "name": "C2S_RESET_FEATURE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIResetFeature (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6075": {
+  "name": "C2S_AVATAR_SELECT_INITEM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIAvatarSelectInItem (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6077": {
+  "name": "S2C_MONEY_CHANGE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_MoneyChange (InterfaceLayer_Channel.cpp)"
+ },
+ "6078": {
+  "name": "C2S_CASH_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSCashInfo2 (CLoginProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6079": {
+  "name": "C2S_SHOPITEM_SELECT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSIShopItemSelect (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6080": {
+  "name": "S2C_SHOPITEM_SELECT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ShopItemSelect (InterfaceLayer_Channel.cpp)"
+ },
+ "6081": {
+  "name": "C2S_LOGOUT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLDeleteUserLocation (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6082": {
+  "name": "S2C_LOGOUT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_EnterLobby (InterfaceLayer_Channel.cpp)"
+ },
+ "6083": {
+  "name": "S2C_TCP_CONNECT_READY_REQ",
+  "dir": "S->C",
+  "srv_handler": "Process_FSCheckAlive (CProcessPacket.cpp)",
+  "cli_handler": "Process_TCPConnectReady (InterfaceLayer_Room.cpp)"
+ },
+ "6084": {
+  "name": "C2S_TCP_CONNECT_READY_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRRequestTCPReady (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6085": {
+  "name": "C2S_GAME_START_OK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGPlayStartOK (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6086": {
+  "name": "S2C_GAME_BONUS_NOTICE_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket__HSQueryMsgFromServer (LogicLayer_Game.cpp)"
+ },
+ "6087": {
+  "name": "S2C_UNIFORM_ENABLE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UniformEnable (InterfaceLayer_Room.cpp)"
+ },
+ "6089": {
+  "name": "C2S_SELECT_UNIFORM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubSelectUniform (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6090": {
+  "name": "S2C_SELECT_UNIFORM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6091": {
+  "name": "C2S_SELECT_CHAT_TAB_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLChatMode (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6093": {
+  "name": "S2C_LOADGAME_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6094": {
+  "name": "C2S_SEND_CHARACTER_CHECK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_CheckOldCharacter (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6095": {
+  "name": "S2C_SEND_CHARACTER_CHECK_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6101": {
+  "name": "C2S_ENTER_SKILLPAGE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSEnterSkillPage (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6102": {
+  "name": "S2C_ENTER_SKILLPAGE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_EnterSkill (InterfaceLayer_Lobby.cpp)"
+ },
+ "6103": {
+  "name": "C2S_EXIT_SKILLPAGE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSExitSkillPage (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6104": {
+  "name": "S2C_EXIT_SKILLPAGE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ExitSkill (InterfaceLayer_Skill.cpp)"
+ },
+ "6105": {
+  "name": "C2S_SKILL_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSSkillList (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6106": {
+  "name": "S2C_SKILL_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_SkillList (InterfaceLayer_Skill.cpp)"
+ },
+ "6107": {
+  "name": "C2S_BUY_SKILL_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSBuySkill (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6108": {
+  "name": "S2C_BUY_SKILL_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_BuySkill (InterfaceLayer_Skill.cpp)"
+ },
+ "6110": {
+  "name": "S2C_STAT_CHANGE_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_StatInfo (InterfaceLayer_Lobby.cpp)"
+ },
+ "6112": {
+  "name": "C2S_AVATAR_SELECT_INSKILL_REQ",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6113": {
+  "name": "C2S_USER_SKILL_INVENTORY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSSkillInventoryList (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6114": {
+  "name": "S2C_USER_SKILL_INVENTORY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_MySkillList (InterfaceLayer_Skill.cpp)"
+ },
+ "6115": {
+  "name": "C2S_USER_SKILL_SLOT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSSkillSlotList (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6116": {
+  "name": "S2C_USER_SKILL_SLOT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_GameSkillList (InterfaceLayer_Skill.cpp)"
+ },
+ "6117": {
+  "name": "C2S_INSERT_TO_SLOT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSInsertToSlot (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6118": {
+  "name": "S2C_INSERT_TO_SLOT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_SkillEquipResult (InterfaceLayer_Skill.cpp)"
+ },
+ "6119": {
+  "name": "C2S_INSERT_TO_INVENTORY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSInsertToInventory (CSkillShopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6120": {
+  "name": "S2C_INSERT_TO_INVENTORY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6121": {
+  "name": "C2S_UNIFORM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_UniformList (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6122": {
+  "name": "S2C_UNIFORM_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UniformListRes (InterfaceLayer_ManageUniform.cpp)"
+ },
+ "6123": {
+  "name": "C2S_SET_USE_UNIFORM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_SetUniform (CItemshopProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6124": {
+  "name": "S2C_SET_USE_UNIFORM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_SetUseUniformRes (InterfaceLayer_ManageUniform.cpp)"
+ },
+ "6151": {
+  "name": "C2S_ENTER_RANKING_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSCEnterRakingPage (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6152": {
+  "name": "S2C_ENTER_RANKING_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_EnterRanking (InterfaceLayer_ClubList.cpp)"
+ },
+ "6153": {
+  "name": "C2S_TOTAL_RANKING_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRTotalRankingList (CRankProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6154": {
+  "name": "S2C_TOTAL_RANKING_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RankList (InterfaceLayer_Rank.cpp)"
+ },
+ "6155": {
+  "name": "C2S_CHANGE_RANK_COMMENT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRChangeComment (CRankProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6156": {
+  "name": "S2C_CHANGE_RANK_COMMENT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6157": {
+  "name": "C2S_USER_RANKING_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRUserRaking (CRankProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6158": {
+  "name": "S2C_USER_RANKING_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RankerInfo (InterfaceLayer_Rank.cpp)"
+ },
+ "6159": {
+  "name": "C2S_EXIT_RANKING_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRExitRankingPage (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6160": {
+  "name": "S2C_EXIT_RANKING_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ExitRanking (InterfaceLayer_Rank.cpp)"
+ },
+ "6161": {
+  "name": "C2S_CLUB_RANK_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubRankList (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6162": {
+  "name": "S2C_CLUB_RANK_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubRankList (InterfaceLayer_Rank.cpp)"
+ },
+ "6163": {
+  "name": "C2S_CLUB_RANK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubRank (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6164": {
+  "name": "S2C_CLUB_RANK_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubRank (InterfaceLayer_Rank.cpp)"
+ },
+ "6251": {
+  "name": "S2C_CHANNEL_TYPE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ChannelType (InterfaceLayer_Lobby.cpp)"
+ },
+ "6381": {
+  "name": "S2C_ANTICPSVR_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket__HSQueryMsgFromServer (InterfaceLayer_Channel.cpp)"
+ },
+ "6382": {
+  "name": "C2S_ANTICPSVR_ACK",
+  "dir": "C->S",
+  "srv_handler": "Process_AntiCPSvrAck (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6383": {
+  "name": "S2C_ANTICPSVR_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket__HSAckRes (InterfaceLayer_Channel.cpp)"
+ },
+ "6385": {
+  "name": "C2S_ANTICPGUID_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_AntiCpGuidReq (CLoginProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6386": {
+  "name": "S2C_ANTICPGUID_ACK",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process__HSGuidAck (InterfaceLayer_Channel.cpp)"
+ },
+ "6300": {
+  "name": "S2C_FRIEND_LIST",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_FriendList (InterfaceLayer_Lobby.cpp)"
+ },
+ "6301": {
+  "name": "S2C_PAPER_LIST",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_PaperList (InterfaceLayer_Lobby.cpp)"
+ },
+ "6302": {
+  "name": "S2C_PRESENT_LIST",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_PresentList (InterfaceLayer_Lobby.cpp)"
+ },
+ "6305": {
+  "name": "C2S_PAPER_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_PaperInfoReq (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6306": {
+  "name": "S2C_PAPER_INFO_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_PaperInfo (InterfaceLayer_ClubList.cpp)"
+ },
+ "6307": {
+  "name": "C2S_PRESENT_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_PresentInfoReq (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6308": {
+  "name": "S2C_PRESENT_INFO_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_PresentInfo (InterfaceLayer_ClubList.cpp)"
+ },
+ "6309": {
+  "name": "C2S_ACCEPT_PRESENT",
+  "dir": "C->S",
+  "srv_handler": "Process_AcceptPresent (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6310": {
+  "name": "C2S_SEND_PAPER",
+  "dir": "C->S",
+  "srv_handler": "Process_SendPaper (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6311": {
+  "name": "S2C_SEND_PAPER",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_SendPaperRes (InterfaceLayer_ClubList.cpp)"
+ },
+ "6314": {
+  "name": "S2C_RECV_PAPER",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ReceivePaper (InterfaceLayer_ClubList.cpp)"
+ },
+ "6315": {
+  "name": "S2C_RECV_PRESENT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ReceivePresent (InterfaceLayer_ClubList.cpp)"
+ },
+ "6316": {
+  "name": "C2S_DEL_PAPER_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_DelPaperOrPresent (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6317": {
+  "name": "S2C_DEL_PAPER_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_DeletePaper (InterfaceLayer_ClubList.cpp)"
+ },
+ "6320": {
+  "name": "C2S_MSG_TO_ALLFRIEND",
+  "dir": "C->S",
+  "srv_handler": "Process_MsgToAllFriend (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6321": {
+  "name": "C2S_MSG_TO_FRIEND",
+  "dir": "C->S",
+  "srv_handler": "Process_MsgToFriend (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6322": {
+  "name": "S2C_MSG_AT_FRIEND",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6330": {
+  "name": "C2S_ADD_FRIEND_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_AddFriend (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6331": {
+  "name": "S2C_ADD_FRIEND_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_AddFriend (InterfaceLayer_ClubList.cpp)"
+ },
+ "6335": {
+  "name": "C2S_DEL_FRIEND_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_DelFriend (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6336": {
+  "name": "S2C_DEL_FRIEND_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_DelFriend (InterfaceLayer_Lobby.cpp)"
+ },
+ "6340": {
+  "name": "S2C_USER_STATUS_UPDATE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_FriendUpdate (InterfaceLayer_ClubList.cpp)"
+ },
+ "6341": {
+  "name": "S2C_ACCEPT_PRESENT_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_AcceptPresent (InterfaceLayer_ClubList.cpp)"
+ },
+ "6342": {
+  "name": "S2C_CHANGE_FRIEND_USERID",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6411": {
+  "name": "C2S_ENTER_CLUB_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSEnterClubReq (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6412": {
+  "name": "S2C_ENTER_CLUB_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_EnterClub (InterfaceLayer_Lobby.cpp)"
+ },
+ "6413": {
+  "name": "C2S_EXIT_CLUB_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSExitClubReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6414": {
+  "name": "S2C_EXIT_CLUB_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubExit (InterfaceLayer_ClubList.cpp)"
+ },
+ "6420": {
+  "name": "S2C_CLUB_MEMBER_LIST",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMemberList (InterfaceLayer.cpp)"
+ },
+ "6421": {
+  "name": "S2C_CLUB_MEMBER_UPDATE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMemberUpdate (InterfaceLayer.cpp)"
+ },
+ "6422": {
+  "name": "S2C_CLUB_MYADMINLEV_UPDATE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubAdminUpdate (InterfaceLayer.cpp)"
+ },
+ "6423": {
+  "name": "S2C_CLUB_MEMBER_DEL",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMemberDelete (InterfaceLayer.cpp)"
+ },
+ "6424": {
+  "name": "C2S_CLUB_MEMBER_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubMemberReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6425": {
+  "name": "S2C_CLUB_MEMBER_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6426": {
+  "name": "C2S_CLUB_ADMIN_MEMBER_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubAdminMemberReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6427": {
+  "name": "S2C_CLUB_ADMIN_MEMBER_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMember (InterfaceLayer_MyClub.cpp)"
+ },
+ "6428": {
+  "name": "C2S_CLUB_MEMBER_ADMIN_UPDATE",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubMemberAdminUpdate (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6429": {
+  "name": "S2C_CLUB_MEMBER_ADMIN_UPDATE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMemberAdmin (InterfaceLayer_MyClub.cpp)"
+ },
+ "6440": {
+  "name": "C2S_CLUB_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubListReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6441": {
+  "name": "S2C_CLUB_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubList (InterfaceLayer_ClubList.cpp)"
+ },
+ "6442": {
+  "name": "C2S_CLUB_PR_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubPRListReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6443": {
+  "name": "S2C_CLUB_PR_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubPRList (InterfaceLayer_ClubList.cpp)"
+ },
+ "6444": {
+  "name": "C2S_CLUB_ADD_PR",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubAddPR (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6445": {
+  "name": "C2S_CLUB_SINFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubSInfoReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6446": {
+  "name": "S2C_CLUB_SINFO_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubInfo (InterfaceLayer_ClubList.cpp)"
+ },
+ "6447": {
+  "name": "C2S_CLUB_SINFO_MODIFY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubSInfoModifyReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6448": {
+  "name": "S2C_CLUB_SINFO_MODIFY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubInfoUpdate (InterfaceLayer_MyClub.cpp)"
+ },
+ "6450": {
+  "name": "C2S_CLUB_CREATE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubCreateReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6451": {
+  "name": "S2C_CLUB_CREATE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubCreate (InterfaceLayer_ClubList.cpp)"
+ },
+ "6452": {
+  "name": "C2S_CLUB_DESTROY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubDestroyReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6453": {
+  "name": "S2C_CLUB_DESTROY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubDestroy (InterfaceLayer_ClubList.cpp)"
+ },
+ "6454": {
+  "name": "C2S_CLUB_JOIN_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubJoinReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6455": {
+  "name": "S2C_CLUB_JOIN_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubJoin (InterfaceLayer_ClubList.cpp)"
+ },
+ "6456": {
+  "name": "C2S_CLUB_BREAK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubBreakReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6457": {
+  "name": "S2C_CLUB_BREAK_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubQuit (InterfaceLayer_ClubList.cpp)"
+ },
+ "6460": {
+  "name": "C2S_CLUB_NOTICE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubNoticeReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6461": {
+  "name": "S2C_CLUB_NOTICE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubNotice (InterfaceLayer_MyClub.cpp)"
+ },
+ "6462": {
+  "name": "C2S_CLUB_ADD_NOTICE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubAddNoticeReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6463": {
+  "name": "S2C_CLUB_ADD_NOTICE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6470": {
+  "name": "C2S_CLUB_LINENOTICE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubLineNotice (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6471": {
+  "name": "S2C_CLUB_LINENOTICE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubBoard (InterfaceLayer_MyClub.cpp)"
+ },
+ "6472": {
+  "name": "C2S_CLUB_ADD_LINENOTICE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubAddLineNoticeReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6473": {
+  "name": "S2C_CLUB_ADD_LINENOTICE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6480": {
+  "name": "C2S_CLUB_UNIFORM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubUniformListReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6481": {
+  "name": "S2C_CLUB_UNIFORM_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubUniform (InterfaceLayer_MyClub.cpp)"
+ },
+ "6482": {
+  "name": "C2S_CLUB_UNIFORM_USING_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubUniformUsingReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6483": {
+  "name": "S2C_CLUB_UNIFORM_USING_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6484": {
+  "name": "C2S_CLUB_UNIFORM_USE_TRY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubUniformUseTryReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6485": {
+  "name": "S2C_CLUB_UNIFORM_USE_TRY_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UniformFeature (InterfaceLayer_MyClub.cpp)"
+ },
+ "6490": {
+  "name": "C2S_CLUB_ADD_MARK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubAddMarkReq (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6491": {
+  "name": "S2C_CLUB_ADD_MARK_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMarkUpload (InterfaceLayer_MyClub.cpp)"
+ },
+ "6492": {
+  "name": "C2S_CLUB_ADD_MARK_COMPLEAT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSClubAddMarkCompleat (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6493": {
+  "name": "S2C_CLUB_MARK_UPDATE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ClubMarkUpdate (InterfaceLayer_MyClub.cpp)"
+ },
+ "6494": {
+  "name": "S2C_CHANGE_CLUB_NEMBER_USERID",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7001": {
+  "name": "S2C_QUARTER_START",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7003": {
+  "name": "C2S_EXTRA_QUARTER_START",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGChangeGameStatus (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7004": {
+  "name": "C2S_PLAY_SCENE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGPlaySceneRequest (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7005": {
+  "name": "S2C_PLAY_SCENE_START",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7006": {
+  "name": "C2S_PLAY_SCENE_END",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGPlaySceneEnd (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7007": {
+  "name": "S2C_TURN_START_EVENT_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7008": {
+  "name": "C2S_TURN_START_EVENT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGTurnStartEvent (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7009": {
+  "name": "S2C_TURN_END_EVENT_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7010": {
+  "name": "C2S_TURN_END_EVENT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGTurnEndEvent (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7011": {
+  "name": "S2C_QUARTER_END",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7012": {
+  "name": "C2S_QUARTER_END_ACK",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGQuarterEndAck (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7013": {
+  "name": "S2C_GAME_END",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_GameEnd (LogicLayer_Game.cpp)"
+ },
+ "7017": {
+  "name": "S2C_TURN_START",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7014": {
+  "name": "C2S_SHOOT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGShoot (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7016": {
+  "name": "C2S_COUNTER_START",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGCounterStart (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7020": {
+  "name": "C2S_TIME_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGTimeRequest (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7021": {
+  "name": "S2C_TIME_START",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7023": {
+  "name": "S2C_TIME_END",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7025": {
+  "name": "S2C_DISPLAY_COUNTER",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_DisplayCounter (InterfaceLayer_Room.cpp)"
+ },
+ "7028": {
+  "name": "C2S_REBOUND",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGRebound (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7030": {
+  "name": "C2S_ASIST",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGAsist (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7032": {
+  "name": "C2S_STEAL",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGSteal (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7034": {
+  "name": "C2S_BLOCK",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGBlock (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7036": {
+  "name": "C2S_PICKUP_BALL",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGPickupBall (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7037": {
+  "name": "S2C_PLAY_READY_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7039": {
+  "name": "S2C_TURN_END",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7041": {
+  "name": "S2C_QUARTER_END_EVENT_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7043": {
+  "name": "S2C_THUMBNAIL_RECORD",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_ThumNailRecord (LogicLayer_Game.cpp)"
+ },
+ "7045": {
+  "name": "S2C_DRAW_GAME",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7051": {
+  "name": "C2S_GAME_RESULT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGSendGameResult (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7052": {
+  "name": "S2C_GAME_RESULT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_GameResult (LogicLayer_Game.cpp)"
+ },
+ "7053": {
+  "name": "C2S_GAME_POG_REQ",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7054": {
+  "name": "S2C_GAME_POG_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7061": {
+  "name": "C2S_GAMEEXIT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGGameExit (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7063": {
+  "name": "S2C_GAME_TERMINATED_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_DisconnectUser (LogicLayer_Game.cpp)"
+ },
+ "7064": {
+  "name": "C2S_GAME_TERMINATED_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGTerminateGame (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7065": {
+  "name": "C2S_PEER_DISCONNECTED_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGDisconnectedGame (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7066": {
+  "name": "S2C_PEER_DISCONNECTED_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7067": {
+  "name": "C2S_GAME_TIME_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGSetGameTime (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7068": {
+  "name": "S2C_GAME_TIME_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7069": {
+  "name": "C2S_CHECK_GAME_PLAY_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRCheckGamePlayInput (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7070": {
+  "name": "S2C_OBSERVER_LOG_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_ObserverRes (LogicLayer_Game.cpp)"
+ },
+ "7101": {
+  "name": "C2S_EXIT_TRAINING_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLExitTraining (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7102": {
+  "name": "S2C_EXIT_TRAINING_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessTCPPacket_ExitTrainRoomRes (LogicLayer_Game.cpp)"
+ },
+ "7103": {
+  "name": "C2S_SET_OPTION_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSetOption (CProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7104": {
+  "name": "S2C_SET_OPTION_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7105": {
+  "name": "C2S_EXIT_USERLIST",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLExitUserList (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7107": {
+  "name": "C2S_QUICK_ROOM_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLRequestRoomORTeamInfo (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7108": {
+  "name": "S2C_QUICK_ROOM_INFO_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_QuickRoomJoin (InterfaceLayer_Lobby.cpp)"
+ },
+ "7110": {
+  "name": "S2C_SET_OPTION_LIST",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_Notice (InterfaceLayer_Channel.cpp)"
+ },
+ "7201": {
+  "name": "S2C_POSITION_SELECT_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_PositionSelect (InterfaceLayer_Lobby.cpp)"
+ },
+ "7202": {
+  "name": "C2S_POSITION_SELECT_RES",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLSelectPosition (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7203": {
+  "name": "S2C_LEAGUE_UP_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7204": {
+  "name": "C2S_LEAGUE_UP_RES",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7301": {
+  "name": "S2C_TEAM_INFO_IN_ROOM",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamInfoInRoom (InterfaceLayer_Room.cpp)"
+ },
+ "7302": {
+  "name": "C2S_TEAM_INFO_IN_ROOM",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTRSendTeamInfo (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7303": {
+  "name": "C2S_LOADING_PROGRESS_SND",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRSendLoadingProgress (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7304": {
+  "name": "S2C_LOADING_PROGRESS_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_LoadingProgress (InterfaceLayer_Room.cpp)"
+ },
+ "7305": {
+  "name": "C2S_PING_CHECK_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRUserPingInfo (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7306": {
+  "name": "C2S_PING_CHECK_RES",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "7307": {
+  "name": "C2S_CHANGE_TEAM_MEMBER_NUM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTChangeTeamMemberNum (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "7308": {
+  "name": "S2C_CHANGE_TEAM_MEMBER_NUM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_ChangeTeamMemberNumRes (InterfaceLayer_Room.cpp)"
+ },
+ "8001": {
+  "name": "C2S_WAIT_TEAM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLTeamList (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8002": {
+  "name": "S2C_WAIT_TEAM_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamList (InterfaceLayer_Lobby.cpp)"
+ },
+ "8003": {
+  "name": "C2S_READY_TEAM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTReadyTeamList (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8004": {
+  "name": "S2C_READY_TEAM_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamList (InterfaceLayer_Room.cpp)"
+ },
+ "8005": {
+  "name": "C2S_ENTER_WAIT_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLEnterTeam (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8006": {
+  "name": "S2C_ENTER_WAIT_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamJoinResult (InterfaceLayer_Lobby.cpp)"
+ },
+ "8007": {
+  "name": "C2S_EXIT_WAIT_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTExitWaitTeam (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8008": {
+  "name": "S2C_EXIT_WAIT_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomExit (InterfaceLayer_Room.cpp)"
+ },
+ "8009": {
+  "name": "C2S_ENTER_READY_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTEnterTeamRoom (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8010": {
+  "name": "S2C_ENTER_READY_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_EnterTeamGame (InterfaceLayer_Room.cpp)"
+ },
+ "8011": {
+  "name": "C2S_CANCEL_TEAM_MATCH_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTRCancelTeamMatch (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8012": {
+  "name": "S2C_CANCEL_TEAM_MATCH_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_CancelTeamGame (InterfaceLayer_Room.cpp)"
+ },
+ "8013": {
+  "name": "C2S_REG_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTRegisterTeam (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8014": {
+  "name": "S2C_REG_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamRegister (InterfaceLayer_Room.cpp)"
+ },
+ "8015": {
+  "name": "C2S_CANCEL_REG_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTRExitTeamRoom (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8016": {
+  "name": "S2C_CANCEL_REG_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "8017": {
+  "name": "S2C_GOTO_TEAM_MODE_REQ",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamReady (InterfaceLayer_Room.cpp)"
+ },
+ "8018": {
+  "name": "C2S_GOTO_TEAM_MODE_RES",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "8019": {
+  "name": "C2S_CREATE_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLCreateTeam (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8020": {
+  "name": "S2C_CREATE_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamCreateResult (InterfaceLayer_Lobby.cpp)"
+ },
+ "8021": {
+  "name": "C2S_TEAM_POWER_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTeamPowerReq (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8022": {
+  "name": "S2C_TEAM_POWER_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "8023": {
+  "name": "C2S_TEAM_INFO_IN_TEAM_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTRequsetTeamInfo (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8024": {
+  "name": "S2C_TEAM_INFO_IN_TEAM_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamInfo (InterfaceLayer_Room.cpp)"
+ },
+ "8025": {
+  "name": "C2S_CHANGE_TEAM_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTChanageTeamMode (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8027": {
+  "name": "C2S_REQUEST_TEAM_MATCH_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSTRequestTeamMatch (CTeamProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8028": {
+  "name": "S2C_REQUEST_TEAM_MATCH_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_TeamMatchRes (InterfaceLayer_Room.cpp)"
+ },
+ "8029": {
+  "name": "C2S_CLUB_TEAM_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLClubTeamList (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "10010": {
+  "name": "C2S_DUPLICATION_CLUBNAME_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSGetDuplicationClubName (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "10011": {
+  "name": "S2C_DUPLICATION_CLUBNAME_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "10012": {
+  "name": "C2S_CHECK_DUPLICATION_CLUBNAME_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSCheckDuplicationClubName (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "10013": {
+  "name": "S2C_CHECK_DUPLICATION_CLUBNAME_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "10014": {
+  "name": "C2S_SET_DUPLICATION_CLUBNAME_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSetDuplicationClubName (CClubProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "10015": {
+  "name": "S2C_SET_DUPLICATION_CLUBNAME_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1100": {
+  "name": "C2H_CHARACTER_CHARSTATE",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1101": {
+  "name": "C2H_USER_LOGIN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_UserLogin (LogicLayer_Game.cpp)"
+ },
+ "1102": {
+  "name": "C2H_USER_LOGOUT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_UserLogout (LogicLayer_Game.cpp)"
+ },
+ "1103": {
+  "name": "C2H_USER_REQUEST",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_UserRequest (LogicLayer_Game.cpp)"
+ },
+ "1104": {
+  "name": "C2H_WITHBALL_REQUEST",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1000": {
+  "name": "C2H_CHARACTER_INFO",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "Process_CharInfo (LogicLayer_Host.cpp)"
+ },
+ "1001": {
+  "name": "C2H_CHARACTER_MOVE",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_CharacterMove (LogicLayer_Game.cpp)"
+ },
+ "1002": {
+  "name": "C2H_CHARACTER_STOP",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "2001": {
+  "name": "H2C_CHARACTER_MOVE",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1003": {
+  "name": "C2S_REQ_USERCERT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLogin (CLoginProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "1004": {
+  "name": "S2C_USERCERT_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UserCertResult (InterfaceLayer_Channel.cpp)"
+ },
+ "1005": {
+  "name": "C2H_CHARACTER_PUTBALL",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "Process_PutBall (LogicLayer_Host.cpp)"
+ },
+ "1006": {
+  "name": "C2H_CHARACTER_GETBALL",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "Process_GetBall (LogicLayer_Host.cpp)"
+ },
+ "1007": {
+  "name": "C2H_CHARACTER_SHOOT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Shoot (LogicLayer_Game.cpp)"
+ },
+ "1008": {
+  "name": "C2H_CHARACTER_BLOCK",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Block (LogicLayer_Game.cpp)"
+ },
+ "1009": {
+  "name": "C2H_CHARACTER_STEALIN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_StealIn (LogicLayer_Game.cpp)"
+ },
+ "1010": {
+  "name": "C2H_CHARACTER_STEALOUT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "Process_StealOut (LogicLayer_Host.cpp)"
+ },
+ "1011": {
+  "name": "C2H_CHARACTER_REBOUND",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Rebound (LogicLayer_Game.cpp)"
+ },
+ "1012": {
+  "name": "C2H_CHARACTER_DRIVEIN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_DriveIn (LogicLayer_Game.cpp)"
+ },
+ "1013": {
+  "name": "C2S_REQ_USERLOGIN",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1014": {
+  "name": "S2C_USERLOGIN_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UserLoginResult (InterfaceLayer_Channel.cpp)"
+ },
+ "1015": {
+  "name": "C2H_CHARACTER_HANDCHANGE",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_HandChange (LogicLayer_Game.cpp)"
+ },
+ "1016": {
+  "name": "C2H_CHARACTER_TIPIN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_TipIn (LogicLayer_Game.cpp)"
+ },
+ "1017": {
+  "name": "C2H_CHARACTER_TIPOUT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_TipOut (LogicLayer_Game.cpp)"
+ },
+ "1018": {
+  "name": "C2H_CHARACTER_ALLYOOP",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Allyoop (LogicLayer_Game.cpp)"
+ },
+ "1019": {
+  "name": "C2H_CHARACTER_CROSSOVER",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_CrossOver (LogicLayer_Game.cpp)"
+ },
+ "1020": {
+  "name": "C2H_CHARACTER_CHECK",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Check (LogicLayer_Game.cpp)"
+ },
+ "1021": {
+  "name": "C2H_CHARACTER_COLLISION",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Collsion (LogicLayer_Game.cpp)"
+ },
+ "1022": {
+  "name": "C2H_CHARACTER_SCREEN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Screen (LogicLayer_Game.cpp)"
+ },
+ "1023": {
+  "name": "C2S_REQ_USERCERT2",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLogin2 (CFSLoginThread.cpp)",
+  "cli_handler": null
+ },
+ "1024": {
+  "name": "S2C_USERCERT_RESULT2",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UserCertResult2 (InterfaceLayer_Lobby.cpp)"
+ },
+ "1025": {
+  "name": "C2H_CHARACTER_BACKDOWN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_BackDown (LogicLayer_Game.cpp)"
+ },
+ "1026": {
+  "name": "C2H_CHARACTER_PASSREQ",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_PassReq (LogicLayer_Game.cpp)"
+ },
+ "1027": {
+  "name": "C2H_CHARACTER_PIVOT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Pivot (LogicLayer_Game.cpp)"
+ },
+ "1028": {
+  "name": "C2H_CHARACTER_DOWN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Down (LogicLayer_Game.cpp)"
+ },
+ "1029": {
+  "name": "C2H_CHARACTER_BLOCK2",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_Block2 (LogicLayer_Game.cpp)"
+ },
+ "1030": {
+  "name": "C2H_CHARACTER_BLOCKRESULT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_BlockResult (LogicLayer_Game.cpp)"
+ },
+ "1031": {
+  "name": "C2H_CHARACTER_GOALINAFTER",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_GoalInAfter (LogicLayer_Game.cpp)"
+ },
+ "1032": {
+  "name": "C2H_CHARACTER_BALLCLEAR",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_BallClear (LogicLayer_Game.cpp)"
+ },
+ "1033": {
+  "name": "C2H_CHARACTER_POSINFO",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_PosInfo (LogicLayer_Game.cpp)"
+ },
+ "1034": {
+  "name": "C2H_CHARACTER_SETSTATE",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_SetCharacterState (LogicLayer_Game.cpp)"
+ },
+ "1035": {
+  "name": "C2H_BROADCAST_SOUND",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_BroadcastSound (LogicLayer_Game.cpp)"
+ },
+ "1050": {
+  "name": "C2H_INPUT_SIGNAL",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1060": {
+  "name": "C2H_DASHDRIBBLE_INFO",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_DashDribble (LogicLayer_Game.cpp)"
+ },
+ "1200": {
+  "name": "C2H_BALL_BLOCK",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "Process_BallBlock (LogicLayer_Host.cpp)"
+ },
+ "1201": {
+  "name": "C2H_BALL_STEAL",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "1105": {
+  "name": "C2H_NETWORK_CHECK",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "Send (InterfaceLayer_Room.cpp)"
+ },
+ "1106": {
+  "name": "H2C_NETWORK_CHECK_RES",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6205": {
+  "name": "C2S_SELECT_GAMEMODE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSSelectGameMode (CFSLoginThread.cpp)",
+  "cli_handler": null
+ },
+ "6206": {
+  "name": "S2C_SELECT_GAMEMODE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_SelectGameMode (InterfaceLayer_Mode.cpp)"
+ },
+ "3003": {
+  "name": "C2S_REQ_L_USERLIST",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLRequestUserList (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6008": {
+  "name": "C2S_FS_GAMESVR_LIST_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRequestGameSvrList (CFSLoginThread.cpp)",
+  "cli_handler": null
+ },
+ "6010": {
+  "name": "C2S_FS_GAMESVR_SELECT_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSChooseGameSvr (CFSLoginThread.cpp)",
+  "cli_handler": null
+ },
+ "3005": {
+  "name": "C2S_REQ_CREATE_ROOM",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLCreateRoom (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "3007": {
+  "name": "C2S_REQ_JOIN_ROOM",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLJoinRoom (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "3001": {
+  "name": "C2S_REQ_ROOMLIST",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLRequestRoomList (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "5001": {
+  "name": "C2S_CHAT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSLChat (CLobbyProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "8036": {
+  "name": "C2S_CREATE_AVATAR_REQ",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "4001": {
+  "name": "C2S_REQ_EXIT_ROOM",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRExitRoom (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "4005": {
+  "name": "C2S_MAKE_USER_EXIT",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRForceOutUser (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "4003": {
+  "name": "C2S_INVITE_USER",
+  "dir": "C->S",
+  "srv_handler": "Process_FSRInviteUser (CRoomProcessPacket.cpp)",
+  "cli_handler": null
+ },
+ "6500": {
+  "name": "H2C_AI_CHARACTER",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_AI_Character (LogicLayer_Game.cpp)"
+ },
+ "6501": {
+  "name": "H2C_AI_STATEFIX",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_AI_StateFix (LogicLayer_Game.cpp)"
+ },
+ "0": {
+  "name": "H2C_HOST_CONNECT",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPacket_HostConnect (LogicLayer_Game.cpp)"
+ },
+ "6600": {
+  "name": "H2C_PG_PLAYSCENE_FULL",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_PlayScene_Full (LogicLayer_Game.cpp)"
+ },
+ "6601": {
+  "name": "H2C_PG_PLAYSCENE",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_PlayScene (LogicLayer_Game.cpp)"
+ },
+ "6602": {
+  "name": "H2C_PG_STARTGAME",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_StartGame (LogicLayer_Game.cpp)"
+ },
+ "6603": {
+  "name": "H2C_PG_SCORE",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_Score (LogicLayer_Game.cpp)"
+ },
+ "6604": {
+  "name": "H2C_PG_QUARTERTIME",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_QuarterTime (LogicLayer_Game.cpp)"
+ },
+ "6605": {
+  "name": "H2C_PG_COUNTER",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_Counter (LogicLayer_Game.cpp)"
+ },
+ "6606": {
+  "name": "H2C_PG_VIOLATION",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_Viloation (LogicLayer_Game.cpp)"
+ },
+ "6616": {
+  "name": "H2C_PG_8SECTIME",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_8SecTime (LogicLayer_Game.cpp)"
+ },
+ "6617": {
+  "name": "H2C_PG_5SECTIME",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_5SecTime (LogicLayer_Game.cpp)"
+ },
+ "6618": {
+  "name": "H2C_PG_BACKCOURT_VIOLATION",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_Violation_BackCourt (LogicLayer_Game.cpp)"
+ },
+ "6607": {
+  "name": "H2C_PG_QUARTEREND",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_QuarterEnd (LogicLayer_Game.cpp)"
+ },
+ "6608": {
+  "name": "H2C_PG_GAMEEND",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_GameEnd (LogicLayer_Game.cpp)"
+ },
+ "6609": {
+  "name": "H2C_PG_GAMEDRAW",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_GameDraw (LogicLayer_Game.cpp)"
+ },
+ "6610": {
+  "name": "H2C_PG_SCENECNT",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_SceneCnt (LogicLayer_Game.cpp)"
+ },
+ "6611": {
+  "name": "C2H_PG_BACKCOURTVIOLATION",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_BackCourtViolation (LogicLayer_Host.cpp)"
+ },
+ "6614": {
+  "name": "H2C_PG_VIOLATION_8SEC",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_Viloation_8Sec (LogicLayer_Game.cpp)"
+ },
+ "6615": {
+  "name": "H2C_PG_VIOLATION_5SEC",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPakcet_Viloation_5Sec (LogicLayer_Game.cpp)"
+ },
+ "6619": {
+  "name": "H2C_PG_PLAYWAITING_FULL",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_Playwaiting_Full (LogicLayer_Game.cpp)"
+ },
+ "6701": {
+  "name": "C2H_PG_SCENEEND",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6702": {
+  "name": "C2H_PG_GOALIN",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_GoalIn (LogicLayer_Host.cpp)"
+ },
+ "6703": {
+  "name": "C2H_PG_GOALREQ",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_GoalReq (LogicLayer_Host.cpp)"
+ },
+ "6704": {
+  "name": "C2H_PG_GAMEREADY",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_GameReady (LogicLayer_Host.cpp)"
+ },
+ "6705": {
+  "name": "C2H_PG_CONNECTION_CERT",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_ConnectCert (LogicLayer_Host.cpp)"
+ },
+ "6706": {
+  "name": "H2C_PG_CHARINFO",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_GetCharInfo_Full (LogicLayer_Game.cpp)"
+ },
+ "6612": {
+  "name": "C2H_PG_8SECVIOLATION_CANCEL",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_8SecViolation_Cancel (LogicLayer_Game.cpp)"
+ },
+ "6613": {
+  "name": "C2H_PG_5SECVIOLATION_CANCEL",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_5SecViolation_Cancel (LogicLayer_Host.cpp)"
+ },
+ "6620": {
+  "name": "C2H_PG_8SECVIOLATION_START",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": "ProcessPGPacket_8SecViolation_Start (LogicLayer_Game.cpp)"
+ },
+ "9001": {
+  "name": "H2U_PUB_ADDR_REQ",
+  "dir": "Host->UDP",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "9002": {
+  "name": "U2H_PUB_ADDR_RES",
+  "dir": "UDP->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "9010": {
+  "name": "H2C_CLIENT_OPEN_REQ",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "9011": {
+  "name": "C2H_CLIENT_OPEN_RES",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "9012": {
+  "name": "C2H_HOST_OPEN_REQ",
+  "dir": "C->Host",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "9013": {
+  "name": "H2C_HOST_OPEN_RES",
+  "dir": "Host->C",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6013": {
+  "name": "S2C_FS_LOGINSVR_ERROR",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_LoginServerError (InterfaceLayer_Channel.cpp)"
+ },
+ "6007": {
+  "name": "S2C_FS_GAMESVR_LIST_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_GameServerList (InterfaceLayer_Channel.cpp)"
+ },
+ "6009": {
+  "name": "S2C_FS_GAMESVR_SELECT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_GameServerSelect (InterfaceLayer_Channel.cpp)"
+ },
+ "3006": {
+  "name": "S2C_CREATE_ROOM_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomCreateResult (InterfaceLayer_Lobby.cpp)"
+ },
+ "3008": {
+  "name": "S2C_JOIN_ROOM_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomJoinResult (InterfaceLayer_Lobby.cpp)"
+ },
+ "3002": {
+  "name": "S2C_ROOM_INFO",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomList (InterfaceLayer_Lobby.cpp)"
+ },
+ "5002": {
+  "name": "S2C_CHAT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_Chat (InterfaceLayer_ClubList.cpp)"
+ },
+ "4010": {
+  "name": "S2C_ROOM_INFO_IN_ROOM",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomInfo (InterfaceLayer_Room.cpp)"
+ },
+ "8037": {
+  "name": "S2C_CREATE_AVATAR_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_CreateCharRes (InterfaceLayer_CreateChar.cpp)"
+ },
+ "4002": {
+  "name": "S2C_EXIT_ROOM_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_RoomExit (InterfaceLayer_Room.cpp)"
+ },
+ "3004": {
+  "name": "S2C_L_USER_INFO",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_UserList (InterfaceLayer_Lobby.cpp)"
+ },
+ "4006": {
+  "name": "S2C_MAKE_USER_EXIT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_BanUser (InterfaceLayer_Room.cpp)"
+ },
+ "3012": {
+  "name": "S2C_INVITE_USER",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_InviteUser (InterfaceLayer_Lobby.cpp)"
+ },
+ "5202": {
+  "name": "S2C_NOTICE",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_Notice (InterfaceLayer_Channel.cpp)"
+ },
+ "8038": {
+  "name": "C2S_FS_AVATAR_DELETE_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSDeleteAvatar (CFSLoginThread.cpp)",
+  "cli_handler": null
+ },
+ "8039": {
+  "name": "S2C_FS_AVATAR_DELETE_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_CharacterDelete (InterfaceLayer_Channel.cpp)"
+ },
+ "8041": {
+  "name": "S2C_CHECK_EMPTYSLOT_RES",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_IsEmptySlot (InterfaceLayer_Channel.cpp)"
+ },
+ "8040": {
+  "name": "C2S_CHECK_EMPTYSLOT_REQ",
+  "dir": "C->S",
+  "srv_handler": null,
+  "cli_handler": null
+ },
+ "6201": {
+  "name": "C2S_CHARACTER_SLOT_INFO_REQ",
+  "dir": "C->S",
+  "srv_handler": "Process_FSCharacterSlotInfo (CFSLoginThread.cpp)",
+  "cli_handler": null
+ },
+ "4014": {
+  "name": "S2C_INVITE_RESULT",
+  "dir": "S->C",
+  "srv_handler": null,
+  "cli_handler": "Process_InviteResult (InterfaceLayer_Room.cpp)"
+ }
+}

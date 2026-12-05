@@ -1,0 +1,10547 @@
+{
+ "Process_UDPPacket": [
+  {
+   "file": "InterfaceLayer_Room.cpp",
+   "reads": [
+    "iCode",
+    "dwTime",
+    "iCode",
+    "dwTimeSend",
+    "usPort"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iCode": "int",
+    "dwTime": "dword",
+    "szGameID": "char",
+    "dwTimeSend": "dword",
+    "szIPAddress": "char",
+    "usPort": "unsigned short"
+   }
+  }
+ ],
+ "Process_HostReadyReq": [
+  {
+   "file": "InterfaceLayer_Room.cpp",
+   "reads": [
+    "cReadChar",
+    "usPort"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iPort": "int",
+    "PacketDecomposer": "CPacketDecomposer",
+    "packetIdentifier": "unsigned char",
+    "addr": "in_addr",
+    "usPort": "unsigned short",
+    "buffer": "char",
+    "cReadChar": "unsigned char",
+    "szIPAddress": "char",
+    "szUserID": "char",
+    "sockaddr": "sockaddr_in"
+   }
+  }
+ ],
+ "ProcessHost_UDPPacket": [
+  {
+   "file": "InterfaceLayer_Room.cpp",
+   "reads": [
+    "iCode",
+    "dwTimeSend",
+    "iCode",
+    "dwTimeSend",
+    "usPort"
+   ],
+   "adds": [
+    "iCode",
+    "dwTimeSend"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "unsigned short",
+    "iCode": "int",
+    "dwTimeSend": "dword",
+    "szGameID": "char",
+    "szIPAddress": "char",
+    "usPort": "unsigned short"
+   }
+  }
+ ],
+ "DoNetworkCheck": [
+  {
+   "file": "InterfaceLayer_Room.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iCode",
+    "dwTime",
+    "iCode",
+    "dwTime"
+   ],
+   "composer_ids": [
+    "9010"
+   ],
+   "types": {
+    "dwTime": "DWORD",
+    "dwIndex": "dword",
+    "buffer": "char",
+    "iCode": "int"
+   }
+  }
+ ],
+ "Process_AdvertiseSystem": [
+  {
+   "file": "InterfaceLayer_Room.cpp",
+   "reads": [
+    "cReadChar",
+    "usPort",
+    "dwTime",
+    "dwTime",
+    "dwTime",
+    "dwTime"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "cReadChar": "unsigned char",
+    "szIPAddress": "char",
+    "szUserID": "char",
+    "usPort": "unsigned short",
+    "addr": "sockaddr_in",
+    "buffer": "char",
+    "dwTime": "DWORD",
+    "iCode": "int",
+    "fFPS": "float"
+   }
+  }
+ ],
+ "SendPacket_BroadcastSound": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nSoundIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_BroadcastSound": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nSoundIndex"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_CharacterInfo": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nWithBall",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "SendPacket_CharacterMove": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nDir",
+    "fRotate",
+    "svPos",
+    "svPos",
+    "svPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_CharacterMove": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nDir",
+    "fRotate",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "dwBallHaveID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pFrameManagerSys": "CFrameManagerSys*",
+    "dwEventTime": "dword",
+    "usPacketNum": "unsigned short",
+    "nTotalSize": "int"
+   }
+  }
+ ],
+ "SendPacket_Down": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "svPos",
+    "svPos",
+    "svPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Down": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Catch": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Catch": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nSucess",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pFrameManagerSys": "CFrameManagerSys*",
+    "dwEventTime": "dword",
+    "usPacketNum": "unsigned short",
+    "nTotalSize": "int"
+   }
+  }
+ ],
+ "SendPacket_Shoot": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition",
+    "fRotateTime",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType",
+    "nGoalPoint",
+    "nNicePass"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Shoot": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "bNicePass",
+    "dwUserID",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition",
+    "fRotateTime",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType",
+    "nGoalPoint",
+    "nNicePass"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_BlockResult": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nSucess",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_BlockResult": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nSuccess",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_SetCharacterState": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "dwDestUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_SetCharacterState": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "dwDestUserID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_DashDribble": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwUserID",
+    "nEventID",
+    "nSuccess",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwUserID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_DashDribble": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwCharID",
+    "nEventID",
+    "nSuccess",
+    "fRotate"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Block2": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Block2": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Block": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "nSucess",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nAfterAction"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Block": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSucess",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nAfterAction"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Rebound": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Rebound": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nSucess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_TipOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "dwDestUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_TipOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nSucess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "dwDestUserID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_TipIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_TipIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nSucess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Allyoop": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Allyoop": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_CrossOver": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "dwDestUserID",
+    "nHandIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_CrossOver": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "dwDestUserID",
+    "nHandIndex"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_DriveIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nHandIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_DriveIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nHandIndex"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Check": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "nDriveInIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Check": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "nDriveInIndex"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Collsion": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecDestPos",
+    "vecDestPos",
+    "vecDestPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Collsion": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecDestPos",
+    "vecDestPos",
+    "vecDestPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Screen": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Screen": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_FaceUp": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_FaceUp": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_BoxOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_BoxOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_BackDown": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_BackDown": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_PassReq": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_PassReq": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_Pivot": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniRatio"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_Pivot": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniRatio"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_GoalInAfter": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nAfter",
+    "nAfterAdd"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_GoalInAfter": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nAfterNum",
+    "nAfterNumAdd"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_BallClear": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nTrue"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_BallClear": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nTrue"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_PosInfo": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_PosInfo": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_PassOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotateTime",
+    "fPassTime",
+    "fBallFlyTime",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nPassType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_PassOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotateTime",
+    "fPassTime",
+    "fBallFlyTime",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nPassType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_PassIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_PassIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_StealIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_StealIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSucess",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_HandChange": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_HandChange": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "ProcessPacket_AI_StateFix": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nEventNum",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "ProcessPacket_AI_Character": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "nEventNum",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "vecDestPos",
+    "vecDestPos",
+    "vecDestPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_UserRequest": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "CQuickConnection"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket_UserLogIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "CQuickConnection",
+    "size",
+    "CQuickConnection",
+    "CQuickConnection",
+    "CQuickConnection",
+    "CQuickConnection",
+    "CQuickConnection",
+    "CQuickConnection",
+    "size",
+    "CQuickConnection"
+   ],
+   "composer_ids": [],
+   "types": {
+    "size": "unsigned int"
+   }
+  }
+ ],
+ "SendPacket_UserLogOut": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPacket_UserLogin": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID",
+    "dwTeamID",
+    "nSize",
+    "Buffer",
+    "nIsHost",
+    "nCharID",
+    "nCharType",
+    "fScale",
+    "nItemCnt",
+    "nItemNameSize",
+    "Buffer2",
+    "nWithBall",
+    "vecStartPos",
+    "vecStartPos",
+    "vecStartPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "dwUserID": "dword",
+    "Buffer": "unsigned char",
+    "Buffer2": "unsigned char",
+    "nIsHost": "int",
+    "nCharID": "int",
+    "nCharType": "int",
+    "nSize": "int",
+    "vecStartPos": "SVector",
+    "fScale": "float",
+    "nItemCnt": "int",
+    "nItemNameSize": "int",
+    "nWithBall": "int",
+    "dwTeamID": "dword",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pSCharacter": "SCharacter *",
+    "SHOOTING_GUARD": "CENTER",
+    "POINT_GUARD": "CENTER",
+    "GUARD": "CENTER",
+    "FORWARD": "CENTER",
+    "POWR_FORWARD": "CENTER",
+    "SMAL_FORWARD": "CENTER",
+    "MyCharacterInfo": "SMyCharacterInfo",
+    "pSCharacterType": "SCharacterType*",
+    "pPhysicSys": "CPhysicSys*",
+    "GameEvent": "CGameEvent"
+   }
+  }
+ ],
+ "ProcessPacket_UserLogout": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwUserID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "dwUserID": "dword",
+    "GameEvent": "CGameEvent",
+    "pCharManagerSys": "CCharManagerSys*"
+   }
+  }
+ ],
+ "ProcessPacket_UserRequest": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nCount",
+    "dwUserID",
+    "dwTeamID",
+    "nSize",
+    "Buffer",
+    "nIsHost",
+    "nCharID",
+    "nCharType",
+    "fScale",
+    "nItemCnt",
+    "nItemNameSize",
+    "Buffer2",
+    "nWithBall",
+    "vecStartPos",
+    "vecStartPos",
+    "vecStartPos"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "dwUserID": "dword",
+    "dwTeamID": "dword",
+    "Buffer": "unsigned char",
+    "Buffer2": "unsigned char",
+    "nIsHost": "int",
+    "nCharID": "int",
+    "nCharType": "int",
+    "vecStartPos": "SVector",
+    "nCount": "int",
+    "nSize": "int",
+    "fScale": "float",
+    "nItemCnt": "int",
+    "nItemNameSize": "int",
+    "nWithBall": "int",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pSCharacter": "SCharacter *",
+    "pSCharacterType": "SCharacterType*",
+    "pPhysicSys": "CPhysicSys*",
+    "GameEvent": "CGameEvent"
+   }
+  }
+ ],
+ "ProcessPGPacket_Store": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "ulPacketIndex"
+   ],
+   "adds": [
+    "ulPacketIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "ulPacketIndex": "ULONG",
+    "usPacketNum": "unsigned short",
+    "StoreMsg": "CStoreMsg"
+   }
+  }
+ ],
+ "ProcessPGPacket_GetCharInfo_Full": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nCharCnt",
+    "dwCharID",
+    "nStartCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pCharManagerSys": "CCharManagerSys*",
+    "nCharCnt": "int",
+    "dwCharID": "dword",
+    "nStartCharacter": "int",
+    "pCharacter": "SCharacter*"
+   }
+  }
+ ],
+ "ProcessPGPacket_Playwaiting_Full": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "dwCharID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPGPacket_PlayScene_Full": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nSceneNum",
+    "nQuarterTime",
+    "nAttackTeam",
+    "nWinInfo"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pCharManagerSys": "CCharManagerSys*",
+    "nSceneNum": "int",
+    "nCharCnt": "int",
+    "nQuarterTime": "int",
+    "nAttackTeam": "int",
+    "nWinInfo": "int",
+    "dwBallHaveUserID": "dword",
+    "pStartCharacter": "SCharacter*",
+    "pos": "NFPOSITION",
+    "pCharacter": "SCharacter*",
+    "vecPos": "SVector",
+    "nTime": "int",
+    "pInterfaceLayer_Game": "CInterfaceLayer*"
+   }
+  }
+ ],
+ "ProcessPGPacket_PlayScene": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nSceneNum",
+    "nQuarterTime",
+    "nCharCnt",
+    "dwCharID",
+    "nBallHave",
+    "nPosIndex1",
+    "nPosIndex2",
+    "nWinInfo"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pCharManagerSys": "CCharManagerSys*",
+    "nSceneNum": "int",
+    "nCharCnt": "int",
+    "dwCharID": "dword",
+    "nBallHave": "int",
+    "nPosIndex1": "int",
+    "nPosIndex2": "int",
+    "nWinInfo": "int",
+    "nQuarterTime": "int",
+    "dwBallHaveUserID": "dword",
+    "pMyCharacter": "SCharacter*",
+    "pCharacter": "SCharacter*",
+    "vecPos": "SVector",
+    "pBallHaveChar": "SCharacter*",
+    "pos": "NFPOSITION",
+    "nIsBall": "int",
+    "fYaw": "float",
+    "nTime": "int",
+    "pInterfaceLayer_Game": "CInterfaceLayer*"
+   }
+  }
+ ],
+ "ProcessPGPacket_QuarterReady": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nQuarterInfo"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nQuarterInfo": "int",
+    "bOnOff": "bool",
+    "vecPos": "SVector"
+   }
+  }
+ ],
+ "ProcessPGPacket_StartGame": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nQuarterTime",
+    "nShootConfirmValue",
+    "nDecideValue",
+    "nShootTryCnt"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nQuarterTime": "int",
+    "nShootConfirmValue": "int",
+    "nDecideValue": "int",
+    "pos": "NFPOSITION"
+   }
+  }
+ ],
+ "ProcessPGPakcet_Score": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nTeamID1",
+    "nScore1",
+    "nTeamID2",
+    "nScore2"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pCharacter": "SCharacter*",
+    "nTeamID1": "int",
+    "nScore1": "int",
+    "nTeamID2": "int",
+    "nScore2": "int",
+    "nGap": "int",
+    "pHost": "CLogicLayer_Host*",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pChar": "SCharacter*",
+    "AIMsg": "CAIEventMsg"
+   }
+  }
+ ],
+ "ProcessPGPakcet_QuarterTime": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nQuarterTime",
+    "dwBallHaveID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nQuarterTime": "int",
+    "eBallState": "BALL_STATE",
+    "dwBallHaveID": "dword",
+    "nNum": "int"
+   }
+  }
+ ],
+ "ProcessPGPakcet_SceneCnt": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nTime"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nTime": "int"
+   }
+  }
+ ],
+ "ProcessPGPakcet_Counter": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nTime"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nTime": "int"
+   }
+  }
+ ],
+ "ProcessPGPacket_5SecTime": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nTime",
+    "nState"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nTime": "int",
+    "nState": "int"
+   }
+  }
+ ],
+ "ProcessPGPacket_8SecTime": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nTime",
+    "nState"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nTime": "int",
+    "nState": "int"
+   }
+  }
+ ],
+ "ProcessPGPakcet_QuarterEnd": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [
+    "nQuarterNum"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "nQuarterNum": "int",
+    "nTime": "int"
+   }
+  }
+ ],
+ "SendPGPacket_GoalIn": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nGoalPoint",
+    "nShootConfirmValue"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket_GoalReq": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID",
+    "nGoalPoint"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket_ConnectionCert": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket_GameReady": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket_BackCourtViolation": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket_8SecViolation_Cancel": [
+  {
+   "file": "LogicLayer_Game.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_Playwaiting_Full": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "dwCharID"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_PlayScene_Full": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nSceneNum",
+    "m_nQuarterTime",
+    "nAttackTeam",
+    "nWinInfo",
+    "pCharManagerSys"
+   ],
+   "composer_ids": [],
+   "types": {
+    "nAttackTeam": "int",
+    "nWinInfo": "int",
+    "pCharManagerSys": "CCharManagerSys*",
+    "p": "SCharacter*",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*",
+    "PacketDecomposer": "CPacketDecomposer",
+    "pAttackPlayer": "SCharacter*"
+   }
+  }
+ ],
+ "SendPGPacket2C_PlayScene": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nSceneNum",
+    "m_nQuarterTime",
+    "pCharManagerSys",
+    "pCharacter",
+    "nBallHave",
+    "nPosIndex1",
+    "nPosIndex2",
+    "nPosIndex4",
+    "nPosIndex3",
+    "nWinInfo",
+    "nWinInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pCharManagerSys": "CCharManagerSys*",
+    "pCharacter": "SCharacter*",
+    "pos": "NFPOSITION",
+    "nBallHave": "int",
+    "nPosIndex1": "int",
+    "nPosIndex2": "int",
+    "nPosIndex3": "int",
+    "nPosIndex4": "int",
+    "pAttackPlayer": "SCharacter*",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*",
+    "nWinInfo": "int",
+    "nCnt": "int"
+   }
+  }
+ ],
+ "SendPGPacket2C_QuarterReady": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nQuarterInfo"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_StartGame": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nQuarterTime",
+    "nShootConfirmValue",
+    "nDecideHost",
+    "nAttemptCnt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "nShootConfirmValue": "int"
+   }
+  }
+ ],
+ "SendPGPacket2C_Score": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nTeamID",
+    "m_nHomeScore",
+    "nTeamID",
+    "m_nAwayScore"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pHost": "CLogicLayer_Host*",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pChar": "SCharacter*",
+    "pCharacter": "SCharacter*",
+    "AIMsg": "CAIEventMsg",
+    "nTeamID": "int"
+   }
+  }
+ ],
+ "SendPGPacket2C_QuarterTime": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "m_nQuarterTime",
+    "m_LogicBall",
+    "m_LogicBall"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_SceneCnt": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nTime"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_Counter": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nTime"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_5SecCounter": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "nTime",
+    "iState"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPGPacket2C_QuarterEnd": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "m_nQuarterTime"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "ProcessPGPacket_GoalReq": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwCharID",
+    "nGoalPoint"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pCharManagerSys": "CCharManagerSys*",
+    "dwCharID": "dword",
+    "nGoalPoint": "int"
+   }
+  }
+ ],
+ "ProcessPGPacket_GameReady": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwCharID"
+   ],
+   "adds": [
+    "pCharManagerSys",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter",
+    "pCharacter"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pos": "NFPOSITION"
+   }
+  }
+ ],
+ "ProcessPGPacket_ConnectCert": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwCharID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "dwCharID": "dword"
+   }
+  }
+ ],
+ "ProcessPGPacket_GoalIn": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwCharID",
+    "nGoalPoint",
+    "nShootConfirmValue"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pCharManagerSys": "CCharManagerSys*",
+    "dwCharID": "dword",
+    "nGoalPoint": "int",
+    "nShootConfirmValue": "int",
+    "pCharacter": "SCharacter*",
+    "pEnemy": "SCharacter*"
+   }
+  }
+ ],
+ "Update": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "usPeerID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "PacketDecomposer": "CPacketDecomposer",
+    "addr": "in_addr",
+    "port": "unsigned short",
+    "packetIdentifier": "unsigned char",
+    "szText": "char",
+    "sockaddr": "sockaddr_in",
+    "usPeerID": "unsigned short",
+    "szBuffer": "char",
+    "nTime": "int",
+    "swType": "short",
+    "nType": "int",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pCharacter": "SCharacter*"
+   }
+  }
+ ],
+ "SendStateFixPacket2Client": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "dwUserID",
+    "nEventNum",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "eCurState",
+    "eCurStateType"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendPacket2Client": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [],
+   "adds": [
+    "dwUserID",
+    "nEventNum",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "vecDestPos",
+    "vecDestPos",
+    "vecDestPos"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "Process_UserLogin": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwTeamID",
+    "nSize",
+    "Buffer",
+    "nClientPort",
+    "nIsHost",
+    "nCharID",
+    "nCharType",
+    "fScale",
+    "nItemCnt",
+    "nItemNameSize",
+    "Buffer2",
+    "nWithBall"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwTeamID",
+    "nSize",
+    "Buffer",
+    "nIsHost",
+    "nCharID",
+    "nCharType",
+    "fScale",
+    "nItemCnt",
+    "nItemNameSize",
+    "Buffer2",
+    "nWithBall",
+    "CQuickConnection",
+    "CQuickConnection",
+    "CQuickConnection"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "Buffer": "unsigned char",
+    "Buffer2": "unsigned char",
+    "nIsHost": "int",
+    "nCharID": "int",
+    "nCharType": "int",
+    "nSize": "int",
+    "nItemNameSize": "int",
+    "fScale": "float",
+    "nItemCnt": "int",
+    "nClientPort": "int",
+    "nWithBall": "int",
+    "dwIndex": "dword",
+    "dwTeamID": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_UserRequest": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "iPort"
+   ],
+   "adds": [
+    "nCount",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "nSize",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "nItemNameSize",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "pGameUserInfo",
+    "pGameUserInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "iPort": "int",
+    "nCount": "int",
+    "nItemNameSize": "int",
+    "addr": "sockaddr_in",
+    "pGameUserInfo": "SGameUserInfo*",
+    "nSize": "unsigned int"
+   }
+  }
+ ],
+ "Process_UserLogout": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID"
+   ],
+   "adds": [
+    "dwUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "svStartPos": "SVector",
+    "dwIndex": "dword"
+   }
+  }
+ ],
+ "Process_CharInfo": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nWithBall",
+    "svStartPos",
+    "svStartPos",
+    "svStartPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "nWithBall",
+    "svStartPos",
+    "svStartPos",
+    "svStartPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "nWithBall": "int",
+    "svStartPos": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_CharacterMove": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nDir",
+    "fRotate",
+    "svStartPos",
+    "svStartPos",
+    "svStartPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "nDir",
+    "fRotate",
+    "svStartPos",
+    "svStartPos",
+    "svStartPos",
+    "m_LogicBall",
+    "m_LogicBall"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "nDir": "int",
+    "fRotate": "float",
+    "svStartPos": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_Down": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "svStartPos",
+    "svStartPos",
+    "svStartPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "svStartPos",
+    "svStartPos",
+    "svStartPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "svStartPos": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_PassOut": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwCharID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotateTime",
+    "fPassTime",
+    "fBallFlyTime",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nPassType"
+   ],
+   "adds": [
+    "dwCharID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotateTime",
+    "fPassTime",
+    "fBallFlyTime",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nPassType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwCharID": "dword",
+    "dwDestUserID": "dword",
+    "ePassState": "CHARACTER_STATE",
+    "ePassStateType": "STATE_TYPE",
+    "nSuccess": "int",
+    "vecPos": "SVector",
+    "fPassTime": "float",
+    "fBallFlyTime": "float",
+    "fRotateTime": "float",
+    "nPassType": "int",
+    "vecBallVelocity": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*",
+    "dwCharTeamId": "dword",
+    "dwDestTeamID": "dword"
+   }
+  }
+ ],
+ "Process_PassIn": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_PutBall": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "fPassTime"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "fPassTime"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "fPassTime": "float",
+    "ePreState": "CHARACTER_STATE",
+    "eCurState": "CHARACTER_STATE",
+    "ePreStateType": "STATE_TYPE",
+    "eCurStateType": "STATE_TYPE"
+   }
+  }
+ ],
+ "Process_GetBall": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID"
+   ],
+   "adds": [
+    "dwUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "ePreState": "CHARACTER_STATE",
+    "eCurState": "CHARACTER_STATE",
+    "ePreStateType": "STATE_TYPE",
+    "eCurStateType": "STATE_TYPE"
+   }
+  }
+ ],
+ "Process_Shoot": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType",
+    "nGoalPoint",
+    "nNicePass"
+   ],
+   "adds": [
+    "dwUserID",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType",
+    "nGoalPoint",
+    "nNicePass"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eShootState": "CHARACTER_STATE",
+    "eShootStateType": "STATE_TYPE",
+    "fRotateTime": "float",
+    "nIsGoal": "int",
+    "nSectorNum": "int",
+    "nCurveType": "int",
+    "nGoalPoint": "int",
+    "vecPosition": "SVector",
+    "fAniTime": "float",
+    "nNicePass": "int",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_Block": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSucess",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nAfterAction"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSucess",
+    "vecPosition",
+    "vecPosition",
+    "vecPosition",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "nAfterAction"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "nSucess": "int",
+    "vecPosition": "SVector",
+    "vecBallPos": "SVector",
+    "vecBallVelocity": "SVector",
+    "nAfterAction": "int",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_StealIn": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nNumber"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nNumber"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nSuccess": "int",
+    "nNumber": "int",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pCharacter": "SCharacter*",
+    "vecDestPos": "SVector",
+    "vecLine": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_StealOut": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID"
+   ],
+   "adds": [
+    "dwUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "ePreState": "CHARACTER_STATE",
+    "eCurState": "CHARACTER_STATE",
+    "ePreStateType": "STATE_TYPE",
+    "eCurStateType": "STATE_TYPE"
+   }
+  }
+ ],
+ "Process_Rebound": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nSuccess": "int",
+    "vecBallPos": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_Allyoop": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fAniTime": "float",
+    "nIsGoal": "int",
+    "nSectorNum": "int",
+    "nCurveType": "int",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*",
+    "fTotalTime": "float"
+   }
+  }
+ ],
+ "Process_DriveIn": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nHandIndex"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nHandIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nHandIndex": "int",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_CrossOver": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "dwDestUserID",
+    "nHandIndex"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "dwDestUserID",
+    "nHandIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "dwDestUserID": "dword",
+    "nHandIndex": "int"
+   }
+  }
+ ],
+ "Process_Check": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "nDriveInIndex"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "nDriveInIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fRotate": "float",
+    "nDriveInIndex": "int"
+   }
+  }
+ ],
+ "Process_Screen": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fRotate": "float"
+   }
+  }
+ ],
+ "Process_FaceUp": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fRotate": "float"
+   }
+  }
+ ],
+ "Process_BoxOut": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fRotate": "float"
+   }
+  }
+ ],
+ "Process_BackDown": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector"
+   }
+  }
+ ],
+ "Process_PassReq": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fRotate": "float"
+   }
+  }
+ ],
+ "Process_Pivot": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniRatio"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniRatio"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "fAniRatio": "float"
+   }
+  }
+ ],
+ "Process_GoalInAfter": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nAfter",
+    "nAfterAdd"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "nAfter",
+    "nAfterAdd"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nAfter": "int",
+    "nAfterAdd": "int"
+   }
+  }
+ ],
+ "Process_BallClear": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nTrue"
+   ],
+   "adds": [
+    "dwUserID",
+    "nTrue"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "nTrue": "int"
+   }
+  }
+ ],
+ "Process_PosInfo": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "vecPos": "SVector",
+    "fRotate": "float"
+   }
+  }
+ ],
+ "Process_BroadcastSound": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nSoundIndex"
+   ],
+   "adds": [
+    "dwUserID",
+    "nSoundIndex"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "nSoundIndex": "int"
+   }
+  }
+ ],
+ "Process_DashDribble": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nEventID",
+    "nSuccess",
+    "fRotate"
+   ],
+   "adds": [
+    "dwUserID",
+    "nEventID",
+    "nSuccess",
+    "fRotate"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "nEventID": "int",
+    "nSuccess": "int",
+    "fRotate": "float"
+   }
+  }
+ ],
+ "Process_SetCharacterState": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "dwDestUserID"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fRotate",
+    "dwDestUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwDestUserID": "dword",
+    "dwUserID": "dword",
+    "vecPos": "SVector",
+    "fRotate": "float",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE"
+   }
+  }
+ ],
+ "Process_Collision": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecDestPos",
+    "vecDestPos",
+    "vecDestPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecDestPos",
+    "vecDestPos",
+    "vecDestPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "vecDestPos": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_ChipIn": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "adds": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "fAniTime",
+    "nIsGoal",
+    "nSectorNum",
+    "nCurveType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nSuccess": "int",
+    "fAniTime": "float",
+    "nIsGoal": "int",
+    "nSectorNum": "int",
+    "nCurveType": "int",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*",
+    "fTotalTime": "float"
+   }
+  }
+ ],
+ "Process_ChipOut": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "dwDestUserID"
+   ],
+   "adds": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallVelocity",
+    "vecBallPos",
+    "vecBallPos",
+    "vecBallPos",
+    "dwDestUserID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nSuccess": "int",
+    "vecBallVelocity": "SVector",
+    "vecBallPos": "SVector",
+    "dwDestUserID": "dword"
+   }
+  }
+ ],
+ "Process_Catch": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "nSuccess",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector",
+    "nSuccess": "int",
+    "pCharManagerSys": "CCharManagerSys*",
+    "pAttackPlayer": "SCharacter*",
+    "nAttackTeam": "int",
+    "pCharacter": "SCharacter*",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_BallBlock": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecStartPosition",
+    "vecStartPosition",
+    "vecStartPosition",
+    "vecStartVelocity",
+    "vecStartVelocity",
+    "vecStartVelocity"
+   ],
+   "adds": [
+    "dwUserID",
+    "dwDestUserID",
+    "vecStartPosition",
+    "vecStartPosition",
+    "vecStartPosition",
+    "vecStartVelocity",
+    "vecStartVelocity",
+    "vecStartVelocity"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "dwDestUserID": "dword",
+    "ePreState": "BALL_STATE",
+    "eCurState": "BALL_STATE",
+    "vecStartPosition": "SVector",
+    "vecStartVelocity": "SVector",
+    "dwIndex": "dword",
+    "pGameUserInfo": "SGameUserInfo*"
+   }
+  }
+ ],
+ "Process_HandChange": [
+  {
+   "file": "LogicLayer_Host.cpp",
+   "reads": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "adds": [
+    "dwUserID",
+    "vecPos",
+    "vecPos",
+    "vecPos"
+   ],
+   "composer_ids": [],
+   "types": {
+    "usPacketNum": "int",
+    "dwUserID": "dword",
+    "eCurState": "CHARACTER_STATE",
+    "eCurStateType": "STATE_TYPE",
+    "vecPos": "SVector"
+   }
+  }
+ ],
+ "PreProcessPacket": [
+  {
+   "file": "CReceiver.cpp",
+   "reads": [],
+   "adds": [
+    "usPeerID",
+    "usPeerID",
+    "usPeerID",
+    "usPeerID"
+   ],
+   "composer_ids": [
+    "0"
+   ],
+   "types": {
+    "PacketDecomposer": "CPacketDecomposer",
+    "wsaBuf": "WSABUF",
+    "IPFrom": "sockaddr_in",
+    "dwNumRecvd": "DWORD",
+    "dwFlags": "DWORD",
+    "iIPFromLen": "int",
+    "usFromPort": "unsigned short",
+    "pSvrInfo": "_PEER_INFO *",
+    "usPacketType": "unsigned short",
+    "usPeerID": "unsigned short",
+    "eSvrMode": "ServerMode",
+    "usContentSize": "unsigned short",
+    "usContentSize2": "unsigned short",
+    "buf": "WSABUF",
+    "buf2": "WSABUF",
+    "PacketDecomposer2": "CPacketDecomposer"
+   }
+  }
+ ],
+ "RetransmissionOver": [
+  {
+   "file": "CReliableSender.cpp",
+   "reads": [],
+   "adds": [
+    "pClientPeer",
+    "PEERID_INVALID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pClientPeer": "_PEER_INFO *",
+    "iterator": "ObjMapIterator",
+    "endIterator": "ObjMapIterator"
+   }
+  }
+ ],
+ "TCPDisconnect": [
+  {
+   "file": "CTCPClient.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "0"
+   ],
+   "types": {}
+  }
+ ],
+ "Connect": [
+  {
+   "file": "CUDPClient.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "999"
+   ],
+   "types": {}
+  }
+ ],
+ "ConnectRelaySvr": [
+  {
+   "file": "CUDPServer.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "999"
+   ],
+   "types": {
+    "outPeerAddr": "sockaddr_in"
+   }
+  }
+ ],
+ "OnButtonSend": [
+  {
+   "file": "TesterDlg.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "1024"
+   ],
+   "types": {}
+  }
+ ],
+ "OnButtonReceive": [
+  {
+   "file": "TesterDlg.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "1033"
+   ],
+   "types": {
+    "PacketDecomposer": "CPacketDecomposer",
+    "usPacketNum": "unsigned short",
+    "str": "CString"
+   }
+  }
+ ],
+ "OnButtonBroadcast": [
+  {
+   "file": "TesterDlg.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "1037"
+   ],
+   "types": {}
+  }
+ ],
+ "OnButtonSvrSysPacket": [
+  {
+   "file": "TesterDlg.cpp",
+   "reads": [
+    "usPeerID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "PacketDecomposer": "CPacketDecomposer",
+    "usPacketNum": "unsigned short",
+    "usPeerID": "unsigned short",
+    "str": "CString"
+   }
+  }
+ ],
+ "ProcessPacket": [
+  {
+   "file": "CenterThread.cpp",
+   "reads": [],
+   "adds": [
+    "temp",
+    "temp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pClient": "CCenterClient *"
+   }
+  },
+  {
+   "file": "ClubThread.cpp",
+   "reads": [],
+   "adds": [
+    "temp",
+    "temp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pClient": "CClient *"
+   }
+  }
+ ],
+ "Process_Watcher": [
+  {
+   "file": "CenterThread.cpp",
+   "reads": [],
+   "adds": [
+    "cErrCode",
+    "cErrCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pBuf": "char",
+    "cErrCode": "BYTE"
+   }
+  },
+  {
+   "file": "ClubThread.cpp",
+   "reads": [],
+   "adds": [
+    "cErrCode",
+    "cErrCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pBuf": "char",
+    "cErrCode": "BYTE"
+   }
+  },
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "cErrCode1",
+    "cErrCode2"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pBuf": "char",
+    "cErrCode1": "BYTE",
+    "cErrCode2": "BYTE"
+   }
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "cErrCode",
+    "cErrCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pBuf": "char",
+    "cErrCode": "BYTE"
+   }
+  }
+ ],
+ "SendSvrToSvr": [
+  {
+   "file": "CenterThread.cpp",
+   "reads": [],
+   "adds": [
+    "data"
+   ],
+   "composer_ids": [],
+   "types": {
+    "s2sMsg": "SS2G_SVR_TO_SVR"
+   }
+  },
+  {
+   "file": "ClubThread.cpp",
+   "reads": [],
+   "adds": [
+    "data"
+   ],
+   "composer_ids": [],
+   "types": {
+    "s2sMsg": "SS2G_SVR_TO_SVR"
+   }
+  },
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "data"
+   ],
+   "composer_ids": [],
+   "types": {
+    "ss": "SG2S_SVR_TO_SVR"
+   }
+  }
+ ],
+ "SendMsgToFriend": [
+  {
+   "file": "User.cpp",
+   "reads": [],
+   "adds": [
+    "msg",
+    "msg"
+   ],
+   "composer_ids": [],
+   "types": {
+    "msgAtFriend": "SS2G_MSG_AT_FRIEND",
+    "user": "CUser*",
+    "fr": "CFriend*"
+   }
+  },
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "msg"
+   ],
+   "composer_ids": [],
+   "types": {
+    "ss": "SG2S_MSG_TO_FRIEND"
+   }
+  }
+ ],
+ "SendFriendList": [
+  {
+   "file": "User.cpp",
+   "reads": [],
+   "adds": [
+    "friendCnt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "friendCnt": "BYTE",
+    "info": "SFRIEND_INFO",
+    "fr": "CFriend*"
+   }
+  },
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "friendCnt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "friendCnt": "BYTE",
+    "fr": "CFriend*"
+   }
+  }
+ ],
+ "PostProcessItemBuy": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iErrorCode",
+    "pBillingInfo",
+    "iPointBonus",
+    "iEndOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pItem": "SUserItemInfo *",
+    "iPostMoney": "int",
+    "iOp": "int",
+    "pServer": "CFSGameServer *",
+    "iEndOp": "int"
+   }
+  }
+ ],
+ "PostProcessUniformBuy": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iErrorCode",
+    "pBillingInfo",
+    "iPointBonus",
+    "iEndOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPostMoney": "int",
+    "iOp": "int",
+    "iEndOp": "int"
+   }
+  }
+ ],
+ "PostProcessCharacterSlotBuy": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iErrorCode",
+    "pBillingInfo",
+    "iPointBonus",
+    "iEndOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPostMoney": "int",
+    "iOp": "int",
+    "pServer": "CFSGameServer *",
+    "iEndOp": "int"
+   }
+  }
+ ],
+ "PostProcessSkillSlotBuy": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iErrorCode",
+    "pBillingInfo",
+    "iPointBonus",
+    "iEndOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPostMoney": "int",
+    "iOp": "int",
+    "pServer": "CFSGameServer *",
+    "iEndOp": "int"
+   }
+  }
+ ],
+ "PostProcessSkillBuy": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iCategory",
+    "pBillingInfo",
+    "iPointBonus"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iCondition": "int",
+    "iPostMoney": "int",
+    "iCategory": "int"
+   }
+  }
+ ],
+ "PostProcessFreestyleBuy": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iCategory",
+    "pBillingInfo",
+    "iPointBonus"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iCondition": "int",
+    "iPostMoney": "int",
+    "iCategory": "int"
+   }
+  }
+ ],
+ "SendUserCashInfo": [
+  {
+   "file": "CBillingManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iCoin",
+    "iPoint"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOp": "int",
+    "iCoin": "int",
+    "iPoint": "int"
+   }
+  }
+ ],
+ "Process_FSExitClubReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser *",
+    "pLobby": "CFSLobby *"
+   }
+  }
+ ],
+ "Process_FSClubAdminMemberReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "page"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "page": "BYTE"
+   }
+  }
+ ],
+ "Process_FSClubMemberAdminUpdate": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OPCode",
+    "uniformNum"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "pServer": "CFSGameServer *",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "pMember": "SClubMember*",
+    "OPCode": "BYTE",
+    "targetID": "char",
+    "uniformNum": "BYTE",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubListReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "page",
+    "strlen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "page": "BYTE",
+    "strlen": "BYTE",
+    "pPageInfo": "SListPageInfo*",
+    "pServer": "CFSGameServer *",
+    "pClubMgr": "CClubManager*",
+    "first": "int",
+    "last": "int",
+    "pClub": "CClub*",
+    "pInfo": "SClubInfo*"
+   }
+  }
+ ],
+ "Process_FSClubPRListReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "page",
+    "strlen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "page": "BYTE",
+    "strlen": "BYTE",
+    "FindStr": "char"
+   }
+  }
+ ],
+ "Process_FSClubAddPR": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "slen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "slen": "BYTE",
+    "szPRText": "char",
+    "pUser": "CFSGameUser*",
+    "pServer": "CFSGameServer *",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "pMember": "SClubMember*",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubSInfoReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OpCode",
+    "clubSerial"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "OpCode": "BYTE",
+    "clubSerial": "int",
+    "pServer": "CFSGameServer *",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "pInfo": "SClubInfo*",
+    "len": "BYTE",
+    "iRankPoint": "int",
+    "iRankWin": "int",
+    "pRank": "SClubRank*"
+   }
+  }
+ ],
+ "Process_FSClubSInfoModifyReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OpCode",
+    "type",
+    "urlLen",
+    "introLen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "pServer": "CFSGameServer *",
+    "pClubMgr": "CClubManager*",
+    "OpCode": "BYTE",
+    "type": "BYTE",
+    "urlLen": "BYTE",
+    "szURL": "char",
+    "introLen": "BYTE",
+    "szIntro": "char",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubCreateReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "type",
+    "urlLen",
+    "introLen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "szClubName": "char",
+    "type": "BYTE",
+    "urlLen": "BYTE",
+    "szURL": "char",
+    "introLen": "BYTE",
+    "szIntro": "char",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubJoinReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "CSN"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "CSN": "int",
+    "pUser": "CFSGameUser*",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubNoticeReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "page"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "page": "BYTE"
+   }
+  }
+ ],
+ "Process_FSClubAddNoticeReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OPCode",
+    "strLen",
+    "index"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "OPCode": "BYTE",
+    "strLen": "BYTE",
+    "index": "WORD",
+    "szText": "char",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubLineNotice": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "page"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "page": "BYTE"
+   }
+  }
+ ],
+ "Process_FSClubAddLineNoticeReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OPCode",
+    "strLen",
+    "index"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "OPCode": "BYTE",
+    "strLen": "BYTE",
+    "index": "WORD",
+    "szText": "char",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubAddMarkReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OPCode"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "OPCode": "BYTE",
+    "cash": "int",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubAddMarkCompleat": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "OPCode"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "OPCode": "BYTE",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubUniformUsingReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "itemIndex"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "itemIndex": "int",
+    "pServer": "CFSGameServer *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubUniformUseTryReq": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [
+    "itemcode"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "itemcode": "int",
+    "feature": "int",
+    "pAvatarInfo": "SAvatarInfo *",
+    "cnt": "int"
+   }
+  }
+ ],
+ "Process_FSCEnterRakingPage": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iLeague",
+    "iYear",
+    "iMonth"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iLeague": "int",
+    "iYear": "int",
+    "iMonth": "int",
+    "pServer": "CFSGameServer *",
+    "pUser": "CFSGameUser  *"
+   }
+  }
+ ],
+ "Process_FSCheckDuplicationClubName": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iResult": "int",
+    "szClubName_After": "char",
+    "pUser": "CFSGameUser  *"
+   }
+  }
+ ],
+ "Process_FSSetDuplicationClubName": [
+  {
+   "file": "CClubProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iResult": "int",
+    "szClubName_After": "char",
+    "pUser": "CFSGameUser  *",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "SendGameResult": [
+  {
+   "file": "CFSGameRecord.cpp",
+   "reads": [],
+   "adds": [
+    "GetGameRecord",
+    "iHomeScore",
+    "iAwayScore"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "GetGameResultInfo": [
+  {
+   "file": "CFSGameRecord.cpp",
+   "reads": [],
+   "adds": [
+    "GetGameRecord",
+    "iExpInc",
+    "iCurrentExp",
+    "iMinExp",
+    "iMaxExp",
+    "iNextMaxExp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "AvatarInfo": "SAvatarInfo",
+    "iCurrentExp": "int",
+    "iExpInc": "int",
+    "iMinExp": "int",
+    "iMaxExp": "int",
+    "bIsLvUp": "bool",
+    "sWinContinueExp": "short",
+    "sTeamPowerExp": "short",
+    "sWinContinuePoint": "short",
+    "sTeamPowerPoint": "short",
+    "iNextMaxExp": "int",
+    "iLv": "int",
+    "iStatUpNum": "int"
+   }
+  }
+ ],
+ "SetReady": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "GetNetWorkType",
+    "usPort",
+    "bNAT"
+   ],
+   "composer_ids": [],
+   "types": {
+    "GameModeInfo": "SFSGameModeInfo",
+    "pUser": "CFSGameUser *",
+    "bNAT": "BYTE"
+   }
+  }
+ ],
+ "SetPause": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendTCPReady": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "pos": "tPosition"
+   }
+  }
+ ],
+ "GameLoad": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iPlayerNum",
+    "usPort",
+    "usPort"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPlayerNum": "int",
+    "szIPAddress": "char",
+    "usPort": "unsigned short",
+    "iID": "int",
+    "pUser": "CFSGameUser *",
+    "iPacketPos": "int"
+   }
+  }
+ ],
+ "MakeLoadData": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iID",
+    "iTeamIdx",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iStat0",
+    "iStat1",
+    "iStat2",
+    "iStat3",
+    "iStat4",
+    "iStat5",
+    "iStat6",
+    "iStat7",
+    "iStat8",
+    "iStat9",
+    "iStat10",
+    "iStat11",
+    "iStat12",
+    "iStat13",
+    "iSkill0",
+    "iSkill1",
+    "iFreestyle0",
+    "iFreestyle1",
+    "fStartX",
+    "fStartY",
+    "fStartZ",
+    "fFStartX",
+    "fFStartY",
+    "fFStartZ",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iaStatAdd": "int",
+    "iRecordID": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "iTeamIdx": "int",
+    "iStat0": "int",
+    "iStat1": "int",
+    "iStat2": "int",
+    "iStat3": "int",
+    "iStat4": "int",
+    "iStat5": "int",
+    "iStat6": "int",
+    "iStat7": "int",
+    "iStat8": "int",
+    "iStat9": "int",
+    "iStat10": "int",
+    "iStat11": "int",
+    "iStat12": "int",
+    "iStat13": "int",
+    "iSkill0": "int",
+    "iSkill1": "int",
+    "iSlotCount": "int",
+    "iFreestyle0": "int",
+    "iFreestyle1": "int",
+    "szAlias": "char"
+   }
+  }
+ ],
+ "GameStartReady": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pos": "tPosition",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "DisplayCounter": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iCounterType",
+    "iCounter"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "GameStartOK": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser",
+    "iParam0",
+    "iParam1",
+    "iParam1",
+    "iParam0",
+    "iParam2",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "m_bBigBall": "BOOL",
+    "pEvtList": "CGameEvent*",
+    "param1": "int",
+    "param2": "int",
+    "iResult": "int",
+    "pUser": "CFSGameUser *",
+    "param3": "int",
+    "iParam0": "int",
+    "iParam1": "int",
+    "iParam2": "int"
+   }
+  }
+ ],
+ "ProcessGameStartFail": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int"
+   }
+  }
+ ],
+ "GameEnd": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "bAwayGroup",
+    "bHomeGroup",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "bHomeGroup": "BYTE",
+    "bAwayGroup": "BYTE",
+    "pEvtList": "CGameEvent*",
+    "param1": "int",
+    "param2": "int",
+    "param3": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "bAwayGroup",
+    "bHomeGroup",
+    "iErrorCode",
+    "iWinContinue0",
+    "iWinContinue1",
+    "iWinContinue0",
+    "iWinContinue1",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser",
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser",
+    "OP",
+    "iTeamIdx",
+    "OP",
+    "iTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "bHomeGroup": "BYTE",
+    "bAwayGroup": "BYTE",
+    "pEvtList": "CGameEvent*",
+    "param1": "int",
+    "param2": "int",
+    "param3": "int",
+    "iHomeScore": "int",
+    "iAwayScore": "int",
+    "iResult": "int",
+    "szHomeName": "char",
+    "szAwayName": "char",
+    "iWinContinue0": "int",
+    "iWinContinue1": "int",
+    "iLvDiff": "int",
+    "iPowerDiff0": "int",
+    "iPowerDiff1": "int",
+    "iExpMulti0": "int",
+    "iExpMulti1": "int",
+    "iExpMultiWinContinue0": "int",
+    "iExpMultiWinContinue1": "int",
+    "HomeExpPoint": "SGetGameExpPoint",
+    "AwayExpPoint": "SGetGameExpPoint",
+    "bRet": "BOOL",
+    "pHomeUser": "CFSGameUser*",
+    "iErrorCode": "int",
+    "uRoomID": "UINT",
+    "iClubSN": "int",
+    "iLobbyID": "int",
+    "iMode": "int",
+    "iUniformIndex": "int",
+    "iClubUniformLogo": "int",
+    "pClubProxy": "CClubSvrProxy*",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "OP": "int"
+   }
+  }
+ ],
+ "BroadcastEnterTeam": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "iUniformLogo",
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "OP": "int"
+   }
+  }
+ ],
+ "BroadcastUpdateTeam": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "BroadcastExitTeam": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iExitTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTeamIdx": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "SendTeamMember": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iTeamIdx",
+    "OP",
+    "iTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iTeamIdx",
+    "OP",
+    "Buffer",
+    "iUniformLogo",
+    "pMemberUser",
+    "pMemberUser",
+    "pMemberUser",
+    "OP",
+    "iTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int",
+    "isObserver": "int",
+    "pEnd": "MemberPosition",
+    "pos": "MemberPosition",
+    "pMemberUser": "CFSGameUser *",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "AvatarInfo": "SAvatarInfo"
+   }
+  },
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iTeamIdx",
+    "OP",
+    "iTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int"
+   }
+  }
+ ],
+ "BroadcastReady": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iTeamIdx",
+    "iReady"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "BroadcastChangeGameMode": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "iSize": "int"
+   }
+  }
+ ],
+ "SendAttentionPlayer": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iIsPlayer",
+    "iType",
+    "iCategory",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iRank"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iRank": "int",
+    "iCategory": "int",
+    "iType": "int",
+    "pUser": "CFSGameUser *",
+    "AvatarInfo": "SAvatarInfo",
+    "iIsPlayer": "int",
+    "iItemNum": "int"
+   }
+  }
+ ],
+ "SendGameCourt": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "m_iCourtIdx",
+    "m_iCourtIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "outGameCfgInfo": "SFSConfigInfo",
+    "iStartIdx": "int",
+    "iElementNum": "int",
+    "iRefCount": "int"
+   }
+  }
+ ],
+ "SendThumbnailRecord": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "AvatarInfo",
+    "AvatarInfo",
+    "iCategory",
+    "iRecord"
+   ],
+   "composer_ids": [],
+   "types": {
+    "AvatarInfo": "SAvatarInfo"
+   }
+  }
+ ],
+ "SendRoomMemberList": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iMode",
+    "m_RoomInfo",
+    "GetUserCount",
+    "AvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "pUser": "CFSGameUser *",
+    "AvatarInfo": "SAvatarInfo"
+   }
+  }
+ ],
+ "SendUserIPInfo": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "GetUserCount",
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser",
+    "m_pObserver",
+    "m_pObserver",
+    "m_pObserver",
+    "m_pObserver"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iObserverCount": "int",
+    "pUser": "CFSGameUser *"
+   }
+  }
+ ],
+ "CanEnter": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iChatType",
+    "iChatSize"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iChatType": "int",
+    "iChatSize": "int",
+    "szTemp": "char",
+    "szText": "char"
+   }
+  },
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "iChatType",
+    "iChatSize"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iChatType": "int",
+    "iChatSize": "int",
+    "szTemp": "char",
+    "szText": "char"
+   }
+  }
+ ],
+ "SendStartPos": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iPlayerNum",
+    "iBall",
+    "fX",
+    "fY",
+    "fZ"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPlayerNum": "int",
+    "bOffense": "BOOL",
+    "pGameUser": "CFSGameUser *",
+    "pos": "tPosition",
+    "pUser": "CUser *",
+    "AvatarInfo": "SAvatarInfo",
+    "iBall": "int",
+    "iStartRegion": "int",
+    "fX": "float",
+    "fY": "float",
+    "fZ": "float"
+   }
+  }
+ ],
+ "MoveChief": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pMemberUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iIs": "int",
+    "bBreak": "bool",
+    "pUser": "CFSGameUser *",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "pUser",
+    "pUser",
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "i": "int",
+    "pEnd": "MemberPosition",
+    "pos": "MemberPosition",
+    "pUser": "CFSGameUser *",
+    "OP": "int"
+   }
+  }
+ ],
+ "SetCurrentPlayTime": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "pUser",
+    "pUser",
+    "pUser",
+    "iParam0",
+    "iParam1",
+    "iParam1",
+    "iParam0",
+    "iParam2",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPlayTime": "int",
+    "pUser": "CFSGameUser *",
+    "iNext": "int",
+    "pEvtList": "CGameEvent*",
+    "param1": "int",
+    "param2": "int",
+    "param3": "int",
+    "iParam0": "int",
+    "iParam1": "int",
+    "iParam2": "int",
+    "iResult": "int"
+   }
+  }
+ ],
+ "OnTimer": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "iSuccess",
+    "iNetType",
+    "iSuccess",
+    "iErrorCode",
+    "iSuccess",
+    "iErrorCode",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "iNetType": "int",
+    "pos": "tPosition",
+    "pUser": "CFSGameUser*",
+    "iErrorCode": "int",
+    "pClient": "CFSGameClient*"
+   }
+  }
+ ],
+ "GameEndEvent": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iWin",
+    "iLose"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iWin": "int",
+    "iLose": "int",
+    "m_iHomeScore": "int",
+    "m_iAwayScore": "int",
+    "pos": "tPosition",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "SendGameResultHalfCourt": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "sMode",
+    "UserGameResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iHomeScore": "int",
+    "iAwayScore": "int",
+    "bTraining": "bool",
+    "pUser": "CFSGameUser *",
+    "iTeamIdx": "int",
+    "UserGameResult": "BYTE",
+    "iSize": "int",
+    "sHomeScore": "short",
+    "sAwayScore": "short",
+    "TeamMemberNum": "short",
+    "sMode": "short",
+    "iWinGroup": "int",
+    "iLoseGroup": "int"
+   }
+  }
+ ],
+ "SendGameResultFullCourt": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "sMode",
+    "UserGameResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iHomeScore": "int",
+    "iAwayScore": "int",
+    "UserGameResult": "BYTE",
+    "iSize": "int",
+    "sHomeScore": "short",
+    "sAwayScore": "short",
+    "bTraining": "bool",
+    "sMemberNum": "short",
+    "szName": "char",
+    "pUser": "CFSGameUser *",
+    "szTeamName": "char",
+    "iTeamIdx": "int",
+    "sMode": "short",
+    "iWinGroup": "int",
+    "iLoseGroup": "int"
+   }
+  }
+ ],
+ "SendGameResultToObserver": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "m_aTeam",
+    "pGameRecord",
+    "pGameRecord",
+    "pGameRecord",
+    "pGameRecord",
+    "pGameRecord",
+    "UserGameResult",
+    "sMode",
+    "UserGameResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iHomeScore": "int",
+    "iAwayScore": "int",
+    "pUser": "CFSGameUser *",
+    "szGrade": "char",
+    "iTeamIdx": "int",
+    "UserGameResult": "BYTE",
+    "iSize": "int",
+    "sHomeScore": "short",
+    "sAwayScore": "short",
+    "TeamMemberNum": "short",
+    "sMemberNum": "short",
+    "szName": "char",
+    "szTeamName": "char",
+    "sMode": "short"
+   }
+  }
+ ],
+ "SendHalfTimeRecord": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "sMode",
+    "UserGameResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iHomeScore": "int",
+    "iAwayScore": "int",
+    "UserGameResult": "BYTE",
+    "iSize": "int",
+    "sHomeScore": "short",
+    "sAwayScore": "short",
+    "sMemberNum": "short",
+    "szName": "char",
+    "pUser": "CFSGameUser *",
+    "szTeamName": "char",
+    "sMode": "short"
+   }
+  }
+ ],
+ "CheckEventInJune": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "iCode",
+    "iType",
+    "iCode",
+    "iType",
+    "pGameRecord",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "iCode": "int",
+    "iType": "int"
+   }
+  }
+ ],
+ "SendPPLCourt": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "iCode",
+    "iType",
+    "iCode",
+    "iType",
+    "iCode",
+    "iType",
+    "iCode",
+    "iType",
+    "iCode",
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "SystemTime": "SYSTEMTIME",
+    "iCode": "int",
+    "iType": "int",
+    "iResult": "int",
+    "param1": "int",
+    "param2": "int"
+   }
+  }
+ ],
+ "BroadCastEnteredUser": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSLobby.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {}
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "BroadCastExitedUser": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSLobby.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {}
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendHostConnectStart": [
+  {
+   "file": "CFSGameRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "usPort",
+    "iNetWorkType",
+    "iSuccess",
+    "usPort",
+    "iNetWorkType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pGetUser": "CFSGameUser *",
+    "szIPAddress": "char",
+    "usPort": "unsigned short",
+    "iNetWorkType": "int",
+    "iSuccess": "int"
+   }
+  }
+ ],
+ "BroadCastNotifyMsg": [
+  {
+   "file": "CFSGameServer.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "iMsgLength"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iCode": "int",
+    "iType": "int",
+    "pEnd": "mPosition",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "BroadCastTeamMember": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "iUniformLogo",
+    "pMemberUser",
+    "pMemberUser",
+    "pMemberUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pEnd": "MemberPosition",
+    "pos": "MemberPosition",
+    "pMemberUser": "CFSGameUser *",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iUniformLogo": "int",
+    "iUniformIdx": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "OP": "int"
+   }
+  }
+ ],
+ "SendTeamInfo": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int"
+   }
+  },
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iWinContinue0",
+    "iWinContinue1"
+   ],
+   "composer_ids": [],
+   "types": {
+    "szHomeName": "char",
+    "szAwayName": "char",
+    "iWinContinue0": "int",
+    "iWinContinue1": "int"
+   }
+  }
+ ],
+ "BroadCastTeamRoomInfo": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pEnd": "MemberPosition",
+    "pos": "MemberPosition",
+    "pUser": "CFSGameUser *",
+    "iGetEndIdx": "int",
+    "iPrevIdx": "int",
+    "iNextIdx": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "SendGameCancel": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iLobbyID": "int",
+    "iErrorCode": "int"
+   }
+  }
+ ],
+ "SendTeamMemberList": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "iMode",
+    "m_TeamInfo",
+    "GetMemberNum",
+    "AvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "pEnd": "MemberPosition",
+    "pos": "MemberPosition",
+    "pUser": "CFSGameUser *",
+    "AvatarInfo": "SAvatarInfo"
+   }
+  }
+ ],
+ "CheckGameBonusMode": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int"
+   }
+  }
+ ],
+ "SendUniformInfo": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "iEnable",
+    "iType",
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iEnable": "int",
+    "pEnd": "MemberPosition",
+    "pos": "MemberPosition",
+    "pMemberUser": "CFSGameUser *"
+   }
+  },
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "iEnable",
+    "iType",
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iEnable": "int"
+   }
+  }
+ ],
+ "ChangePosition": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "m_TeamInfo",
+    "m_TeamInfo",
+    "m_TeamInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iRet": "int"
+   }
+  }
+ ],
+ "ChangeTeamMemberNum": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "m_TeamInfo"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendStartHalfTime": [
+  {
+   "file": "CFSGameTeam.cpp",
+   "reads": [],
+   "adds": [
+    "bStatus"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendWaitTeamList": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOP",
+    "iOP",
+    "Buffer",
+    "iOP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOP": "int",
+    "iCount": "int",
+    "Buffer": "BYTE",
+    "Size": "int"
+   }
+  }
+ ],
+ "SendWholeTeamListInLobby": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOP",
+    "iOP",
+    "Buffer",
+    "iOP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOP": "int",
+    "iCount": "int",
+    "Buffer": "BYTE",
+    "Size": "int"
+   }
+  }
+ ],
+ "SendWholeTeamListInLobbyInPage": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iGameMode",
+    "iType",
+    "iMode",
+    "iSentPage",
+    "iOP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iChatType": "int",
+    "iChatSize": "int",
+    "szTemp": "char",
+    "szText": "char",
+    "iTotalPageNum": "int",
+    "iTeamNumPerPage": "int",
+    "iTotalTeamNum": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendPage": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "pRoom": "CRoom*",
+    "iMode": "int",
+    "iGameMode": "int",
+    "OP": "int",
+    "iOP": "int"
+   }
+  }
+ ],
+ "SendWaitTeamListInLobby": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iGameMode",
+    "iType",
+    "iMode",
+    "iSendPage",
+    "iOP",
+    "Buffer",
+    "iOP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTotalPageNum": "int",
+    "iTeamNumPerPage": "int",
+    "iTotalTeamNum": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendCount": "int",
+    "bIsExist": "BOOL",
+    "iRequestMode": "int",
+    "iMode": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iSendPage": "int",
+    "OP": "int",
+    "iOP": "int"
+   }
+  }
+ ],
+ "SendWholeTeamListInTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "iOP",
+    "m_bSvrGroup",
+    "iOP",
+    "m_bSvrGroup",
+    "Buffer",
+    "iOP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOP": "int",
+    "Buffer": "BYTE",
+    "Size": "int"
+   }
+  }
+ ],
+ "SendWholeTeamListInTeamInPage": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "bGroup",
+    "iMode",
+    "iSentPage",
+    "iOP",
+    "bGroup",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTotalPageNum": "int",
+    "iTeamNumPerPage": "int",
+    "iTotalTeamNum": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendPage": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "pRoom": "CRoom*",
+    "iMode": "int",
+    "OP": "int",
+    "bGroup": "BYTE",
+    "iOP": "int"
+   }
+  }
+ ],
+ "SendWaitTeamListInTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "bGroup",
+    "iMode",
+    "iSendPage",
+    "iOP",
+    "bGroup",
+    "Buffer",
+    "iOP",
+    "bGroup",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTotalPageNum": "int",
+    "iTeamNumPerPage": "int",
+    "iTotalTeamNum": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendCount": "int",
+    "bIsExist": "BOOL",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iSendPage": "int",
+    "iMode": "int",
+    "bGroup": "BYTE",
+    "OP": "int",
+    "iOP": "int"
+   }
+  }
+ ],
+ "BroadCastOpenTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "TeamInfo": "SLobbyTeamInfo",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastUpdateTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "TeamInfo": "SLobbyTeamInfo",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastClosedTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "pTeam"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int",
+    "TeamInfo": "SLobbyTeamInfo",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastOpenTeamInTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "bGroup",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "bGroup": "BYTE",
+    "OP": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iTeamNum": "int",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastUpdateTeamInTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "bGroup",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "bGroup": "BYTE",
+    "OP": "int",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iTeamNum": "int",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastClosedTeamInTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "bGroup",
+    "iTeamNum"
+   ],
+   "composer_ids": [],
+   "types": {
+    "bGroup": "BYTE",
+    "OP": "int",
+    "iTeamNum": "int",
+    "iPage": "int"
+   }
+  }
+ ],
+ "ProcessAutoMatchTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "iMode",
+    "CFSGameServer",
+    "pTeam",
+    "pTeam",
+    "pTeam",
+    "iMode",
+    "CFSGameServer",
+    "pTeam",
+    "iSuccess",
+    "m_paTeam",
+    "iMode",
+    "pTeam",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "iSuccess": "int",
+    "iMaxMemberNum": "int",
+    "bMatchOK": "bool",
+    "szGameIDList": "SGameIDList"
+   }
+  }
+ ],
+ "EnterTeam": [
+  {
+   "file": "CFSGameTeamManager.cpp",
+   "reads": [],
+   "adds": [
+    "iMode",
+    "iErrorCode",
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "iMode": "int",
+    "iType": "int"
+   }
+  }
+ ],
+ "BroadcastEnterTeamRoom": [
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer",
+    "iTemp",
+    "iTemp",
+    "iTemp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "OP": "int",
+    "iTemp": "int"
+   }
+  }
+ ],
+ "BroadcastUpdateTeamRoom": [
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "BroadcastExitTeamRoom": [
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iExitTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iExitTeamIdx": "int",
+    "pUser": "CFSGameUser *",
+    "OP": "int"
+   }
+  }
+ ],
+ "GameRoomExit": [
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "bRet": "BOOL",
+    "AvatarInfo": "SAvatarInfo",
+    "iSuccess": "int"
+   }
+  }
+ ],
+ "BroadCastTeamInfo": [
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iWinContinue0",
+    "iWinContinue1"
+   ],
+   "composer_ids": [],
+   "types": {
+    "szHomeName": "char",
+    "szAwayName": "char",
+    "iWinContinue0": "int",
+    "iWinContinue1": "int"
+   }
+  }
+ ],
+ "CheckUserRoomOut": [
+  {
+   "file": "CFSGameTeamRoom.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "uRoomID": "UINT",
+    "iClubSN": "int",
+    "iLobbyID": "int",
+    "iMode": "int"
+   }
+  }
+ ],
+ "LogOutInRoomState": [
+  {
+   "file": "CFSGameThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "ErrorCode": "int",
+    "iOutTeamIdx": "int",
+    "pUser": "CFSGameUser*",
+    "pTeamManager": "CFSGameTeamManager*",
+    "pRoom": "CFSGameRoom *",
+    "uRoomID": "UINT",
+    "iErrorCode": "int",
+    "iLobbyID": "int",
+    "iMode": "int"
+   }
+  }
+ ],
+ "LogOutUserTeamWaitState": [
+  {
+   "file": "CFSGameThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "pTeamManager": "CFSGameTeamManager*",
+    "iClubSN": "int",
+    "iLobbyID": "int",
+    "iMode": "int",
+    "iOutTeamIdx": "int",
+    "bExit": "BOOL",
+    "uRoomID": "UINT"
+   }
+  }
+ ],
+ "LogOutUserGameRoomState": [
+  {
+   "file": "CFSGameThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "pServer": "CFSGameServer *"
+   }
+  }
+ ],
+ "GetUserInfoRoom": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iFeatureNum": "int",
+    "pAvatarInfo": "SAvatarInfo *",
+    "iTeamIdx": "int",
+    "iIsChief": "int",
+    "bSex": "BYTE",
+    "bPCBang": "BYTE",
+    "bJoinEvent": "BYTE",
+    "iFeatureInfo": "int",
+    "iUniformCode": "int",
+    "pItem": "SUserItemInfo *"
+   }
+  }
+ ],
+ "CheckPositionSelect": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "2",
+    "pAvatarInfo",
+    "POSITION_TYPE_SEND",
+    "pAvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pAvatarInfo": "SAvatarInfo *"
+   }
+  }
+ ],
+ "CheckLeagueUp": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "iLeague"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pAvatarInfo": "SAvatarInfo *",
+    "iCode": "int",
+    "iType": "int",
+    "iLeague": "int"
+   }
+  }
+ ],
+ "SendStartTraining": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "usPort",
+    "iPlayerNum",
+    "iID",
+    "iTeamIdx",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iStat0",
+    "iStat1",
+    "iStat2",
+    "iStat3",
+    "iStat4",
+    "iStat5",
+    "iStat6",
+    "iStat7",
+    "iStat8",
+    "iStat9",
+    "iStat10",
+    "iStat11",
+    "iStat12",
+    "iStat13",
+    "iSkill0",
+    "iSkill1",
+    "iFreestyle0",
+    "iFreestyle1",
+    "AvatarInfo",
+    "AvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPlayerNum": "int",
+    "iaStatAdd": "int",
+    "iID": "int",
+    "iTeamIdx": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "iStat0": "int",
+    "iStat1": "int",
+    "iStat2": "int",
+    "iStat3": "int",
+    "iStat4": "int",
+    "iStat5": "int",
+    "iStat6": "int",
+    "iStat7": "int",
+    "iStat8": "int",
+    "iStat9": "int",
+    "iStat10": "int",
+    "iStat11": "int",
+    "iStat12": "int",
+    "iStat13": "int",
+    "iSkill0": "int",
+    "iSkill1": "int",
+    "iSlotCount": "int",
+    "iFreestyle0": "int",
+    "iFreestyle1": "int",
+    "szAlias": "char"
+   }
+  }
+ ],
+ "SendPaperList": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "cnt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "cnt": "BYTE",
+    "paper": "SPaper*"
+   }
+  }
+ ],
+ "SendPaperInfo": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "textLen"
+   ],
+   "composer_ids": [],
+   "types": {
+    "paper": "SPaper*",
+    "textLen": "short"
+   }
+  }
+ ],
+ "SendPresentList": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "cnt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "cnt": "BYTE",
+    "present": "SPresent*"
+   }
+  }
+ ],
+ "SendPresentInfo": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "textLen",
+    "present",
+    "present",
+    "present",
+    "present",
+    "present",
+    "present",
+    "present",
+    "present"
+   ],
+   "composer_ids": [],
+   "types": {
+    "present": "SPresent*",
+    "pServer": "CFSGameServer*",
+    "pItemShop": "CFSItemShop*",
+    "ItemInfo": "SShopItemInfo",
+    "textLen": "short"
+   }
+  }
+ ],
+ "SendGameOption": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "m_bEnableOpt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "info": "SAvatarInfo*",
+    "mask": "WORD",
+    "temp": "WORD"
+   }
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "Opt"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pServer": "CFSLoginServer *",
+    "pUser": "CFSLoginUser *",
+    "info": "SAvatarInfo",
+    "Opt": "BYTE",
+    "mask": "WORD",
+    "temp": "WORD"
+   }
+  }
+ ],
+ "UpdateUserWinInfoEvent": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "GetUserCoin",
+    "GetUserSkillPoint"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iWinCondition": "int",
+    "iPoint": "int",
+    "pEvtList": "CGameEvent*",
+    "iparam": "int"
+   }
+  }
+ ],
+ "CheckFiveWinEventSucess": [
+  {
+   "file": "CFSGameUser.cpp",
+   "reads": [],
+   "adds": [
+    "m_iWin",
+    "m_iPoint"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "InsertBasicFullCrtUniform": [
+  {
+   "file": "CFSGameUserItem.cpp",
+   "reads": [],
+   "adds": [
+    "iItemCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Config": "SFSConfigInfo",
+    "iItemCode": "int",
+    "iItemIdx": "int",
+    "ShopItemInfo": "SShopItemInfo",
+    "UserItemInfo": "SUserItemInfo"
+   }
+  }
+ ],
+ "SendSkillListInventory": [
+  {
+   "file": "CFSGameUserSkill.cpp",
+   "reads": [],
+   "adds": [
+    "iSkillNum",
+    "iType",
+    "SkillInfo",
+    "iType",
+    "SkillInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pAvatarInfo": "SAvatarInfo *",
+    "iSkillNum": "int",
+    "iSkill0": "int",
+    "iSkill1": "int",
+    "iSkillComp": "int",
+    "iSendSkill1": "int",
+    "iSendSkill2": "int",
+    "iType": "int",
+    "SkillInfo": "SSkillInfo"
+   }
+  }
+ ],
+ "SendSkillListSlot": [
+  {
+   "file": "CFSGameUserSkill.cpp",
+   "reads": [],
+   "adds": [
+    "iSlotCount",
+    "iSlotCount",
+    "iRemainDate0",
+    "iRemainDate1",
+    "iUseSkillNum",
+    "iType",
+    "SkillInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pAvatarInfo": "SAvatarInfo *",
+    "iUseSkillNum": "int",
+    "iSlotCount": "int",
+    "iRemainDate0": "short",
+    "iRemainDate1": "short",
+    "iType": "int",
+    "SkillInfo": "SSkillInfo"
+   }
+  }
+ ],
+ "SendFreestyleListSlot": [
+  {
+   "file": "CFSGameUserSkill.cpp",
+   "reads": [],
+   "adds": [
+    "iSlotCount",
+    "iSlotCount",
+    "iRemainDate0",
+    "iRemainDate1",
+    "iUseFreestyleNum",
+    "iType",
+    "FreestyleInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pAvatarInfo": "SAvatarInfo *",
+    "iUseFreestyleNum": "int",
+    "iSlotCount": "int",
+    "iRemainDate0": "short",
+    "iRemainDate1": "short",
+    "iType": "int",
+    "FreestyleInfo": "SSkillInfo"
+   }
+  }
+ ],
+ "SendFreestyleListInventory": [
+  {
+   "file": "CFSGameUserSkill.cpp",
+   "reads": [],
+   "adds": [
+    "iFreestyleNum",
+    "iType",
+    "FreestyleInfo",
+    "iType",
+    "FreestyleInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pAvatarInfo": "SAvatarInfo *",
+    "iFreestyleNum": "int",
+    "iFreestyle0": "int",
+    "iFreestyle1": "int",
+    "iFreestyleComp": "int",
+    "iSendFreestyle1": "int",
+    "iSendFreestyle2": "int",
+    "iType": "int",
+    "FreestyleInfo": "SSkillInfo"
+   }
+  }
+ ],
+ "SendUserList": [
+  {
+   "file": "CFSLobby.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iType",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CFSGameUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iType",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iType",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CUser*"
+   }
+  }
+ ],
+ "SendUserListPage": [
+  {
+   "file": "CFSLobby.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iType",
+    "iPage",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iStart": "int",
+    "iEnd": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "i": "int",
+    "pUser": "CFSGameUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iType",
+    "iPage",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iStart": "int",
+    "iEnd": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "i": "int",
+    "pUser": "CUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iType",
+    "iPage",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iStart": "int",
+    "iEnd": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "i": "int",
+    "pUser": "CUser*"
+   }
+  }
+ ],
+ "SendUserListPageForInvite": [
+  {
+   "file": "CFSLobby.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CFSGameUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iType": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CUser*"
+   }
+  }
+ ],
+ "SendUserListForInvite": [
+  {
+   "file": "CFSLobby.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CFSGameUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CUser*"
+   }
+  },
+  {
+   "file": "Channel.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int",
+    "pEnd": "userPosition",
+    "pUser": "CUser*"
+   }
+  }
+ ],
+ "BroadCastClosedRoom": [
+  {
+   "file": "CFSRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iRoomID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int",
+    "iRoomID": "int",
+    "iPage": "int"
+   }
+  },
+  {
+   "file": "CFSTrainingRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iRoomID"
+   ],
+   "composer_ids": [],
+   "types": {
+    "OP": "int",
+    "iRoomID": "int",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastOpenRoom": [
+  {
+   "file": "CFSRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int",
+    "iRoomID": "int",
+    "iPage": "int"
+   }
+  },
+  {
+   "file": "CFSTrainingRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int",
+    "iRoomID": "int",
+    "iPage": "int"
+   }
+  }
+ ],
+ "BroadCastUpdatedRoom": [
+  {
+   "file": "CFSRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iRoomID": "int",
+    "iPage": "int",
+    "OP": "int"
+   }
+  },
+  {
+   "file": "CFSTrainingRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iRoomID": "int",
+    "iPage": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "SendWholeRoomList": [
+  {
+   "file": "CFSRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "OP": "int",
+    "pRoom": "CFSGameRoom*",
+    "iCount": "int"
+   }
+  }
+ ],
+ "SendRoomListPage": [
+  {
+   "file": "CFSRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iRoomType",
+    "iMode",
+    "iSentPage",
+    "OP",
+    "iSendPage",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTotalPageNum": "int",
+    "iRoomNumPerPage": "int",
+    "iTotalRoomNum": "int",
+    "iStartRoomID": "int",
+    "iEndRoomID": "int",
+    "iSendPage": "int",
+    "pRoom": "CFSGameRoom *",
+    "Buffer": "BYTE",
+    "Size": "int",
+    "iMode": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "SendWaitRoomList": [
+  {
+   "file": "CFSRoomManager.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "OP",
+    "Buffer",
+    "OP"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTotalRoomNum": "int",
+    "bIsExist": "BOOL",
+    "pRoom": "CRoom *",
+    "Size": "int",
+    "iSendPage": "int",
+    "iMode": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "Process_FSIExitItemPage": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser *",
+    "pLobby": "CFSLobby *"
+   }
+  }
+ ],
+ "Process_FSIUserItemList": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iCategory",
+    "iPage"
+   ],
+   "adds": [
+    "iCategory",
+    "iPage",
+    "iItemNum",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "iSellPrice",
+    "iRentTerm",
+    "iStatus",
+    "aItemList",
+    "iDay",
+    "iHour",
+    "iMin",
+    "aItemList",
+    "iPropertyKind",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iCategory": "int",
+    "iPage": "int",
+    "iOp": "int",
+    "iStatus": "int",
+    "pUser": "CFSGameUser *",
+    "aItemList": "SUserItemInfo",
+    "iItemNum": "int",
+    "iSellPrice": "int",
+    "iDay": "int",
+    "iHour": "int",
+    "iMin": "int",
+    "iPropertyKind": "int"
+   }
+  }
+ ],
+ "Process_FSIShopItemList": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iKind",
+    "iCategory",
+    "iPage"
+   ],
+   "adds": [
+    "iKind",
+    "iCategory",
+    "iPage",
+    "iItemNum",
+    "iSlotNum",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "aItemList",
+    "iStatus",
+    "iInMyItem",
+    "aItemList",
+    "iPropertyKind",
+    "aItemList"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iKind": "int",
+    "iCategory": "int",
+    "iPage": "int",
+    "pUser": "CFSGameUser *",
+    "aItemList": "SShopItemInfo",
+    "iItemNum": "int",
+    "iSlotNum": "int",
+    "iStatus": "int",
+    "iInMyItem": "int",
+    "iPropertyKind": "int"
+   }
+  }
+ ],
+ "Process_FSIItemSelect": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iItemNum",
+    "iOp",
+    "iItemIndex",
+    "iSelectParam0",
+    "iSelectParam1",
+    "iSelectParam2",
+    "iSelectParam3",
+    "iSelectParam0",
+    "iSelectParam1",
+    "iSelectParam2",
+    "iSelectParam3",
+    "iSelectParam0",
+    "iSelectParam1",
+    "iSelectParam2",
+    "iSelectParam3",
+    "iLvCondition",
+    "textLen"
+   ],
+   "adds": [
+    "iOp2",
+    "iSuccess",
+    "iaRemoveItem",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIdx",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEventPoint",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEventPoint",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEventPoint",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEndOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "dwStartBuy": "DWORD",
+    "dwEndBuy": "DWORD",
+    "dwStartUse": "DWORD",
+    "dwEndUse": "DWORD",
+    "dwStartSell": "DWORD",
+    "dwEndSell": "DWORD",
+    "pServer": "CFSGameServer*",
+    "pItemShop": "CFSItemShop*",
+    "pUser": "CFSGameUser*",
+    "iOp": "int",
+    "iItemIndex": "int",
+    "iItemNum": "int",
+    "iFlagFeature": "int",
+    "iFlagPoint": "int",
+    "iSuccess": "int",
+    "iSelectParam0": "int",
+    "iSelectParam1": "int",
+    "iSelectParam2": "int",
+    "iSelectParam3": "int",
+    "recvID": "char",
+    "title": "char",
+    "textLen": "short",
+    "text": "char",
+    "res": "int",
+    "iaRemoveItem": "int",
+    "iOp2": "int",
+    "iEventPoint": "int",
+    "iLvCondition": "int",
+    "index": "int",
+    "szSSN2": "BYTE",
+    "bGroup": "BYTE",
+    "recver": "CFSGameUser*",
+    "pCenter": "CCenterSvrProxy*",
+    "iRemove": "int",
+    "iTotalPoint": "int",
+    "iTotalCoin": "int",
+    "iaItem": "int",
+    "ItemInfo": "SShopItemInfo",
+    "iEndOp": "int"
+   }
+  }
+ ],
+ "Process_FSIShopItemSelect": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iOp",
+    "iItemCode"
+   ],
+   "adds": [
+    "iOp",
+    "iItemCode",
+    "ItemInfo",
+    "ItemInfo",
+    "ItemInfo",
+    "ItemInfo",
+    "ItemInfo",
+    "iStrLen",
+    "ItemInfo",
+    "iTypeNum",
+    "ItemInfo",
+    "pItemPrice",
+    "pItemPrice",
+    "iTypeNum0",
+    "ItemInfo",
+    "pItemPrice",
+    "pItemPrice",
+    "ItemInfo",
+    "pItemPrice",
+    "pItemPrice",
+    "iSendPropertyKind",
+    "sSendLvCount",
+    "pItemProperty",
+    "pItemProperty",
+    "pItemProperty2",
+    "pItemProperty",
+    "pItemProperty2",
+    "iSendPropertyKind",
+    "pItemProperty",
+    "pItemProperty",
+    "iSendPropertyKind",
+    "iPropertyNum",
+    "pItemProperty",
+    "iSendPropertyKind",
+    "iOp",
+    "iItemNum",
+    "iaFeature",
+    "ItemInfo",
+    "ItemInfo",
+    "iTotalCoin",
+    "iTotalPoint"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pServer": "CFSGameServer*",
+    "pItemShop": "CFSItemShop*",
+    "pUser": "CFSGameUser*",
+    "iOp": "int",
+    "iItemCode": "int",
+    "ItemInfo": "SShopItemInfo",
+    "iPropertyValue": "int",
+    "iTypeNum": "int",
+    "pItemPrice": "SItemPrice*",
+    "iTypeNum0": "int",
+    "iTypeNum1": "int",
+    "iPropertyKind": "int",
+    "iSendPropertyKind": "int",
+    "iLvCount": "int",
+    "sSendLvCount": "short",
+    "iLvCondition": "int",
+    "bPass": "bool",
+    "iSelectNum": "int",
+    "iCategoryNum": "int",
+    "pItemProperty": "SItemProperty*",
+    "pItemProperty2": "SItemProperty*",
+    "iPropertyNum": "int",
+    "iTotalPoint": "int",
+    "iTotalCoin": "int",
+    "iaFeature": "int"
+   }
+  }
+ ],
+ "Process_FSIAvatarSelectInItem": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iDir": "int",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_UniformList": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iPage"
+   ],
+   "adds": [
+    "iPage",
+    "iItemNum",
+    "aItemList",
+    "aItemList",
+    "iStatus",
+    "iSellPrice"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPage": "int",
+    "pUser": "CFSGameUser *",
+    "aItemList": "SUserItemInfo",
+    "iItemNum": "int",
+    "iSlotNum": "int",
+    "iStatus": "int",
+    "iSellPrice": "int"
+   }
+  }
+ ],
+ "Process_SetUniform": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [
+    "iOp",
+    "iItemIdx"
+   ],
+   "adds": [
+    "iOp",
+    "iSuccess",
+    "iItemIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOp": "int",
+    "iItemIdx": "int",
+    "pUser": "CFSGameUser *",
+    "iSuccess": "int"
+   }
+  }
+ ],
+ "Process_CheckOldCharacter": [
+  {
+   "file": "CItemshopProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "bSvr",
+    "iGameIDIndex",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "szGameID": "char",
+    "iSuccess": "int",
+    "szGameIDOld": "char",
+    "iGameIDIndex": "int",
+    "iGamePosition": "int",
+    "iLv": "int",
+    "iSvr": "int",
+    "bSvr": "BYTE"
+   }
+  }
+ ],
+ "Process_FSLChooseGameSvr": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iProcessID"
+   ],
+   "adds": [
+    "pProcessInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pServer": "CFSGameServer *",
+    "pServerList": "CFSSvrList *",
+    "pAvatarInfo": "SAvatarInfo *",
+    "iProcessID": "int",
+    "pProcessInfo": "SFSProcessInfo *",
+    "iProcessNum": "int",
+    "AvatarInfo": "SAvatarInfo"
+   }
+  }
+ ],
+ "Process_FSLRequestRoomList": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iRoomType",
+    "iReadMode",
+    "iPage",
+    "iDir",
+    "iFindStartID",
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "iReadMode": "int",
+    "iRoomType": "int",
+    "pChannel": "CChannel*",
+    "pRoomManager": "CFSRoomManager *",
+    "iSentPage": "int",
+    "iPage": "int",
+    "iDir": "int",
+    "iFindStartID": "int",
+    "iStartRoomID": "int",
+    "iEndRoomID": "int",
+    "iSendCount": "int"
+   }
+  }
+ ],
+ "Process_FSLChangeLobby": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iLobbyID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pChannel": "CFSGameChannel *",
+    "iErrorCode": "int",
+    "iLobbyID": "int",
+    "pLobby": "CFSLobby *"
+   }
+  }
+ ],
+ "SendChangeLobbyResult": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "Process_FSLCreateRoom": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iRoomType",
+    "RoomInfo",
+    "iRoomLv"
+   ],
+   "adds": [
+    "iRoomType",
+    "iRoomID",
+    "iRoomType",
+    "ErrorCode",
+    "iRoomType",
+    "ErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iRoomType": "int",
+    "GameModeInfo": "SFSGameModeInfo",
+    "iRoomLv": "int",
+    "pChannel": "CChannel*",
+    "pRoomManager": "CFSRoomManager*",
+    "iRoomID": "int",
+    "iErrorCode": "int",
+    "pRoom": "CFSGameRoom *",
+    "ErrorCode": "int",
+    "bEnter": "BOOL"
+   }
+  }
+ ],
+ "Process_FSLJoinRoom": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iRoomType",
+    "iMode",
+    "uRoomID"
+   ],
+   "adds": [
+    "iRoomType",
+    "iMode",
+    "iErrorCode",
+    "iRoomType",
+    "iMode",
+    "iErrorCode",
+    "iRoomType",
+    "iMode",
+    "iErrorCode",
+    "iRoomType",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "iMode": "int",
+    "iRoomType": "int",
+    "uRoomID": "UINT",
+    "pRoomManager": "CFSRoomManager*",
+    "pRoom": "CFSGameRoom *",
+    "iErrorCode": "int",
+    "bEnter": "BOOL"
+   }
+  }
+ ],
+ "Process_FSLQuickJoinRoom": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "ErrorCode",
+    "ErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pChannel": "CChannel*",
+    "ErrorCode": "int",
+    "pRoomManager": "CFSRoomManager*",
+    "uRoomID": "UINT",
+    "pRoom": "CFSGameRoom*",
+    "pLobby": "CFSLobby*"
+   }
+  }
+ ],
+ "Process_FSLDeleteUserLocation": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pServer": "CFSGameServer *",
+    "iErrorCode": "int",
+    "iSuccess": "int",
+    "pCenter": "CCenterSvrProxy*"
+   }
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSLoginUser *",
+    "pServer": "CFSLoginServer *",
+    "iErrorCode": "int",
+    "iSuccess": "int"
+   }
+  }
+ ],
+ "Process_FSLRoomMemberList": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "iRoomID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "iMode": "int",
+    "iRoomID": "int",
+    "pRoomManager": "CFSRoomManager*",
+    "pTeamManager": "CFSGameTeamManager*"
+   }
+  }
+ ],
+ "Process_FSLStartTraining": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iSuccess",
+    "usPort"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "szIPAddress": "char",
+    "usPort": "unsigned short"
+   }
+  }
+ ],
+ "Process_FSLExitTraining": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "ChannelType",
+    "GameMode",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "ChannelType": "short",
+    "GameMode": "short"
+   }
+  }
+ ],
+ "Process_FSLSelectPosition": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iPosition"
+   ],
+   "adds": [
+    "POSITION_RESULT",
+    "iResult",
+    "iPosition"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iPosition": "int",
+    "iResult": "int"
+   }
+  }
+ ],
+ "Process_FSLRequestRoomORTeamInfo": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iRoomID"
+   ],
+   "adds": [
+    "iType",
+    "iSuccess",
+    "iType",
+    "iSuccess",
+    "Buffer",
+    "iType",
+    "iSuccess",
+    "iType",
+    "iSuccess",
+    "Buffer",
+    "iType",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iRoomID": "int",
+    "pTeamManager": "CFSGameTeamManager*",
+    "iSuccess": "int",
+    "Buffer": "BYTE",
+    "Size": "int"
+   }
+  }
+ ],
+ "Process_FSLTeamList": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iGameMode",
+    "iReadMode",
+    "iPage",
+    "iDir",
+    "iFindStartID",
+    "iDir",
+    "iFindStartID",
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iGameMode": "int",
+    "iReadMode": "int",
+    "pChannel": "CFSGameChannel*",
+    "pTeamManager": "CFSGameTeamManager*",
+    "iSentPage": "int",
+    "iPage": "int",
+    "iDir": "int",
+    "iFindStartID": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendCount": "int",
+    "iType": "int"
+   }
+  }
+ ],
+ "Process_FSLClubTeamList": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iReadMode",
+    "iPage",
+    "iDir",
+    "iFindStartID",
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iReadMode": "int",
+    "pChannel": "CFSGameChannel*",
+    "pTeamManager": "CFSGameTeamManager*",
+    "iSentPage": "int",
+    "iPage": "int",
+    "iDir": "int",
+    "iFindStartID": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendCount": "int",
+    "iSetListMode": "int"
+   }
+  }
+ ],
+ "Process_FSLCreateTeam": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "sGameMode"
+   ],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "TeamInfo": "STeamInfo",
+    "sGameMode": "short",
+    "iErrorCode": "int",
+    "UserPosition": "short",
+    "pTeamManager": "CFSGameTeamManager*"
+   }
+  }
+ ],
+ "Process_FSLEnterTeam": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "iTeamNum",
+    "isObserver",
+    "iGameMode"
+   ],
+   "adds": [
+    "iMode",
+    "iErrorCode",
+    "iType",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iType",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "iTeamNum": "int",
+    "iErrorCode": "int",
+    "pTeamManager": "CFSGameTeamManager*",
+    "isObserver": "int",
+    "iType": "int",
+    "iGameMode": "int",
+    "i": "int"
+   }
+  }
+ ],
+ "Process_FSLChatMode": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iMode"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_FSChooseAvatarInfo": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iDir"
+   ],
+   "adds": [
+    "iResult",
+    "iIsEmptySlot",
+    "iSlotType",
+    "iCurSlotNum",
+    "iTotalSlotNum",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "pGameUser",
+    "pGameUser",
+    "pGameUser",
+    "iCash",
+    "pGameUser",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iItemChannelNum",
+    "AvatarInfo",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iDir": "int",
+    "pGameUser": "CFSGameUser *",
+    "AvatarInfo": "SAvatarInfo",
+    "iResult": "int",
+    "iCurSlotNum": "int",
+    "iTotalSlotNum": "int",
+    "iIsEmptySlot": "int",
+    "iSlotType": "int",
+    "iCash": "int",
+    "iItemChannelNum": "int"
+   }
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iResult",
+    "iIsEmptySlot",
+    "iSlotType",
+    "iCurSlotNum",
+    "iTotalSlotNum",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "pLoginUser",
+    "pLoginUser",
+    "pLoginUser",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iItemChannelNum",
+    "AvatarInfo",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iDir": "int",
+    "pServer": "CFSLoginServer *",
+    "iGameIDIndex": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "iResult": "int",
+    "iCurSlotNum": "int",
+    "iTotalSlotNum": "int",
+    "iIsEmptySlot": "int",
+    "iSlotType": "int",
+    "iItemChannelNum": "int"
+   }
+  }
+ ],
+ "Process_FSLChat": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iChatSize"
+   ],
+   "adds": [
+    "iType",
+    "iChatSize",
+    "iType",
+    "iChatSize"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iChatSize": "int",
+    "iType": "int",
+    "szText": "char",
+    "szToGameID": "char",
+    "pUser": "CFSGameUser*",
+    "pLobby": "CFSLobby *",
+    "CSN": "int",
+    "pClubProxy": "CClubSvrProxy*",
+    "iResult": "int",
+    "bGroup": "BYTE",
+    "pServer": "CFSGameServer *",
+    "pCenter": "CCenterSvrProxy*",
+    "iReturnType": "int"
+   }
+  }
+ ],
+ "Process_FSREnterRakingPage": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iLeague",
+    "iYear",
+    "iMonth"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iLeague": "int",
+    "iYear": "int",
+    "iMonth": "int",
+    "pUser": "CFSGameUser  *",
+    "pServer": "CFSGameServer *",
+    "pLobby": "CFSLobby\t   *"
+   }
+  }
+ ],
+ "Process_FSIEnterItemPage": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "iSpecialItemTab",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser  *",
+    "pLobby": "CFSLobby\t   *",
+    "iSpecialItemTab": "int"
+   }
+  }
+ ],
+ "Process_FSSEnterSkillPage": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser  *",
+    "pLobby": "CFSLobby\t   *"
+   }
+  }
+ ],
+ "Process_FSEnterClubReq": [
+  {
+   "file": "CLobbyProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser  *",
+    "pLobby": "CFSLobby\t   *",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "pMember": "SClubMember*",
+    "pServer": "CFSGameServer *",
+    "szCheck": "char"
+   }
+  }
+ ],
+ "Process_FSLogin": [
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [
+    "iPCStation",
+    "bGroup"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "szUserID": "char",
+    "szGameID": "char",
+    "szUKey": "char",
+    "szGameKey": "char",
+    "szLocalIPAddress": "char",
+    "iSerialNum": "int",
+    "iQuickMode": "int",
+    "iPCStation": "int",
+    "szLoginTime": "char",
+    "bGroup": "BYTE",
+    "pbyGuidAckMsg": "BYTE",
+    "dwRet": "DWORD",
+    "dwStart": "DWORD",
+    "dwCheck0": "DWORD",
+    "dwCheck1": "DWORD",
+    "dwCheck2": "DWORD",
+    "iErrorCode": "int",
+    "iChannelLeague": "int",
+    "iUserIDIndex": "int",
+    "szIPAddress": "char"
+   }
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "pLoginUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iUserIndex": "int",
+    "szUserID": "char",
+    "szGameID": "char",
+    "szUKey": "char",
+    "szGameKey": "char",
+    "iPCStation": "int",
+    "szLoginTime": "char",
+    "szIPAddress": "char",
+    "versionLen": "int",
+    "VersionData": "BYTE",
+    "iIsLogin": "int",
+    "iErrorCode": "int",
+    "pServer": "CFSLoginServer *",
+    "pLoginUser": "CFSLoginUser *",
+    "bResult": "BOOL",
+    "nVerInfoLen": "int",
+    "dwRet": "DWORD",
+    "iResult": "int",
+    "iTemp": "int",
+    "szSSN2": "char",
+    "pPrevUser": "CFSLoginUser*",
+    "LocationInfo": "SLocationInfo",
+    "Result": "ODBCRETURN",
+    "BillingInfoBase": "SBillingInfoBase",
+    "iCode": "int",
+    "iType": "int"
+   }
+  }
+ ],
+ "Process_FSAnnounceCheckAccount": [
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [
+    "ucIPAddress"
+   ],
+   "adds": [
+    "ucResult"
+   ],
+   "composer_ids": [
+    "21001"
+   ],
+   "types": {
+    "ucResult": "BYTE",
+    "szOperatorID": "char",
+    "szOperatorPassword": "char",
+    "szGameID": "char",
+    "ucIPAddress": "BYTE"
+   }
+  }
+ ],
+ "Process_FSCheckDBConnecion": [
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode1",
+    "iErrorCode2"
+   ],
+   "composer_ids": [
+    "30006"
+   ],
+   "types": {
+    "iErrorCode1": "int",
+    "iErrorCode2": "int"
+   }
+  }
+ ],
+ "Process_FSLogInfo": [
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "dwLoginProcess0",
+    "dwLoginProcess1",
+    "dwLoginProcess2",
+    "dwLogoutProcess",
+    "dwItemProcess0",
+    "dwItemProcess1",
+    "dwItemProcess2",
+    "dwGameResultProcess",
+    "dwChatProcess"
+   ],
+   "composer_ids": [
+    "30002"
+   ],
+   "types": {}
+  }
+ ],
+ "SendLoginResult": [
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {}
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pLoginUser": "CFSLoginUser *"
+   }
+  }
+ ],
+ "Process_FSLoginPost": [
+  {
+   "file": "CLoginProcessPacket.cpp",
+   "reads": [
+    "iResult"
+   ],
+   "adds": [
+    "iCode",
+    "iType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SG2S_USER_LOGIN_INFO_REQ",
+    "iResult": "BYTE",
+    "bGroup": "BYTE",
+    "pServer": "CFSGameServer*",
+    "pUser": "CFSGameUser*",
+    "iChannelErrorCode": "int",
+    "iLobbyID": "int",
+    "iChannelLeague": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "iCode": "int",
+    "iType": "int"
+   }
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "pLoginUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SG2S_USER_LOGIN_INFO_REQ",
+    "iResult": "BYTE",
+    "pServer": "CFSLoginServer*",
+    "pLoginUser": "CFSLoginUser*",
+    "SystemTime": "SYSTEMTIME",
+    "iErrorCode": "int",
+    "BillingInfoBase": "SBillingInfoBase",
+    "szGameID": "char",
+    "iGameIDIndex": "int",
+    "szIPAddress": "char",
+    "iCode": "int",
+    "iType": "int",
+    "outGameCfgInfo": "SFSConfigInfo"
+   }
+  }
+ ],
+ "Process_FSSetOption": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iOp"
+   ],
+   "adds": [
+    "iType",
+    "iOp",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iOp": "int",
+    "iResult": "int",
+    "pGameUser": "CFSGameUser *"
+   }
+  }
+ ],
+ "Process_FSLRequestUserInfo": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "sType",
+    "bGroup",
+    "sRankType",
+    "sRankType",
+    "sRankType"
+   ],
+   "adds": [
+    "sType",
+    "pMyUser",
+    "sIsFriend",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iMinExp",
+    "iMaxExp",
+    "sRankType",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "sType",
+    "bGroup",
+    "sIsFriend",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "iMinExp",
+    "iMaxExp",
+    "sRankType",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo",
+    "UserAvatarInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iItemNum": "int",
+    "iaStatAdd": "int",
+    "sType": "short",
+    "szGameID": "char",
+    "bGroup": "BYTE",
+    "pMyUser": "CFSGameUser *",
+    "pServer": "CFSGameServer *",
+    "AvatarInfo": "SAvatarInfo",
+    "sIsFriend": "short",
+    "pClubMgr": "CClubManager*",
+    "iMinExp": "int",
+    "iMaxExp": "int",
+    "sRankType": "short",
+    "UserAvatarInfo": "SAvatarInfo",
+    "bRet": "BOOL",
+    "pCenter": "CCenterSvrProxy*",
+    "szClubName": "char"
+   }
+  }
+ ],
+ "SendUserStat": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iaStatAdd"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iaStatAdd": "int",
+    "pUser": "CFSGameUser *",
+    "AvatarInfo": "SAvatarInfo"
+   }
+  }
+ ],
+ "SendUserGold": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iCoin",
+    "Point"
+   ],
+   "composer_ids": [],
+   "types": {}
+  },
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iCoin",
+    "Point"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "SendAvatarInfo": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iResult",
+    "iIsEmptySlot",
+    "iSlotType",
+    "iCurSlotNum",
+    "iTotalSlotNum",
+    "AvatarInfo",
+    "AvatarInfo",
+    "AvatarInfo",
+    "pUser",
+    "pUser",
+    "pUser",
+    "AvatarInfo",
+    "AvatarInfo",
+    "iItemNum",
+    "iTempFeature",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iItemNum": "int",
+    "iResult": "int",
+    "pUser": "CFSGameUser*",
+    "iTempFeature": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "iItemCode": "int",
+    "iIsEmptySlot": "int",
+    "iSlotType": "int",
+    "iCurSlotNum": "int",
+    "iTotalSlotNum": "int"
+   }
+  }
+ ],
+ "Process_FSClubRankList": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iCategory",
+    "iPage"
+   ],
+   "adds": [
+    "iType",
+    "iCategory",
+    "iPage",
+    "iListNum",
+    "RankInfo",
+    "RankInfo",
+    "RankInfo",
+    "RankInfo",
+    "iIsMyClub",
+    "iIsMyClub",
+    "pUser",
+    "RankInfo",
+    "RankInfo",
+    "RankInfo",
+    "iIsMyClub"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iCategory": "int",
+    "iPage": "int",
+    "iLeague": "int",
+    "iStart": "int",
+    "iEnd": "int",
+    "iListNum": "int",
+    "pServer": "CFSGameServer *",
+    "RankInfo": "SClubRankInfo",
+    "iIsMyClub": "int",
+    "iRank": "int",
+    "iValue": "int",
+    "iIsRank": "int"
+   }
+  }
+ ],
+ "Process_FSClubRank": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iClubSN",
+    "iCharacterType",
+    "iFace",
+    "iCount",
+    "pFeature",
+    "2",
+    "iRank",
+    "iRank",
+    "2",
+    "iRank",
+    "iRank"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iLeague": "int",
+    "iSuccess": "int",
+    "iCharacterType": "int",
+    "iFace": "int",
+    "iClubSN": "int",
+    "szAddDate": "char",
+    "szClubName": "char",
+    "pServer": "CFSGameServer *",
+    "RankInfo": "SClubRankInfo",
+    "bRet": "bool",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "iRank": "int"
+   }
+  }
+ ],
+ "Process_FSRExitRankingPage": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser *",
+    "pLobby": "CFSLobby *"
+   }
+  }
+ ],
+ "Process_PaperInfoReq": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "index"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "index": "BYTE"
+   }
+  }
+ ],
+ "Process_PresentInfoReq": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "index"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "index": "BYTE"
+   }
+  }
+ ],
+ "Process_AcceptPresent": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "index"
+   ],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "index": "BYTE",
+    "iErrorCode": "int"
+   }
+  }
+ ],
+ "Process_SendPaper": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "textLen"
+   ],
+   "adds": [
+    "errCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "recvID": "char",
+    "title": "char",
+    "textLen": "short",
+    "text": "char",
+    "opt": "short",
+    "index": "int",
+    "ret": "int",
+    "errCode": "BYTE",
+    "pServer": "CFSGameServer *",
+    "bGroup": "BYTE",
+    "recver": "CFSGameUser*",
+    "pCenter": "CCenterSvrProxy*"
+   }
+  }
+ ],
+ "Process_DelPaperOrPresent": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "Opcode",
+    "indexCnt",
+    "index"
+   ],
+   "adds": [
+    "Opcode",
+    "indexCnt",
+    "index"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Opcode": "BYTE",
+    "indexCnt": "BYTE",
+    "index": "BYTE",
+    "ret": "int",
+    "paper": "SPaper*",
+    "present": "SPresent*"
+   }
+  }
+ ],
+ "Process_MsgToAllFriend": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "msgLen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "msgLen": "short",
+    "msg": "char",
+    "pServer": "CFSGameServer *",
+    "pCenter": "CCenterSvrProxy*"
+   }
+  }
+ ],
+ "Process_MsgToFriend": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "msgLen"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "recvID": "char",
+    "msgLen": "short",
+    "msg": "char",
+    "pServer": "CFSGameServer *",
+    "pCenter": "CCenterSvrProxy*"
+   }
+  }
+ ],
+ "Process_AddFriend": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "OpCode",
+    "res"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser*",
+    "OpCode": "BYTE",
+    "friendID": "char",
+    "res": "BYTE",
+    "position": "BYTE",
+    "pServer": "CFSGameServer *",
+    "pCenter": "CCenterSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSClubSelectUniform": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "iType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iType": "int"
+   }
+  }
+ ],
+ "Process_FSTExitWaitTeam": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "pTeamManager": "CFSGameTeamManager*",
+    "iLobbyID": "int",
+    "iClubSN": "int",
+    "iOutTeamIdx": "int",
+    "bExit": "BOOL",
+    "iMode": "int",
+    "uRoomID": "UINT"
+   }
+  }
+ ],
+ "Process_FSTRegisterTeam": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "iMode"
+   ],
+   "adds": [
+    "iMode",
+    "iSuccess",
+    "iMode",
+    "iSuccess",
+    "iMode",
+    "iSuccess",
+    "iMode",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "iSuccess": "int",
+    "pTeamManager": "CFSGameTeamManager*",
+    "pTeam": "CFSGameTeam*"
+   }
+  }
+ ],
+ "Process_FSRInviteUser": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "iMode"
+   ],
+   "adds": [
+    "iMode",
+    "uRoomID",
+    "iMode",
+    "uRoomID",
+    "iMode",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "szInviteUserID": "char",
+    "pUser": "CFSGameUser*",
+    "uRoomID": "UINT",
+    "pRoom": "CFSGameRoom*",
+    "iTotalNum": "int",
+    "iaPos": "int",
+    "iaLv": "int",
+    "iResult": "int",
+    "bGroup": "BYTE",
+    "pDestUser": "CFSGameUser*",
+    "fr": "CFriend*"
+   }
+  }
+ ],
+ "SendNotice": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "iaExpPenalty",
+    "iaExpPenalty",
+    "iaExpPenalty",
+    "iaExpPenalty"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iParam0": "int",
+    "iParam1": "int",
+    "iParam2": "int",
+    "iParam3": "int",
+    "GameResultConfig": "SFSConfigInfo",
+    "iaExpPenalty": "int"
+   }
+  }
+ ],
+ "Process_FSRTotalRankingList": [
+  {
+   "file": "CRankProcessPacket.cpp",
+   "reads": [
+    "iGameMode",
+    "iType",
+    "iCategory",
+    "iPage"
+   ],
+   "adds": [
+    "iGameMode",
+    "iType",
+    "iCategory",
+    "iPage",
+    "iListNum",
+    "UserRank",
+    "UserRank",
+    "UserRank",
+    "iRank",
+    "pUser",
+    "iValue",
+    "iIsRank",
+    "iIsRank",
+    "iValue",
+    "iType",
+    "i",
+    "NewRecord"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iCategory": "int",
+    "iPage": "int",
+    "iLeague": "int",
+    "iStart": "int",
+    "iEnd": "int",
+    "iListNum": "int",
+    "iGameMode": "int",
+    "pServer": "CFSGameServer *",
+    "UserRank": "SRankInfo",
+    "iRank": "int",
+    "iValue": "int",
+    "iIsRank": "int"
+   }
+  }
+ ],
+ "Process_FSRChangeComment": [
+  {
+   "file": "CRankProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iCategory"
+   ],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iCategory": "int",
+    "iLeague": "int",
+    "iSuccess": "int",
+    "szGameID": "char",
+    "szComment": "char",
+    "pServer": "CFSGameServer *"
+   }
+  }
+ ],
+ "Process_FSRUserRaking": [
+  {
+   "file": "CRankProcessPacket.cpp",
+   "reads": [
+    "iGameMode",
+    "iGameIDIndex"
+   ],
+   "adds": [
+    "iSuccess",
+    "iSuccess",
+    "iGameIDIndex",
+    "iCharacterType",
+    "iFace",
+    "iCount",
+    "pFeature",
+    "RankInfoSeason",
+    "RankInfoTotal"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iLeague": "int",
+    "iSuccess": "int",
+    "iCharacterType": "int",
+    "iFace": "int",
+    "iGameIDIndex": "int",
+    "szGameID": "char",
+    "iGameMode": "int",
+    "pServer": "CFSGameServer *",
+    "RankInfoSeason": "int",
+    "RankInfoTotal": "int",
+    "szAlias": "char"
+   }
+  }
+ ],
+ "GetHistoryInfo": [
+  {
+   "file": "CRankProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iYear",
+    "iMonth",
+    "iWin",
+    "iLose",
+    "iCount",
+    "iCount",
+    "atoi",
+    "atoi",
+    "atoi",
+    "atoi",
+    "TempNewRecordNum",
+    "TempNewRecordLeague",
+    "j",
+    "TempNewRecordValue"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iDebutSeason": "int",
+    "iWin": "int",
+    "iLose": "int",
+    "iYear": "int",
+    "iMonth": "int",
+    "iCount": "int",
+    "szTemp": "char",
+    "iIdx": "int",
+    "iIdx2": "int",
+    "szYear": "char",
+    "szMonth": "char",
+    "szLeague": "char",
+    "szCategory": "char",
+    "szNum": "char",
+    "szAlias": "char",
+    "TempNewRecordValue": "int",
+    "TempNewRecordLeague": "int",
+    "TempNewRecordNum": "int"
+   }
+  }
+ ],
+ "Process_UserAllRankRequest": [
+  {
+   "file": "CRankProcessPacket.cpp",
+   "reads": [
+    "iLeague",
+    "iSeasonUserRank",
+    "iSeasonUserValue",
+    "iTotalUserRank",
+    "iTotalUserValue"
+   ],
+   "adds": [
+    "iSuccess",
+    "iCharacterType",
+    "iFace",
+    "iCount",
+    "pFeature",
+    "iSeasonUserRank",
+    "iTotalUserRank"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iLeague": "int",
+    "iSuccess": "int",
+    "iCharacterType": "int",
+    "iFace": "int",
+    "szRequestGameID": "char",
+    "szGameID": "char",
+    "iSeasonUserRank": "int",
+    "iSeasonUserValue": "int",
+    "iTotalUserRank": "int",
+    "iTotalUserValue": "int",
+    "szAlias": "char"
+   }
+  }
+ ],
+ "Process_FSRExitRoom": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iResult",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iResult": "int",
+    "pChannel": "CChannel*",
+    "ErrorCode": "int",
+    "bIsFull": "BOOL",
+    "bExit": "BOOL",
+    "iOutTeamIdx": "int",
+    "pRoomManager": "CFSRoomManager*",
+    "uRoomID": "UINT",
+    "iLobbyID": "int"
+   }
+  }
+ ],
+ "Process_FSRRequestTeamChange": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iDestTeamIdx"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iDestTeamIdx": "int"
+   }
+  }
+ ],
+ "Process_FSRChangeGameMode": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iOp",
+    "GameModeInfo",
+    "iParamIdx",
+    "iParamValue"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iOp": "int",
+    "GameModeInfo": "SFSGameModeInfo",
+    "iParamIdx": "int",
+    "iParamValue": "int",
+    "pRoomManager": "CFSRoomManager*",
+    "iCourtType": "int"
+   }
+  }
+ ],
+ "Process_FSRRequestRoomInfoInRoom": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "Buffer",
+    "pRoom"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "Buffer": "BYTE",
+    "Size": "int"
+   }
+  }
+ ],
+ "Process_FSRChangeGameCourt": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iDir": "int"
+   }
+  }
+ ],
+ "Process_FSRUDPCheckResponse": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iResTime",
+    "fFrmCnt"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iResTime": "int",
+    "fFrmCnt": "float",
+    "szGameID": "char",
+    "pUser": "CFSGameUser *"
+   }
+  }
+ ],
+ "Process_FSRUserIPAddress": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iIPFromPortHost",
+    "iIPFromPortClient",
+    "iIPLocalPortHost",
+    "iIPLocalPortClient"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "szIPFromAddressHost": "char",
+    "szIPFromAddressClient": "char",
+    "szIPLocalAddressHost": "char",
+    "szIPLocalAddressClient": "char",
+    "iIPFromPortHost": "USHORT",
+    "iIPFromPortClient": "USHORT",
+    "iIPLocalPortHost": "USHORT",
+    "iIPLocalPortClient": "USHORT"
+   }
+  }
+ ],
+ "Process_FSRRequestTCPReady": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iType": "int"
+   }
+  }
+ ],
+ "Process_FSRSendLoadingProgress": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iLoadProgress"
+   ],
+   "adds": [
+    "iLoadProgress"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iLoadProgress": "int"
+   }
+  }
+ ],
+ "Process_FSRUserPingInfo": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "iTick",
+    "iTick",
+    "iFrameTime"
+   ],
+   "adds": [
+    "iMode",
+    "iTick",
+    "iMode",
+    "iTick",
+    "iFrameTime"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iMode": "int",
+    "iFrameTime": "int",
+    "iTick": "DWORD"
+   }
+  }
+ ],
+ "Process_FSGHostReady": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iNetType"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "szIPAddress": "char",
+    "usPort": "unsigned short",
+    "pServer": "CFSGameServer *",
+    "pos": "tPosition",
+    "pUserRoom": "CFSGameUser*",
+    "iNetType": "int"
+   }
+  }
+ ],
+ "Process_FSGInitialGame": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iSuccess"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iSuccess": "int",
+    "pServer": "CFSGameServer *"
+   }
+  }
+ ],
+ "Process_FSGPlayStartOK": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iShootSeed"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iShootSeed": "int",
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *"
+   }
+  }
+ ],
+ "Process_FSGRequestScoreChange": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "dwUserID",
+    "dwDeltaScore",
+    "iShootSuccessTime"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "dwUserID": "DWORD",
+    "dwDeltaScore": "DWORD",
+    "iShootSuccessTime": "int"
+   }
+  }
+ ],
+ "Process_FSGPlaySceneEnd": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iSceneType",
+    "iSceneIdx"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iSceneType": "int",
+    "iSceneIdx": "int",
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "pGameFSM": "CFSGameFSM *"
+   }
+  }
+ ],
+ "Process_FSGTurnEndEvent": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iDeltaPoint",
+    "iScoredTeamIdx"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iType": "int",
+    "iDeltaPoint": "int",
+    "iScoredTeamIdx": "int",
+    "pGameFSM": "CFSGameFSM *"
+   }
+  }
+ ],
+ "Process_FSGQuarterEndAck": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iQuarterNo"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iQuarterNo": "int",
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *"
+   }
+  }
+ ],
+ "Process_FSGShoot": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iShootType",
+    "fShootProb",
+    "iShootSeed",
+    "iShootTrialTime"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iShootType": "int",
+    "iShootSeed": "int",
+    "iShootTrialTime": "int",
+    "fShootProb": "float"
+   }
+  }
+ ],
+ "Process_FSGPlaySceneRequest": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iSceneType",
+    "iSceneIdx"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iSceneType": "int",
+    "iSceneIdx": "int"
+   }
+  }
+ ],
+ "Process_FSGTimeRequest": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iTeamIdx",
+    "bOffense"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iTeamIdx": "int",
+    "bOffense": "BOOL"
+   }
+  }
+ ],
+ "Process_FSGAsist": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iUserID"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iUserID": "int",
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *"
+   }
+  }
+ ],
+ "Process_FSGSendGameResult": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "sMode"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "sMode": "short"
+   }
+  }
+ ],
+ "Process_FSGDisconnectedGame": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iErrorCode": "int"
+   }
+  }
+ ],
+ "Process_FSGSetGameTime": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iPlayTime"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameRoom *",
+    "iPlayTime": "int"
+   }
+  }
+ ],
+ "Process_FSRChat": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iMacroNum",
+    "iChatSize"
+   ],
+   "adds": [
+    "iType",
+    "iChatSize",
+    "iType",
+    "iChatSize",
+    "iType",
+    "iChatSize",
+    "iType",
+    "iMacroNum"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iChatSize": "int",
+    "iType": "int",
+    "iMacroNum": "int",
+    "szText": "char",
+    "szToGameID": "char",
+    "dwStart": "DWORD",
+    "pUser": "CFSGameUser*",
+    "pRoom": "CFSGameRoom *",
+    "dwEnd": "DWORD",
+    "CSN": "int",
+    "pClubProxy": "CClubSvrProxy*",
+    "iResult": "int",
+    "bGroup": "BYTE",
+    "pServer": "CFSGameServer *",
+    "pCenter": "CCenterSvrProxy*",
+    "iReturnType": "int"
+   }
+  }
+ ],
+ "Process_FSTRCancelTeamMatch": [
+  {
+   "file": "CRoomProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "pTeam",
+    "iMode",
+    "iErrorCode",
+    "iErrorCode",
+    "pTeam"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "pUser": "CFSGameUser *",
+    "pRoom": "CFSGameTeamRoom*",
+    "pChannel": "CFSGameChannel*",
+    "pTeamManager": "CFSGameTeamManager*",
+    "pTeam": "CFSGameTeam*",
+    "iOutTeamIdx": "int",
+    "bExit": "BOOL",
+    "iMode": "int",
+    "uRoomID": "UINT"
+   }
+  }
+ ],
+ "Process_FSSSkillList": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iCategory",
+    "iPage"
+   ],
+   "adds": [
+    "iCategory",
+    "iPage",
+    "iTrainingNum",
+    "iCategory",
+    "iPage",
+    "iTrainingNum",
+    "iCategory",
+    "iPage",
+    "iSkillNum",
+    "iCategory",
+    "iPage",
+    "iTrainingNum",
+    "iCategory",
+    "iPage",
+    "iSkillNum",
+    "iCategory",
+    "iPage",
+    "iFreeStyleNum"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iCategory": "int",
+    "iPage": "int",
+    "iSubCategory": "int",
+    "iCostPage": "int",
+    "pUser": "CFSGameUser *",
+    "AvatarInfo": "SAvatarInfo",
+    "pTrainingShop": "CFSTrainingShop *",
+    "aTrainingList": "STrainingInfo",
+    "iTrainingNum": "int",
+    "iLastPageElementNum": "int",
+    "iPosition": "int",
+    "aSkillInfo": "SSkillInfo",
+    "iSkillNum": "int",
+    "iNextPage": "int",
+    "iStartIdx": "int",
+    "iCondition": "int",
+    "aFreestyleInfo": "SSkillInfo",
+    "iFreeStyleNum": "int"
+   }
+  }
+ ],
+ "MakeTrainingPacket": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iKind",
+    "aTrainingList",
+    "iType",
+    "iCoin",
+    "aTrainingList",
+    "aTrainingList",
+    "iStatus",
+    "iParamNum",
+    "aTrainingList",
+    "aTrainingList"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iKind": "int",
+    "iType": "int",
+    "iCoin": "int",
+    "iStatus": "int",
+    "iTrainingLv": "int",
+    "iPrevTrainingLv": "int",
+    "iParamNum": "int"
+   }
+  }
+ ],
+ "MakeSkillPacket": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iKind",
+    "aSkillInfo",
+    "iType",
+    "aSkillInfo",
+    "aSkillInfo",
+    "iSkillPoint",
+    "aSkillInfo",
+    "iParamNum",
+    "aSkillInfo",
+    "aSkillInfo",
+    "iKind",
+    "aSkillInfo",
+    "iType",
+    "aSkillInfo",
+    "aSkillInfo",
+    "iSkillPoint",
+    "aSkillInfo",
+    "iParamNum",
+    "aSkillInfo",
+    "aSkillInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iKind": "int",
+    "iSkillPosition": "int",
+    "iType": "int",
+    "iParamNum": "int"
+   }
+  }
+ ],
+ "Process_FSSBuySkill": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iCategory",
+    "iTrainingNo",
+    "iSellType",
+    "iSkillNo",
+    "iSellType",
+    "iFreestyleNo",
+    "iSellType"
+   ],
+   "adds": [
+    "iSuccess",
+    "iCategory",
+    "iTrainingNo",
+    "iSuccess",
+    "iSuccess",
+    "iCategory",
+    "iSkillNo",
+    "iConditionSkillNo",
+    "iSuccess",
+    "iCategory",
+    "iSkillNo",
+    "iPointBonus",
+    "iSuccess",
+    "iSuccess",
+    "iCategory",
+    "iFreestyleNo",
+    "iConditionFreestyleNo",
+    "iSuccess",
+    "iCategory",
+    "iFreestyleNo",
+    "iPointBonus",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iCategory": "int",
+    "iSellType": "int",
+    "pUser": "CFSGameUser *",
+    "iSuccess": "int",
+    "dwStart": "DWORD",
+    "iTrainingNo": "int",
+    "iSkillNo": "int",
+    "iConditionSkillNo": "int",
+    "szConditionSkillName": "char",
+    "iPointBonus": "int",
+    "iFreestyleNo": "int",
+    "iConditionFreestyleNo": "int",
+    "szConditionFreestyleName": "char",
+    "dwEnd": "DWORD"
+   }
+  }
+ ],
+ "Process_FSSExitSkillPage": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iSuccess": "int",
+    "pUser": "CFSGameUser *",
+    "pLobby": "CFSLobby *"
+   }
+  }
+ ],
+ "Process_FSIAvatarSelectInSkill": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iDir": "int",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_FSSSkillInventoryList": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_FSSSkillSlotList": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iType"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_FSSInsertToSlot": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iSkillNo"
+   ],
+   "adds": [
+    "iSuccessCode",
+    "iType",
+    "iSkillNo",
+    "iConditionSkillNo",
+    "iSuccessCode",
+    "iType",
+    "iSkillNo",
+    "iSuccessCode",
+    "iType",
+    "iSkillNo",
+    "iConditionSkillNo",
+    "iSuccessCode",
+    "iType",
+    "iSkillNo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "iSkillNo": "int",
+    "iSuccessCode": "int",
+    "iConditionSkillNo": "int",
+    "pUser": "CFSGameUser*",
+    "szConditionSkillName": "char",
+    "iErrorCode": "int"
+   }
+  }
+ ],
+ "Process_FSSInsertToInventory": [
+  {
+   "file": "CSkillShopProcessPacket.cpp",
+   "reads": [
+    "iKind",
+    "iOp",
+    "iSkillNo",
+    "iSkillNo"
+   ],
+   "adds": [
+    "iSuccessCode",
+    "iKind",
+    "iOp",
+    "iSkillNo",
+    "iSuccessCode",
+    "iKind",
+    "iOp",
+    "iSuccessCode",
+    "iKind",
+    "iOp",
+    "iSuccessCode",
+    "iKind",
+    "iOp",
+    "iSkillNo",
+    "iSuccessCode",
+    "iKind",
+    "iOp",
+    "iSuccessCode",
+    "iKind",
+    "iOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iKind": "int",
+    "iSkillNo": "int",
+    "iOp": "int",
+    "iSuccessCode": "int",
+    "pUser": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_FSTReadyTeamList": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iReadMode",
+    "bSvrGroup",
+    "iPage",
+    "iDir",
+    "iFindStartID",
+    "iDir"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iReadMode": "int",
+    "bSvrGroup": "BYTE",
+    "bTemp": "BYTE",
+    "pChannel": "CFSGameChannel*",
+    "iSentPage": "int",
+    "iPage": "int",
+    "iDir": "int",
+    "iFindStartID": "int",
+    "iStartTeamID": "int",
+    "iEndTeamID": "int",
+    "iSendCount": "int"
+   }
+  }
+ ],
+ "Process_FSTRequestTeamMemberList": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "OP",
+    "iTeamIdx",
+    "OP",
+    "iTeamIdx"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTeamIdx": "int",
+    "OP": "int"
+   }
+  }
+ ],
+ "Process_FSTRequsetTeamInfo": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "Buffer"
+   ],
+   "composer_ids": [],
+   "types": {
+    "Buffer": "BYTE",
+    "Size": "int",
+    "pTeam": "CFSGameTeam *"
+   }
+  }
+ ],
+ "Process_FSTCreateTeamRoom": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iMode"
+   ],
+   "adds": [
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iRoomID",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "GameModeInfo": "SFSGameModeInfo",
+    "iMode": "int",
+    "iErrorCode": "int",
+    "pTeam": "CFSGameTeam*",
+    "iOutTeamIdx": "int",
+    "bExit": "BOOL",
+    "uRoomID": "UINT",
+    "iRoomID": "int",
+    "pRoom": "CFSGameTeamRoom *",
+    "ErrorCode": "int",
+    "bEnter": "BOOL"
+   }
+  }
+ ],
+ "SendRequestTeamResult": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iMode",
+    "iSuccess",
+    "iMode",
+    "iMode",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pOtherTeam": "CFSGameTeam*"
+   }
+  }
+ ],
+ "Process_FSTEnterTeamRoom": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "iTeamRoomNum"
+   ],
+   "adds": [
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iRoomID",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode",
+    "iMode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "iTeamRoomNum": "int",
+    "iErrorCode": "int",
+    "pTeam": "CFSGameTeam*",
+    "pRoom": "CFSGameTeamRoom *",
+    "bEnter": "BOOL",
+    "uRoomID": "UINT",
+    "GameModeInfo": "SFSGameModeInfo",
+    "iRoomID": "int",
+    "ErrorCode": "int"
+   }
+  }
+ ],
+ "Process_FSTChat": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iType",
+    "iMacroNum",
+    "iChatSize"
+   ],
+   "adds": [
+    "iType",
+    "iChatSize",
+    "iType",
+    "iChatSize",
+    "iType",
+    "iChatSize",
+    "iType",
+    "iMacroNum"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iChatSize": "int",
+    "iType": "int",
+    "iMacroNum": "int",
+    "szText": "char",
+    "szToGameID": "char",
+    "pTeam": "CFSGameTeam*",
+    "CSN": "int",
+    "pClubProxy": "CClubSvrProxy*",
+    "iResult": "int",
+    "bGroup": "BYTE",
+    "pServer": "CFSGameServer *",
+    "pCenter": "CCenterSvrProxy*",
+    "iReturnType": "int"
+   }
+  }
+ ],
+ "Process_FSTRExitTeamRoom": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "pRoom": "CFSGameTeamRoom*",
+    "pChannel": "CFSGameChannel*",
+    "pUser": "CFSGameUser *",
+    "pTeam": "CFSGameTeam*",
+    "iOutTeamIdx": "int",
+    "bExit": "BOOL",
+    "uRoomID": "UINT",
+    "iLobbyID": "int"
+   }
+  }
+ ],
+ "Process_FSTChanageTeamMode": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "iValue"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "Process_FSTRequestTeamMatch": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "bSvrGroup",
+    "iTeamIdx",
+    "iResult",
+    "iTeamIdx"
+   ],
+   "adds": [
+    "iMode",
+    "CFSGameServer",
+    "pTeam",
+    "pTeam",
+    "pTeam",
+    "iMode",
+    "CFSGameServer",
+    "pTeam",
+    "iSuccess",
+    "pOtherTeam",
+    "iMode",
+    "CFSGameServer",
+    "pTeam",
+    "iSuccess",
+    "iMode",
+    "CFSGameServer",
+    "pOtherTeam",
+    "pTeam",
+    "iErrorCode",
+    "iMode",
+    "CFSGameServer",
+    "pOtherTeam",
+    "pTeam",
+    "iErrorCode",
+    "iMode",
+    "CFSGameServer",
+    "pOtherTeam",
+    "pTeam",
+    "iErrorCode",
+    "iMode",
+    "CFSGameServer",
+    "pTeam",
+    "iSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "iSuccess": "int",
+    "bSvrGroup": "BYTE",
+    "bTemp": "BYTE",
+    "pTeamManager": "CFSGameTeamManager*",
+    "pTeam": "CFSGameTeam*",
+    "iTeamIdx": "int",
+    "pOtherTeam": "CFSGameTeam*",
+    "bMatchOK": "bool",
+    "szGameIDList": "SGameIDList",
+    "iResult": "int",
+    "GameModeInfo": "SFSGameModeInfo",
+    "iRoomID": "int",
+    "iErrorCode": "int",
+    "pRoom": "CFSGameTeamRoom *",
+    "bEnter": "BOOL"
+   }
+  }
+ ],
+ "Process_FSTeamPowerReq": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iMode",
+    "iTeamIdx"
+   ],
+   "adds": [
+    "iMode",
+    "iWinContinue",
+    "iExpAdd",
+    "iPowerDiff0",
+    "iExpMulti0"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iMode": "int",
+    "iTeamIdx": "int",
+    "pTeamManager": "CFSGameTeamManager*",
+    "iExpAdd": "int",
+    "iWinContinue": "int",
+    "iOtherLv": "int",
+    "iLvDiffAdd": "int",
+    "iUserLv": "int",
+    "iLvDiff": "int",
+    "iExpMulti0": "int",
+    "iPowerDiff0": "int"
+   }
+  }
+ ],
+ "Process_FSTChangeUserPosition": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "sSlotNumber",
+    "sNewPosition"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "sNewPosition": "short",
+    "sSlotNumber": "short",
+    "pUser": "CFSGameUser*",
+    "pTeam": "CFSGameTeam*",
+    "pChannel": "CFSGameChannel*",
+    "pTeamManager": "CFSGameTeamManager*"
+   }
+  }
+ ],
+ "Process_FSTChangeTeamMemberNum": [
+  {
+   "file": "CTeamProcessPacket.cpp",
+   "reads": [
+    "iMemberNum"
+   ],
+   "adds": [],
+   "composer_ids": [],
+   "types": {
+    "iMemberNum": "int",
+    "szGameID": "char",
+    "pUser": "CFSGameUser*",
+    "pTeam": "CFSGameTeam*",
+    "pChannel": "CFSGameChannel*",
+    "pTeamManager": "CFSGameTeamManager*"
+   }
+  }
+ ],
+ "CheatTest": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "data",
+    "data"
+   ],
+   "composer_ids": [
+    "1000"
+   ],
+   "types": {}
+  },
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "data",
+    "data"
+   ],
+   "composer_ids": [
+    "1000"
+   ],
+   "types": {}
+  }
+ ],
+ "Process_UserSaveDB": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "0"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_USER_SAVEDB",
+    "pServer": "CFSGameServer*",
+    "user": "CFSGameUser*"
+   }
+  },
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "0"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_USER_SAVEDB",
+    "pServer": "CFSGameServer*",
+    "user": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_MsgAtFriend": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "iType",
+    "iType",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_MSG_AT_FRIEND",
+    "pServer": "CFSGameServer*",
+    "user": "CFSGameUser*",
+    "msg": "char",
+    "iType": "int",
+    "iResult": "int"
+   }
+  }
+ ],
+ "Process_MsgToFriendFail": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "iType",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_MSG_TO_FRIEND_FAIL",
+    "pServer": "CFSGameServer*",
+    "user": "CFSGameUser*",
+    "iResult": "int",
+    "iType": "int"
+   }
+  },
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "iType",
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_MSG_TO_FRIEND_FAIL",
+    "pServer": "CFSGameServer*",
+    "user": "CFSGameUser*",
+    "iResult": "int",
+    "iType": "int"
+   }
+  }
+ ],
+ "Process_UserSInfo": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "m_bGroup",
+    "m_bGroup",
+    "sIsFriend",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info",
+    "info"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_USER_SMALLINFO",
+    "pServer": "CFSGameServer*",
+    "user": "CFSGameUser*",
+    "pUser": "CFSGameUser*",
+    "ss": "SG2S_USER_SMALLINFO",
+    "UserAvatarInfo": "SAvatarInfo",
+    "info": "SUserSInfo0",
+    "pClubMgr": "CClubManager*",
+    "recver": "CFSGameUser*",
+    "sIsFriend": "short",
+    "szClubName": "char",
+    "iItemNum": "int"
+   }
+  }
+ ],
+ "SendSvrToAllSvr": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "data"
+   ],
+   "composer_ids": [],
+   "types": {
+    "ss": "SG2S_SVR_TO_ALLSVR"
+   }
+  }
+ ],
+ "SendMsgToAllFriend": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "msg"
+   ],
+   "composer_ids": [],
+   "types": {
+    "ss": "SG2S_MSG_TO_ALLFRIEND"
+   }
+  }
+ ],
+ "Process_CreateRes": [
+  {
+   "file": "ClubSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "user",
+    "user"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_CLUB_CREATE_RES",
+    "pServer": "CFSGameServer*",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "member": "SClubMember*",
+    "user": "CFSGameUser*"
+   }
+  }
+ ],
+ "Process_MarkUpdate": [
+  {
+   "file": "ClubSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "pUser",
+    "pUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "rs": "SS2G_CLUB_MARK_UPDATE",
+    "pServer": "CFSGameServer*",
+    "pClubMgr": "CClubManager*",
+    "pClub": "CClub*",
+    "pUser": "CFSGameUser*",
+    "BillingInfoBase": "SBillingInfoBase",
+    "cash": "int"
+   }
+  }
+ ],
+ "Process_FSLogin2": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iCode",
+    "iType",
+    "pLoginUser"
+   ],
+   "composer_ids": [],
+   "types": {
+    "szUserID": "char",
+    "szGameID": "char",
+    "szUKey": "char",
+    "szGameKey": "char",
+    "iUserIDIndex": "int",
+    "iPCStation": "int",
+    "szLoginTime": "char",
+    "sGameMode": "short",
+    "iIsLogin": "int",
+    "iErrorCode": "int",
+    "pServer": "CFSLoginServer *",
+    "pLoginUser": "CFSLoginUser *",
+    "pPrevUser": "CFSLoginUser*",
+    "iUserIndex": "int",
+    "LocationInfo": "SLocationInfo",
+    "Result": "ODBCRETURN",
+    "BillingInfoBase": "SBillingInfoBase",
+    "iGameIDIndex": "int",
+    "szIPAddress": "char",
+    "SystemTime": "SYSTEMTIME",
+    "iCode": "int",
+    "iType": "int"
+   }
+  }
+ ],
+ "SendLoginResult2": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pLoginUser": "CFSLoginUser *"
+   }
+  }
+ ],
+ "SendDestGameSvr": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "usPort"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "Process_FSChooseGameSvr": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "pProcessInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iProcessID": "int",
+    "pUser": "CFSLoginUser *",
+    "iAvatarNum": "int",
+    "pServerList": "CFSSvrList*",
+    "pProcessInfo": "SFSProcessInfo*",
+    "iProcessNum": "int",
+    "AvatarInfo": "SAvatarInfo"
+   }
+  }
+ ],
+ "SendError": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {}
+  }
+ ],
+ "Process_FSRequestGameSvrList": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iTournamentMode",
+    "iGameSvrNum",
+    "pProcessInfo",
+    "pProcessInfo",
+    "pProcessInfo",
+    "pProcessInfo",
+    "pProcessInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iTournamentMode": "int",
+    "iLeague": "int",
+    "pServer": "CFSLoginServer *",
+    "pLoginUser": "CFSLoginUser *",
+    "pServerList": "CFSSvrList*",
+    "pProcessInfo": "SFSProcessInfo*",
+    "iProcessNum": "int",
+    "iGameSvrNum": "int",
+    "UserCount": "int",
+    "pClubList": "CClubList*",
+    "pMgr": "CMemberLocMgr*",
+    "clubSN": "int",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSCreateAvatar": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iOPCode",
+    "outStat",
+    "iCharType",
+    "iFace",
+    "iOutMinHeight",
+    "iOutMaxHeight",
+    "outStat",
+    "outStat",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "outStat",
+    "outStatMax",
+    "iOPCode",
+    "iCharType",
+    "iHair",
+    "iUpWear",
+    "iLowerWear",
+    "iOutItemNum",
+    "aiAvatarFeature",
+    "iOPCode",
+    "iErrorCode",
+    "iOPCode",
+    "iErrorCode",
+    "iOPCode",
+    "iResult",
+    "iOPCode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOPCode": "int",
+    "pLoginUser": "CFSLoginUser *",
+    "iGamePosition": "int",
+    "iCharType": "int",
+    "iFace": "int",
+    "iHeight": "int",
+    "iOutMinHeight": "int",
+    "iOutMaxHeight": "int",
+    "outStat": "SAvatarStatus",
+    "outStatMax": "SAvatarStatus",
+    "iHair": "int",
+    "iUpWear": "int",
+    "iLowerWear": "int",
+    "iOutItemNum": "int",
+    "aiAvatarFeature": "int",
+    "iOutItemBuffLen": "int",
+    "iErrorCode": "int",
+    "szGameID": "char",
+    "iStartIdx": "int",
+    "iElementNum": "int",
+    "GetAvatarInfo": "SAvatarInfo",
+    "bRet": "bool",
+    "outGameCfgInfo": "SFSConfigInfo",
+    "Avatar": "SAvatarInfo",
+    "iResult": "int",
+    "SystemTime": "SYSTEMTIME",
+    "iProcessID": "int",
+    "pServer": "CFSLoginServer *"
+   }
+  }
+ ],
+ "Process_FSDeleteAvatar": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode",
+    "iErrorCode"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iErrorCode": "int",
+    "szGameID": "char",
+    "szSSN2": "char",
+    "pLoginUser": "CFSLoginUser*",
+    "clubcode": "int",
+    "adminlev": "int",
+    "clubname": "char",
+    "pServer": "CFSLoginServer *",
+    "iProcessID": "int",
+    "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "Process_FSCharacterSlotInfo": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "SlotInfo",
+    "iCondition",
+    "SlotInfo",
+    "iStrLen",
+    "SlotInfo",
+    "iNum",
+    "iPropertyValue",
+    "SlotInfo",
+    "iPropertyKind",
+    "SlotInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iType": "int",
+    "pServer": "CFSLoginServer *",
+    "iOp": "int",
+    "SlotInfo": "SCharacterSlotInfo",
+    "iCondition": "int",
+    "iPropertyValue": "int",
+    "iPropertyKind": "int",
+    "iNum": "int"
+   }
+  }
+ ],
+ "Process_FSBuyCharacterSlot": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iOp",
+    "iErrorCode",
+    "iItemIndex",
+    "iEndOp",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEndOp",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEndOp",
+    "iOp",
+    "iErrorCode",
+    "iItemIndex",
+    "iEndOp",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "point",
+    "iOp",
+    "iSuccess",
+    "iItemIndex",
+    "iEndOp"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iOp": "int",
+    "iItemNum": "int",
+    "iItemIndex": "int",
+    "pServer": "CFSLoginServer *",
+    "pLoginUser": "CFSLoginUser *",
+    "iType": "int",
+    "iResultMoney": "int",
+    "iErrorCode": "int",
+    "iSuccess": "int",
+    "iPrevMoney": "int",
+    "iPostMoney": "int",
+    "SlotInfo": "SCharacterSlotInfo",
+    "iCash": "int",
+    "iPrice": "int",
+    "iEndOp": "int",
+    "row": "CTableRow",
+    "szKey": "char",
+    "BillingInfo": "SBillingInfo",
+    "point": "int",
+    "exp": "int",
+    "pEvtList": "CGameEvent*"
+   }
+  }
+ ],
+ "Process_FSCheckEmptySlot": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iEmptySlot",
+    "iEmptySlot"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pLoginUser": "CFSLoginUser *",
+    "iEmptySlot": "int",
+    "iCharacterTypeNum": "int",
+    "iFaceNum": "int",
+    "iStartIdx": "int",
+    "iElementNum": "int",
+    "iSlotType": "int",
+    "AvatarInfo": "SAvatarInfo",
+    "outGameCfgInfo": "SFSConfigInfo"
+   }
+  }
+ ],
+ "Process_FSSelectGameMode": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "sMode",
+    "sSuccess"
+   ],
+   "composer_ids": [],
+   "types": {
+    "sMode": "short",
+    "pServer": "CFSLoginServer *",
+    "iGameIDIndex": "int",
+    "sSuccess": "short"
+   }
+  }
+ ],
+ "SendChannelList": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "sProcessNum",
+    "sChannelNum"
+   ],
+   "composer_ids": [],
+   "types": {
+    "pProcessInfo": "SFSProcessInfo*",
+    "pServerList": "CFSSvrList*",
+    "sProcessNum": "short",
+    "pLoginUser": "CFSLoginUser *",
+    "sChannelNum": "short"
+   }
+  }
+ ],
+ "Process_FSGetDuplicationGameID": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "sInfo",
+    "sInfo",
+    "sInfo"
+   ],
+   "composer_ids": [],
+   "types": {
+    "sInfo": "SFSGameIDInfo"
+   }
+  }
+ ],
+ "Process_FSCheckDuplicationGameID": [
+  {
+   "file": "CFSLoginThread.cpp",
+   "reads": [],
+   "adds": [
+    "iResult"
+   ],
+   "composer_ids": [],
+   "types": {
+    "iGameIDIndex": "int",
+    "iResult": "int",
+    "szGameID_After": "char"
+   }
+  }
+ ],
+ "Process_UserDBInfoNone": [
+  {
+   "file": "CenterSvrProxy.cpp",
+   "reads": [],
+   "adds": [
+    "0"
+   ],
+   "composer_ids": [],
+   "types": {
+    "szGameID": "char",
+    "iResult": "int",
+    "user": "CFSLoginUser*"
+   }
+  }
+ ]
+}

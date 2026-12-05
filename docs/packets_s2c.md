@@ -1,0 +1,1651 @@
+# S->C 封包（Server → Client）
+
+### 1004 — S2C_USERCERT_RESULT
+- name: `S2C_USERCERT_RESULT`
+- client handler: `Process_UserCertResult (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iErrorCode;
+  int iBeginner;
+```
+- decompiled: dispatcher `0xa4be60` handler `sub_A4F3E0` via `None`
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 1014 — S2C_USERLOGIN_RESULT
+- name: `S2C_USERLOGIN_RESULT`
+- client handler: `Process_UserLoginResult (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iErrorCode;
+  int iBeginner;
+```
+
+### 1024 — S2C_USERCERT_RESULT2
+- name: `S2C_USERCERT_RESULT2`
+- client handler: `Process_UserCertResult2 (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iErrorCode;
+```
+- decompiled: dispatcher `0xa4be60` handler `sub_A536E0` via `None`
+- decompiled: dispatcher `0xa60cd0` handler `sub_A71AC0` via `None`
+
+### 3002 — S2C_ROOM_INFO
+- name: `S2C_ROOM_INFO`
+- client handler: `Process_RoomList (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iCode;
+  int iRoomType;
+  int iMode;
+  int m_iRoomPage;
+  SRoomInfo RoomInfo;
+  int iRoomID;
+```
+
+### 3004 — S2C_L_USER_INFO
+- name: `S2C_L_USER_INFO`
+- client handler: `Process_UserList (InterfaceLayer_Lobby.cpp)`
+- payload: (none / not extracted)
+
+### 3006 — S2C_CREATE_ROOM_RESULT
+- name: `S2C_CREATE_ROOM_RESULT`
+- client handler: `Process_RoomCreateResult (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iResult;
+```
+
+### 3008 — S2C_JOIN_ROOM_RESULT
+- name: `S2C_JOIN_ROOM_RESULT`
+- client handler: `Process_RoomJoinResult (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iMode;
+  int iResult;
+```
+
+### 3012 — S2C_INVITE_USER
+- name: `S2C_INVITE_USER`
+- client handler: `Process_InviteUser (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iType;
+  int iRoomID;
+  int iTeamID;
+  short swUserNum;
+  short aUserPosition[5];
+  short aUserLevel[5];
+  char szGameID[];
+  char szTeamName[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 4002 — S2C_EXIT_ROOM_RESULT
+- name: `S2C_EXIT_ROOM_RESULT`
+- client handler: `Process_RoomExit (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 4006 — S2C_MAKE_USER_EXIT
+- name: `S2C_MAKE_USER_EXIT`
+- client handler: `Process_BanUser (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  char szGameID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 4010 — S2C_ROOM_INFO_IN_ROOM
+- name: `S2C_ROOM_INFO_IN_ROOM`
+- client handler: `Process_RoomInfo (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  SRoomInfo m_RoomInfo;
+  ? pGameModeInfo;
+  int iParamNum;
+  int iFullCourt;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 4014 — S2C_INVITE_RESULT
+- name: `S2C_INVITE_RESULT`
+- client handler: `Process_InviteResult (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iMode;
+  int iRes;
+  char szUserID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 5002 — S2C_CHAT
+- name: `S2C_CHAT`
+- client handler: `Process_Chat (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  int iType;
+  int iResult;
+  int iLen;
+  char szChat[1000];
+  char szGameID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A68840` via `None`
+
+### 5202 — S2C_NOTICE
+- name: `S2C_NOTICE`
+- client handler: `Process_Notice (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iCode;
+  int iType;
+  int iPC;
+```
+
+### 6003 — S2C_CHANGE_LOBBY_RES
+- name: `S2C_CHANGE_LOBBY_RES`
+- payload: (no client handler)
+
+### 6005 — S2C_FS_USERRECORD_LIST
+- server name: `S2C_FS_USERRECORD_LIST`
+- client name: `S2C_FS_USERRECORD_LIST`
+- payload: (no client handler)
+
+### 6007 — S2C_FS_GAMESVR_LIST_RES
+- name: `S2C_FS_GAMESVR_LIST_RES`
+- client handler: `Process_GameServerList (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iNumGameServer;
+  SServerInfo ServerInfo;
+  SServerInfo ServerInfo[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A6C920` via `None`
+
+### 6009 — S2C_FS_GAMESVR_SELECT_RES
+- name: `S2C_FS_GAMESVR_SELECT_RES`
+- client handler: `Process_GameServerSelect (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  short sPort;
+  char szGameID[];
+  char szIPAddress[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A72440` via `None`
+
+### 6011 — S2C_FS_AVATAR_SELECT_RES
+- server name: `S2C_FS_AVATAR_SELECT_RES`
+- client name: `S2C_FS_AVATAR_SELECT_RES`
+- client handler: `Process_CharacterList (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iCode;
+  int m_iIsChar;
+  int m_iSlotType;
+  int m_iCurSlotNum;
+  int m_iTotalSlotNum;
+  ? pGameIDInfo;
+  int iItemNum;
+  int iItem;
+  ? pGameIDInfo[];
+```
+
+### 6013 — S2C_FS_LOGINSVR_ERROR
+- name: `S2C_FS_LOGINSVR_ERROR`
+- client handler: `Process_LoginServerError (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6015 — S2C_FS_AVATAR_INFO_RES
+- server name: `S2C_FS_AVATAR_INFO_RES`
+- client name: `S2C_FS_AVATAR_INFO_RES`
+- payload: (no client handler)
+
+### 6017 — S2C_TEAM_MEMBER_RES
+- server name: `S2C_TEAM_MEMBER_RES`
+- client name: `S2C_TEAM_MEMBER_RES`
+- client handler: `Process_RoomUserList (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+  int iTeamID;
+  ? pGameIDInfo;
+  int iItemNum;
+  int iItem;
+  BYTE btObserver;
+  int iChief;
+  ? GameIDInfo[];
+  char szGameID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6023 — S2C_READY_RES
+- server name: `S2C_READY_RES`
+- client name: `S2C_READY_RES`
+- client handler: `Process_ReadyResult (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iErrorCode;
+```
+
+### 6025 — S2C_GAMESTART_RES
+- server name: `S2C_GAMESTART_RES`
+- client name: `S2C_STARTGAME_REQ`
+- client handler: `Process_StartGame (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iErrorCode;
+  unsigned short usPort;
+  int iNetworkOption;
+  char szIPAddress[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6027 — S2C_READYHOST_REQ
+- server name: `S2C_READYHOST_REQ`
+- client name: `S2C_READY_HOST_REQ`
+- client handler: `Process_HostReadyReq (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  unsigned char cReadChar;
+  char szUserID[MAX_LOGINID_LENGTH+1];
+  char szIPAddress[MAX_IPADDRESS_LEN+1];
+  unsigned short usPort;
+```
+
+### 6029 — S2C_SCORE_ADD_RES
+- server name: `S2C_SCORE_ADD_RES`
+- client name: `S2C_SCORE_ADD_RES`
+- payload: (no client handler)
+
+### 6030 — S2C_INITIALGAME_REQ
+- server name: `S2C_INITIALGAME_REQ`
+- client name: `S2C_INITIALGAME_REQ`
+- client handler: `Process_LoadGame (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  unsigned short usPort;
+  int iNumUser;
+  ? pGameIDInfo;
+  int iWeight;
+  char szIPAddress[];
+  char szGameID[];
+  char szAlias[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6033 — S2C_CHANGE_GAME_MODE_RES
+- server name: `S2C_CHANGE_GAME_MODE_RES`
+- client name: `S2C_CHANGE_GAME_MODE_RES`
+- client handler: `Process_GameModeChange (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+  int iGameMode;
+  int iParamNum;
+  ? pGameModeInfo;
+  int iFullCourt;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6036 — S2C_ATTENTION_PLAYER
+- server name: `S2C_ATTENTION_PLAYER`
+- client name: `S2C_ATTENTION_PLAYER`
+- client handler: `Process_HotPlayer (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+  int iType;
+  int iCategory;
+  int iRank;
+  char szGameID[];
+```
+
+### 6037 — S2C_CONNECT_HOST_REQ
+- server name: `S2C_CONNECT_HOST_REQ`
+- client name: `S2C_CONNECT_HOST_REQ`
+- client handler: `Process_ConnectToHost (InterfaceLayer_Room.cpp)`
+- payload: (none / not extracted)
+
+### 6039 — S2C_USER_INFO_RES
+- server name: `S2C_USER_INFO_RES`
+- client name: `S2C_USER_INFO_RES`
+- client handler: `Process_UserInfo (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btOk;
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A6C560` via `None`
+
+### 6041 — S2C_CHANGE_COURT_RES
+- server name: `S2C_CHANGE_COURT_RES`
+- client name: `S2C_CHANGE_COURT_RES`
+- client handler: `Process_CourtChange (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCourtIndex;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6043 — S2C_UDP_RESPONSE_REQ
+- server name: `S2C_UDP_RESPONSE_REQ`
+- client name: `S2C_UDP_RESPONSE_REQ`
+- payload: (no client handler)
+
+### 6045 — S2C_ROOM_MEMBER_RES
+- server name: `S2C_ROOM_MEMBER_RES`
+- client name: `S2C_ROOM_MEMBER_RES`
+- client handler: `Process_RoomView (InterfaceLayer_Lobby.cpp)`
+- payload: (none / not extracted)
+
+### 6047 — S2C_GAMESTART_PAUSE_RES
+- server name: `S2C_GAMESTART_PAUSE_RES`
+- client name: `S2C_GAMESTART_PAUSE_REQ`
+- client handler: `Process_PauseGame (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iTeam;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6049 — S2C_USER_IPADDRESS_REQ
+- server name: `S2C_USER_IPADDRESS_REQ`
+- client name: `S2C_USER_IPADDRESS_REQ`
+- client handler: `Process_UDPAddrCheck (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iNetworkCode;
+  SAddrInfo m_addrUDPRelayServer;
+  SAddrInfo m_addrUDPRelayServer[];
+```
+
+### 6050 — S2C_ROOM_IPADDRESS_RES
+- server name: `S2C_ROOM_IPADDRESS_RES`
+- client name: `C2S_ROOM_IPADDRESS_RES`
+- client handler: `Process_NetworkCheck (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iNum;
+  SAddrInfo addr1;
+  SAddrInfo addr2;
+  SAddrInfo addr3;
+  SAddrInfo addr4;
+  char szGameID[];
+  SAddrInfo addr1[];
+  SAddrInfo addr2[];
+  SAddrInfo addr3[];
+  SAddrInfo addr4[];
+```
+
+### 6054 — S2C_CHANGE_ROOM_PASS_RES
+- server name: `S2C_CHANGE_ROOM_PASS_RES`
+- client name: `S2C_CHANGE_ROOM_PASS_RES`
+- client handler: `Process_ChangeRoomPass (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  char szPassword[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6056 — S2C_CHANGE_POSITION_RES
+- server name: `S2C_CHANGE_POSITION_RES`
+- client name: `S2C_CHANGE_POSITION_RES`
+- client handler: `Process_ChangePosition (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  short stSlotNum;
+  short stPos;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6057 — S2C_CHANGE_POSITION_SLOTNUM_REQ
+- server name: `S2C_CHANGE_POSITION_SLOTNUM_REQ`
+- client name: `S2C_CHANGE_POSITION_SLOTNUM_REQ`
+- client handler: `Process_ChangePosSlotNum (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  short stUserNum;
+  short stNewSlotNum;
+  char szGameID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6059 — S2C_GAME_START_HALFTIME_RES
+- server name: `S2C_GAME_START_HALFTIME_RES`
+- client name: `S2C_GAME_START_HALFTIME_REQ`
+- client handler: `Process_GameStartHalftimeRes (LogicLayer_Game.cpp)`
+- payload:
+```c
+  BYTE byStatus;
+```
+
+### 6060 — S2C_GAME_START_HALFTIME_NOW_RES
+- server name: `S2C_GAME_START_HALFTIME_NOW_RES`
+- client name: `S2C_GAME_START_HALFTIME_NOW_REQ`
+- client handler: `ProcessTCPPacket_NextQuarterStart (LogicLayer_Game.cpp)`
+- payload:
+```c
+```
+
+### 6062 — S2C_ENTER_ITEMPAGE_RES
+- server name: `S2C_ENTER_ITEMPAGE_RES`
+- client name: `S2C_ENTER_ITEMPAGE_RES`
+- client handler: `Process_EnterItem (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iCode;
+  int iCategory;
+```
+
+### 6064 — S2C_EXIT_ITEMPAGE_RES
+- server name: `S2C_EXIT_ITEMPAGE_RES`
+- client name: `S2C_EXIT_ITEMPAGE_RES`
+- client handler: `Process_ExitItem (InterfaceLayer_Item.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6066 — S2C_USERITEM_LIST_RES
+- server name: `S2C_USERITEM_LIST_RES`
+- client name: `S2C_USERITEM_LIST_RES`
+- client handler: `Process_UserItemList (InterfaceLayer_Item.cpp)`
+- payload:
+```c
+  dword m_iItemKind;
+  int m_iPage;
+  int iItemNum;
+  SMyItem MyItem;
+```
+
+### 6068 — S2C_SHOPITEM_LIST_RES
+- server name: `S2C_SHOPITEM_LIST_RES`
+- client name: `S2C_SHOPITEM_LIST_RES`
+- client handler: `Process_ShopItemList (InterfaceLayer_Item.cpp)`
+- payload:
+```c
+  int m_iSex;
+  dword m_iItemKind;
+  int m_iPage;
+  int iItemNum;
+  int iSlotNo;
+  int aiItemCode[5];
+  int iSellType;
+  int iBuyPrice;
+  int iIsNew;
+  int iIsInMyItem;
+  int iLevel;
+  int iPropertyKind;
+  BYTE btPCBang;
+  int iSellOut;
+  int iItemKind;
+```
+
+### 6070 — S2C_ITEM_SELECT_RES
+- server name: `S2C_ITEM_SELECT_RES`
+- client name: `S2C_ITEM_SELECT_RES`
+- client handler: `Process_ItemSelect (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iOPCode;
+  int iSuccess;
+  int iItem;
+  int iPointBonus;
+  int iOPCodeNext;
+```
+
+### 6071 — S2C_AVATAR_FEATURE_RES
+- server name: `S2C_AVATAR_FEATURE_RES`
+- client name: `S2C_AVATAR_FEATURE_RES`
+- payload: (no client handler)
+
+### 6077 — S2C_MONEY_CHANGE_RES
+- server name: `S2C_MONEY_CHANGE_RES`
+- client name: `S2C_MONEY_CHANGE_RES`
+- client handler: `Process_MoneyChange (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iCode;
+  int iCoin;
+  int iPoint;
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A65CA0` via `None`
+
+### 6080 — S2C_SHOPITEM_SELECT_RES
+- server name: `S2C_SHOPITEM_SELECT_RES`
+- client name: `S2C_SHOPITEM_SELECT_RES`
+- client handler: `Process_ShopItemSelect (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iOpCode;
+```
+
+### 6082 — S2C_LOGOUT_RES
+- server name: `S2C_LOGOUT_RES`
+- client name: `S2C_GOBACK_CHANNEL_PAGE_RES`
+- client handler: `Process_EnterLobby (InterfaceLayer_Channel.cpp)`
+- payload: (none / not extracted)
+- decompiled: dispatcher `0xa60cd0` handler `sub_A72F90` via `None`
+
+### 6083 — S2C_TCP_CONNECT_READY_REQ
+- server name: `S2C_TCP_CONNECT_READY_REQ`
+- client name: `C2S_CHECK_ALIVE_REQ`
+- client handler: `Process_TCPConnectReady (InterfaceLayer_Room.cpp)`
+- server handler: `Process_FSCheckAlive (CProcessPacket.cpp)`
+- payload:
+```c
+  int iCode;
+  char szGameID[];
+  char szIPAddress[];
+```
+
+### 6086 — S2C_GAME_BONUS_NOTICE_REQ
+- server name: `S2C_GAME_BONUS_NOTICE_REQ`
+- client name: `S2C_GAME_BONUS_NOTICE_REQ`
+- client handler: `ProcessTCPPacket__HSQueryMsgFromServer (LogicLayer_Game.cpp)`
+- payload:
+```c
+```
+
+### 6087 — S2C_UNIFORM_ENABLE
+- server name: `S2C_UNIFORM_ENABLE`
+- client name: `S2C_UNIFORM_ENABLE`
+- client handler: `Process_UniformEnable (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iEnable;
+```
+
+### 6090 — S2C_SELECT_UNIFORM_RES
+- name: `S2C_SELECT_UNIFORM_RES`
+- payload: (no client handler)
+
+### 6093 — S2C_LOADGAME_REQ
+- server name: `S2C_LOADGAME_REQ`
+- client name: `S2C_LOADGAME_REQ`
+- payload: (no client handler)
+
+### 6095 — S2C_SEND_CHARACTER_CHECK_RES
+- name: `S2C_SEND_CHARACTER_CHECK_RES`
+- payload: (no client handler)
+
+### 6102 — S2C_ENTER_SKILLPAGE_RES
+- server name: `S2C_ENTER_SKILLPAGE_RES`
+- client name: `S2C_ENTER_SKILLPAGE_RES`
+- client handler: `Process_EnterSkill (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6104 — S2C_EXIT_SKILLPAGE_RES
+- server name: `S2C_EXIT_SKILLPAGE_RES`
+- client name: `S2C_EXIT_SKILLPAGE_RES`
+- client handler: `Process_ExitSkill (InterfaceLayer_Skill.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6106 — S2C_SKILL_LIST_RES
+- server name: `S2C_SKILL_LIST_RES`
+- client name: `S2C_SKILL_LIST_RES`
+- client handler: `Process_SkillList (InterfaceLayer_Skill.cpp)`
+- payload:
+```c
+  int m_iCategory;
+  int m_iPage;
+  int iSkillNum;
+  SSkillShopSlot SkillSlot;
+  int iStatNum;
+  SSkillStat SkillStat;
+  int iLevelNum;
+  SSkillLevel SkillLevel;
+```
+
+### 6108 — S2C_BUY_SKILL_RES
+- server name: `S2C_BUY_SKILL_RES`
+- client name: `S2C_BUY_SKILL_RES`
+- client handler: `Process_BuySkill (InterfaceLayer_Skill.cpp)`
+- payload:
+```c
+  int iCode;
+  int iSkillKind;
+  int iSkillIndex;
+  int iPointBonus;
+  int iPrevSkillIndex;
+```
+
+### 6110 — S2C_STAT_CHANGE_REQ
+- server name: `S2C_STAT_CHANGE_REQ`
+- client name: `S2C_STAT_CHANGE_REQ`
+- client handler: `Process_StatInfo (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iSkillParam1;
+  int iSkillParam2;
+  ? pGameIDInfo;
+  ? pGameIDInfo[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6114 — S2C_USER_SKILL_INVENTORY_RES
+- server name: `S2C_USER_SKILL_INVENTORY_RES`
+- client name: `S2C_USER_SKILL_INVENTORY_RES`
+- client handler: `Process_MySkillList (InterfaceLayer_Skill.cpp)`
+- payload:
+```c
+  int iNum;
+  SSkillSlot SkillSlot;
+```
+
+### 6116 — S2C_USER_SKILL_SLOT_RES
+- server name: `S2C_USER_SKILL_SLOT_RES`
+- client name: `S2C_USER_SKILL_SLOT_RES`
+- client handler: `Process_GameSkillList (InterfaceLayer_Skill.cpp)`
+- payload:
+```c
+  int iMaxSlotNum;
+  short stPeriod;
+  short stPeriod2;
+  int iNum;
+  SSkillSlot m_aGameSkillSlot[15];
+```
+
+### 6118 — S2C_INSERT_TO_SLOT_RES
+- server name: `S2C_INSERT_TO_SLOT_RES`
+- client name: `S2C_INSERT_TO_SLOT_RES`
+- client handler: `Process_SkillEquipResult (InterfaceLayer_Skill.cpp)`
+- payload:
+```c
+  int iSuccess;
+  int iSkillKind;
+  int iSkillIndex;
+  int iPrevSkillIndex;
+```
+
+### 6120 — S2C_INSERT_TO_INVENTORY_RES
+- server name: `S2C_INSERT_TO_INVENTORY_RES`
+- client name: `S2C_INSERT_TO_INVENTORY_RES`
+- payload: (no client handler)
+
+### 6122 — S2C_UNIFORM_LIST_RES
+- server name: `S2C_UNIFORM_LIST_RES`
+- client name: `S2C_UNIFORM_LIST_RES`
+- client handler: `Process_UniformListRes (InterfaceLayer_ManageUniform.cpp)`
+- payload:
+```c
+  int iPage;
+  int iItemNum;
+  SUniform sUniform;
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A71A60` via `None`
+
+### 6124 — S2C_SET_USE_UNIFORM_RES
+- server name: `S2C_SET_USE_UNIFORM_RES`
+- client name: `S2C_SET_USE_UNIFORM_RES`
+- client handler: `Process_SetUseUniformRes (InterfaceLayer_ManageUniform.cpp)`
+- payload:
+```c
+  int iSuccess;
+  int iItemIdx;
+```
+
+### 6152 — S2C_ENTER_RANKING_RES
+- server name: `S2C_ENTER_RANKING_RES`
+- client name: `S2C_ENTER_RANKING_RES`
+- client handler: `Process_EnterRanking (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  int iLeague;
+  int iYear;
+  int iMonth;
+```
+
+### 6154 — S2C_TOTAL_RANKING_RES
+- server name: `S2C_TOTAL_RANKING_RES`
+- client name: `S2C_TOTAL_RANKING_RES`
+- client handler: `Process_RankList (InterfaceLayer_Rank.cpp)`
+- payload:
+```c
+  int iRankType;
+  int m_iRankCategory;
+  int m_iRankPage;
+  int iNumRank;
+  int iGrade;
+  int iValue;
+  char szGameID[];
+```
+
+### 6156 — S2C_CHANGE_RANK_COMMENT_RES
+- server name: `S2C_CHANGE_RANK_COMMENT_RES`
+- client name: `S2C_CHANGE_RANK_COMMENT_RES`
+- payload: (no client handler)
+
+### 6158 — S2C_USER_RANKING_RES
+- server name: `S2C_USER_RANKING_RES`
+- client name: `S2C_USER_RANKING_RES`
+- client handler: `Process_RankerInfo (InterfaceLayer_Rank.cpp)`
+- payload:
+```c
+  int iCode;
+  int iCharacterType;
+  int iFaceID;
+  int iItemNum;
+  int iItem;
+  int m_aSeasonRecord[17];
+  int m_aTotalRecord[11];
+  char m_RankerID[];
+  char szAlias[];
+```
+
+### 6160 — S2C_EXIT_RANKING_RES
+- server name: `S2C_EXIT_RANKING_RES`
+- client name: `S2C_EXIT_RANKING_RES`
+- client handler: `Process_ExitRanking (InterfaceLayer_Rank.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6162 — S2C_CLUB_RANK_LIST_RES
+- server name: `S2C_CLUB_RANK_LIST_RES`
+- client name: `S2C_CLUB_RANK_LIST_RES`
+- client handler: `Process_ClubRankList (InterfaceLayer_Rank.cpp)`
+- payload:
+```c
+  int iRankType;
+  int m_iRankCategory;
+  int m_iRankPage;
+  int iNumRank;
+  int iClubSerialNum;
+  int iClubMark;
+  int iGrade;
+  int iValue;
+  int iIsMyClub;
+  char szClubName[];
+```
+
+### 6164 — S2C_CLUB_RANK_RES
+- server name: `S2C_CLUB_RANK_RES`
+- client name: `S2C_CLUB_RANK_RES`
+- client handler: `Process_ClubRank (InterfaceLayer_Rank.cpp)`
+- payload:
+```c
+  int iClubSerialNum;
+  int iCharacterType;
+  int iFaceID;
+  int iItemNum;
+  int iItem;
+  int iClubUniformMark;
+  int iSeasonNum;
+  int m_aSeasonRecord[17];
+  int iTotalNum;
+  int m_aTotalRecord[11];
+  char m_RankerID[];
+  char m_szOpenClub[];
+```
+
+### 6206 — S2C_SELECT_GAMEMODE_RES
+- name: `S2C_SELECT_GAMEMODE_RES`
+- client handler: `Process_SelectGameMode (InterfaceLayer_Mode.cpp)`
+- payload:
+```c
+  short swMode;
+  short swSuccess;
+```
+
+### 6251 — S2C_CHANNEL_TYPE
+- server name: `S2C_CHANNEL_TYPE`
+- client name: `S2C_CHANNEL_TYPE`
+- client handler: `Process_ChannelType (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  short swType;
+  short swMode;
+```
+
+### 6300 — S2C_FRIEND_LIST
+- server name: `S2C_FRIEND_LIST`
+- client name: `S2C_FRIEND_LIST_RES`
+- client handler: `Process_FriendList (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  BYTE btNumFriend;
+  ? sGameFriendInfo;
+  ? sGameFriendInfo[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 6301 — S2C_PAPER_LIST
+- server name: `S2C_PAPER_LIST`
+- client name: `S2C_PAPER_LIST_RES`
+- client handler: `Process_PaperList (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  BYTE btPaperNum;
+  BYTE btIndex;
+  BYTE btIsCheck;
+  DWORD dwDate;
+  char szSendID[];
+  char szMsgTitle[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A73C50` via `None`
+
+### 6302 — S2C_PRESENT_LIST
+- server name: `S2C_PRESENT_LIST`
+- client name: `S2C_PRESENT_LIST_RES`
+- client handler: `Process_PresentList (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  BYTE btPresentNum;
+  BYTE btIndex;
+  BYTE btIsCheck;
+  DWORD dwDate;
+  char szSendID[];
+  char szTitle[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A73E00` via `None`
+
+### 6306 — S2C_PAPER_INFO_RES
+- server name: `S2C_PAPER_INFO_RES`
+- client name: `S2C_PAPER_INFO_RES`
+- client handler: `Process_PaperInfo (InterfaceLayer_ClubList.cpp)`
+- payload: (none / not extracted)
+
+### 6308 — S2C_PRESENT_INFO_RES
+- server name: `S2C_PRESENT_INFO_RES`
+- client name: `S2C_PRESENT_INFO_RES`
+- client handler: `Process_PresentInfo (InterfaceLayer_ClubList.cpp)`
+- payload: (none / not extracted)
+
+### 6311 — S2C_SEND_PAPER
+- server name: `S2C_SEND_PAPER`
+- client name: `S2C_SEND_PAPER_RES`
+- client handler: `Process_SendPaperRes (InterfaceLayer_ClubList.cpp)`
+- payload: (none / not extracted)
+- decompiled: dispatcher `0xa60cd0` handler `sub_A65C40` via `None`
+
+### 6314 — S2C_RECV_PAPER
+- server name: `S2C_RECV_PAPER`
+- client name: `S2C_RECV_PAPER_RES`
+- client handler: `Process_ReceivePaper (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btIndex;
+  DWORD dwDate;
+  char szSenderID[];
+  char szTitle[];
+```
+
+### 6315 — S2C_RECV_PRESENT
+- server name: `S2C_RECV_PRESENT`
+- client name: `S2C_RECV_PRESENT_RES`
+- client handler: `Process_ReceivePresent (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btIndex;
+  DWORD dwDate;
+  char szSenderID[];
+  char szTitle[];
+```
+
+### 6317 — S2C_DEL_PAPER_RES
+- server name: `S2C_DEL_PAPER_RES`
+- client name: `S2C_DEL_PAPER_RES`
+- client handler: `Process_DeletePaper (InterfaceLayer_ClubList.cpp)`
+- payload: (none / not extracted)
+
+### 6322 — S2C_MSG_AT_FRIEND
+- server name: `S2C_MSG_AT_FRIEND`
+- client name: `S2C_MSG_AT_FRIEND_RES`
+- payload: (no client handler)
+
+### 6331 — S2C_ADD_FRIEND_RES
+- server name: `S2C_ADD_FRIEND_RES`
+- client name: `S2C_ADD_FRIEND_RES`
+- client handler: `Process_AddFriend (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btOpcode;
+  char m_szAddFriendID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A66810` via `None`
+
+### 6336 — S2C_DEL_FRIEND_RES
+- server name: `S2C_DEL_FRIEND_RES`
+- client name: `S2C_DEL_FRIEND_RES`
+- client handler: `Process_DelFriend (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  char szDelID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A665F0` via `None`
+
+### 6340 — S2C_USER_STATUS_UPDATE
+- server name: `S2C_USER_STATUS_UPDATE`
+- client name: `S2C_USER_STATUS_UPDATE_RES`
+- client handler: `Process_FriendUpdate (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btStatus;
+  BYTE btPosition;
+  char szFindID[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A665A0` via `None`
+
+### 6341 — S2C_ACCEPT_PRESENT_RESULT
+- server name: `S2C_ACCEPT_PRESENT_RESULT`
+- client name: `S2C_ACCEPT_PRESENT_RESULT`
+- client handler: `Process_AcceptPresent (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  int iError;
+```
+
+### 6342 — S2C_CHANGE_FRIEND_USERID
+- name: `S2C_CHANGE_FRIEND_USERID`
+- payload: (no client handler)
+
+### 6381 — S2C_ANTICPSVR_REQ
+- server name: `S2C_ANTICPSVR_REQ`
+- client name: `S2C_ANTICPSVR_REQ`
+- client handler: `ProcessTCPPacket__HSQueryMsgFromServer (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A67EC0` via `None`
+
+### 6383 — S2C_ANTICPSVR_RES
+- server name: `S2C_ANTICPSVR_RES`
+- client name: `S2C_ANTICPSVR_RES`
+- client handler: `ProcessTCPPacket__HSAckRes (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  DWORD dwRet;
+```
+- decompiled: dispatcher `0xa60cd0` handler `sub_A68290` via `None`
+
+### 6386 — S2C_ANTICPGUID_ACK
+- server name: `S2C_ANTICPGUID_ACK`
+- client name: `S2C_ANTICPGUID_ACK`
+- client handler: `Process__HSGuidAck (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+```
+
+### 6412 — S2C_ENTER_CLUB_RES
+- server name: `S2C_ENTER_CLUB_RES`
+- client name: `S2C_ENTER_CLUE_RES`
+- client handler: `Process_EnterClub (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6414 — S2C_EXIT_CLUB_RES
+- server name: `S2C_EXIT_CLUB_RES`
+- client name: `S2C_EXIT_CLUE_RES`
+- client handler: `Process_ClubExit (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  int iCode;
+```
+
+### 6420 — S2C_CLUB_MEMBER_LIST
+- server name: `S2C_CLUB_MEMBER_LIST`
+- client name: `S2C_CLUB_MEMBER_LIST`
+- client handler: `Process_ClubMemberList (InterfaceLayer.cpp)`
+- payload:
+```c
+  BYTE btYear;
+  BYTE btMonth;
+  BYTE btDay;
+  BYTE btCount;
+  ? ClubMember;
+  ? ClubMember[];
+```
+
+### 6421 — S2C_CLUB_MEMBER_UPDATE
+- server name: `S2C_CLUB_MEMBER_UPDATE`
+- client name: `S2C_CLUB_MEMBER_UPDATE`
+- client handler: `Process_ClubMemberUpdate (InterfaceLayer.cpp)`
+- payload:
+```c
+  ? ClubMember;
+  ? ClubMember[];
+```
+
+### 6422 — S2C_CLUB_MYADMINLEV_UPDATE
+- server name: `S2C_CLUB_MYADMINLEV_UPDATE`
+- client name: `S2C_CLUB_MYADMINLEV_UPDATE`
+- client handler: `Process_ClubAdminUpdate (InterfaceLayer.cpp)`
+- payload:
+```c
+```
+
+### 6423 — S2C_CLUB_MEMBER_DEL
+- server name: `S2C_CLUB_MEMBER_DEL`
+- client name: `S2C_CLUB_MEMBER_DEL`
+- client handler: `Process_ClubMemberDelete (InterfaceLayer.cpp)`
+- payload:
+```c
+  char szGameID[];
+```
+
+### 6425 — S2C_CLUB_MEMBER_RES
+- server name: `S2C_CLUB_MEMBER_RES`
+- client name: `S2C_CLUB_MEMBER_RES`
+- payload: (no client handler)
+
+### 6427 — S2C_CLUB_ADMIN_MEMBER_RES
+- server name: `S2C_CLUB_ADMIN_MEMBER_RES`
+- client name: `S2C_CLUB_ADMIN_MEMBER_RES`
+- client handler: `Process_ClubMember (InterfaceLayer_MyClub.cpp)`
+- payload: (none / not extracted)
+
+### 6429 — S2C_CLUB_MEMBER_ADMIN_UPDATE
+- server name: `S2C_CLUB_MEMBER_ADMIN_UPDATE`
+- client name: `S2C_CLUB_MEMBER_ADMIN_UPDATE`
+- client handler: `Process_ClubMemberAdmin (InterfaceLayer_MyClub.cpp)`
+- payload:
+```c
+  BYTE btCode;
+  BYTE btRes;
+  char szGameID[];
+```
+
+### 6441 — S2C_CLUB_LIST_RES
+- server name: `S2C_CLUB_LIST_RES`
+- client name: `S2C_CLUB_LIST_RES`
+- client handler: `Process_ClubList (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btCount;
+  SClubInfo ClubInfo;
+  BYTE btNumMembers;
+  BYTE btYear;
+  BYTE btMonth;
+  BYTE btDay;
+  BYTE btLen;
+  SClubInfo ClubInfo[];
+  char m_szFindWord[];
+```
+
+### 6443 — S2C_CLUB_PR_LIST_RES
+- server name: `S2C_CLUB_PR_LIST_RES`
+- client name: `S2C_CLUB_PR_LIST_RES`
+- client handler: `Process_ClubPRList (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btCount;
+  SClubPRInfo ClubPRInfo;
+  BYTE btLen;
+  SClubPRInfo ClubPRInfo[];
+  char szClubPR[];
+  char m_szFindWord[];
+```
+
+### 6446 — S2C_CLUB_SINFO_RES
+- server name: `S2C_CLUB_SINFO_RES`
+- client name: `S2C_CLUB_SINFO_RES`
+- client handler: `Process_ClubInfo (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btCode;
+  SClubSelectInfo m_ClubSelectInfo;
+  BYTE btNumMembers;
+  BYTE btYear;
+  BYTE btMonth;
+  BYTE btDay;
+  BYTE btJoinType;
+  BYTE btLen;
+  BYTE btLevelAvg;
+  int iPoint;
+  int iPointRank;
+  int iWin;
+  int iLose;
+  int iWinRank;
+  SClubSelectInfo m_ClubSelectInfo[];
+  char szMasterID[];
+  char szURL[];
+  char szIntro[];
+```
+
+### 6448 — S2C_CLUB_SINFO_MODIFY_RES
+- server name: `S2C_CLUB_SINFO_MODIFY_RES`
+- client name: `S2C_CLUB_SINFO_MODIFY_RES`
+- client handler: `Process_ClubInfoUpdate (InterfaceLayer_MyClub.cpp)`
+- payload:
+```c
+  BYTE btRes;
+  BYTE btCode;
+  BYTE len;
+  char szURL[];
+  char szIntro[];
+```
+
+### 6451 — S2C_CLUB_CREATE_RES
+- server name: `S2C_CLUB_CREATE_RES`
+- client name: `S2C_CLUB_CREATE_RES`
+- client handler: `Process_ClubCreate (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btResult;
+  char szClubName[];
+```
+
+### 6453 — S2C_CLUB_DESTROY_RES
+- server name: `S2C_CLUB_DESTROY_RES`
+- client name: `S2C_CLUB_DESTROY_RES`
+- client handler: `Process_ClubDestroy (InterfaceLayer_ClubList.cpp)`
+- payload: (none / not extracted)
+
+### 6455 — S2C_CLUB_JOIN_RES
+- server name: `S2C_CLUB_JOIN_RES`
+- client name: `S2C_CLUB_JOIN_RES`
+- client handler: `Process_ClubJoin (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btRes;
+  char szClubName[];
+```
+
+### 6457 — S2C_CLUB_BREAK_RES
+- server name: `S2C_CLUB_BREAK_RES`
+- client name: `S2C_CLUB_BREAK_RES`
+- client handler: `Process_ClubQuit (InterfaceLayer_ClubList.cpp)`
+- payload:
+```c
+  BYTE btRes;
+```
+
+### 6461 — S2C_CLUB_NOTICE_RES
+- server name: `S2C_CLUB_NOTICE_RES`
+- client name: `S2C_CLUB_NOTICE_RES`
+- client handler: `Process_ClubNotice (InterfaceLayer_MyClub.cpp)`
+- payload:
+```c
+  BYTE btLen;
+  char szNotice[];
+```
+
+### 6463 — S2C_CLUB_ADD_NOTICE_RES
+- server name: `S2C_CLUB_ADD_NOTICE_RES`
+- client name: `S2C_CLUB_ADD_NOTICE_RES`
+- payload: (no client handler)
+
+### 6471 — S2C_CLUB_LINENOTICE_RES
+- server name: `S2C_CLUB_LINENOTICE_RES`
+- client name: `S2C_CLUB_LINENOTICE_RES`
+- client handler: `Process_ClubBoard (InterfaceLayer_MyClub.cpp)`
+- payload:
+```c
+  BYTE btCount;
+  SArticle Article;
+  BYTE btLen;
+  SArticle Article[];
+  char szArticle[];
+```
+
+### 6473 — S2C_CLUB_ADD_LINENOTICE_RES
+- server name: `S2C_CLUB_ADD_LINENOTICE_RES`
+- client name: `S2C_CLUB_ADD_LINENOTICE_RES`
+- payload: (no client handler)
+
+### 6481 — S2C_CLUB_UNIFORM_LIST_RES
+- server name: `S2C_CLUB_UNIFORM_LIST_RES`
+- client name: `S2C_CLUB_UNIFORM_LIST_RES`
+- client handler: `Process_ClubUniform (InterfaceLayer_MyClub.cpp)`
+- payload: (none / not extracted)
+
+### 6483 — S2C_CLUB_UNIFORM_USING_RES
+- server name: `S2C_CLUB_UNIFORM_USING_RES`
+- client name: `S2C_CLUB_UNIFORM_USING_RES`
+- payload: (no client handler)
+
+### 6485 — S2C_CLUB_UNIFORM_USE_TRY_RES
+- server name: `S2C_CLUB_UNIFORM_USE_TRY_RES`
+- client name: `S2C_CLUB_UNIFORM_USE_TRY_RES`
+- client handler: `Process_UniformFeature (InterfaceLayer_MyClub.cpp)`
+- payload: (none / not extracted)
+
+### 6491 — S2C_CLUB_ADD_MARK_RES
+- server name: `S2C_CLUB_ADD_MARK_RES`
+- client name: `S2C_CLUB_ADD_MARK_RES`
+- client handler: `Process_ClubMarkUpload (InterfaceLayer_MyClub.cpp)`
+- payload:
+```c
+  BYTE btCode;
+  DWORD dwClubMark;
+```
+
+### 6493 — S2C_CLUB_MARK_UPDATE
+- server name: `S2C_CLUB_MARK_UPDATE`
+- client name: `S2C_CLUB_MARK_UPDATE`
+- client handler: `Process_ClubMarkUpdate (InterfaceLayer_MyClub.cpp)`
+- payload:
+```c
+  BYTE btCode;
+  DWORD dwClubMark;
+```
+
+### 6494 — S2C_CHANGE_CLUB_NEMBER_USERID
+- name: `S2C_CHANGE_CLUB_NEMBER_USERID`
+- payload: (no client handler)
+
+### 7001 — S2C_QUARTER_START
+- server name: `S2C_QUARTER_START`
+- client name: `S2C_QUARTER_START`
+- payload: (no client handler)
+
+### 7005 — S2C_PLAY_SCENE_START
+- server name: `S2C_PLAY_SCENE_START`
+- client name: `S2C_PLAY_SCENE_START`
+- payload: (no client handler)
+
+### 7007 — S2C_TURN_START_EVENT_REQ
+- server name: `S2C_TURN_START_EVENT_REQ`
+- client name: `S2C_TURN_START_EVENT_REQ`
+- payload: (no client handler)
+
+### 7009 — S2C_TURN_END_EVENT_REQ
+- server name: `S2C_TURN_END_EVENT_REQ`
+- client name: `S2C_TURN_END_EVENT_REQ`
+- payload: (no client handler)
+
+### 7011 — S2C_QUARTER_END
+- server name: `S2C_QUARTER_END`
+- client name: `S2C_QUARTER_END`
+- payload: (no client handler)
+
+### 7013 — S2C_GAME_END
+- server name: `S2C_GAME_END`
+- client name: `S2C_END_GAME`
+- client handler: `ProcessTCPPacket_GameEnd (LogicLayer_Game.cpp)`
+- payload:
+```c
+  BYTE byGroup;
+  int iTeam;
+```
+
+### 7017 — S2C_TURN_START
+- server name: `S2C_TURN_START`
+- client name: `S2C_TURN_START`
+- payload: (no client handler)
+
+### 7021 — S2C_TIME_START
+- name: `S2C_TIME_START`
+- payload: (no client handler)
+
+### 7023 — S2C_TIME_END
+- name: `S2C_TIME_END`
+- payload: (no client handler)
+
+### 7025 — S2C_DISPLAY_COUNTER
+- server name: `S2C_DISPLAY_COUNTER`
+- client name: `S2C_DISPLAY_COUNTER`
+- client handler: `Process_DisplayCounter (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iType;
+  int iCounter;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 7037 — S2C_PLAY_READY_REQ
+- server name: `S2C_PLAY_READY_REQ`
+- client name: `S2C_SET_PLAY_READY`
+- payload: (no client handler)
+
+### 7039 — S2C_TURN_END
+- server name: `S2C_TURN_END`
+- client name: `S2C_TURN_END`
+- payload: (no client handler)
+
+### 7041 — S2C_QUARTER_END_EVENT_REQ
+- server name: `S2C_QUARTER_END_EVENT_REQ`
+- client name: `S2C_QUARTER_END_EVENT_REQ`
+- payload: (no client handler)
+
+### 7043 — S2C_THUMBNAIL_RECORD
+- server name: `S2C_THUMBNAIL_RECORD`
+- client name: `S2C_THUMBNAIL_RECORD`
+- client handler: `ProcessTCPPacket_ThumNailRecord (LogicLayer_Game.cpp)`
+- payload:
+```c
+  int nLv;
+  int nPosition;
+  int nCategory;
+  int nValue;
+  char szGameID[];
+```
+
+### 7045 — S2C_DRAW_GAME
+- server name: `S2C_DRAW_GAME`
+- client name: `S2C_DRAW_GAME`
+- payload: (no client handler)
+
+### 7052 — S2C_GAME_RESULT_RES
+- server name: `S2C_GAME_RESULT_RES`
+- client name: `S2C_GAME_RESULT_RES`
+- client handler: `ProcessTCPPacket_GameResult (LogicLayer_Game.cpp)`
+- payload: (none / not extracted)
+
+### 7054 — S2C_GAME_POG_RES
+- name: `S2C_GAME_POG_RES`
+- payload: (no client handler)
+
+### 7063 — S2C_GAME_TERMINATED_REQ
+- server name: `S2C_GAME_TERMINATED_REQ`
+- client name: `S2C_GAME_TERMINATED_REQ`
+- client handler: `ProcessTCPPacket_DisconnectUser (LogicLayer_Game.cpp)`
+- payload:
+```c
+  int iErrorCode;
+  char szGameID[];
+```
+
+### 7066 — S2C_PEER_DISCONNECTED_RES
+- name: `S2C_PEER_DISCONNECTED_RES`
+- payload: (no client handler)
+
+### 7068 — S2C_GAME_TIME_RES
+- name: `S2C_GAME_TIME_RES`
+- payload: (no client handler)
+
+### 7070 — S2C_OBSERVER_LOG_RES
+- server name: `S2C_OBSERVER_LOG_RES`
+- client name: `S2C_OBSERVER_LOG_RES`
+- client handler: `ProcessTCPPacket_ObserverRes (LogicLayer_Game.cpp)`
+- payload: (none / not extracted)
+
+### 7102 — S2C_EXIT_TRAINING_RES
+- server name: `S2C_EXIT_TRAINING_RES`
+- client name: `S2C_EXIT_TRAINING_RES`
+- client handler: `ProcessTCPPacket_ExitTrainRoomRes (LogicLayer_Game.cpp)`
+- payload:
+```c
+  int nSucess;
+```
+
+### 7104 — S2C_SET_OPTION_RES
+- name: `S2C_SET_OPTION_RES`
+- payload: (no client handler)
+
+### 7108 — S2C_QUICK_ROOM_INFO_RES
+- server name: `S2C_QUICK_ROOM_INFO_RES`
+- client name: `S2C_QUICK_ROOM_INFO_RES`
+- client handler: `Process_QuickRoomJoin (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iType;
+  int iSuccess;
+  SRoomInfo RoomInfo;
+  SLobbyTeamInfo TeamInfo;
+  SLobbyTeamInfo TeamInfo[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 7110 — S2C_SET_OPTION_LIST
+- server name: `S2C_SET_OPTION_LIST`
+- client name: `S2C_SET_OPTION_LIST`
+- client handler: `Process_Notice (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iCode;
+  int iType;
+  int iPC;
+```
+
+### 7201 — S2C_POSITION_SELECT_REQ
+- server name: `S2C_POSITION_SELECT_REQ`
+- client name: `S2C_POSITION_SELECT_REQ`
+- client handler: `Process_PositionSelect (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iOPCode;
+  int iPositionCode1;
+  int iPositionCode2;
+  int iResult;
+  int iPosition;
+```
+
+### 7203 — S2C_LEAGUE_UP_REQ
+- name: `S2C_LEAGUE_UP_REQ`
+- payload: (no client handler)
+
+### 7301 — S2C_TEAM_INFO_IN_ROOM
+- server name: `S2C_TEAM_INFO_IN_ROOM`
+- client name: `S2C_TEAM_INFO_IN_ROOM`
+- client handler: `Process_TeamInfoInRoom (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  STeam m_TeamHome;
+  STeam m_TeamAway;
+  STeam m_TeamHome[];
+  STeam m_TeamAway[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 7304 — S2C_LOADING_PROGRESS_RES
+- server name: `S2C_LOADING_PROGRESS_RES`
+- client name: `S2C_LOADING_PROGRESS_RES`
+- client handler: `Process_LoadingProgress (InterfaceLayer_Room.cpp)`
+- payload: (none / not extracted)
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 7308 — S2C_CHANGE_TEAM_MEMBER_NUM_RES
+- server name: `S2C_CHANGE_TEAM_MEMBER_NUM_RES`
+- client name: `S2C_CHANGE_TEAM_MEMBER_NUM_RES`
+- client handler: `Process_ChangeTeamMemberNumRes (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iNumber;
+```
+
+### 8002 — S2C_WAIT_TEAM_LIST_RES
+- server name: `S2C_WAIT_TEAM_LIST_RES`
+- client name: `S2C_WAIT_TEAM_LIST_RES`
+- client handler: `Process_TeamList (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iOPCode;
+  int iType;
+  int iMode;
+  int m_iTeamPage;
+  SLobbyTeamInfo TeamInfo;
+  int iTeamID;
+  SLobbyTeamInfo TeamInfo[];
+```
+
+### 8004 — S2C_READY_TEAM_LIST_RES
+- server name: `S2C_READY_TEAM_LIST_RES`
+- client name: `S2C_READY_TEAM_LIST_RES`
+- client handler: `Process_TeamList (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iOPCode;
+  BYTE m_byTeamListGroupIndex;
+  int iMode;
+  int m_iTeamWholePage;
+  STeam Team;
+  int iTeamID;
+  STeam Team[];
+```
+
+### 8006 — S2C_ENTER_WAIT_TEAM_RES
+- server name: `S2C_ENTER_WAIT_TEAM_RES`
+- client name: `S2C_ENTER_WAIT_TEAM_RES`
+- client handler: `Process_TeamJoinResult (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iMode;
+  int iResult;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8008 — S2C_EXIT_WAIT_TEAM_RES
+- server name: `S2C_EXIT_WAIT_TEAM_RES`
+- client name: `S2C_EXIT_WAIT_TEAM_RES`
+- client handler: `Process_RoomExit (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8010 — S2C_ENTER_READY_TEAM_RES
+- server name: `S2C_ENTER_READY_TEAM_RES`
+- client name: `S2C_ENTER_READY_TEAM_RES`
+- client handler: `Process_EnterTeamGame (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+  BYTE byGroup;
+  int iTeam;
+  int iResult;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8012 — S2C_CANCEL_TEAM_MATCH_RES
+- server name: `S2C_CANCEL_TEAM_MATCH_RES`
+- client name: `S2C_CANCEL_TEAM_MATCH_RES`
+- client handler: `Process_CancelTeamGame (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iSuccess;
+  char szTeamName[];
+```
+
+### 8014 — S2C_REG_TEAM_RES
+- server name: `S2C_REG_TEAM_RES`
+- client name: `S2C_REG_TEAM_RES`
+- client handler: `Process_TeamRegister (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iCode;
+  int iResult;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8016 — S2C_CANCEL_REG_TEAM_RES
+- name: `S2C_CANCEL_REG_TEAM_RES`
+- payload: (no client handler)
+
+### 8017 — S2C_GOTO_TEAM_MODE_REQ
+- server name: `S2C_GOTO_TEAM_MODE_REQ`
+- client name: `S2C_GOTO_TEAM_MODE_REQ`
+- client handler: `Process_TeamReady (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8020 — S2C_CREATE_TEAM_RES
+- server name: `S2C_CREATE_TEAM_RES`
+- client name: `S2C_CREATE_TEAM_RES`
+- client handler: `Process_TeamCreateResult (InterfaceLayer_Lobby.cpp)`
+- payload:
+```c
+  int iResult;
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8022 — S2C_TEAM_POWER_RES
+- name: `S2C_TEAM_POWER_RES`
+- payload: (no client handler)
+
+### 8024 — S2C_TEAM_INFO_IN_TEAM_RES
+- server name: `S2C_TEAM_INFO_IN_TEAM_RES`
+- client name: `S2C_TEAMINFO_IN_TEAM_RES`
+- client handler: `Process_TeamInfo (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iTeamID;
+  int iClubNo;
+  short stUserCnt;
+  short stPosition[5];
+  short stLv[5];
+  short stState;
+  short stMaxMember;
+  char szTeamName[];
+  char szPassword[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8028 — S2C_REQUEST_TEAM_MATCH_RES
+- server name: `S2C_REQUEST_TEAM_MATCH_RES`
+- client name: `S2C_REQUEST_TEAM_MATCH_RES`
+- client handler: `Process_TeamMatchRes (InterfaceLayer_Room.cpp)`
+- payload:
+```c
+  int iOPCode;
+  BYTE byGroup;
+  int iTeamID;
+  int iLevelAvg;
+  int iSuccess;
+  char szBuffer[];
+```
+- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+
+### 8037 — S2C_CREATE_AVATAR_RES
+- name: `S2C_CREATE_AVATAR_RES`
+- client handler: `Process_CreateCharRes (InterfaceLayer_CreateChar.cpp)`
+- payload:
+```c
+  int iCode;
+  int m_iPosition;
+  int m_iCharacterType;
+  int m_iFace;
+  int m_iHeightMin;
+  int m_iHeightMax;
+  int m_iHeight;
+  int m_iWeight;
+  SCharStat m_aCharStat[12];
+  int m_iItemHair;
+  int m_iItemUpper;
+  int m_iItemLower;
+  int iItemNum;
+  int iItem;
+  int iResult;
+  short m_stSlotType;
+  short m_stCharTypeNum;
+  short m_stSelectFaceNum;
+```
+
+### 8039 — S2C_FS_AVATAR_DELETE_RES
+- name: `S2C_FS_AVATAR_DELETE_RES`
+- client handler: `Process_CharacterDelete (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int iError;
+  char szID[];
+```
+
+### 8041 — S2C_CHECK_EMPTYSLOT_RES
+- name: `S2C_CHECK_EMPTYSLOT_RES`
+- client handler: `Process_IsEmptySlot (InterfaceLayer_Channel.cpp)`
+- payload:
+```c
+  int m_iIsEmptyCharSlot;
+  short stSlotType;
+  short stSelectCharTypeNum;
+  short stSelectFaceNum;
+```
+
+### 10011 — S2C_DUPLICATION_CLUBNAME_RES
+- name: `S2C_DUPLICATION_CLUBNAME_RES`
+- payload: (no client handler)
+
+### 10013 — S2C_CHECK_DUPLICATION_CLUBNAME_RES
+- name: `S2C_CHECK_DUPLICATION_CLUBNAME_RES`
+- payload: (no client handler)
+
+### 10015 — S2C_SET_DUPLICATION_CLUBNAME_RES
+- name: `S2C_SET_DUPLICATION_CLUBNAME_RES`
+- payload: (no client handler)
