@@ -1665,19 +1665,38 @@
 ### 7201 — S2C_POSITION_SELECT_REQ
 - server name: `S2C_POSITION_SELECT_REQ`
 - client name: `S2C_POSITION_SELECT_REQ`
-- client handler: `Process_PositionSelect (InterfaceLayer_Lobby.cpp)`
-- payload:
+- client handler: `Process_PositionSelect (InterfaceLayer_Lobby.cpp)`; exe
+  `sub_AAFA00` (`case 0x1C21` in the lobby layer, `:786672`)
+- payload (**exe layout — three ints, not five**):
 ```c
-  int iOPCode;
-  int iPositionCode1;
-  int iPositionCode2;
-  int iResult;
-  int iPosition;
+  int iOpCode;             // 0 = POSITION_TYPE_SEND (offer a choice)
+                           // 1 = POSITION_RESULT    (answer to a 7202)
+  int iParam1;             // op 0: first choice code; op 1: iResult (0 ok / -1)
+  int iParam2;             // op 0: second choice code; op 1: iPosition
 ```
+- note: **`sub_AAFA00` reads exactly three ints** — `push $0x4` at
+  `0xAAFA3B`, `0xAAFAB8` and the branch-local read at `0xAAFAA3`/`0xAAFB6A`.
+  There is no fourth/fifth field; an earlier five-int note came from
+  `CFSGameUser::CheckPositionSelect`'s **composer** call chain, not from the wire.
+  Op 0 carries two candidate positions (`position*2+1`, `position*2+2`, or the
+  `(position-1)/2*2+1` pair above position 2); op 1 carries
+  `POSITION_RESULT`=1, `iResult`, `iPosition` (`CLobbyProcessPacket.cpp:970`).
+  The popup then branches on `iParam1 == 3 && iParam2 == 4` → slot 1 and
+  `iParam1 == 5 && iParam2 == 6` → slot 2 (`0xAAFB2B` / `0xAAFB43`).
+- note: 7202 carries one `int iPosition`, and the exe's own sender
+  (`sub_6A3B20`, `button_pos_p` / `button_pos_s`) already sends the **final**
+  code 3/4/5/6 — the server must not re-derive it from `GetGamePosition()`.
+- simulator: `onSelectPosition` — `{1, ok ? 0 : -1, iPos}`.
 
 ### 7203 — S2C_LEAGUE_UP_REQ
 - name: `S2C_LEAGUE_UP_REQ`
 - payload: (no client handler)
+- note: **dead id, in this direction only.**  The official 2006 server has no
+  `CPacketComposer(S2C_LEAGUE_UP_REQ)` anywhere (`host_layer.md` §A.2 lists it
+  under "header has it, server never sends it"), and the TW exe has no
+  `case 0x1C23` in any dispatch table.  Its mirror `7204 C2S_LEAGUE_UP_RES` has
+  no `Process_*` handler either, so the pair is a two-sided no-op: the emulator
+  ignores both and must not reply to 7204 with 7203.
 
 ### 7301 — S2C_TEAM_INFO_IN_ROOM
 - server name: `S2C_TEAM_INFO_IN_ROOM`

@@ -1601,8 +1601,21 @@
 ### 7105 — C2S_EXIT_USERLIST
 - server name: `C2S_EXIT_USERLIST`
 - client name: `C2S_EXIT_USERLIST`
-- server handler: `Process_FSLExitUserList (CLobbyProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- server handler: `Process_FSLExitUserList (CLobbyProcessPacket.cpp:338)`
+- request payload:
+```c
+  int iCode;               // always 0; never read by the server
+```
+- response: **none.**  The whole official handler is
+  `pUser->SetInUserListPage(FALSE)` — it clears a server-side flag and returns.
+  The exe agrees: `sub_C6E600(7105, …)` has exactly one caller in the binary
+  (`:271893`, `CInterfaceLayer_UserList::SendResult_Exit`) and **there is no
+  `case 7105`/`0x1BC1` in any S→C dispatch table**, so any reply would be
+  dropped.  The client closes the panel locally.
+- note: 7105 lives in the *lobby* layer but has no paired `S2C_` id — do not
+  invent one (`7106` does not exist in `PacketDef.h`).
+- simulator: silently ignored (falls through `default`).
+
 
 ### 7107 — C2S_QUICK_ROOM_INFO_REQ
 - server name: `C2S_QUICK_ROOM_INFO_REQ`

@@ -503,6 +503,16 @@ describe('server integration', () => {
     body = await expectPacket(c, 7108, '7107 -> 7108');
     expect(body.length).toBe(4 + 4 + 128);
 
+    // 7105 `C2S_EXIT_USERLIST` and 7204 `C2S_LEAGUE_UP_RES` have no S->C peer
+    // (no `case 7105`/`case 0x1C23` in the exe, no official composer), so both
+    // must stay silent.  Prove it with the 6078 sentinel: if either replied,
+    // the next packet would not be 6077.
+    c.send(7105, new Uint8Array([0, 0, 0, 0]));
+    c.send(7204, new Uint8Array([0, 0, 0, 0]));
+    c.send(6078, new Uint8Array(0));
+    body = await expectPacket(c, 6077, '7105 / 7204 stay silent');
+    expect(body.length).toBe(12);
+
     // `Process_FSLExitTraining`: 6251 (short channelType, short gameMode)
     // first, then 7102 with iSuccess = 0 (the old code sent 1 and no 6251).
     c.send(7101, new Uint8Array(0));

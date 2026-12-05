@@ -360,6 +360,8 @@ class Conn(threading.Thread):
             self.on_select_position(payload)
         elif pid == 7305:                                 # C2S_PING_CHECK_REQ
             self.on_ping_check(payload)
+        elif pid in (7105, 7204):                         # C2S_EXIT_USERLIST / LEAGUE_UP
+            pass                                          # no S->C peer id exists
         elif pid == 7103:                                 # C2S_SET_OPTION_REQ
             self.send_packet(7104, struct.pack('<iii',
                 struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 2,

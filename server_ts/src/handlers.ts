@@ -499,6 +499,15 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       if (res) conn.sendPacket(7104, res);
       break;
     }
+    // 7105 `C2S_EXIT_USERLIST(int iCode)` — the official handler only clears
+    // `SetInUserListPage(FALSE)`, and no S→C dispatch table has a 7105 case, so
+    // a reply would be dropped.  Deliberately silent.
+    case 7105:
+      break;
+    // 7204 `C2S_LEAGUE_UP_RES` — two-sided dead id: the 2006 server has no
+    // `Process_*` for it and the exe has no `case 0x1C23` (7203) either.
+    case 7204:
+      break;
     case 7107: {
       // C2S_QUICK_ROOM_INFO_REQ -> 7108 S2C_QUICK_ROOM_INFO_RES
       const r = new Reader(payload);

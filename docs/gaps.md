@@ -576,6 +576,8 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 | 6056 廣播 | 官方 `BroadCast` 全房 + `IsTeamChief()` 前置；模擬器同 | **A** |
 | 6030 record | 113 B／筆（官方 `SG2S`/`S2C` snapshot 對齊），欄位值多為 0 | **B** |
 | 6025 `iNetworkOption` | 0 = TCP、1 = UDP（client 會 `+1` 再比對） | **A** |
+| 7105 離開玩家清單 | `Process_FSLExitUserList`（`:338`）只做 `SetInUserListPage(FALSE)`；exe 無 `case 7105` | **A**（刻意靜默） |
+| 7204 → 7203 聯盟升級 | 無 `Process_*`，官方也從不送 7203；雙向死 id | **A**（刻意靜默） |
 | 7103 / 7104 選項 | 三個 option 由 `CFSGameUser` 建構子 `memset` 成 **0**；`iType` 未知 → `iResult = -1`；值沒變 → **不回包** | **A** |
 | 7052 計分 | `rawEff = Σ w_i × stat` → 隊內排名 → `clamp(rank + iEstEFFAdd, 0, 6)`；權重表缺 `CFGCODE` | **C** |
 | 32xxx P2P | 完全未實作（含 32100–32117） | — |
