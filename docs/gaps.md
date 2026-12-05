@@ -568,6 +568,27 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 **不等於**「該實作」。這一輪逐一回到官方 handler 讀第一行，才發現 7307 是
 `return false;`。剩下的 40 個「有 consumer 的缺口」要照同樣方法一個一個確認。
 
+### 10.13b 70xx 的「死請求」（9 個，全部刻意靜默）
+
+官方 2006 source 把 `CRoomProcessPacket.cpp:116-123` 的 `case` 整段註解掉，TW exe
+也沒有對應的 `case`。這些 id **不是**「還沒實作」，而是原廠就不要它們了，
+所以模擬器寫成明確的 `case ...: break;`，而不是落到 `default`：
+
+| ID | 官方狀態 | 為什麼不能回包 |
+|---|---|---|
+| 7004 `C2S_PLAY_SCENE_REQ` | `:116` 註解掉 | 場景握手已被 6030 的 load snapshot 取代 |
+| 7006 `C2S_PLAY_SCENE_END` | `:117` 註解掉 | 同上 |
+| 7008 `C2S_TURN_START_EVENT` | `:118` 註解掉 | 其 S→C 鏡像 7007 在 exe 也是空 case |
+| 7010 `C2S_TURN_END_EVENT` | `:119` 註解掉 | 其 S→C 鏡像 7009 無 client handler |
+| 7016 `C2S_COUNTER_START` | `:122` 註解掉 | counter popup 走伺服器主動的 7025 |
+| 7020 `C2S_TIME_REQ` | `:123` 註解掉（handler 仍讀 `int, BOOL`，但整段在 `/* */` 內） | 投籃計時走 7021 / 7023 |
+| 7036 `C2S_PICKUP_BALL` | 無 handler（只有它餵的 rank counter） | 無回包 id |
+| 7053 `C2S_GAME_POG_REQ` | 無 handler，7045/7054 也不由它觸發 | 無回包 id |
+| 7061 `C2S_GAMEEXIT_REQ` | handler 本體是 `{ }` | 7063 屬於 7065，不是這裡 |
+
+**不要**把 7063 當 7061 的回包：7063 `{ int -1, char szUserID[15] }` 是
+`Process_FSGDisconnectedGame`（7065）的廣播。
+
 ### 10.14 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |

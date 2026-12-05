@@ -557,6 +557,15 @@ def main(host='127.0.0.1', port=10001):
     assert len(body) == 43 + 27 * 4, 'id, then SIX ints, then the 27 rank slots'
     assert (char_type, face) != (0, 0), 'type/face pick the avatar + face xml'
 
+    # --- dead ids stay silent (docs/gaps.md §10.13b) --------------------
+    # 7105 / 7204 / 7061 and the commented-out room cases have no S->C peer;
+    # the 6078 sentinel proves nothing came back.
+    for pid in (7105, 7204, 7061, 7004, 7006, 7008, 7010, 7016, 7020, 7036, 7053):
+        s.sendall(coder.encode_cs(pid, b'\0' * 16))
+    s.sendall(coder.encode_cs(6078, b''))
+    body = expect(s, coder, 6077, 'dead ids -> sentinel 6077')
+    print(f"    MONEY len={len(body)}")
+
     # --- 6159 -> 6160 (leave ranking page) ------------------------------
     s.sendall(coder.encode_cs(6159, struct.pack('<i', 0)))
     body = expect(s, coder, 6160, '6159 -> 6160 S2C_EXIT_RANKING_RES')

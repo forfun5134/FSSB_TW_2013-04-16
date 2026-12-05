@@ -513,6 +513,16 @@ describe('server integration', () => {
     body = await expectPacket(c, 6077, '7105 / 7204 stay silent');
     expect(body.length).toBe(12);
 
+    // The eight dead game-layer requests (`CRoomProcessPacket.cpp:116-123` plus
+    // 7036/7053/7061) must not answer either — 7063 in particular belongs to
+    // 7065, not to 7061.
+    for (const pid of [7004, 7006, 7008, 7010, 7016, 7020, 7036, 7053, 7061]) {
+      c.send(pid, new Uint8Array(16));
+    }
+    c.send(6078, new Uint8Array(0));
+    body = await expectPacket(c, 6077, 'dead game requests stay silent');
+    expect(body.length).toBe(12);
+
     // `Process_FSLExitTraining`: 6251 (short channelType, short gameMode)
     // first, then 7102 with iSuccess = 0 (the old code sent 1 and no 6251).
     c.send(7101, new Uint8Array(0));

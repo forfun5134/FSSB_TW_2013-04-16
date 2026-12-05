@@ -1433,21 +1433,31 @@
 - server name: `C2S_PLAY_SCENE_REQ`
 - client name: `C2S_PLAY_SCENE_REQ`
 - request payload: (no server handler)
+- response: **none — commented out on both sides.**  `CRoomProcessPacket.cpp:116`
+  has the whole `case` commented out (`// case C2S_PLAY_SCENE_REQ:`), and the
+  shipped exe has no `case 0x1B5C` in any dispatch table.  The scene/movie
+  handshake these six ids formed was replaced by 6030's load snapshot.
+- simulator: silent.
 
 ### 7006 — C2S_PLAY_SCENE_END
 - server name: `C2S_PLAY_SCENE_END`
 - client name: `C2S_PLAY_SCENE_END`
 - request payload: (no server handler)
+- response: **none** — same commented-out block as 7004 (`:117`), no exe case.
 
 ### 7008 — C2S_TURN_START_EVENT
 - server name: `C2S_TURN_START_EVENT`
 - client name: `C2S_TURN_START_EVENT`
 - request payload: (no server handler)
+- response: **none** — commented out at `:118`; the paired S→C id 7007
+  (`S2C_TURN_START_EVENT_REQ`) is also an empty case in the exe.
 
 ### 7010 — C2S_TURN_END_EVENT
 - server name: `C2S_TURN_END_EVENT`
 - client name: `C2S_TURN_END_EVENT`
 - request payload: (no server handler)
+- response: **none** — commented out at `:119`; its S→C mirror 7009 has no
+  client handler either.
 
 ### 7012 — C2S_QUARTER_END_ACK
 - server name: `C2S_QUARTER_END_ACK`
@@ -1473,11 +1483,26 @@
 ### 7016 — C2S_COUNTER_START
 - server name: `C2S_COUNTER_START`
 - client name: `C2S_COUNTER_START`
-- request payload: (no server handler)
+- server handler: `Process_FSGCounterStart (CRoomProcessPacket.cpp:1196)` — commented out
+- request payload: (none / not read)
+- response: **none.**  The `case` at `:122` is commented out, so the body never
+  runs.  The live path for the counter popup is 7025 `S2C_DISPLAY_COUNTER`
+  pushed by the room, not a reply to this request.
+- simulator: silent.
 
 ### 7020 — C2S_TIME_REQ
 - name: `C2S_TIME_REQ`
-- request payload: (no server handler)
+- server handler: `Process_FSGTimeRequest (CRoomProcessPacket.cpp:1242)` — commented out
+- request payload:
+```c
+  int iTeamIdx;
+  BOOL bOffense;           // 4 bytes, C BOOL
+```
+- response: **none.**  `:123` has the `case` commented out; the handler still
+  parses the two ints but its whole body is inside `/* … */`, so nothing is
+  computed and nothing is sent.  The shot clock reaches the client through
+  7021/7023 (`S2C_TIME_START`/`S2C_TIME_END`) instead.
+- simulator: silent.
 
 ### 7028 — C2S_REBOUND
 - server name: `C2S_REBOUND`
@@ -1526,8 +1551,16 @@
 
 ### 7061 — C2S_GAMEEXIT_REQ
 - name: `C2S_GAMEEXIT_REQ`
-- server handler: `Process_FSGGameExit (CRoomProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- server handler: `Process_FSGGameExit (CRoomProcessPacket.cpp:1457)` — **empty body**
+- request payload: (none)
+- response: **none.**  The shipped source's handler is literally
+  `{ }`; the only consumer of the equivalent state is
+  `Process_FSGDisconnectedGame` (7065), which broadcasts 7063.  So 7061 is a
+  deliberate no-op on both sides — the exe has no `case 0x1B95` either.
+- note: do **not** answer it with 7063.  7063 (`int -1, char szUserID[15]`) is
+  the *peer-disconnect* broadcast, i.e. 7065's reply.
+- simulator: silent (explicit `case 7061: break`).
+
 
 ### 7064 — C2S_GAME_TERMINATED_RES
 - server name: `C2S_GAME_TERMINATED_RES`

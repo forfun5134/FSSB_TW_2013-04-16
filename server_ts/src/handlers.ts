@@ -472,6 +472,23 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onSetGameTime(conn, payload.length >= 4 ? r.i32() : 0);
       break;
     }
+    // ---- dead game-layer requests -------------------------------------
+    // These have no S->C peer and no live server path, so they are spelled out
+    // rather than left to `default`: 7004/7006/7008/7010/7016/7020 are the
+    // commented-out `case`s in `CRoomProcessPacket.cpp:116-123`, 7036 has no
+    // handler at all (only the rank counters it used to feed), 7053 `GAME_POG_REQ`
+    // is never answered, and 7061's handler body is empty.  The shot clock and
+    // counter popup reach the client through 7021/7023/7025 instead.
+    case 7004:
+    case 7006:
+    case 7008:
+    case 7010:
+    case 7016:
+    case 7020:
+    case 7036:
+    case 7053:
+    case 7061:
+      break;
     case 7069:
       // C2S_CHECK_GAME_PLAY_REQ — liveness only, no reply
       break;
