@@ -258,3 +258,157 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 7107 | C2S_QUICK_ROOM_INFO_REQ | `Process_FSLRequestRoomORTeamInfo` (CLobbyProcessPacket.cpp) [server] | iType, iRoomID |  |
 | 7108 | S2C_QUICK_ROOM_INFO_RES | `Process_QuickRoomJoin` (InterfaceLayer_Lobby.cpp) | iType, iSuccess, RoomInfo, TeamInfo, TeamInfo[] | `0xa60cd0:goto:LABEL_133` |
 | 7110 | S2C_SET_OPTION_LIST | `Process_Notice` (InterfaceLayer_Channel.cpp) | iCode, iType, iPC |  |
+
+## 8. 頻道／大廳／房間／道具／技能（6001–6205）
+
+逐欄詳情在 [login_flow.md](login_flow.md)、[lobby_room.md](lobby_room.md)、[room_layer.md](room_layer.md)；此表為官方 handler 與 exe 分派的快速索引。
+
+| ID | 官方名稱 | 官方 handler | payload | exe 分派 |
+|---:|---|---|---|---|
+| 6003 | S2C_CHANGE_LOBBY_RES |  |  |  |
+| 6004 | C2S_CHANGE_LOBBY_REQ | `Process_FSLChangeLobby` (CLobbyProcessPacket.cpp) [server] | iLobbyID |  |
+| 6005 | S2C_FS_USERRECORD_LIST |  |  |  |
+| 6006 | C2S_FS_USERRECORD_LIST_REQ |  |  |  |
+| 6007 | S2C_FS_GAMESVR_LIST_RES | `Process_GameServerList` (InterfaceLayer_Channel.cpp) | iNumGameServer, ServerInfo, ServerInfo[] | `0xa60cd0:sub_A6C920` |
+| 6008 | C2S_FS_GAMESVR_LIST_REQ |  |  |  |
+| 6009 | S2C_FS_GAMESVR_SELECT_RES | `Process_GameServerSelect` (InterfaceLayer_Channel.cpp) | sPort, szGameID[], szIPAddress[] | `0xa60cd0:sub_A72440` |
+| 6010 | C2S_FS_GAMESVR_SELECT_REQ |  |  |  |
+| 6011 | S2C_FS_AVATAR_SELECT_RES | `Process_CharacterList` (InterfaceLayer_Channel.cpp) | iCode, m_iIsChar, m_iSlotType, m_iCurSlotNum, m_iTotalSlotNum, pGameIDInfo, iItemNum, iItem, pGameIDInfo[] |  |
+| 6012 | C2S_FS_AVATAR_SELECT_REQ | `Process_FSIAvatarSelectInItem` (CItemshopProcessPacket.cpp) [server] | iDir |  |
+| 6013 | S2C_FS_LOGINSVR_ERROR | `Process_LoginServerError` (InterfaceLayer_Channel.cpp) | iCode |  |
+| 6015 | S2C_FS_AVATAR_INFO_RES |  |  |  |
+| 6016 | C2S_FS_AVATAR_INFO_REQ |  |  |  |
+| 6017 | S2C_TEAM_MEMBER_RES | `Process_RoomUserList` (InterfaceLayer_Room.cpp) | iCode, iTeamID, pGameIDInfo, iItemNum, iItem, btObserver, iChief, GameIDInfo[], szGameID[] | `0xa60cd0:goto:LABEL_133` |
+| 6018 | C2S_TEAM_MEMBER_REQ | `Process_FSRRequestTeamMemberList` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6020 | C2S_TEAM_CHANGE_REQ | `Process_FSRRequestTeamChange` (CRoomProcessPacket.cpp) [server] | iDestTeamIdx |  |
+| 6022 | C2S_READY_REQ | `Process_FSRRequestReady` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6023 | S2C_READY_RES | `Process_ReadyResult` (InterfaceLayer_Room.cpp) | iErrorCode |  |
+| 6024 | C2S_GAME_READY_OK_REQ, C2S_PLAY_READY_OK_REQ | `Process_FSGPlayReadyOk` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6025 | S2C_GAMESTART_RES, S2C_STARTGAME_REQ | `Process_StartGame` (InterfaceLayer_Room.cpp) | iErrorCode, usPort, iNetworkOption, szIPAddress[] | `0xa60cd0:goto:LABEL_133` |
+| 6026 | C2S_READYHOST_RES, C2S_READY_HOST_RES | `Process_FSLStartTraining` (CLobbyProcessPacket.cpp) [server] | iSuccess, szIPAddress, usPort | `0xa60cd0:goto:LABEL_133` |
+| 6027 | S2C_READYHOST_REQ, S2C_READY_HOST_REQ | `Process_HostReadyReq` (InterfaceLayer_Room.cpp) | cReadChar, szUserID, szIPAddress, usPort |  |
+| 6028 | C2S_SCORE_ADD_REQ | `Process_FSGRequestScoreChange` (CRoomProcessPacket.cpp) [server] | dwUserID, dwDeltaScore, iShootSuccessTime |  |
+| 6029 | S2C_SCORE_ADD_RES |  |  |  |
+| 6030 | S2C_INITIALGAME_REQ | `Process_LoadGame` (InterfaceLayer_Lobby.cpp) | usPort, iNumUser, pGameIDInfo, iWeight, szIPAddress[], szGameID[], szAlias[] | `0xa60cd0:goto:LABEL_133` |
+| 6031 | C2S_INITIALGAME_RES | `Process_FSGInitialGame` (CRoomProcessPacket.cpp) [server] | iSuccess |  |
+| 6032 | C2S_CHANGE_GAME_MODE_REQ | `Process_FSRChangeGameMode` (CRoomProcessPacket.cpp) [server] | iOp, GameModeInfo, iParamIdx, iParamValue |  |
+| 6033 | S2C_CHANGE_GAME_MODE_RES | `Process_GameModeChange` (InterfaceLayer_Room.cpp) | iCode, iGameMode, iParamNum, pGameModeInfo, iFullCourt | `0xa60cd0:goto:LABEL_133` |
+| 6034 | C2S_ROOM_INFO_IN_ROOM_REQ | `Process_FSRRequestRoomInfoInRoom` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6036 | S2C_ATTENTION_PLAYER | `Process_HotPlayer` (InterfaceLayer_Room.cpp) | iCode, iType, iCategory, iRank, szGameID[] |  |
+| 6037 | S2C_CONNECT_HOST_REQ | `Process_ConnectToHost` (InterfaceLayer_Room.cpp) |  |  |
+| 6038 | C2S_USER_INFO_REQ | `Process_FSLRequestUserInfo` (CProcessPacket.cpp) [server] | sType, szGameID, bGroup, sRankType |  |
+| 6039 | S2C_USER_INFO_RES | `Process_UserInfo` (InterfaceLayer_ClubList.cpp) | btOk | `0xa60cd0:sub_A6C560` |
+| 6040 | C2S_CHANGE_COURT_REQ | `Process_FSRChangeGameCourt` (CRoomProcessPacket.cpp) [server] | iDir |  |
+| 6041 | S2C_CHANGE_COURT_RES | `Process_CourtChange` (InterfaceLayer_Room.cpp) | iCourtIndex | `0xa60cd0:goto:LABEL_133` |
+| 6042 | C2S_UDP_RESPONSE_RES | `Process_FSRUDPCheckResponse` (CRoomProcessPacket.cpp) [server] | iType, iResTime, fFrmCnt, szGameID |  |
+| 6043 | S2C_UDP_RESPONSE_REQ |  |  |  |
+| 6044 | C2S_ROOM_MEMBER_REQ | `Process_FSLRoomMemberList` (CLobbyProcessPacket.cpp) [server] | iMode, iRoomID |  |
+| 6045 | S2C_ROOM_MEMBER_RES | `Process_RoomView` (InterfaceLayer_Lobby.cpp) |  |  |
+| 6046 | C2S_GAMESTART_PAUSE_REQ | `Process_FSRRequestGameStartPause` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6047 | S2C_GAMESTART_PAUSE_REQ, S2C_GAMESTART_PAUSE_RES | `Process_PauseGame` (InterfaceLayer_Room.cpp) | iTeam | `0xa60cd0:goto:LABEL_133` |
+| 6048 | C2S_USER_IPADDRESS_RES | `Process_FSRUserIPAddress` (CRoomProcessPacket.cpp) [server] | szIPFromAddressHost, iIPFromPortHost, szIPFromAddressClient, iIPFromPortClient, szIPLocalAddressHost, iIPLocalPortHost, szIPLocalAddressClient, iIPLocalPortClient |  |
+| 6049 | S2C_USER_IPADDRESS_REQ | `Process_UDPAddrCheck` (InterfaceLayer_Room.cpp) | iNetworkCode, m_addrUDPRelayServer, m_addrUDPRelayServer[] |  |
+| 6050 | C2S_ROOM_IPADDRESS_RES, S2C_ROOM_IPADDRESS_RES | `Process_NetworkCheck` (InterfaceLayer_Room.cpp) | iNum, addr1, addr2, addr3, addr4, szGameID[], addr1[], addr2[], addr3[], addr4[] |  |
+| 6052 | C2S_GAMESTART_FAIL, C2S_GAME_START_FAIL_REQ | `Process_FSGGameStartFail` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6053 | C2S_CHANGE_ROOM_PASS_REQ | `Process_FSRChanageRoomPassword` (CRoomProcessPacket.cpp) [server] | szPassWord |  |
+| 6054 | S2C_CHANGE_ROOM_PASS_RES | `Process_ChangeRoomPass` (InterfaceLayer_Room.cpp) | szPassword[] | `0xa60cd0:goto:LABEL_133` |
+| 6055 | C2S_CHANGE_POSITION_REQ | `Process_FSTChangeUserPosition` (CTeamProcessPacket.cpp) [server] | sSlotNumber, sNewPosition | `0xa60cd0:goto:LABEL_133` |
+| 6056 | S2C_CHANGE_POSITION_RES | `Process_ChangePosition` (InterfaceLayer_Room.cpp) | stSlotNum, stPos | `0xa60cd0:goto:LABEL_133` |
+| 6057 | S2C_CHANGE_POSITION_SLOTNUM_REQ | `Process_ChangePosSlotNum` (InterfaceLayer_Room.cpp) | stUserNum, stNewSlotNum, szGameID[] | `0xa60cd0:goto:LABEL_133` |
+| 6058 | C2S_GAME_START_HALFTIME_REQ | `Process_FSRGameStartHalfTime` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6059 | S2C_GAME_START_HALFTIME_REQ, S2C_GAME_START_HALFTIME_RES | `Process_GameStartHalftimeRes` (LogicLayer_Game.cpp) | byStatus |  |
+| 6060 | S2C_GAME_START_HALFTIME_NOW_REQ, S2C_GAME_START_HALFTIME_NOW_RES | `ProcessTCPPacket_NextQuarterStart` (LogicLayer_Game.cpp) | bOnOff |  |
+| 6061 | C2S_ENTER_ITEMPAGE_REQ | `Process_FSIEnterItemPage` (CLobbyProcessPacket.cpp) [server] |  |  |
+| 6062 | S2C_ENTER_ITEMPAGE_RES | `Process_EnterItem` (InterfaceLayer_Lobby.cpp) | iCode, iCategory |  |
+| 6063 | C2S_EXIT_ITEMPAGE_REQ | `Process_FSIExitItemPage` (CItemshopProcessPacket.cpp) [server] |  |  |
+| 6064 | S2C_EXIT_ITEMPAGE_RES | `Process_ExitItem` (InterfaceLayer_Item.cpp) | iCode |  |
+| 6065 | C2S_USERITEM_LIST_REQ | `Process_FSIUserItemList` (CItemshopProcessPacket.cpp) [server] | iCategory, iPage |  |
+| 6066 | S2C_USERITEM_LIST_RES | `Process_UserItemList` (InterfaceLayer_Item.cpp) | m_iItemKind, m_iPage, iItemNum, MyItem |  |
+| 6067 | C2S_SHOPITEM_LIST_REQ | `Process_FSIShopItemList` (CItemshopProcessPacket.cpp) [server] | iKind, iCategory, iPage |  |
+| 6068 | S2C_SHOPITEM_LIST_RES | `Process_ShopItemList` (InterfaceLayer_Item.cpp) | m_iSex, m_iItemKind, m_iPage, iItemNum, iSlotNo, aiItemCode, iSellType, iBuyPrice, iIsNew, iIsInMyItem, iLevel, iPropertyKind, btPCBang, iSellOut, iItemKind |  |
+| 6069 | C2S_ITEM_SELECT_REQ | `Process_FSIItemSelect` (CItemshopProcessPacket.cpp) [server] | iItemNum, iOp, iItemIndex, iSelectParam0, iSelectParam1, iSelectParam2, iSelectParam3, iLvCondition, recvID, title, textLen, text, szSSN2 |  |
+| 6070 | S2C_ITEM_SELECT_RES | `Process_ItemSelect` (InterfaceLayer_Channel.cpp) | iOPCode, iSuccess, iItem, iPointBonus, iOPCodeNext |  |
+| 6071 | S2C_AVATAR_FEATURE_RES |  |  |  |
+| 6073 | C2S_RESET_FEATURE_REQ | `Process_FSIResetFeature` (CItemshopProcessPacket.cpp) [server] |  |  |
+| 6075 | C2S_AVATAR_SELECT_INITEM_REQ | `Process_FSIAvatarSelectInItem` (CItemshopProcessPacket.cpp) [server] | iDir |  |
+| 6077 | S2C_MONEY_CHANGE_RES | `Process_MoneyChange` (InterfaceLayer_Channel.cpp) | iCode, iCoin, iPoint | `0xa60cd0:sub_A65CA0` |
+| 6078 | C2S_CASH_INFO_REQ | `Process_FSCashInfo2` (CLoginProcessPacket.cpp) [server] |  |  |
+| 6079 | C2S_SHOPITEM_SELECT_REQ | `Process_FSIShopItemSelect` (CItemshopProcessPacket.cpp) [server] | iOp, iItemCode |  |
+| 6080 | S2C_SHOPITEM_SELECT_RES | `Process_ShopItemSelect` (InterfaceLayer_Channel.cpp) |  |  |
+| 6081 | C2S_GOBACK_CHANNEL_PAGE_REQ, C2S_LOGOUT_REQ | `Process_FSLDeleteUserLocation` (CLobbyProcessPacket.cpp) [server] |  |  |
+| 6082 | S2C_GOBACK_CHANNEL_PAGE_RES, S2C_LOGOUT_RES | `Process_EnterLobby` (InterfaceLayer_Channel.cpp) |  | `0xa60cd0:sub_A72F90` |
+| 6083 | C2S_CHECK_ALIVE_REQ, S2C_TCP_CONNECT_READY_REQ | `Process_TCPConnectReady` (InterfaceLayer_Room.cpp) | iCode, szGameID[], szIPAddress[] |  |
+| 6084 | C2S_TCP_CONNECT_READY_RES | `Process_FSRRequestTCPReady` (CRoomProcessPacket.cpp) [server] | iType | `0xa60cd0:goto:LABEL_133` |
+| 6085 | C2S_GAME_START_OK_REQ | `Process_FSGPlayStartOK` (CRoomProcessPacket.cpp) [server] | iShootSeed |  |
+| 6086 | S2C_GAME_BONUS_NOTICE_REQ | `ProcessTCPPacket__HSQueryMsgFromServer` (LogicLayer_Game.cpp) | byAckMsg[] |  |
+| 6087 | S2C_UNIFORM_ENABLE | `Process_UniformEnable` (InterfaceLayer_Room.cpp) | iEnable |  |
+| 6089 | C2S_SELECT_UNIFORM_REQ | `Process_FSClubSelectUniform` (CRoomProcessPacket.cpp) [server] |  |  |
+| 6090 | S2C_SELECT_UNIFORM_RES, S2S_SELECT_UNIFORM_RES | `Process_SelectUniform` (InterfaceLayer_Room.cpp) | iUniformType |  |
+| 6091 | C2S_SELECT_CHAT_TAB_REQ | `Process_FSLChatMode` (CLobbyProcessPacket.cpp) [server] | iMode |  |
+| 6093 | S2C_LOADGAME_REQ |  |  |  |
+| 6094 | C2S_SEND_CHARACTER_CHECK_REQ | `Process_CheckOldCharacter` (CItemshopProcessPacket.cpp) [server] | szGameID |  |
+| 6095 | S2C_SEND_CHARACTER_CHECK_RES |  |  |  |
+| 6101 | C2S_ENTER_SKILLPAGE_REQ | `Process_FSSEnterSkillPage` (CLobbyProcessPacket.cpp) [server] |  |  |
+| 6102 | S2C_ENTER_SKILLPAGE_RES | `Process_EnterSkill` (InterfaceLayer_Lobby.cpp) | iCode |  |
+| 6103 | C2S_EXIT_SKILLPAGE_REQ | `Process_FSSExitSkillPage` (CSkillShopProcessPacket.cpp) [server] |  |  |
+| 6104 | S2C_EXIT_SKILLPAGE_RES | `Process_ExitSkill` (InterfaceLayer_Skill.cpp) | iCode |  |
+| 6105 | C2S_SKILL_LIST_REQ | `Process_FSSSkillList` (CSkillShopProcessPacket.cpp) [server] | iCategory, iPage |  |
+| 6106 | S2C_SKILL_LIST_RES | `Process_SkillList` (InterfaceLayer_Skill.cpp) | m_iCategory, m_iPage, iSkillNum, SkillSlot, iStatNum, SkillStat, iLevelNum, SkillLevel |  |
+| 6107 | C2S_BUY_SKILL_REQ | `Process_FSSBuySkill` (CSkillShopProcessPacket.cpp) [server] | iCategory, iTrainingNo, iSellType, iSkillNo, iFreestyleNo |  |
+| 6108 | S2C_BUY_SKILL_RES | `Process_BuySkill` (InterfaceLayer_Skill.cpp) | iCode, iSkillKind, iSkillIndex, iPointBonus, iPrevSkillIndex |  |
+| 6110 | S2C_STAT_CHANGE_REQ | `Process_StatInfo` (InterfaceLayer_Lobby.cpp) | iSkillParam1, iSkillParam2, pGameIDInfo, pGameIDInfo[] | `0xa60cd0:goto:LABEL_133` |
+| 6112 | C2S_AVATAR_SELECT_INSKILL_REQ |  |  |  |
+| 6113 | C2S_USER_SKILL_INVENTORY_REQ | `Process_FSSSkillInventoryList` (CSkillShopProcessPacket.cpp) [server] | iType |  |
+| 6114 | S2C_USER_SKILL_INVENTORY_RES | `Process_MySkillList` (InterfaceLayer_Skill.cpp) |  |  |
+| 6115 | C2S_USER_SKILL_SLOT_REQ | `Process_FSSSkillSlotList` (CSkillShopProcessPacket.cpp) [server] | iType |  |
+| 6116 | S2C_USER_SKILL_SLOT_RES | `Process_GameSkillList` (InterfaceLayer_Skill.cpp) |  |  |
+| 6117 | C2S_INSERT_TO_SLOT_REQ | `Process_FSSInsertToSlot` (CSkillShopProcessPacket.cpp) [server] | iType, iSkillNo |  |
+| 6118 | S2C_INSERT_TO_SLOT_RES | `Process_SkillEquipResult` (InterfaceLayer_Skill.cpp) |  |  |
+| 6119 | C2S_INSERT_TO_INVENTORY_REQ | `Process_FSSInsertToInventory` (CSkillShopProcessPacket.cpp) [server] | iKind, iOp, iSkillNo |  |
+| 6120 | S2C_INSERT_TO_INVENTORY_RES |  |  |  |
+| 6121 | C2S_UNIFORM_LIST_REQ | `Process_UniformList` (CItemshopProcessPacket.cpp) [server] | iPage |  |
+| 6122 | S2C_UNIFORM_LIST_RES | `Process_UniformListRes` (InterfaceLayer_ManageUniform.cpp) | iPage, iItemNum, sUniform | `0xa60cd0:sub_A71A60` |
+| 6123 | C2S_SET_USE_UNIFORM_REQ | `Process_SetUniform` (CItemshopProcessPacket.cpp) [server] | iOp, iItemIdx |  |
+| 6124 | S2C_SET_USE_UNIFORM_RES | `Process_SetUseUniformRes` (InterfaceLayer_ManageUniform.cpp) | iSuccess, iItemIdx |  |
+| 6151 | C2S_ENTER_RANKING_REQ | `Process_FSCEnterRakingPage` (CClubProcessPacket.cpp) [server] |  |  |
+| 6152 | S2C_ENTER_RANKING_RES | `Process_EnterRanking` (InterfaceLayer_ClubList.cpp) | iLeague, iYear, iMonth |  |
+| 6153 | C2S_TOTAL_RANKING_REQ | `Process_FSRTotalRankingList` (CRankProcessPacket.cpp) [server] | iGameMode, iType, iCategory, iPage |  |
+| 6154 | S2C_TOTAL_RANKING_RES | `Process_RankList` (InterfaceLayer_Rank.cpp) | iRankType, m_iRankCategory, m_iRankPage, iNumRank, iGrade, iValue, szGameID[] |  |
+| 6155 | C2S_CHANGE_RANK_COMMENT_REQ | `Process_FSRChangeComment` (CRankProcessPacket.cpp) [server] | iType, iCategory, szGameID, szComment |  |
+| 6156 | S2C_CHANGE_RANK_COMMENT_RES |  |  |  |
+| 6157 | C2S_USER_RANKING_REQ | `Process_FSRUserRaking` (CRankProcessPacket.cpp) [server] | iGameMode, iGameIDIndex, szGameID |  |
+| 6158 | S2C_USER_RANKING_RES | `Process_RankerInfo` (InterfaceLayer_Rank.cpp) | iCode, iCharacterType, iFaceID, iItemNum, iItem, m_aSeasonRecord, m_aTotalRecord, m_RankerID[], szAlias[] |  |
+| 6159 | C2S_EXIT_RANKING_REQ | `Process_FSRExitRankingPage` (CClubProcessPacket.cpp) [server] |  |  |
+| 6160 | S2C_EXIT_RANKING_RES | `Process_ExitRanking` (InterfaceLayer_Rank.cpp) | iCode |  |
+| 6161 | C2S_CLUB_RANK_LIST_REQ | `Process_FSClubRankList` (CClubProcessPacket.cpp) [server] |  |  |
+| 6162 | S2C_CLUB_RANK_LIST_RES | `Process_ClubRankList` (InterfaceLayer_Rank.cpp) | iRankType, m_iRankCategory, m_iRankPage, iNumRank, iClubSerialNum, iClubMark, iGrade, iValue, iIsMyClub, szClubName[] |  |
+| 6163 | C2S_CLUB_RANK_REQ | `Process_FSClubRank` (CClubProcessPacket.cpp) [server] |  |  |
+| 6164 | S2C_CLUB_RANK_RES | `Process_ClubRank` (InterfaceLayer_Rank.cpp) | iClubSerialNum, iCharacterType, iFaceID, iItemNum, iItem, iClubUniformMark, iSeasonNum, m_aSeasonRecord, iTotalNum, m_aTotalRecord, m_RankerID[], m_szOpenClub[] |  |
+| 6201 | C2S_CHARACTER_SLOT_INFO_REQ |  |  |  |
+| 6205 | C2S_SELECT_GAMEMODE_REQ |  |  |  |
+
+## 9. 大廳／聊天（3001–5202）
+
+3xxx 為大廳、4xxx 為房間控制、5xxx 為聊天/公告。逐欄詳情在 [lobby_room.md](lobby_room.md) 與 [room_layer.md](room_layer.md)。
+
+| ID | 官方名稱 | 官方 handler | payload | exe 分派 |
+|---:|---|---|---|---|
+| 3001 | C2S_REQ_ROOMLIST | `Process_FSLRequestRoomList` (CLobbyProcessPacket.cpp) [server] | iRoomType, iReadMode, iPage, iDir, iFindStartID |  |
+| 3002 | S2C_ROOM_INFO | `Process_RoomList` (InterfaceLayer_Lobby.cpp) | iCode, iRoomType, iMode, m_iRoomPage, RoomInfo, iRoomID |  |
+| 3003 | C2S_REQ_L_USERLIST | `Process_FSLRequestUserList` (CLobbyProcessPacket.cpp) [server] |  |  |
+| 3004 | S2C_L_USER_INFO | `Process_UserList` (InterfaceLayer_Lobby.cpp) |  |  |
+| 3005 | C2S_REQ_CREATE_ROOM | `Process_FSLCreateRoom` (CLobbyProcessPacket.cpp) [server] | iRoomType, RoomInfo, iRoomLv |  |
+| 3006 | S2C_CREATE_ROOM_RESULT | `Process_RoomCreateResult` (InterfaceLayer_Lobby.cpp) | iResult |  |
+| 3007 | C2S_REQ_JOIN_ROOM | `Process_FSLJoinRoom` (CLobbyProcessPacket.cpp) [server] | iRoomType, iMode, uRoomID |  |
+| 3008 | S2C_JOIN_ROOM_RESULT | `Process_RoomJoinResult` (InterfaceLayer_Lobby.cpp) | iMode, iResult |  |
+| 3012 | S2C_INVITE_USER | `Process_InviteUser` (InterfaceLayer_Lobby.cpp) | iType, iRoomID, iTeamID, swUserNum, aUserPosition, aUserLevel, szGameID[], szTeamName[] | `0xa60cd0:goto:LABEL_133` |
+| 4001 | C2S_REQ_EXIT_ROOM | `Process_FSRExitRoom` (CRoomProcessPacket.cpp) [server] |  |  |
+| 4002 | S2C_EXIT_ROOM_RESULT | `Process_RoomExit` (InterfaceLayer_Room.cpp) | iCode |  |
+| 4003 | C2S_INVITE_USER | `Process_FSRInviteUser` (CRoomProcessPacket.cpp) [server] |  |  |
+| 4005 | C2S_MAKE_USER_EXIT | `Process_FSRForceOutUser` (CRoomProcessPacket.cpp) [server] | szBannedUserID |  |
+| 4006 | S2C_MAKE_USER_EXIT | `Process_BanUser` (InterfaceLayer_Room.cpp) | szGameID[] | `0xa60cd0:goto:LABEL_133` |
+| 4010 | S2C_ROOM_INFO_IN_ROOM | `Process_RoomInfo` (InterfaceLayer_Room.cpp) | m_RoomInfo, pGameModeInfo, iParamNum, iFullCourt | `0xa60cd0:goto:LABEL_133` |
+| 4014 | S2C_INVITE_RESULT | `Process_InviteResult` (InterfaceLayer_Room.cpp) | iMode, iRes, szUserID[] | `0xa60cd0:goto:LABEL_133` |
+| 5001 | C2S_CHAT | `Process_FSLChat` (CLobbyProcessPacket.cpp) [server] | iType, szToGameID, iChatSize, szText |  |
+| 5002 | S2C_CHAT | `Process_Chat` (InterfaceLayer_ClubList.cpp) | iType, iResult, iLen, szChat, szGameID[] | `0xa60cd0:sub_A68840` |
+| 5202 | S2C_NOTICE | `Process_Notice` (InterfaceLayer_Channel.cpp) | iCode, iType, iPC |  |

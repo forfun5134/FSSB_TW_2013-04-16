@@ -100,6 +100,12 @@ SECTIONS = [
      '詳細語意在 [game_layer.md](game_layer.md)；此表列官方 handler 與 exe 分派。'
      '7001/7005/7007/7009/7011/7017/7021/7023/7025/7037/7039/7043/7045/7054/'
      '7066/7068 官方查無 send site（dead ID）。'),
+    ('8. 頻道／大廳／房間／道具／技能（6001–6205）', 6001, 6206,
+     '逐欄詳情在 [login_flow.md](login_flow.md)、[lobby_room.md](lobby_room.md)、'
+     '[room_layer.md](room_layer.md)；此表為官方 handler 與 exe 分派的快速索引。'),
+    ('9. 大廳／聊天（3001–5202）', 3001, 5203,
+     '3xxx 為大廳、4xxx 為房間控制、5xxx 為聊天/公告。'
+     '逐欄詳情在 [lobby_room.md](lobby_room.md) 與 [room_layer.md](room_layer.md)。'),
 ]
 
 out = []
