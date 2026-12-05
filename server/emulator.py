@@ -67,6 +67,78 @@ def _room_payload_exe(room):
     return bytes(b)
 
 
+def _room_user_record(gameid, team=0, chief=0, level=1, position=1,
+                     char_type=1, face=1, height=170, feat=()):
+    """6017 OP1 per-user record, exe layout (docs/room_layer.md §4.1).
+
+    Fixed part is 142 bytes when feat is empty; the official JCE source only
+    sends 53 bytes, so this is the TW 2013-04-16 specific layout.
+    """
+    g = gameid.encode().ljust(15, b'\0')[:15]
+    b = bytearray()
+    b += g
+    b += struct.pack('<i', chief)          # iChief
+    b += struct.pack('<i', 0)              # iUnkA
+    b += struct.pack('<hh', 0, 0)          # sUnkB, sUnkC
+    b += struct.pack('<BB', 0, 0)          # btUserSex, btInPCRoom
+    b += struct.pack('<i', level)          # iLevel
+    b += struct.pack('<i', 0)              # iUnkD
+    b += struct.pack('<i', position)       # iPosition
+    b += struct.pack('<i', 0)              # iUnkE
+    b += struct.pack('<i', char_type)      # iCharacterType
+    b += struct.pack('<i', face)           # iFace
+    b += struct.pack('<i', height)         # iHeight
+    b += struct.pack('<i', len(feat))      # iFeatureNum
+    for f in feat:
+        b += struct.pack('<i', f)
+    b += struct.pack('<iiii', 0, 0, 0, 0)  # iClubNum/Emblem/Grade/Uniform
+    b += b''.ljust(17, b'\0')              # szClubName[17]
+    b += struct.pack('<6i', *([0] * 6))    # iMission[6]
+    b += struct.pack('<i', 0)              # iClubLogo
+    b += struct.pack('<i', 0)              # iSlotNum
+    b += struct.pack('<4i', 0, 0, 0, 0)
+    return bytes(b)
+
+
+def _load_record(gameid):
+    """6030 per-player load record, exe layout (docs/room_layer.md §4.2)."""
+    b = bytearray()
+    b += gameid.encode().ljust(15, b'\0')[:15]
+    b += struct.pack('<BB', 0, 0)
+    b += struct.pack('<5i', 0, 0, 0, 0, 0)
+    b += struct.pack('<14i', *([0] * 14))
+    b += struct.pack('<5i', 0, 0, 0, 0, 0)
+    return bytes(b)
+
+
+def _room_info_in_room_exe(room):
+    """4010 S2C_ROOM_INFO_IN_ROOM, exe layout (sub_812930)."""
+    members = room.get('members', [])
+    b = bytearray()
+    b += struct.pack('<i', room['status'])                 # +0
+    b += room['name'].encode().ljust(33, b'\0')[:33]       # +4
+    b += room['passwd'].encode().ljust(17, b'\0')[:17]       # +37
+    b += struct.pack('<i', room['id'])                     # +54
+    b += struct.pack('<i', len(members))                   # +58
+    b += struct.pack('<i', room['max'])                    # +62
+    b += struct.pack('<i', room['type'])                   # +66
+    b += struct.pack('<i', room['level'])                  # +70
+    b += struct.pack('<B', 0)                              # +74
+    b += struct.pack('<i', 0)                              # +75
+    b += struct.pack('<i', 0)                              # +79
+    b += struct.pack('<i', 0)                              # +83 iGameMode
+    b += struct.pack('<hh', 0, 0)                          # +87
+    b += struct.pack('<i', len(members))                   # +91 param num
+    for _m in members:                                     # +95, 10 bytes each
+        b += struct.pack('<i', 0)
+        b += struct.pack('<h', 0)
+        b += struct.pack('<i', 0)
+    b += struct.pack('<i', 0)                              # v16+12
+    b += struct.pack('<i', 0)                              # skipped
+    b += struct.pack('<3i', 0, 0, 0)
+    return bytes(b)
+
+
 class Conn(threading.Thread):
     def __init__(self, sock, addr):
         super().__init__(daemon=True)
@@ -204,7 +276,39 @@ class Conn(threading.Thread):
             self.on_join_room(payload)
         elif pid == 6038:                                 # C2S_USER_INFO_REQ
             self.on_user_info_req(payload)
-        # 3004/3006/3008/3012/3451/3461/3502/5002/5202 ...: no response (stub)
+        # ---- in-room layer (docs/room_layer.md) ----
+        elif pid == 6018:                                 # C2S_TEAM_MEMBER_REQ
+            self.send_team_member()
+        elif pid == 6020:                                 # C2S_TEAM_CHANGE_REQ
+            self.on_team_change(payload)
+        elif pid == 6022:                                 # C2S_READY_REQ
+            self.send_packet(6023, struct.pack('<i', 0))
+        elif pid == 6024:                                 # C2S_PLAY_READY_OK_REQ
+            self.on_play_ready_ok(payload)
+        elif pid == 6028:                                 # C2S_SCORE_ADD_REQ
+            self.send_packet(6029, struct.pack('<i', 0))
+        elif pid == 6031:                                 # C2S_INITIALGAME_RES
+            self.on_initial_game(payload)
+        elif pid == 6032:                                 # C2S_CHANGE_GAME_MODE_REQ
+            self.on_change_game_mode(payload)
+        elif pid == 6034:                                 # C2S_ROOM_INFO_IN_ROOM_REQ
+            self.on_room_info_in_room(payload)
+        elif pid == 6040:                                 # C2S_CHANGE_COURT_REQ
+            self.on_change_court(payload)
+        elif pid == 6044:                                 # C2S_ROOM_MEMBER_REQ
+            self.on_room_member_req(payload)
+        elif pid == 6046:                                 # C2S_GAMESTART_PAUSE_REQ
+            self.send_packet(6047, struct.pack('<i', 0))
+        elif pid == 6048:                                 # C2S_USER_IPADDRESS_RES
+            self.on_user_ipaddress(payload)
+        elif pid == 6053:                                 # C2S_CHANGE_ROOM_PASS_REQ
+            self.on_change_room_pass(payload)
+        elif pid == 6055:                                 # C2S_CHANGE_POSITION_REQ
+            self.on_change_position(payload)
+        elif pid == 6058:                                 # C2S_GAME_START_HALFTIME_REQ
+            self.send_packet(6059, struct.pack('<B', 0))
+            self.send_packet(6060, b'')
+        # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
 
     # 1003 ----------------------------------------------------------------
     def on_usercert(self, payload):
@@ -353,6 +457,142 @@ class Conn(threading.Thread):
         b += struct.pack('<i', 0)                       # iDisconnectPoint
         b += struct.pack('<i', 0)                       # iExp
         self.send_packet(6039, bytes(b))
+
+
+    # ---- in-room helpers ------------------------------------------------
+    def _room(self):
+        if self.room is None:
+            with ROOM_LOCK:
+                if not ROOMS:
+                    rid = _NEXT_ROOM[0]
+                    _NEXT_ROOM[0] += 1
+                    ROOMS[rid] = dict(id=rid, name='Room', passwd='',
+                                      max=8, level=1, type=1, status=1,
+                                      members=[])
+                self.room = next(iter(ROOMS.values()))
+        return self.room
+
+    def _room_members(self, room):
+        """[(gameid, team)] — the emulator keeps one local user per room."""
+        out = []
+        for m in room.get('members', []):
+            gid = m.get('gameid') or (self.gameid if m.get('id') == self.user_seq
+                                      else f"P{m['id']}")
+            out.append((gid, m.get('team', 0)))
+        if not out:
+            out.append((self.gameid or 'Player1', 0))
+        return out
+
+    def send_team_member(self, op_user=None):
+        """6017 S2C_TEAM_MEMBER_RES: OP0 + OP1*N + OP4 (exe layout)."""
+        room = self._room()
+        members = self._room_members(room)
+        if op_user is None:
+            self.send_packet(6017, struct.pack('<ii', 0, -1))
+            for i, (gid, team) in enumerate(members):
+                self.send_packet(6017, struct.pack('<ii', 1, team)
+                                 + _room_user_record(gid, team=team))
+            self.send_packet(6017, struct.pack('<ii', 4, -1))
+        else:
+            self.send_packet(6017, struct.pack('<ii', 1, op_user[1])
+                             + _room_user_record(op_user[0], team=op_user[1]))
+
+    # 6020 -> 6017 -------------------------------------------------------
+    def on_team_change(self, payload):
+        team = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] team change -> team {team}")
+        self.send_team_member()
+
+    # 6024 -> 6025/6037 --------------------------------------------------
+    def on_play_ready_ok(self, payload):
+        room = self._room()
+        print(f"[{self.addr}] play ready ok (room {room['id']})")
+        body = struct.pack('<i', 0)                         # iErrorCode
+        body += GAME_IP.encode().ljust(16, b'\0')[:16]      # szIPAddress
+        body += struct.pack('<H', GAME_PORT)                # usPort
+        body += struct.pack('<i', 1)                        # iNetworkOption = TCP
+        self.send_packet(6025, body)
+
+    # 6031 -> 6030 -------------------------------------------------------
+    def on_initial_game(self, payload):
+        iSuccess = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        room = self._room()
+        members = self._room_members(room)
+        print(f"[{self.addr}] initial game success={iSuccess} players={len(members)}")
+        b = bytearray()
+        b += struct.pack('<i', len(members))
+        for gid, _team in members:
+            b += _load_record(gid)
+        b += struct.pack('<i', 0)                           # iPairCount
+        b += struct.pack('<i', 0)                           # iUnk
+        self.send_packet(6030, bytes(b))
+
+    # 6032 -> 6033 -------------------------------------------------------
+    def on_change_game_mode(self, payload):
+        if len(payload) >= 8:
+            iOp, iGameMode = struct.unpack_from('<ii', payload, 0)
+        else:
+            iOp, iGameMode = 0, 0
+        print(f"[{self.addr}] change game mode op={iOp} mode={iGameMode}")
+        if iOp == 1 and len(payload) >= 16:
+            iParamIdx, iParam = struct.unpack_from('<ii', payload, 8)
+            b = struct.pack('<iiii', 1, iGameMode, 1, iParam)
+            print(f"[{self.addr}]   param[{iParamIdx}]={iParam}")
+        else:
+            b = struct.pack('<iii', 0, iGameMode, 0)
+        self.send_packet(6033, b)
+
+    # 6034 -> 4010 + 6041 -----------------------------------------------
+    def on_room_info_in_room(self, payload):
+        room = self._room()
+        print(f"[{self.addr}] room info in room (room {room['id']})")
+        self.send_packet(4010, _room_info_in_room_exe(room))
+        self.send_packet(6041, struct.pack('<i', 0))
+
+    # 6040 -> 6041 -------------------------------------------------------
+    def on_change_court(self, payload):
+        iDir = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] change court dir={iDir}")
+        self.send_packet(6041, struct.pack('<i', 0))
+
+    # 6044 -> 6045 -------------------------------------------------------
+    def on_room_member_req(self, payload):
+        if len(payload) >= 8:
+            iMode, iRoomID = struct.unpack_from('<ii', payload, 0)
+        else:
+            iMode, iRoomID = 0, 0
+        room = self._room()
+        members = self._room_members(room)
+        print(f"[{self.addr}] room member req mode={iMode} room={iRoomID}")
+        b = bytearray()
+        b += struct.pack('<iii', iMode, room['id'], len(members))
+        for gid, _team in members:
+            b += gid.encode().ljust(15, b'\0')[:15]
+            b += struct.pack('<i', 1)
+        self.send_packet(6045, bytes(b))
+
+    # 6048 -> 6049 -------------------------------------------------------
+    def on_user_ipaddress(self, payload):
+        print(f"[{self.addr}] user ip address reported ({len(payload)} bytes)")
+        b = struct.pack('<i', 1)                            # iNetworkCode = UDP
+        b += GAME_IP.encode().ljust(16, b'\0')[:16]
+        b += struct.pack('<H', GAME_PORT)
+        self.send_packet(6049, b)
+
+    # 6053 -> 6054 -------------------------------------------------------
+    def on_change_room_pass(self, payload):
+        pwd = payload[0:17].split(b'\0')[0].decode('latin1', 'replace') \
+            if len(payload) >= 17 else ''
+        room = self._room()
+        room['passwd'] = pwd
+        print(f"[{self.addr}] change room password -> {pwd!r}")
+        self.send_packet(6054, pwd.encode().ljust(17, b'\0')[:17])
+
+    # 6055 -> 6056 -------------------------------------------------------
+    def on_change_position(self, payload):
+        slot, pos = struct.unpack_from('<hh', payload, 0) if len(payload) >= 4 else (0, 0)
+        print(f"[{self.addr}] change position slot={slot} pos={pos}")
+        self.send_packet(6056, struct.pack('<hh', slot, pos))
 
 
 def main():

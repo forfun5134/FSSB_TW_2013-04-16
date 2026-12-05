@@ -1,0 +1,321 @@
+# 房內（in-room）層协议 — 6015–6070
+
+本文件記錄 FreeStyle 街頭籃球 TW 2013-04-16 主執行檔（`FreeStyleU_DEVM.exe`，
+Hex-Rays 輸出 `FreeStyleU_DEVM.exe.c`）在 **房間內** 使用的 TCP 封包，並以官方
+JCE 原始碼（`program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h`、
+`CRoomProcessPacket.cpp`、`CTeamProcessPacket.cpp`、`CFSGameRoom.cpp`、
+`CFSGameTeam.cpp`、`CFSGameUser.cpp`；client `GameEx/InterfaceLayer_Room.cpp`）
+為權威對照。
+
+> 前提：8-byte header（`+0..3` tag、`+4..5` id、`+6..7` len、payload `+8`），
+> 加密規則見 `docs/protocol_overview.md`。本層所有封包皆在加密通道上傳送。
+
+---
+
+## 1. 分派鏈
+
+exe 的封包分派是「基底表 + 畫面層表」兩段式。房間內會同時命中多個界面層，
+關鍵鏈如下（`/` 後為 exe 案例所在行）：
+
+| 層 | 函式 | 說明 |
+|---|---|---|
+| 基底 | `sub_5EB290` (行 256678) | 66 個 case，兜底（6057、6082、6220、6222…） |
+| 基底 | `sub_5ECE70` (行 257488) | 另一個兜底表（6056 → `sub_5ECBA0`） |
+| 房間 | `CInterfaceLayer_Room::sub_80D250` (行 494225) | 主房間層，30+ case |
+| 俱樂部大廳 | `CInterfaceLayer_ClubLobby::sub_642EC0` (行 297279) | 6030/6045/6039 |
+| 大廳 | `CInterfaceLayer_Lobby::sub_6F4690` (行 372421) | 6017/6030/6039/6041/6045 |
+| VS 大廳 | `CInterfaceLayer_VSLobby::sub_A879E0` (行 ~785k) | 6017/6025/6026/6030/6033/6041/6047/6054/6055… |
+| 遊戲邏輯 | `sub_A28430` (行 743505) | 6017/6030/6036/6059/6060 + 7001–7110 |
+
+`sub_80D250` 的房間層 case 表（性值 → handler）：
+
+| id | handler | 意義 |
+|---|---|---|
+| 4010 (0xFA6) | `sub_80F640` | |
+| 6017 (0x1781) | `sub_813C60` | Process_RoomUserList |
+| 6021 (0x1785) | `sub_80E3B0` | 練習房錯誤碼（-4/-5/-6） |
+| 6025 (0x1789) / 8070 (0x1F86) | `sub_818590` | Process_StartGame |
+| 6026 (0x178A) | `sub_80EEF0` | Process_ReadyHostResult |
+| 6030 (0x178E) | `sub_816B00` | Process_LoadGame |
+| 6033 (0x1791) | `sub_819BF0` | Process_GameModeChange |
+| 6039 (0x1797) | `sub_81B900` | Process_UserInfo |
+| 6041 (0x1799) | `sub_81BAC0` | Process_CourtChange |
+| 6047 (0x179F) | `sub_819600` | Process_PauseGame |
+| 6054 (0x17A6) | `sub_836CC0` | Process_ChangeRoomPass |
+| 6055 (0x17A7) | `sub_80EB90` | 換位置要求（C2S 5002?） |
+| 6076 (0x17BC) | `sub_817690` | |
+| 6087 (0x17C7) | `sub_823BA0` | 讀取 1 byte（* a2 != 0） |
+| 6090 (0x17CA) | `sub_823C00` | 讀取 1 byte |
+| 6122 (0x17EA) | `sub_80EF80` | 清除陣列 |
+| 6132 (0x17F4) | `sub_83BDF0` | 複製 15 bytes 到 `this+1703` |
+| 6142 (0x17FE) | `sub_81ADD0` | 轉送到 command pool |
+| 6144 (0x1800) | `sub_83C210` | 讀 41-byte 條目 ×N |
+| 6146 (0x1802) | `sub_83BC90` | |
+
+> **重要**：6023、6027、6029、6036、6037、6049、6050、6056、6059、6060 在
+> exe 中 **沒有** client handler（全檔連 literal 都搜不到，只有 6036 在遊戲層
+> `sub_A28430` 出現）。這些 ID 在官方 header 有定義，但此版 client 不加處理；
+> 詳見 §5「缺口」。
+
+---
+
+## 2. C2S 表（客戶端 → 伺服器）
+
+官方 ID 定義出自 `GameServer/FSGameCommon.h`；exe 端 compose 位址由
+`sub_C6E600(id, ...)` 反查。
+
+| id | 官方名 | exe compose | payload | server handler |
+|---|---|---|---|---|
+| 6016 | C2S_FS_AVATAR_INFO_REQ | `sub_711D60` | — | `CProcessPacket` |
+| 6018 | C2S_TEAM_MEMBER_REQ | `sub_811900` | 空 | `Process_FSRRequestTeamMemberList` |
+| 6020 | C2S_TEAM_CHANGE_REQ | `sub_8120C0` | `int iTeamID` | `Process_FSRRequestTeamChange` |
+| 6022 | C2S_READY_REQ | `sub_812240(1)` | `int iCode` (0/1) | `Process_FSRRequestReady` |
+| 6024 | C2S_PLAY_READY_OK_REQ | `sub_A2AF90` | 空 | `Process_FSGPlayReadyOk` |
+| 6026 | C2S_READYHOST_RES | `sub_80EEF0`路徑 | `int iCode` | `Process_FSLStartTraining` / `Process_FSGHostReady` |
+| 6028 | C2S_SCORE_ADD_REQ | `sub_A489A0` | `int dwCharID, int nGoalPoint, int nAttemptCnt` | `Process_FSGRequestScoreChange` |
+| 6031 | C2S_INITIALGAME_RES | `sub_8125D0` | `int iSuccess` | `Process_FSGInitialGame` |
+| 6032 | C2S_CHANGE_GAME_MODE_REQ | `sub_8126A0` / `sub_8127A0` | `int iOp, int iGameMode` [, `int iParamIdx, int iParam`] | `Process_FSRChangeGameMode` |
+| 6034 | C2S_ROOM_INFO_IN_ROOM_REQ | `sub_811E20` | 空（官方多帶 `iCode` int） | `Process_FSRRequestRoomInfoInRoom`（回 **4010** + 6041） |
+| 6038 | C2S_USER_INFO_REQ | 多處 | `short sType, char szGameID[15], BYTE bGroup` | `Process_FSLRequestUserInfo` |
+| 6040 | C2S_CHANGE_COURT_REQ | `sub_82DAF0` | `int iDir` (0/-1/1) | `Process_FSRChangeGameCourt` |
+| 6042 | C2S_UDP_RESPONSE_RES | — | — | `Process_FSRUDPCheckResponse` |
+| 6044 | C2S_ROOM_MEMBER_REQ | `sub_713470` | `int iMode, int iUnk` | `Process_FSLRoomMemberList` |
+| 6046 | C2S_GAMESTART_PAUSE_REQ | `sub_812240(0)` | `int iCode` | `Process_FSRRequestGameStartPause` |
+| 6048 | C2S_USER_IPADDRESS_RES | — | 4×(`char szIP[16], u16 usPort`) | `Process_FSRUserIPAddress` |
+| 6052 | C2S_GAME_START_FAIL_REQ | — | — | `Process_FSGGameStartFail` |
+| 6053 | C2S_CHANGE_ROOM_PASS_REQ | `sub_81BD40` | `char szPass[17]` | `Process_FSRChanageRoomPassword` |
+| 6055 | C2S_CHANGE_POSITION_REQ | 無（官方 client 有） | `short sSlotNum, short sNewPos` | `Process_FSTChangeUserPosition` |
+| 6058 | C2S_GAME_START_HALFTIME_REQ | `sub_7F7BF0` | 空 | `Process_FSRGameStartHalfTime` |
+
+### 2.1 6032 ChangeGameMode 專題
+
+官方 client（`InterfaceLayer_Room.cpp:1825/1844`）：
+
+```
+SendRequest_GameModeSelect(iGameMode):  iCode=0, iGameMode
+SendRequest_GameModeOption(idx,param):  iCode=1, iGameMode, iParamIdx, iParam
+```
+
+server `Process_FSRChangeGameMode`：`Read(iOp); Read(iGameMode);`
+`if (iOp==1) { Read(iParamIdx); Read(iParamValue); }`，且只有房主
+（`pUser->IsChief()`）可改。成功後 `pRoom->BroadcastChangeGameMode()` 送 6033。
+
+exe 的兩個 compose：
+- `sub_8126A0`：`{int iOp, int iParam}`（2 int）
+- `sub_8127A0`：`{int iOp=1, int iGameMode, int iParamIdx, int iParam}`（4 int）
+  （由 `*(this+4740)==16 → 0` 決定 `iGameMode`）
+
+### 2.2 6048 UserIPAddress 專題
+
+官方 client 回傳 4 個位址（`SendResult_UDPAddr`）：
+
+```
+szIPFromAddressHost[16]  usPortHost(u16)
+szIPFromAddressClient[16] usPortClient(u16)
+szIPLocalAddressHost[16]  usPortLocalHost(u16)
+szIPLocalAddressClient[16] usPortLocalClient(u16)
+```
+
+server `Process_FSRUserIPAddress` 依序 Read 4 組（IP[16] + u16），再送 6049。
+
+---
+
+## 3. S2C 表（伺服器 → 客戶端）
+
+| id | 官方名 | exe handler | payload |
+|---|---|---|---|
+| 4010 | S2C_ROOM_INFO_IN_ROOM | `sub_812930` | exe 房間資訊（名稱/密碼/ID/人數/等級限制…），由 6034 觸發 |
+| 6015 | S2C_FS_AVATAR_INFO_RES | — | — |
+| 6017 | S2C_TEAM_MEMBER_RES | `sub_813C60` | `int OP, int iTeamIdx`；OP1 再加 user record（見 §4） |
+| 6023 | S2C_READY_RES | **無** | `int iErrorCode`（-1 = 無 host） |
+| 6025 | S2C_GAMESTART_RES | `sub_818590` | `int iErrorCode, char szIP[16], u16 usPort, int iNetworkOption` |
+| 6027 | S2C_READYHOST_REQ | **無** | 官方 client 不讀 payload |
+| 6029 | S2C_SCORE_ADD_RES | **無** | 未使用 |
+| 6030 | S2C_INITIALGAME_REQ | `sub_816B00` | `int iCount` + N×load record + 3 int + 1 int（見 §4.2） |
+| 6033 | S2C_CHANGE_GAME_MODE_RES | `sub_819BF0` | `int iCode, int iGameMode, int iParamNum, int iParam[]` |
+| 6036 | S2C_ATTENTION_PLAYER | 遊戲層 `sub_A28430` | `int iCode, char szGameID[15], int iType, int iCategory, int iRank` |
+| 6037 | S2C_CONNECT_HOST_REQ | **無** | `int iErrorCode, char szIP[16], u16 usPort, int iNetworkOption` |
+| 6039 | S2C_USER_INFO_RES | `sub_81B900` | 見 `docs/lobby_room.md` |
+| 6041 | S2C_CHANGE_COURT_RES | `sub_81BAC0` | `int iCourtIdx` |
+| 6045 | S2C_ROOM_MEMBER_RES | `sub_70B630`（大廳）/ `sub_64ACF0`（俱樂部） | `int iMode, int uRoomID, int iCount, N×(szGameID[15], int iPos)` |
+| 6047 | S2C_GAMESTART_PAUSE_RES | `sub_819600` | `int iTeam` |
+| 6049 | S2C_USER_IPADDRESS_REQ | **無** | `int iNetworkCode` [, `char szIP[16], u16 usPort`] |
+| 6050 | S2C_ROOM_IPADDRESS_RES | **無** | `int iNum, N×(szGameID[15], 4×(szIP[16]+u16))` |
+| 6054 | S2C_CHANGE_ROOM_PASS_RES | `sub_836CC0` | `char szPass[17]` |
+| 6056 | S2C_CHANGE_POSITION_RES | 基底 `sub_5ECBA0` | `short sSlotNum, short sNewPos` |
+| 6057 | S2C_CHANGE_POSITION_SLOTNUM_REQ | 基底 `sub_5EC5E0` | `char szGameID[15], short sNewSlotNum` |
+| 6059 | S2C_GAME_START_HALFTIME_RES | 遊戲層 | `BYTE bStatus` |
+| 6060 | S2C_GAME_START_HALFTIME_NOW_RES | 遊戲層 | 空 |
+
+---
+
+## 4. 關鍵 payload 細節
+
+### 4.1 6017 S2C_TEAM_MEMBER_RES（房內使用者清單）
+
+官方 `CFSGameRoom::SendTeamMember` / `CFSGameTeam::SendTeamMember`：
+
+```
+OP0_CLEAN : int OP, int iTeamIdx
+OP1_CREATE: int OP, byte[] USER_INFO (GetUserInfoRoom)
+OP2_UPDATE: int OP, int iTeamIdx, char szGameID[15], int iReady
+OP4_END   : int OP, int iTeamIdx
+```
+
+官方 `GetUserInfoRoom`（`CFSGameUser.cpp:803`）欄位：
+`iTeamIdx(int), szGameID[15], iIsChief(int), bSex(byte), bPCBang(byte),
+iLv(int), iGamePosition(int), iCharacterType(int), iFace(int), iHeight(int),
+iFeatureNum(int), iFeature[iFeatureNum](int)`。
+`GetUserInfoTeam` 另有 `iReady` 等；`MAX_LOGINID_LENGTH=14` → `szGameID[15]`。
+
+**exe 版與官方不同**：exe 的 user record（自 `sub_813C60` 反推，日誌字串
+`RoomUserList.log` 可對照）為：
+
+```
+char  szGameID[15]
+int   iChief            // 0/1/2
+int   iUnkA             // m[176]
+short sUnkB, sUnkC      // m+354, m+355
+byte  btUserSex         // m+700
+byte  btInPCRoom        // m+701
+int   iLevel
+int   iUnkD             // m[244]
+int   iPosition
+int   iUnkE             // m[172]
+int   iCharacterType
+int   iFace
+int   iHeight
+int   iFeatureNum
+int   iFeature[iFeatureNum]
+int   iClubNum
+int   iEmblemNum
+int   iClubGrade
+int   iUniformNum
+char  szClubName[17]
+int   iMission[6]
+int   iClubLogo
+int   iSlotNum
+int   iUnkF, iUnkG, iUnkH, iUnkI   // m[230],m[231],m[248],m[249]
+```
+
+固定部長度（iFeatureNum=0）= 15+4+4+2+2+1+1+4×7+4+4×4+17+4×6+4×6 = **142 bytes**
+（官方固定部 53 bytes）。因此 **exe 與官方 server 的 6017 不相容**，
+模擬器必須照 exe 版面實作（見 `server/emulator.py::send_team_member`）。
+
+OP 由 `int` 決定；OP0/OP4 只帶 `iTeamIdx`，OP1 帶上述 record。
+
+### 4.2 6030 S2C_INITIALGAME_REQ（讀取角色）
+
+官方 `CFSGameRoom` 送的序列：`iPlayerNum(int), szIP[16], usPort(u16)`，
+之後每員 `MakeLoadData`（`szGameID[15], iObserver(byte, 全聯賽伺服器),
+iID, iTeamIdx, iHeight, iWeight, 14 個能力值, 5 個值`）。
+
+exe `sub_816B00` 的讀法（**與官方不同**）：
+```
+int   iCount
+N × ( char szGameID[15]
+       byte bUnk1, byte bUnk2
+       int  iA, iB, iC, iD, iE
+       int  iStat[14]
+       int  iF, iG, iH, iI, iJ )
+int   iPairCount
+iPairCount × ( int iKey, int iValue )
+int   iUnk
+```
+記錄固定長 = 15+1+1+4×5+4×14+4×5 = **142 bytes**（與 6017 相同，
+推測為同一 `SGameIDInfo_Room` 結構）。
+
+> 俱乐部大廳的 6030（`sub_64CA30`，Process_LoadGame）版面又不同：
+> `int iPlayerNum, 16-byte 區塊, u16, int iCount, N×(szGameID[15]+2 byte+4 int+14 int+5 int),
+> int iPairCount, pairs, int`。
+
+### 4.3 6025 / 6037 （開始遊戲 / 連上 host）
+
+```
+int   iErrorCode      // 0 = 成功
+char  szIPAddress[16] // MAX_IPADDRESS_LENGTH+1
+u16   usPort
+int   iNetworkOption  // 1 = TCP, 2 = UDP
+```
+官方 `Process_StartGame`（`InterfaceLayer_Room.cpp:2741`）與
+`Process_ConnectToHost`（9510）皆依此解析。
+
+### 4.4 6033 / 6041 / 6054 / 6056 / 6057 / 6059 / 6060
+
+| id | payload | 官方送出點 |
+|---|---|---|
+| 6033 | `int iCode, int iGameMode, int iParamNum, int iParam[iParamNum]` | 官方 server 只定義未送出（`BroadcastChangeGameMode` 實送 6034） |
+| 6041 | `int iCourtIdx` | `CFSGameRoom::SendGameCourt` |
+| 6054 | `char szPass[17]`（`MAX_ROOM_PASS_LENGTH+1`） | `Process_FSRChanageRoomPassword` |
+| 6056 | `short sSlotNum, short sNewPos` | `CTeamProcessPacket::Process_FSTChangeUserPosition` |
+| 6057 | `char szGameID[15], short sNewSlotNum` | `CFSGameTeam::SendChangePosSlotNum` |
+| 6059 | `BYTE bStatus`（0=我方, 1=對方） | `CFSGameTeam::SendStartHalfTime`（第一次） |
+| 6060 | 空 | 同上（第二次） |
+
+### 4.5 6045 S2C_ROOM_MEMBER_RES
+
+```
+int iMode          // 0
+int uRoomID
+int iCount
+iCount × ( char szGameID[15], int iGamePosition )
+```
+（`CFSGameRoom::SendRoomMemberList`，`CFSGameTeam.cpp:1808`）
+
+### 4.6 6049 / 6050
+
+- 6049 `S2C_USER_IPADDRESS_REQ`：`int iNetworkCode`；`iNetworkCode==1` 時再讀
+  `char szIP[16], u16 usPort`（官方 `Process_UDPAddrCheck`）。
+- 6050 `S2C_ROOM_IPADDRESS_RES`：`int iNum`，之後每員
+  `char szGameID[15]` + 4 組 `char szIP[16] + u16 usPort`（官方
+  `Process_NetworkCheck`）。
+
+---
+
+## 5. 缺口與版本差異
+
+1. **6023 / 6027 / 6029 / 6036 / 6037 / 6049 / 6050 / 6056 / 6059 / 6060**
+   在 exe 中無 client handler。其中 6029（S2C_SCORE_ADD_RES）與
+   6047（S2C_GAMESTART_PAUSE_RES）在官方 server 也 **只定義未送出**，
+   屬於保留的死碼。
+2. **6021** 在官方 header 未定義，exe 用它傳練習房錯誤碼（-4/-5/-6）。
+3. **6017 / 6030 的 record 版面** exe 與官方不同（§4.1/§4.2），是此版本
+   與 JCE 原始碼最大的分歧；模擬器需照 exe。
+4. **6034** exe 送空 payload，官方 client 送 `int iCode`；server 不讀，無害。
+5. **6018** exe 送空，官方 client 送 `int iCode=0`；server 不讀。
+6. **6056/6057** 由基底表 `sub_5EB290`/`sub_5ECE70` 處理，不在房間層表。
+7. **ID 對應以官方 `FSGameCommon.h` 為準**；`master_table.json` 中
+   6025 的 `cli_handler` 標為 `Process_StartGame`、6026 標為
+   `Process_FSLStartTraining`，但 server 端 6026 在 `NEXUS_GAMEROOM`
+   狀態是 `Process_FSGHostReady`，分派依 `m_iRoomState` 而定。
+
+---
+
+## 6. 時序（房內）
+
+```
+client                          server
+  |--- 6018 TEAM_MEMBER_REQ --->|  SendTeamMember: 6017(OP0) + 6017(OP1)×N + 6017(OP4)
+  |--- 6020 TEAM_CHANGE_REQ --->|  ChangeTeam → 6017 全體
+  |--- 6022 READY_REQ --------->|  SetReady → 6023(iErrorCode) 廣播
+  |--- 6032 CHANGE_GAME_MODE -->|  BroadcastChangeGameMode → 6033
+  |--- 6034 ROOM_INFO_IN_ROOM ->|  4010(ROOM_INFO) + 6041(court)
+  |--- 6040 CHANGE_COURT ----->|  SendGameCourt → 6041
+  |--- 6044 ROOM_MEMBER_REQ --->|  SendRoomMemberList → 6045
+  |--- 6046 GAMESTART_PAUSE --->|  SetPause → 6047
+  |--- 6048 USER_IPADDRESS ---->|  6049 → client 回 6050
+  |--- 6053 CHANGE_ROOM_PASS -->|  6054 + BroadCastUpdatedRoom(3002)
+  |--- 6055 CHANGE_POSITION ---->|  6056
+  |--- 6031 INITIALGAME_RES ---->|  GameStartReady → 6030
+  |--- 6024 PLAY_READY_OK ----->|  GameStart → 6025 / 6037
+  |--- 6058 GAME_START_HALFTIME >|  SendStartHalfTime → 6059 → 6060
+```
+
+---
+
+## 7. 模擬器實作
+
+`server/emulator.py` 已實作：6018→6017、6020→6017、6022→6023、6032→6033、
+6034→6034+6041、6040→6041、6044→6045、6046→6047、6053→6054、6055→6056、
+6058→6059/6060、6031→6030、6028→6029（stub）。
+`server/test_client.py` 有對應的往返測試。

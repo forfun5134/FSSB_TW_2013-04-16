@@ -170,6 +170,117 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 6039, '6038 -> 6039 S2C_USER_INFO_RES')
     print(f"    btOk={body[0]}")
 
+    # === in-room layer (docs/room_layer.md) =============================
+    # --- 6018 -> 6017 OP0/OP1/OP4 ---------------------------------------
+    s.sendall(coder.encode_cs(6018, b''))
+    ops = []
+    while True:
+        cmd, body = read_sc(s, coder)
+        assert cmd == 6017, cmd
+        op, team = struct.unpack_from('<ii', body, 0)
+        ops.append(op)
+        if op == 1:
+            gid = body[8:23].split(b'\0')[0].decode()
+            print(f"    6017 OP1 team={team} gameid={gid!r} "
+                  f"record={len(body) - 8}B")
+        if op == 4:
+            break
+    print(f"  6018 -> 6017 OP sequence: {ops} OK")
+
+    # --- 6020 -> 6017 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6020, struct.pack('<i', 1)))
+    ops = []
+    while True:
+        cmd, body = read_sc(s, coder)
+        assert cmd == 6017, cmd
+        op, _team = struct.unpack_from('<ii', body, 0)
+        ops.append(op)
+        if op == 4:
+            break
+    print(f"  6020 -> 6017 OP sequence: {ops} OK")
+
+    # --- 6022 -> 6023 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6022, struct.pack('<i', 1)))
+    body = expect(s, coder, 6023, '6022 -> 6023 S2C_READY_RES')
+    print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6032 -> 6033 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6032, struct.pack('<iiii', 1, 0, 2, 30)))
+    body = expect(s, coder, 6033, '6032 -> 6033 S2C_CHANGE_GAME_MODE_RES')
+    print(f"    iCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iGameMode={struct.unpack_from('<i', body, 4)[0]} "
+          f"iParamNum={struct.unpack_from('<i', body, 8)[0]}")
+
+    # --- 6034 -> 4010 + 6041 -------------------------------------------
+    s.sendall(coder.encode_cs(6034, b''))
+    body = expect(s, coder, 4010, '6034 -> 4010 S2C_ROOM_INFO_IN_ROOM')
+    print(f"    name={body[4:37].split(chr(0).encode())[0].decode()!r} "
+          f"len={len(body)}")
+    body = expect(s, coder, 6041, '6034 -> 6041 S2C_CHANGE_COURT_RES')
+    print(f"    iCourtIdx={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6040 -> 6041 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6040, struct.pack('<i', 1)))
+    body = expect(s, coder, 6041, '6040 -> 6041 S2C_CHANGE_COURT_RES')
+    print(f"    iCourtIdx={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6044 -> 6045 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6044, struct.pack('<ii', 0, 1000)))
+    body = expect(s, coder, 6045, '6044 -> 6045 S2C_ROOM_MEMBER_RES')
+    iMode, iRoomID, iCount = struct.unpack_from('<iii', body, 0)
+    print(f"    iMode={iMode} iRoomID={iRoomID} iCount={iCount}")
+
+    # --- 6046 -> 6047 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6046, struct.pack('<i', 0)))
+    body = expect(s, coder, 6047, '6046 -> 6047 S2C_GAMESTART_PAUSE_RES')
+    print(f"    iTeam={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6048 -> 6049 ---------------------------------------------------
+    ipaddr = b'\0' * 16
+    s.sendall(coder.encode_cs(6048, ipaddr + struct.pack('<H', 1)
+                              + ipaddr + struct.pack('<H', 2)
+                              + ipaddr + struct.pack('<H', 3)
+                              + ipaddr + struct.pack('<H', 4)))
+    body = expect(s, coder, 6049, '6048 -> 6049 S2C_USER_IPADDRESS_REQ')
+    print(f"    iNetworkCode={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6053 -> 6054 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6053, b'pw1234'.ljust(17, b'\0')))
+    body = expect(s, coder, 6054, '6053 -> 6054 S2C_CHANGE_ROOM_PASS_RES')
+    print(f"    szPass={body[0:17].split(chr(0).encode())[0].decode()!r}")
+
+    # --- 6055 -> 6056 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6055, struct.pack('<hh', 1, 2)))
+    body = expect(s, coder, 6056, '6055 -> 6056 S2C_CHANGE_POSITION_RES')
+    print(f"    sSlotNum={struct.unpack_from('<h', body, 0)[0]} "
+          f"sPos={struct.unpack_from('<h', body, 2)[0]}")
+
+    # --- 6058 -> 6059 + 6060 --------------------------------------------
+    s.sendall(coder.encode_cs(6058, b''))
+    body = expect(s, coder, 6059, '6058 -> 6059 S2C_GAME_START_HALFTIME_RES')
+    print(f"    bStatus={body[0]}")
+    body = expect(s, coder, 6060, '6058 -> 6060 HALFTIME_NOW_RES')
+    print(f"    len={len(body)}")
+
+    # --- 6024 -> 6025 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6024, b''))
+    body = expect(s, coder, 6025, '6024 -> 6025 S2C_GAMESTART_RES')
+    print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"ip={body[4:20].split(chr(0).encode())[0].decode()!r} "
+          f"port={struct.unpack_from('<H', body, 20)[0]} "
+          f"opt={struct.unpack_from('<i', body, 22)[0]}")
+
+    # --- 6031 -> 6030 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6031, struct.pack('<i', 1)))
+    body = expect(s, coder, 6030, '6031 -> 6030 S2C_INITIALGAME_REQ')
+    iCount = struct.unpack_from('<i', body, 0)[0]
+    print(f"    iCount={iCount} record={113}B total={len(body)}")
+
+    # --- 6028 -> 6029 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6028, struct.pack('<iii', 1, 2, 3)))
+    body = expect(s, coder, 6029, '6028 -> 6029 S2C_SCORE_ADD_RES')
+    print(f"    len={len(body)}")
+
     s.close()
     print("OK")
 
