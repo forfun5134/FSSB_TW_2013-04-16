@@ -2,28 +2,30 @@
  * End-to-end integration test: runs the same login/channel/lobby/room flow as
  * server/test_client.py against the TypeScript server (in-memory SQLite).
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { createConnection } from 'node:net';
 import { Coder, handshakePayload, parseHandshake } from '../src/coder.ts';
 import { listen, type Listener } from '../src/listen.ts';
 import { World } from '../src/world.ts';
 import { plainHeader } from '../src/protocol.ts';
 
-let world: World;
-let listener: Listener;
+let listener: Listener | null = null;
 let port = 0;
 
-beforeAll(async () => {
-  world = new World(':memory:');
+/** Fresh in-memory world + listener (each test is isolated). */
+async function start(): Promise<World> {
+  const world = new World(':memory:');
   listener = listen(0, '127.0.0.1', world, () => {});
-  await new Promise<void>((r) => listener.server.once('listening', () => r()));
-  const addr = listener.server.address();
+  await new Promise<void>((r) => listener!.server.once('listening', () => r()));
+  const addr = listener!.server.address();
   if (addr && typeof addr === 'object') port = addr.port;
-});
+  return world;
+}
 
-afterAll(async () => {
-  await listener.close();
-});
+async function stop(): Promise<void> {
+  if (listener) await listener.close();
+  listener = null;
+}
 
 interface Client {
   send(pid: number, payload: Uint8Array): void;
@@ -133,7 +135,12 @@ function expectPacket(
 }
 
 describe('server integration', () => {
+  afterEach(async () => {
+    await stop();
+  });
+
   test('full login/channel/lobby/room flow', async () => {
+    await start();
     const c = await connect();
     const enc = new TextEncoder();
 
@@ -274,5 +281,75 @@ describe('server integration', () => {
     expect(body.length).toBe(4);
 
     c.close();
+  }, 15000);
+
+  test('room broadcast: team change / ready reach the other player', async () => {
+    await start();
+    const a = await connect();
+    const b = await connect();
+    const enc = new TextEncoder();
+
+    const cert = (gid: string) =>
+      new Uint8Array([
+        ...enc.encode('tester'.padEnd(17, '\0')),
+        ...enc.encode(gid.padEnd(17, '\0')),
+        ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+        ...enc.encode('A187FC0631150D53'),
+        ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+        0, 0, 0, 0,
+        0,
+      ]);
+
+    a.send(1003, cert('TESTER'));
+    await expectPacket(a, 1004, 'a:1004');
+    b.send(1003, cert('TESTER2'));
+    await expectPacket(b, 1004, 'b:1004');
+
+    // A creates room 1000
+    a.send(3005, new Uint8Array([
+      0, 0, 0, 0,
+      ...enc.encode('Room'.padEnd(33, '\0')),
+      ...new Uint8Array(17),
+      8, 0, 0, 0,
+      1, 0, 0, 0,
+    ]));
+    await expectPacket(a, 3006, 'a:3006');
+
+    // B joins room 1000
+    b.send(3007, new Uint8Array([
+      0, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(b, 3008, 'b:3008');
+
+    // drain the roster A already knows about
+    a.send(6018, new Uint8Array(0));
+    for (;;) {
+      const r = await a.recv();
+      if (r.pid !== 6017) throw new Error(`a expected 6017, got ${r.pid}`);
+      if (new DataView(r.body.buffer).getInt32(0, true) === 4) break;
+    }
+
+    // A changes team -> B must receive a 6017 OP1 for A
+    a.send(6020, new Uint8Array([1, 0, 0, 0]));
+    // A gets its own full roster; skip it until the OP4 terminator
+    for (;;) {
+      const r = await a.recv();
+      if (r.pid !== 6017) throw new Error(`a expected 6017, got ${r.pid}`);
+      if (new DataView(r.body.buffer).getInt32(0, true) === 4) break;
+    }
+    const bGot = await b.recv();
+    expect(bGot.pid).toBe(6017);
+    expect(new DataView(bGot.body.buffer).getInt32(0, true)).toBe(1);
+
+    // B readies up -> A must receive a 6017 OP2 for B
+    b.send(6022, new Uint8Array([1, 0, 0, 0]));
+    const bAck = await b.recv();
+    expect(bAck.pid).toBe(6023);
+    const aGot = await a.recv();
+    expect(aGot.pid).toBe(6017);
+    expect(new DataView(aGot.body.buffer).getInt32(0, true)).toBe(2);
+
+    a.close();
+    b.close();
   }, 15000);
 });

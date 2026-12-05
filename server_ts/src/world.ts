@@ -41,6 +41,7 @@ export interface RoomMember {
   chief: number;
   level: number;
   position: number;
+  ready?: number;
 }
 
 export interface Room {
@@ -54,9 +55,17 @@ export interface Room {
   members: RoomMember[];
 }
 
+/** Minimal connection surface the world needs (avoids a circular import). */
+export interface ClientConn {
+  id: number;
+  roomId: number | null;
+  sendPacket(pid: number, payload: Uint8Array): void;
+}
+
 export class World {
   private db: Database;
   rooms = new Map<number, Room>();
+  conns = new Set<ClientConn>();
   private nextRoom = 1000;
   private nextSeq = 1;
 
@@ -286,6 +295,26 @@ export class World {
   // ---- helpers -------------------------------------------------------
   newSeq(): number {
     return this.nextSeq++;
+  }
+
+  join(conn: ClientConn): void {
+    this.conns.add(conn);
+  }
+
+  leave(conn: ClientConn): void {
+    this.conns.delete(conn);
+  }
+
+  /** Send a packet to every connection currently in a room (optionally skipping one). */
+  broadcastRoom(
+    roomId: number,
+    pid: number,
+    payload: Uint8Array,
+    except?: number,
+  ): void {
+    for (const c of this.conns) {
+      if (c.roomId === roomId && c.id !== except) c.sendPacket(pid, payload);
+    }
   }
 
   channel(id: number): Channel {

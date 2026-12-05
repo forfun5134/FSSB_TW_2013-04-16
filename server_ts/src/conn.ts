@@ -67,6 +67,7 @@ export class Connection implements Conn {
   }
 
   start(): void {
+    this.world.join(this);
     this.sock.on('data', (d) => this.onData(d));
     this.sock.on('close', () => this.shutdown());
     this.sock.on('error', () => this.shutdown());
@@ -75,6 +76,7 @@ export class Connection implements Conn {
   private shutdown(): void {
     if (!this.alive) return;
     this.alive = false;
+    this.world.leave(this);
     try {
       this.sock.end();
     } catch {

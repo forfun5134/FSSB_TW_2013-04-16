@@ -59,7 +59,7 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onTeamChange(conn, payload);
       break;
     case 6022:
-      conn.sendPacket(6023, new Writer().i32(0).toBytes());
+      onReady(conn, payload);
       break;
     case 6024:
       onPlayReadyOk(conn, payload);
@@ -458,7 +458,34 @@ function onTeamChange(conn: Conn, payload: Uint8Array): void {
   const team = payload.length >= 4 ? r.i32() : 0;
   const room = roomOf(conn);
   conn.world.setMemberTeam(room, conn.seq, team);
+  // the requester gets the full roster, everyone else just the changed entry
   sendTeamMember(conn);
+  const m = room.members.find((x) => x.seq === conn.seq);
+  if (m) {
+    conn.world.broadcastRoom(
+      room.id,
+      6017,
+      concat(
+        new Writer().i32(1).i32(m.team).toBytes(),
+        roomUserRecord(m.gameid, m),
+      ),
+      conn.id,
+    );
+  }
+}
+
+function onReady(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const ready = payload.length >= 4 ? r.i32() : 1;
+  const room = roomOf(conn);
+  const m = room.members.find((x) => x.seq === conn.seq);
+  if (m) m.ready = ready ? 1 : 0;
+  conn.sendPacket(6023, new Writer().i32(0).toBytes());
+  if (m) {
+    const w = new Writer();
+    w.i32(2).i32(m.team).str(m.gameid, 15).i32(ready ? 1 : 0);
+    conn.world.broadcastRoom(room.id, 6017, w.toBytes(), conn.id);
+  }
 }
 
 function onPlayReadyOk(conn: Conn, _payload: Uint8Array): void {
