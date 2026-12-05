@@ -332,6 +332,40 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 6086, '6085 -> 6086 S2C_GAME_BONUS_NOTICE_REQ')
     print(f"    len={len(body)}")
 
+    # === skill shop 6101-6124 (docs/room_layer.md §8) =================
+    # --- 6103 -> 6104 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6103, struct.pack('<i', 0)))
+    body = expect(s, coder, 6104, '6103 -> 6104 S2C_EXIT_SKILLPAGE_RES')
+    print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6105 -> 6106 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6105, struct.pack('<ii', 0, 1)))
+    body = expect(s, coder, 6106, '6105 -> 6106 S2C_SKILL_LIST_RES')
+    print(f"    iCategory={struct.unpack_from('<i', body, 0)[0]} "
+          f"iPage={struct.unpack_from('<i', body, 4)[0]} "
+          f"iTrainingNum={struct.unpack_from('<i', body, 8)[0]}")
+
+    # --- 6107 -> 6108 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6107, struct.pack('<iii', 0, 1, 0)))
+    body = expect(s, coder, 6108, '6107 -> 6108 S2C_BUY_SKILL_RES')
+    print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]} "
+          f"iCategory={struct.unpack_from('<i', body, 4)[0]} "
+          f"iTrainingNo={struct.unpack_from('<i', body, 8)[0]}")
+
+    # --- 6117 -> 6118 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6117, struct.pack('<ii', 1, 5)))
+    body = expect(s, coder, 6118, '6117 -> 6118 S2C_INSERT_TO_SLOT_RES')
+    print(f"    iSuccessCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iType={struct.unpack_from('<i', body, 4)[0]} "
+          f"iSkillNo={struct.unpack_from('<i', body, 8)[0]}")
+
+    # --- 6119 -> 6120 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6119, struct.pack('<ii', 1, 0)))
+    body = expect(s, coder, 6120, '6119 -> 6120 S2C_INSERT_TO_INVENTORY_RES')
+    print(f"    iSuccessCode={struct.unpack_from('<i', body, 0)[0]} "
+          f"iKind={struct.unpack_from('<i', body, 4)[0]} "
+          f"iOp={struct.unpack_from('<i', body, 8)[0]}")
+
     s.close()
     print("OK")
 

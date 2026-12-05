@@ -389,7 +389,44 @@ client                          server
 
 ---
 
-## 8. 房內道具頁（6061–6070）
+## 8. 技能商店（6101–6124）
+
+exe 分派：`CInterfaceLayer_SkillShop::sub_856660`（行 526173）與
+`CInterfaceLayer_MySkillShop::sub_75C0F0`（行 417962）。
+
+| id | 官方名 | 方向 | exe handler | payload |
+|---|---|---|---|---|
+| 6101 | C2S_ENTER_SKILLPAGE_REQ | C→S | — | — |
+| 6102 | S2C_ENTER_SKILLPAGE_RES | S→C | `sub_859B60` / `sub_75F650` | — |
+| 6103 | C2S_EXIT_SKILLPAGE_REQ | C→S | — | `int iDir` |
+| 6104 | S2C_EXIT_SKILLPAGE_RES | S→C | `sub_857580` / `sub_75D410` | `int iSuccess` |
+| 6105 | C2S_SKILL_LIST_REQ | C→S | — | `int iCategory, int iPage` |
+| 6106 | S2C_SKILL_LIST_RES | S→C | `sub_8576F0` | `int iCategory, int iPage, int iTrainingNum, N×training` |
+| 6107 | C2S_BUY_SKILL_REQ | C→S | — | `int iCategory, int iTrainingNo, int iSellType` |
+| 6108 | S2C_BUY_SKILL_RES | S→C | `sub_858540` | `int iSuccess, int iCategory, int iTrainingNo`（失敗時只有 `iSuccess=-14`） |
+| 6110 | S2C_STAT_CHANGE_REQ | S→C | `sub_859050` | 能力值變更 |
+| 6112 | C2S_AVATAR_SELECT_INSKILL_REQ | C→S | — | — |
+| 6113 | C2S_USER_SKILL_INVENTORY_REQ | C→S | — | `int iType` |
+| 6114 | S2C_USER_SKILL_INVENTORY_RES | S→C | `sub_75F860` | 技能清單（`SendSkillListInventory` + `SendFreestyleListInventory`） |
+| 6115 | C2S_USER_SKILL_SLOT_REQ | C→S | — | `int iType` |
+| 6116 | S2C_USER_SKILL_SLOT_RES | S→C | `sub_762260` | 技能清單（`SendSkillListSlot` + `SendFreestyleListSlot`） |
+| 6117 | C2S_INSERT_TO_SLOT_REQ | C→S | — | `int iType, int iSkillNo` |
+| 6118 | S2C_INSERT_TO_SLOT_RES | S→C | `sub_763580` | `int iSuccessCode, int iType, int iSkillNo, int iConditionSkillNo` |
+| 6119 | C2S_INSERT_TO_INVENTORY_REQ | C→S | — | `int iKind, int iOp [, int iSkillNo]` |
+| 6120 | S2C_INSERT_TO_INVENTORY_RES | S→C | — | `int iSuccessCode, int iKind, int iOp [, int iSkillNo]` |
+| 6121 | C2S_UNIFORM_LIST_REQ | C→S | — | `int iType` |
+| 6122 | S2C_UNIFORM_LIST_RES | S→C | `sub_80EF80`（房間層） | 球衣清單 |
+| 6123 | C2S_SET_USE_UNIFORM_REQ | C→S | — | `int iType` |
+| 6124 | S2C_SET_USE_UNIFORM_RES | S→C | `sub_80EB90`（房間層） | `int iType` |
+
+server 端：`CSkillShopProcessPacket.cpp`（`Process_FSSSkillList` /
+`Process_FSSBuySkill` / `Process_FSSExitSkillPage` /
+`Process_FSSSkillInventoryList` / `Process_FSSSkillSlotList` /
+`Process_FSSInsertToSlot` / `Process_FSSInsertToInventory`）。
+
+---
+
+## 9. 房內道具頁（6061–6070）
 
 item 頁在多層之間跳轉（大廳 `CInterfaceLayer_Lobby` → `CInterfaceLayer_Item`），
 exe 分派見 `CInterfaceLayer_Item::sub_AF4640`（行 838269）：
@@ -417,7 +454,7 @@ server 端處理在 `CItemshopProcessPacket.cpp`（`Process_FSIExitItemPage`/
 
 ---
 
-## 9. 模擬器實作
+## 10. 模擬器實作
 
 `server/emulator.py` 已實作：6018→6017、6020→6017、6022→6023、6032→6033、
 6034→4010+6041、6040→6041、6044→6045、6046→6047、6048→6049、6053→6054、

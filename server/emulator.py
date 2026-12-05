@@ -326,6 +326,21 @@ class Conn(threading.Thread):
             self.on_game_start_ok(payload)
         elif pid == 6089:                                 # C2S_SELECT_UNIFORM_REQ
             self.on_select_uniform(payload)
+        # ---- skill shop (docs/room_layer.md §8) ----
+        elif pid == 6103:                                 # C2S_EXIT_SKILLPAGE_REQ
+            self.send_packet(6104, struct.pack('<i', 0))
+        elif pid == 6105:                                 # C2S_SKILL_LIST_REQ
+            self.on_skill_list(payload)
+        elif pid == 6107:                                 # C2S_BUY_SKILL_REQ
+            self.on_buy_skill(payload)
+        elif pid == 6113:                                 # C2S_USER_SKILL_INVENTORY_REQ
+            self.send_packet(6114, b'')
+        elif pid == 6115:                                 # C2S_USER_SKILL_SLOT_REQ
+            self.send_packet(6116, b'')
+        elif pid == 6117:                                 # C2S_INSERT_TO_SLOT_REQ
+            self.on_insert_slot(payload)
+        elif pid == 6119:                                 # C2S_INSERT_TO_INVENTORY_REQ
+            self.on_insert_inventory(payload)
         # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
 
     # 1003 ----------------------------------------------------------------
@@ -654,6 +669,34 @@ class Conn(threading.Thread):
         print(f"[{self.addr}] select uniform type={iType}")
         self.send_packet(6087, struct.pack('<i', 1))        # iEnable
         self.send_packet(6090, struct.pack('<i', iType))
+
+    # 6105 -> 6106 -------------------------------------------------------
+    def on_skill_list(self, payload):
+        iCategory = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iPage = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        print(f"[{self.addr}] skill list cat={iCategory} page={iPage}")
+        self.send_packet(6106, struct.pack('<iii', iCategory, iPage, 0))
+
+    # 6107 -> 6108 -------------------------------------------------------
+    def on_buy_skill(self, payload):
+        iCategory = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iTrainingNo = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        print(f"[{self.addr}] buy skill cat={iCategory} no={iTrainingNo}")
+        self.send_packet(6108, struct.pack('<iii', 0, iCategory, iTrainingNo))
+
+    # 6117 -> 6118 -------------------------------------------------------
+    def on_insert_slot(self, payload):
+        iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iSkillNo = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        print(f"[{self.addr}] insert to slot type={iType} skill={iSkillNo}")
+        self.send_packet(6118, struct.pack('<iiii', 0, iType, iSkillNo, 0))
+
+    # 6119 -> 6120 -------------------------------------------------------
+    def on_insert_inventory(self, payload):
+        iKind = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iOp = struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 0
+        print(f"[{self.addr}] insert to inventory kind={iKind} op={iOp}")
+        self.send_packet(6120, struct.pack('<iii', 0, iKind, iOp))
 
 
 def main():
