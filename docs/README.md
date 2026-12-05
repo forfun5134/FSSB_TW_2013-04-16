@@ -3,7 +3,7 @@
 由 `FreeStyleU_DEVM.exe` (Hex-Rays 反編譯) 逆向，並以 JCE 官方 FSSB 原始碼
 (`iurymds/FreeStyleBasketball`) 的 `FSGameCommon.h` / `PacketDef.h` 交叉核對。
 
-- 封包 ID 總數: **683**（官方名稱 402、server handler 149、client handler 197、exe 分派 430、payload 209）
+- 封包 ID 總數: **693**（官方名稱 414、server handler 149、client handler 198、exe 分派 430、payload 210）
 - 主索引: [packet_reference.md](packet_reference.md)（方向型 payload + exe compose 點）
 - 語意總覽: [packet_semantics.md](packet_semantics.md)
 - ID 衝突: [id_conflicts.md](id_conflicts.md)（Nexus / Tournament / LoginServer 等未併入的協議層）
@@ -11,7 +11,7 @@
 ## 目錄
 
 1. [協定總覽](protocol_overview.md) — 連線握手、封包框架、加密、分派器
-2. [封包總表](packet_reference.md) — 683 ID 主索引
+2. [封包總表](packet_reference.md) — 693 ID 主索引
 3. [封包語意](packet_semantics.md) — 每個 ID 的用途、payload、狀態
 4. [主機層/社群層逐欄](host_layer.md) — 10xxx/11xx/12xx/63xx/64xx/65xx/66xx/67xx
 5. [遊戲層封包](game_layer.md) — 7001–7110
@@ -26,13 +26,14 @@
 
 ```
 python3 tools/extract_official_handlers.py # 官方 case→handler（全伺服器/ client）
+python3 tools/packet_ids.py         # 共享 ID 聯集（gen_reference / gen_ts_ids 共用）
 python3 tools/extract_structs2.py   # 官方 source -> tools/structs2.json
 python3 tools/build_master.py       # 交鋒比對 -> tools/master_table.json
 python3 tools/gen_docs.py           # 產生本目錄 md
 python3 tools/parse_game_dispatch.py # 0xA28430 -> tools/game_dispatch.json
 python3 tools/gen_game_doc.py       # 產生 game_layer.md
 python3 tools/extract_compose.py     # sub_C6E600 呼叫點 -> compose_sites.json
-python3 tools/gen_reference.py       # 產生 packet_reference.md (683 ID)
+python3 tools/gen_reference.py       # 產生 packet_reference.md (693 ID)
 python3 tools/extract_dispatchers.py # 11 個分派器 -> dispatch_map_full.json
 python3 tools/gen_host_doc.py        # 產生 host_layer.md（含附錄 A 官方送出點）
 python3 tools/gen_ts_ids.py          # 產生 server_ts/src/ids.ts
@@ -41,6 +42,7 @@ python3 tools/audit_packets.py       # 涵蓋率/缺口核查
 
 ## 主要工具
 
+- `tools/packet_ids.py` — **ID 聯集與官方名稱的共用來源**（`gen_reference.py` 與 `gen_ts_ids.py` 都載入它，文件與 TS server 不會漂移）。Nexus `32xxx` 只取該號段，避免 `1xxx–5xxx` 同名不同義污染。
 - `tools/parse_packets.py` — 切分 59,141 個函式、統計封包活動
 - `tools/extract_all.py` / `tools/augment_dec.py` — 分派器 case→handler（`0xA4BE60`/`0xA60CD0`）
 - `tools/extract_dispatchers.py` — 全部 11 個已驗證分派器 → `tools/dispatch_map_full.json`（含 `v -= base` 偏移還原）

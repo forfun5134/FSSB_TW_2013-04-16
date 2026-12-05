@@ -11,7 +11,7 @@ server_ts/
 ├── src/
 │   ├── coder.ts          # 握手密鑰衍生 + C→S / S→C 加解密（移植自 coder.py）
 │   ├── protocol.ts       # 8-byte header、Writer/Reader、協定常數
-│   ├── ids.ts            # 683 個封包 ID 表（tools/gen_ts_ids.py 產生）
+│   ├── ids.ts            # 693 個封包 ID 表（tools/gen_ts_ids.py 產生）
 │   ├── world.ts          # 頻道/房間/道具/技能 + SQLite 持久化
 │   ├── conn.ts           # 每連線狀態、握手、封包分派
 │   ├── handlers.ts       # 各 ID 的 payload 組拆（對應 docs/room_layer.md）
@@ -58,5 +58,11 @@ Python 的 `server/test_client.py` 可直接對 TS server 跑（同一協定）�
   7101/7103/7107、AntiCp 6382/6385。
 - 持久化：accounts / rooms / room_members / items / skills（SQLite，`--reset` 清空）。
 - 尚未實作：遊戲層 7xxx 的實際遊戲邏輯（7052 結果、7063/7070 等僅文件）、
-  P2P host 轉發、排行/俱乐部/好友信的商業邏輯。
+  **Nexus UDP/P2P（32xxx）**、排行/俱乐部/好友信的商業邏輯。
+  - 32xxx 的 payload 佈局已從 exe 反向整理在
+    `docs/packet_semantics.md` §15（含 §15.1 解析端、§15.2 host/遊戲層組框），
+    但**官方 Nexus 只有 `#define`、沒有 handler**，無法交叉驗證；
+    因此本版刻意不送出 32100、也不解釋 32101，避免送出未驗證的封包。
+  - 要啟用時最少需實作：32100→32101（`(序號, -1, 0)`）與
+    32102/32108/32114 的否定回應（32103/32109/32115）。
 - 房間/成員為單一 process 記憶體 + SQLite；廣播為同 process 內所有房間連線。

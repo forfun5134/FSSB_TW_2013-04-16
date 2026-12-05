@@ -221,16 +221,36 @@ cmd   = (H[6] | H[0]<<8) ^ s2_key;
 
 ## 4. 分派器（Dispatcher）
 
-主程式有三個分派點：
+主程式共有 **11 個已驗證的封包分派器**（完整交集／偏移還原見
+`tools/dispatch_map_full.json`，由 `tools/extract_dispatchers.py` 產生）：
 
-| 位址 | 函式 | 用途 | 覆蓋 |
-|---|---|---|---|
-| 0xA4BE60 | `sub_A4BE60` | UI/介面層（72 case，1000–20005） | 72 |
-| 0xA60CD0 | `sub_A60CD0` | 主要遊戲封包（263 key，91 有 handler） | 263 |
-| 0x5F5FD0 | `sub_5F5FD0` | 另一群（41 case，10010–20103） | 41 |
+| 位址 | 函式 | case 數 | 有 handler | ID 範圍 |
+|---|---|---:|---:|---|
+| `0xa4be60` | `sub_A4BE60` | 72 | 72 | 1000–20005 |
+| `0xa60cd0` | `sub_A60CD0` | 263 | 91 | 1004–32114 |
+| `0x6f4690` | `CInterfaceLayer_Lobby::sub_6F4690` | 84 | 83 | 1004–10022 |
+| `0x642ec0` | `CInterfaceLayer_ClubLobby::sub_642EC0` | 58 | 58 | 1004–10022 |
+| `0xa28430` | `sub_A28430`（遊戲層 `ProcessTCPPacket_Decompose`） | 82 | 82 | 1004–32100 |
+| `0xa25300` | `CLogicLayer_Game::sub_A25300` | 83 | 83 | 1001–20006 |
+| `0x80d250` | `CInterfaceLayer_Room::sub_80D250` | 107 | 107 | 1501–32114 |
+| `0x5eb290` | `sub_5EB290`（`CInterfaceLayer` 基底） | 66 | 66 | 1024–40003 |
+| `0x5ece70` | `sub_5ECE70` | 55 | 55 | 1004–15010 |
+| `0x856660` | `CInterfaceLayer_SkillShop::sub_856660` | 38 | 38 | 1501–9303 |
+| `0x75c0f0` | `CInterfaceLayer_MySkillShop::sub_75C0F0` | 39 | 39 | 1501–9303 |
 
-`sub_A60CD0` 的 `LABEL_133` 為 fallback：經 vtable `+44`→`+44`→`+172(v7,id,Src,len)`
-轉給 UI。`LABEL_96` 特例處理 15010/15012/15014/15016/15021。
+- 層層分工：network 主開關（`0xa60cd0`）→ 各 UI 層（Lobby / ClubLobby / Room /
+  SkillShop / MySkillShop）與遊戲層（`0xa28430` / `0xa25300`）。同一 ID 常被
+  多層各自處理，`docs/host_layer.md` 的「exe 分派」欄會全部列出。
+- `0xa25300` 用 **偏移開關**：`a2 <= 1300` 時 `v32 -= 1001`（→ 1001–1300），
+  `6500 < a2 <= 20005` 時 `v32 -= 6501`（→ 6501–6707）；另有
+  `if (v32 == 20005/20006/1300)` 三個特例。
+- `0xa60cd0` 的 `LABEL_133` 為 fallback（經 vtable 轉給 UI），**不代表該 ID
+  不是協定封包** — 很多 ID 在 Room 層另有 handler（例：32xxx）。
+- `LABEL_96` 特例處理 15010/15012/15014/15016/15021。
+
+> **已排除的偽分派器**：`0x5F5FD0`（41 case，10010–20103）不是封包分派器，
+> 它是 avatar/slot 數值映射（`10010 → 1`、`10020 → 7`…），邏輯為
+> `result = a1 % 10 + 1` 等。舊版文章曾把它列為分派器，已更正。
 
 > 注意：7001–7110 的「遊戲進行」封包主要是**遊戲層** `CLogicLayer_Game` 在處理：
 > - `0xA28430`（`sub_A28430`）= 遊戲層 `ProcessTCPPacket_Decompose`，涵蓋 UI/房間/遊戲
@@ -239,26 +259,49 @@ cmd   = (H[6] | H[0]<<8) ^ s2_key;
 >
 > 遊戲層完整整理見 [game_layer.md](game_layer.md)。
 
-完整 ID→handler 映射見 `tools/master_table.json`、`tools/dispatch_map.json`、
-`tools/game_dispatch.json`。
+完整 ID→handler 映射見 `tools/dispatch_map_full.json`（11 分派器）、
+`tools/dispatch_map.json`（原始 2 個）、`tools/game_dispatch.json`（`sub_A28430`）、
+`tools/master_table.json`。
 
 ---
 
 ## 5. 封包 ID 分類
 
-- 1000–1060：登入/認證（`C2S_*` / `S2C_*`）
-- 3000–3099：大廳/房間列表
-- 6000–6199：頻道/房間/道具/技能/好友/情書
-- 6151–6164：排行
-- 6200–6299：遊戲模式
-- 6300–6342：好友/情書
-- 6381–6386：AntiCp（HackShield）
-- 6410–6494：俱樂部
-- 7001–7110：遊戲進行（quarter/shoot/rebound/…）
-- 8001–8029：戰隊配對
-- 9001–9002：UDP
-- 9010–9013：P2P host/client open
-- 10000–20103：系統/其他
+| 範圍 | 用途 | 逐欄文件 |
+|---|---|---|
+| 0 | `H2C_HOST_CONNECT` | `packet_reference.md` |
+| 1000–1035 | host 權威角色動作（`C2H_*`，與認證 ID 共號） | `host_layer.md` §1 |
+| 1038–1047、1060 | TW 版特有（官方未命名） | `packet_reference.md` §3 |
+| 1100–1201 | host 廣播使用者/球狀態 | `host_layer.md` §2 |
+| 1230–1304 | host 層（官方未命名） | `packet_reference.md` §3 |
+| 1501–1503 | 官方未命名（多台層 handler） | `packet_reference.md` §3 |
+| 2001 | `H2C_CHARACTER_MOVE` | `packet_reference.md` |
+| 3001–3012 | 大廳（房間列表、邀請） | `packet_semantics.md` §4 |
+| 3506–3515 | 官方未命名 | `packet_reference.md` §3 |
+| 4001–4014 | 房間控制（離開/邀請/驅離） | `packet_semantics.md` §5 |
+| 5001–5002 | 聊天 | `packet_semantics.md` §4 |
+| 5202 | 公告 | `packet_semantics.md` §3 |
+| 6001–6205 | 頻道/伺服器/角色、房間、道具頁、技能商店、排行榜 | `packet_semantics.md` §3–§9 |
+| 6251 | 頻道類型 | `packet_semantics.md` §3 |
+| 6300–6342 | 好友/信件/禮物 | `packet_semantics.md` §10 |
+| 6381–6386 | AntiCp（HackShield） | 本文 §6 |
+| 6411–6494 | 俱樂部 | `packet_semantics.md` §11 |
+| 6500–6501 | AI 角色事件 | `host_layer.md` §3 |
+| 6600–6706 | PlayGround 場景/違例 | `host_layer.md` §4 |
+| 7001–7110 | 遊戲進行（quarter/shoot/rebound/結果） | `game_layer.md` |
+| 7201–7204 | 位置選擇 | `packet_semantics.md` §4 |
+| 7301–7308 | 房內隊伍資訊/載入進度 | `packet_semantics.md` §5 |
+| 8001–8029 | 戰隊配對 | `packet_semantics.md` §12 |
+| 8036–8041 | 創角/刪角/空插槽 | `packet_semantics.md` §12 |
+| 9001–9002、9010–9013 | UDP / P2P 公開位址 | `packet_semantics.md` §13 |
+| 10010–10024 | 俱樂部同名/複製 GameID 檢查設定 | `packet_reference.md` |
+| 15008–15021、15402 | 任務系統（TW 版專有） | `packet_semantics.md` §14 |
+| 20005–20006 | 遊戲層計分事件 | `game_layer.md` |
+| 32100–32114 | Nexus UDP/P2P 中繼 | `packet_semantics.md` §15 |
+| 40003 | exe 內部（UI 層） | `packet_reference.md` |
+
+> 同號不同義的其它官方協議層（Nexus 1xxx–5xxx、Tournament 11xxx、
+> LoginServer 命名）**未併入**，見 [id_conflicts.md](id_conflicts.md)。
 
 詳細個別封包 payload 見 `packets_c2s.md` / `packets_s2c.md` / `packets_other.md`。
 

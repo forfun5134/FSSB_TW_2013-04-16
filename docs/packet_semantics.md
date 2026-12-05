@@ -550,22 +550,87 @@ client 端的 `CDataMyQuest` 物件證實。
 
 | ID | 官方名稱 | 方向 | exe |
 |---:|---|---|---|
-| 32100 | `S2C_REQUIRE_UDP_PACKET` | S→C | `sub_722AF0`（讀 1 int → 送 32101）；Room `sub_83D060`；game `sub_A29BD0` |
-| 32101 | `C2S_UDP_DATA` | C→S | client 組成（`sub_C6E600(32101,…)`） |
-| 32102 | `S2C_ADD_UDP_PEER` | S→C | Room `sub_83D320` |
-| 32103 | `C2S_ADD_UDP_PEER_FAIL` | C→S | client 組成 |
+| 32100 | `S2C_REQUIRE_UDP_PACKET` | S→C | `sub_722AF0`（讀 2 int → 送 32101）；Room `sub_83D060`；game `sub_A29BD0` |
+| 32101 | `C2S_UDP_DATA` | C→S | client 組成（`sub_722AF0` / `sub_A29BD0` / `sub_AA5670`） |
+| 32102 | `S2C_ADD_UDP_PEER` | S→C | Room `sub_83D320`（→ 32103） |
+| 32103 | `C2S_ADD_UDP_PEER_FAIL` | C→S | `sub_83D320` 組成 |
 | 32104 | `S2C_REMOVE_PEER` | S→C | —（未見獨立 handler） |
 | 32105 | `C2S_P2P_READY` | C→S | — |
-| 32106 | `S2C_P2P_All_READY` | S→C | Room `sub_83D520` |
-| 32107 | `C2S_START_P2P` | C→S | client 組成 |
-| 32108 | `S2C_END_P2P` | S→C | Room `sub_83DB10` |
+| 32106 | `S2C_P2P_All_READY` | S→C | Room `sub_83D520`（→ 32107） |
+| 32107 | `C2S_START_P2P` | C→S | `sub_83D520` 組成 |
+| 32108 | `S2C_END_P2P` | S→C | Room `sub_83DB10`（→ 32109） |
+| 32109 | `C2S_END_P2P`（官方未定義，推定） | C→S | `sub_83DB10` 組成 |
 | 32110 | `S2C_REMOVEALL_PEER` | S→C | Room `sub_83DC70` |
-| 32112 | 官方未定義 | — | Room `sub_83E120` |
-| 32114 | 官方未定義 | — | Room `sub_83E6C0` |
+| 32112 | 官方未定義 | S→C | Room `sub_83E120`（→ 32113） |
+| 32113 | 官方未定義 | C→S | `sub_83E120` 組成 |
+| 32114 | 官方未定義 | S→C | Room `sub_83E6C0`（→ 32115） |
+| 32115 | 官方未定義 | C→S | `sub_83E6C0` 組成 |
+| 32117 | 官方未定義 | C→S | 遊戲層 `sub_A2B040`（`1000, type, value`） |
+
+- 32104 / 32105 / 32111 在 exe 中**完全沒有** literals（不送也不收），
+  只有官方 `#define`；32109 / 32113 / 32115 / 32117 為 exe 獨有
+  （官方 Nexus 只到 32110）。
+- 32xxx 的全部 **C→S 組框點**：`sub_C6E600(321xx, …)` 只出現在
+  `sub_722AF0` / `sub_83D060` / `sub_A29BD0` / `sub_AA5670`（32101）、
+  `sub_83D320` / `sub_AA5970` / `sub_AEF220`（32103）、
+  `sub_83D520` / `sub_AA5B70` / `sub_AEF630`（32107）、
+  `sub_83DB10` / `sub_AA5F20` / `sub_AEFA40`（32109）、
+  `sub_83E120` / `sub_AA61B0` / `sub_AEFD10`（32113）、
+  `sub_83E6C0` / `sub_AA6690` / `sub_AEFE90`（32115）、
+  `sub_A2B040`（32117）— 每個 ID 在 **UI / Room(VSLobby) / game 三層各有一組**
+  （32101 另外多一個 `sub_722AF0`，因為它也是 32100 的直接回應）。
 
 - `32118` **不是封包 ID**：它是 client 內部 UI 事件通道，
   `sub_C6E650(32118, <封包 id>, buf, len)` 把「剛送出的封包」包成 UI 事件
   （例：`sub_C6E600(32101,…) → sub_C6E650(32118, 32101,…)`）。
+
+### 15.1 exe 端讀寫位移（反向推定）
+
+官方 source 沒有 32xxx 的 handler 程式碼（Nexus 只有 `#define`），所以下列
+位移/長度是由 exe 反編譯的 `Src = a2 + N`／`memcpy` 與組框的 length 表達式
+回推，**尚未由官方 handler 證實**。方向＝exe 收到（S→C）或送出（C→S）。
+
+> 本表是 **Room 層**（`sub_80D250`）的簡短／否定版；host 與遊戲層組成的
+> **完整長度版本**（32103/32107/32109/32113/32115/32117）見 §15.2。
+
+| ID | 方向 | 佈局 |  bytes |
+|---:|---|---|---:|
+| 32100 | S→C 收 | `int @0`（要求序號） | ≥8 |
+| 32101 | C→S 送 | `int 序號; int type; int value`（type = -1 / -2 / 0） | 12 |
+| 32102 | S→C 收 | `int userID @0`；`char[16] @4`；`short @20` | 22 |
+| 32103 | C→S 送 | `int 0; char -3` | 5 |
+| 32106 | S→C 收 | `int userID @0`；`int count @4`；之後 **count × 51B**：`char[15]`＋`char[16]`＋`short`＋`char[16]`＋`short` | 8+51n |
+| 32107 | C→S 送 | `int 0` | 4 |
+| 32108 | S→C 收 | `int userID @0`；`int value @4` | 8 |
+| 32109 | C→S 送 | `int 0` | 4 |
+| 32110 | S→C 收 | `int userID @0`；`int @4`；`char[15] @8` | 23 |
+| 32112 | S→C 收 | `int @0`；`int @4`；`short @8`；`char[16] @10`；`short @26`；`int @28`；`int @32`；`int @36`；`int @40` | 44 |
+| 32113 | C→S 送 | `short 0; short 0; short -1; short -1; short 0` | 10 |
+| 32114 | S→C 收 | `int userID @0`；`char[16] @4`；`short @20`（與 32102 同構） | 22 |
+| 32115 | C→S 送 | `int 0; int -2` | 8 |
+
+處理細則（`sub_808D30()[69]` 是「自己的 user id」）：
+
+- **32102 / 32108 / 32114 是同一模式**：`@0` 是自己 → 本地執行
+  （`sub_AEE230` / `sub_AEE8E0` / `sub_AEEB40`）；否則代表「這則公告不是
+  給我的」，於是組一個**否定回應**封包轉送出去
+  （32102→32103、32108→32109、32114→32115）。
+- **32106 是變動長度**：`@4` 是元素數，每個元素 51B（兩組
+  `char[16] + short`，即「成員＋位址」配對）。全部解析完後若 `*@0` 是自己
+  就更新本地 P2P 清單，否則組 32107（4B 的 `int 0`）轉傳。
+- **32100 為「要求上報」**：`sub_722AF0` 讀 `@0`（序號）＋`@4`，立刻組
+  32101 `(序號, -1, 0)`。
+- **32101 有三個變體**：`sub_722AF0`（UI 層）送 `(序號, -1, 0)`；
+  `sub_A29BD0`（遊戲層）送 `(序號, -2, 0)`；`sub_AA5670`（房間層）送
+  `(輸入[0], 0, this[+139])` — 第二個欄位像是有意義的**狀態碼**，
+  第三個是附帶的 id。
+
+> 32113 / 32115 為 exe 獨有（官方 Nexus 只到 32110），語意由相鄰的
+> 32102→32103 / 32108→32109 推斷為「同型態的失敗／否定回應」封包。
+>
+> 模擬器實作建議：先做 **32100→32101** 與 **32102/32108/32114 的否定
+> 回應**（`32103/32109/32115`），即可讓 client 走完 P2P 協商；32106 的
+> 51B 元素需再對照 server 端 Nexus 的組框才能完全對齊。
 - `0xa60cd0` 主分派器把 32xxx 丟到 `LABEL_133`（未知 ID）**不代表它是內部
   事件** — 真正的處理在 Room 層（見上表）與 game 層。
 - Nexus 的 **1xxx–5xxx**（`C2S_REQ_CHECK_VERSION` 1001、`C2S_REQ_LOGIN` 1005、
@@ -574,6 +639,42 @@ client 端的 `CDataMyQuest` 物件證實。
   與 SW exe 的 1xxx/2xxx/3xxx/4xxx/5xxx 版**互相冲突**（例：exe 1001 =
   `C2H_CHARACTER_MOVE`，Nexus 1001 = `C2S_REQ_CHECK_VERSION`），屬不同
   伺服器/版本層，**未併入**本文件的主表（見 [id_conflicts.md](id_conflicts.md)）。
+
+### 15.2 exe 送出的完整形式（host / 遊戲層）
+
+上表是 **Room 層**（`CInterfaceLayer_Room::sub_80D250`）收到 S→C 時的解析。
+C→S 的部分由 **host / 遊戲層**（`sub_AEF220` / `sub_AEF630` / `sub_AEFA40` /
+`sub_AEFD10` / `sub_AEFE90`，均在 game-start 管理器內，`this[69]` = 自己的
+user id）組成，格式比 Room 層的「否定回應」完整版得多：
+
+| ID | 組成函式 | 佈局 | bytes |
+|---:|---|---|---:|
+| 32103 | `sub_AEF220(this, char a2, int a3)` | `int myID`；`char a2`；`char[16]`；`short`；`char[16]`；`short`；`int`（`this[444]/this[448]`）；`int`（`this[548]`）；`int a3` | 53 |
+| 32107 | `sub_AEF630(this)` | `int myID`；`int this[139]`；`int count`；`count × 41B`：`char[15]`＋`char[16]`＋`short`＋`int`＋`int` | 12+41n |
+| 32109 | `sub_AEFA40(this)` | `int myID`；`int count`；`count × 19B`：`char[15]`＋`int`（`1600 * rec[+140] / 0.8`，即 0–2000 的百分比） | 8+19n |
+| 32113 | `sub_AEFD10(this, int a2, short a3)` | `int myID`；`int a2`；`short a3` | 10 |
+| 32115 | `sub_AEFE90(this, int a2)` | `int myID`；`int a2` | 8 |
+| 32117 | `sub_A2B040(1000, int type, int value)` | `int 1000`；`int type`（1–4）；`int value` | 12 |
+
+對應關係：
+
+- **32103** 的 `a2` 由 caller 傳入：`sub_AEC030` 送 `(this, 0, -1)`、
+  `(this, 0, v13)`、`(this, -1, -2)` — 即「本端 P2P 端點＋結果碼」。
+  兩個 `char[16] + short` 推測是**兩組端點**（公開／內部位址＋埠）。
+- **32107** 是**完整 P2P 清單**（41B／人），房內每個 member 一筆；
+  Room 層的 4B `int 0` 只是「我不是目標」的簡版。
+- **32109** 是**個人百分比清單**（19B／人），與 32107 同源（同樣讀
+  `this+75` 的 148B member record），但只帶 `name + ratio`。
+- **32113 / 32115** 的 `a2` 是**結果碼**：`sub_AEDB20` 送 `0` / `-1`，
+  `sub_AEDDB0` 送 `0` / `-2` / `-3`（`-3` 時 `a3` 帶
+  `*(WORD*)(a2+80)`）；`sub_AEDD10` 送 `0` / `-1`。
+  與 Room 層否定回應的 `int -1` / `int -2` 完全一致 → 二者是同一個欄位。
+- **32117** 的 `1000` 是固定值（= `C2H_CHARACTER_INFO` 的 ID），
+  `type` 1–4 由 `CLogicLayer_Game::sub_A0B870` 依遊戲事件傳入。
+
+> 這些都是 **exe 端**的組框；官方 Nexus 只有 `#define`，沒有 handler，
+> 所以無法從 source 交叉驗證。 Length 由 IDA 的區域變數位移推算
+> （例：`sub_C6E600(32107, v10 - v14, v14)`，`v10` 每元素推進 41）。
 
 ---
 

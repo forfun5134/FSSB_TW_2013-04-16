@@ -1,84 +1,27 @@
 #!/usr/bin/env python3
 """Emit server_ts/src/ids.ts — the packet ID table used by the TypeScript server.
 
-Same sources as gen_reference.py (official headers + exe dispatch), so the
-runtime table and docs/packet_reference.md never drift apart.
+The ID union and the official names come from tools/packet_ids.py, the same
+module gen_reference.py uses, so the runtime table and
+docs/packet_reference.md never drift apart.
 """
 import json
 import os
-import re
+import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-os.chdir(ROOT)
-TOOLS = os.path.join(ROOT, 'tools')
-FSSB = os.environ.get('FSSB', '/tmp/fssb')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+import packet_ids  # noqa: E402  (shared ID union, see tools/packet_ids.py)
 
-master = json.load(open(f'{TOOLS}/master_table.json'))
-official = json.load(open(f'{TOOLS}/official_handlers.json'))
-dispatch = json.load(open(f'{TOOLS}/dispatch_map.json'))
-game_disp = json.load(open(f'{TOOLS}/game_dispatch.json'))
+ROOT = packet_ids.ROOT
+TOOLS = packet_ids.TOOLS
 
-
-def load_defs(path):
-    out = {}
-    if not os.path.exists(path):
-        return out
-    for n, v in re.findall(r'(?m)^[ \t]*#define\s+([A-Za-z0-9_]+)\s+(\d+)',
-                           open(path, encoding='latin-1').read()):
-        out[n] = int(v)
-    return out
-
-
-PKT_PREFIX = ('C2S', 'S2C', 'C2H', 'H2C', 'C2L', 'L2C', 'C2G', 'G2C',
-              'S2H', 'H2S', 'C2M', 'M2C', 'S2L', 'L2S', 'C2R', 'R2C',
-              'C2A', 'A2C')
-
-
-def is_pkt(n):
-    return n.startswith(PKT_PREFIX)
-
-
-defs_all = {}
-defs_all.update(load_defs(f'{FSSB}/program/client/Current/Source/GameEx/PacketDef.h'))
-defs_all.update(load_defs(f'{FSSB}/program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h'))
-defs = {n: i for n, i in defs_all.items() if is_pkt(n)}
-name_of = {}
-for n, i in defs.items():
-    name_of.setdefault(i, []).append(n)
-
-id2srv = {}
-for name, (fname, func) in official.get('server', {}).items():
-    if name in defs:
-        id2srv[defs[name]] = func
-id2cli = {}
-for name, (fname, func) in official.get('client', {}).items():
-    if name in defs:
-        id2cli[defs[name]] = func
-
-id2dec = {}
-for disp, cases in dispatch.items():
-    for k, v in cases.items():
-        try:
-            i = int(k)
-        except ValueError:
-            continue
-        h = v.get('handlers') or []
-        if v.get('goto'):
-            h = h + [f'goto:{v["goto"]}']
-        id2dec.setdefault(i, []).append(f'{disp}:{",".join(h)}')
-for k, v in game_disp.items():
-    try:
-        i = int(k)
-    except ValueError:
-        continue
-    id2dec.setdefault(i, []).append('game:' + ','.join(v))
-
-ids = set()
-for x in list(master) + list(name_of) + list(id2dec):
-    try:
-        ids.add(int(x))
-    except (TypeError, ValueError):
-        pass
+_T = packet_ids.load()
+master = _T['master']
+name_of = _T['name_of']
+id2srv = {i: v[0] for i, v in _T['id2srv'].items()}
+id2cli = {i: v[0] for i, v in _T['id2cli'].items()}
+id2dec = _T['id2dec']
+ids = _T['ids']
 
 DIR_MAP = {
     'C->S': 'C2S',

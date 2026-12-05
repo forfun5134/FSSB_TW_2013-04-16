@@ -14,12 +14,12 @@
 
 | 項目 | 數量 |
 |---|---|
-| 所有 ID（聯集） | 683 |
-| 有官方名稱 | 402 |
+| 所有 ID（聯集） | 693 |
+| 有官方名稱 | 414 |
 | 有官方 server handler | 149 |
-| 有官方 client handler | 197 |
+| 有官方 client handler | 198 |
 | 有 exe 分派 | 430 |
-| 有 payload 表 | 209 |
+| 有 payload 表 | 210 |
 
 ## 2. 完整 ID 表
 
@@ -243,7 +243,7 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6086 | S2C_GAME_BONUS_NOTICE_REQ | S->C |  | `ProcessTCPPacket__HSQueryMsgFromServer` | `0xa28430:sub_445920,sub_58BC10` |  |  |
 | 6087 | S2C_UNIFORM_ENABLE | S->C |  | `Process_UniformEnable` | `0x80d250:sub_823BA0` | int iEnable |  |
 | 6089 | C2S_SELECT_UNIFORM_REQ | C->S | `Process_FSClubSelectUniform` |  |  | int iType | `0083B7C0` ((char *)&v4 - (char *)&v3) |
-| 6090 | S2C_SELECT_UNIFORM_RES | S->C |  |  | `0x80d250:sub_823C00` |  |  |
+| 6090 | S2C_SELECT_UNIFORM_RES, S2S_SELECT_UNIFORM_RES | S->C |  | `Process_SelectUniform` | `0x80d250:sub_823C00` | int iUniformType |  |
 | 6091 | C2S_SELECT_CHAT_TAB_REQ | C->S | `Process_FSLChatMode` |  |  | int iMode |  |
 | 6093 | S2C_LOADGAME_REQ | S->C |  |  |  |  | `007BF320` (&v5 - v4) |
 | 6094 | C2S_SEND_CHARACTER_CHECK_REQ | C->S | `Process_CheckOldCharacter` |  |  | char szGameID |  |
@@ -706,13 +706,23 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 15021 | — | ? |  |  | `0xa60cd0:sub_A701B0` |  |  |
 | 15402 | — | ? |  |  | `0xa60cd0:sub_A723B0` |  |  |
 | 20005 | — | ? |  |  | `0xa4be60:sub_A4CDC0`<br>`0xa25300:sub_A27E80` |  |  |
-| 32100 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0xa28430:sub_A29BD0`<br>`0x80d250:sub_83D060` |  |  |
-| 32102 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83D320` |  |  |
-| 32106 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83D520` |  |  |
-| 32108 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83DB10` |  |  |
-| 32110 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83DC70` |  |  |
+| 32100 | S2C_REQUIRE_UDP_PACKET | S->C |  |  | `0xa60cd0:goto:LABEL_133`<br>`0xa28430:sub_A29BD0`<br>`0x80d250:sub_83D060` |  |  |
+| 32101 | C2S_UDP_DATA | C->S |  |  |  |  | `00722AF0` ((char *)&v5 - (char *)v4)<br>`0083D060` (v29 - (_BYTE *)v28)<br>`00A29BD0` ((char *)&v5 - (char *)v4) |
+| 32102 | S2C_ADD_UDP_PEER | S->C |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83D320` |  |  |
+| 32103 | C2S_ADD_UDP_PEER_FAIL | C->S |  |  |  |  | `0083D320` (v17 - (_BYTE *)&v15)<br>`00AA5970` (v17 - (_BYTE *)&v15)<br>`00AEF220` (v27 - (_BYTE *)&v19) |
+| 32104 | S2C_REMOVE_PEER | S->C |  |  |  |  |  |
+| 32105 | C2S_P2P_READY | C->S |  |  |  |  |  |
+| 32106 | S2C_P2P_All_READY | S->C |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83D520` |  |  |
+| 32107 | C2S_START_P2P | C->S |  |  |  |  | `0083D520` (v17 - (_BYTE *)&v16)<br>`00AA5B70` (v17 - (_BYTE *)&v16)<br>`00AEF630` ((_BYTE *)v10 - (_BYTE *)v14) |
+| 32108 | S2C_END_P2P | S->C |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83DB10` |  |  |
+| 32109 | — | ? |  |  |  |  | `0083DB10` ((char *)&v6 - (char *)&v5)<br>`00AA5F20` ((char *)&v6 - (char *)&v5)<br>`00AEFA40` ((_BYTE *)v6 - (_BYTE *)v10) |
+| 32110 | S2C_REMOVEALL_PEER | S->C |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83DC70` |  |  |
+| 32111 | — | ? |  |  |  |  |  |
 | 32112 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83E120` |  |  |
+| 32113 | — | ? |  |  |  |  | `0083E120` ((char *)&v28 - (char *)v27)<br>`00AA61B0` ((char *)&v26 - (char *)v25)<br>`00AEFD10` ((char *)&v6 - (char *)v5) |
 | 32114 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_83E6C0` |  |  |
+| 32115 | — | ? |  |  |  |  | `0083E6C0` ((char *)&v16 - (char *)v15)<br>`00AA6690` ((char *)&v16 - (char *)v15)<br>`00AEFE90` ((char *)&v5 - (char *)v4) |
+| 32117 | — | ? |  |  |  |  | `00A2B040` ((char *)&v5 - (char *)v4) |
 
 ## 3. 缺口
 
@@ -987,10 +997,5 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 - 15021 — `0xa60cd0:sub_A701B0`
 - 15402 — `0xa60cd0:sub_A723B0`
 - 20005 — `0xa4be60:sub_A4CDC0, 0xa25300:sub_A27E80`
-- 32100 — `0xa60cd0:goto:LABEL_133, 0xa28430:sub_A29BD0, 0x80d250:sub_83D060`
-- 32102 — `0xa60cd0:goto:LABEL_133, 0x80d250:sub_83D320`
-- 32106 — `0xa60cd0:goto:LABEL_133, 0x80d250:sub_83D520`
-- 32108 — `0xa60cd0:goto:LABEL_133, 0x80d250:sub_83DB10`
-- 32110 — `0xa60cd0:goto:LABEL_133, 0x80d250:sub_83DC70`
 - 32112 — `0xa60cd0:goto:LABEL_133, 0x80d250:sub_83E120`
 - 32114 — `0xa60cd0:goto:LABEL_133, 0x80d250:sub_83E6C0`
