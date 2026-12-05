@@ -12,6 +12,43 @@
 > **慣例**：表格為**官方 source**的欄位；凡官方與 TW exe 不同版時，
 > 以 exe 的 compose/decomposer 為準（見 [packet_semantics.md](packet_semantics.md) §0）。
 
+## 附錄 A. 官方 server 實際送出的封包
+
+官方 source 中 `CPacketComposer X(...)` 實送 **142** 個 ID（含 S2C 與 C2H/H2C 類）。P2P 的 `C2H/H2C` 由 host 送出，不在遊戲伺服器 TCP 路徑。
+
+官方 header 定義為 `S2C_*` 但官方 server **沒有送出點**的 ID（共 30 個 — 多為保留/停用，TW 版可能另有出路）：
+
+- 1014 `S2C_USERLOGIN_RESULT`
+- 1024 `S2C_USERCERT_RESULT2`
+- 4014 `S2C_INVITE_RESULT`
+- 6005 `S2C_FS_USERRECORD_LIST`
+- 6015 `S2C_FS_AVATAR_INFO_RES`
+- 6029 `S2C_SCORE_ADD_RES`
+- 6033 `S2C_CHANGE_GAME_MODE_RES`
+- 6071 `S2C_AVATAR_FEATURE_RES`
+- 6425 `S2C_CLUB_MEMBER_RES`
+- 6463 `S2C_CLUB_ADD_NOTICE_RES`
+- 6473 `S2C_CLUB_ADD_LINENOTICE_RES`
+- 6483 `S2C_CLUB_UNIFORM_USING_RES`
+- 6494 `S2C_CHANGE_CLUB_NEMBER_USERID`
+- 7001 `S2C_QUARTER_START`
+- 7005 `S2C_PLAY_SCENE_START`
+- 7009 `S2C_TURN_END_EVENT_REQ`
+- 7011 `S2C_QUARTER_END`
+- 7017 `S2C_TURN_START`
+- 7021 `S2C_TIME_START`
+- 7023 `S2C_TIME_END`
+- 7037 `S2C_PLAY_READY_REQ`
+- 7037 `S2C_SET_PLAY_READY`
+- 7039 `S2C_TURN_END`
+- 7045 `S2C_DRAW_GAME`
+- 7054 `S2C_GAME_POG_RES`
+- 7066 `S2C_PEER_DISCONNECTED_RES`
+- 7203 `S2C_LEAGUE_UP_REQ`
+- 8016 `S2C_CANCEL_REG_TEAM_RES`
+- 8037 `S2C_CREATE_AVATAR_RES`
+- 8041 `S2C_CHECK_EMPTYSLOT_RES`
+
 ## 1. 角色動作（1000–1035，C2H/H2C）
 
 Host 權威的角色動作。官方 client handler 的 `Read` 序列即 payload。注意 1003/1004/1013/1014/1023/1024 與認證 ID 共用（方向不同）。

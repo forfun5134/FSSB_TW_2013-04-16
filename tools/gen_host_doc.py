@@ -20,6 +20,25 @@ master = json.load(open(f'{TOOLS}/master_table.json'))
 dispatch = json.load(open(f'{TOOLS}/dispatch_map.json'))
 
 
+def scan_server_sends():
+    """IDs the official server actually composes (CPacketComposer X(...))."""
+    import glob
+    sends = {}
+    for path in glob.glob(
+        f'{FSSB}/program/server/FSServer_Ver_0_8/**/*.cpp', recursive=True
+    ):
+        try:
+            txt = open(path, encoding='latin-1').read()
+        except OSError:
+            continue
+        for m in re.finditer(
+            r'CPacketComposer\s+\w+\(\s*((?:S2C|C2S|C2H|H2C|H2U|U2H)_[A-Z0-9_]+)\s*\)',
+            txt,
+        ):
+            sends.setdefault(m.group(1), os.path.basename(path))
+    return sends
+
+
 def load_defs(path):
     out = {}
     if not os.path.exists(path):
@@ -122,6 +141,28 @@ out.append('- `exe 分派`：`FreeStyleU_DEVM.exe` 對該 ID 的處理位址（`
 out.append('')
 out.append('> **慣例**：表格為**官方 source**的欄位；凡官方與 TW exe 不同版時，')
 out.append('> 以 exe 的 compose/decomposer 為準（見 [packet_semantics.md](packet_semantics.md) §0）。')
+out.append('')
+
+# ---- appendix: what the official server actually sends --------------------
+srv_sends = scan_server_sends()
+srv_ids = {defs[n] for n in srv_sends if n in defs}
+srv_only_s2c = sorted(
+    (i, n) for n, i in defs.items()
+    if n.startswith('S2C') and i not in srv_ids
+)
+srv_composed = sorted(srv_ids)
+
+out.append('## 附錄 A. 官方 server 實際送出的封包')
+out.append('')
+out.append(f'官方 source 中 `CPacketComposer X(...)` 實送 **{len(srv_ids)}** 個 ID'
+           f'（含 S2C 與 C2H/H2C 類）。P2P 的 `C2H/H2C` 由 host 送出，'
+           f'不在遊戲伺服器 TCP 路徑。')
+out.append('')
+out.append('官方 header 定義為 `S2C_*` 但官方 server **沒有送出點**的 ID'
+           f'（共 {len(srv_only_s2c)} 個 — 多為保留/停用，TW 版可能另有出路）：')
+out.append('')
+for i, n in srv_only_s2c:
+    out.append(f'- {i} `{n}`')
 out.append('')
 
 for title, lo, hi, note in SECTIONS:
