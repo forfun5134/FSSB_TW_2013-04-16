@@ -15,6 +15,7 @@ os.chdir(ROOT)
 TOOLS = os.path.join(ROOT, 'tools')
 sys.path.insert(0, TOOLS)
 import packet_ids  # noqa: E402  (shared ID union / handler tables)
+import server_sends  # noqa: E402  (comment-aware CPacketComposer scan)
 
 FSSB = packet_ids.FSSB
 
@@ -38,24 +39,20 @@ dispatch = json.load(open(disp_path))
 
 
 def scan_server_sends():
-    """IDs the official server composes, with the Add() fields of each site."""
-    import glob
+    """IDs the official server composes, with the Add() fields of each site.
+
+    Delegates to `tools/server_sends.py`, which re-tests every call site
+    against a comment-blanked copy of the source.  The earlier in-place regex
+    scanned the raw text and therefore counted sites the JCE source had
+    commented out -- eleven names (7007 S2C_TURN_START_EVENT_REQ and 7041
+    S2C_QUARTER_END_EVENT_REQ among them) sat in this appendix as if the
+    shipped server sent them.
+    """
     sends = {}
-    for path in glob.glob(
-        f'{FSSB}/program/server/FSServer_Ver_0_8/**/*.cpp', recursive=True
-    ):
-        try:
-            txt = open(path, encoding='latin-1').read()
-        except OSError:
-            continue
-        base = os.path.basename(path)
-        for m in re.finditer(
-            r'CPacketComposer\s+\w+\(\s*((?:S2C|C2S|C2H|H2C|H2U|U2H)_[A-Z0-9_]+)\s*\)',
-            txt,
-        ):
-            seg = txt[m.start():m.start() + 1200]
-            adds = re.findall(r'\.Add\(([^;]+)\);', seg)
-            sends.setdefault(m.group(1), []).append((base, adds[:16]))
+    for name, sites in server_sends.scan().items():
+        live = [s for s in sites if not s['dead']]
+        if live:
+            sends[name] = [(s['file'], s['adds']) for s in live]
     return sends
 
 
@@ -183,9 +180,19 @@ srv_only_s2c = sorted(
 
 out.append('## 附錄 A. 官方 server 實際送出的封包')
 out.append('')
-out.append(f'以 `CPacketComposer X(...)` 為準，官方 server 實送 **{len(srv_ids)}** 個 ID'
-           f'（含 S2C 與 C2H/H2C 類）。`C2H/H2C` 屬 host(P2P) 路徑，'
-           f'由 client 端送出，不在遊戲伺服器 TCP 上。')
+_tot = server_sends.totals()
+out.append(f'以**未被註解**的 `CPacketComposer X(...)` 為準，官方 server 實送 '
+           f'**{len(srv_ids)}** 個 ID（含 S2C 與 C2H/H2C 類）。`C2H/H2C` 屬 host(P2P) '
+           f'路徑，由 client 端送出，不在遊戲伺服器 TCP 上。')
+out.append('')
+out.append('')
+out.append('> **本節在 2026-12 修訂**：舊版本用純文字 regex 掃 `*.cpp`，'
+           '把**被 `/* */`、`//` 註解掉**的 `CPacketComposer` 呼叫也算成實送，'
+           '於是 7007 `S2C_TURN_START_EVENT_REQ`、7041 `S2C_QUARTER_END_EVENT_REQ`、'
+           '6037 `S2C_CONNECT_HOST_REQ` 等**官方原始碼已停用**的封包被列進 A.1。'
+           '現在改由 `tools/server_sends.py` 逐位元組比對「去掉註解後的字元」'
+           '（`strip_comments(preserve_len=True)`），只把真正會執行的呼叫列入 A.1；'
+           '整段被註解掉的另外列在 A.3。')
 out.append('')
 out.append('### A.1 官方 server 送出清單')
 out.append('')
@@ -204,6 +211,23 @@ out.append('### A.2 官方 header 有 `S2C_*` 但官方 server 無送出點'
 out.append('')
 for i, n in srv_only_s2c:
     out.append(f'- {i} `{n}`')
+out.append('')
+out.append('### A.3 只出現在**被註解掉**的 `CPacketComposer` 呼叫（'
+           f'{_tot["dead_only_names"]} 個，官方 server 實務上不會送）')
+out.append('')
+out.append('| 名稱 | ID | 註解掉的呼叫點 |')
+out.append('|---|---:|---|')
+_all = server_sends.scan()
+for n in _tot['dead_only']:
+    pid = defs.get(n)
+    sites = '；'.join(f'`{s["file"]}:{s["line"]}`' for s in _all[n])
+    out.append(f'| `{n}` | {pid if pid else "（header 未定義）"} | {sites} |')
+out.append('')
+out.append('`S2C_EXIT_READY_TEAM_RES` 與 `S2C_R_USER_INFO` 連 `#define` 都沒有：'
+           '前者是官方 source 的殘留筆誤（`CTeamProcessPacket.cpp:1076/1126`），'
+           '後者用的是 `Nexus/NexusCommon.h:197` 的 4008，但同一份 header 也和 '
+           '1xxx–5xxx 的遊戲封包嚴重撞號，所以兩者都不進聯集（見 '
+           '[gaps.md](gaps.md)）。')
 out.append('')
 
 for title, lo, hi, note in SECTIONS:
@@ -225,5 +249,6 @@ for title, lo, hi, note in SECTIONS:
         out.append(row(i))
     out.append('')
 
-open(OUT, 'w').write('\n'.join(out))
-print('wrote docs/host_layer.md')
+if __name__ == '__main__':
+    open(OUT, 'w').write('\n'.join(out))
+    print('wrote docs/host_layer.md')

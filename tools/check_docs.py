@@ -46,6 +46,45 @@ PAIR_RE = re.compile(r'([A-Z][A-Z0-9]*2[A-Z][A-Z0-9_]*_[A-Z0-9_]+)\s*\((\d{1,5})
 LINK_RE = re.compile(r'\[[^\]]*\]\(([^)\s]+)\)')
 
 
+# 這些數字由 tools/server_sends.py 算出來，寫在 host_layer.md 的附錄 A。
+# 它們最容易隨著「發現某段原始碼其實被註解掉」而變動，所以在這裡釘住。
+_HOST_LAYER = os.path.join(DOCS, 'host_layer.md')
+
+
+def check_server_sends():
+    """host_layer.md 附錄 A 的「實送 ID 數」與「只有註解掉」清單必須同步。"""
+    import server_sends
+
+    sends = server_sends.scan()
+    tot = server_sends.totals(sends)
+    # 只跟官方 header 對名字，不 import gen_host_doc（那支在 import 時會把
+    # host_layer.md 整個重新產生一遍，檢查器不該有副作用）。
+    defs = dict(packet_ids.load()['core_defs'])
+    defs.update(packet_ids.load()['extra_defs'])
+    live_ids = {defs[n] for n in server_sends.live_names(sends) if n in defs}
+    try:
+        text = open(_HOST_LAYER, encoding='utf-8').read()
+    except OSError:
+        return []
+    errs = []
+    m = re.search(r'官方 server 實送 \*\*(\d+)\*\* 個 ID', text)
+    if not m:
+        errs.append('host_layer.md: 找不到「官方 server 實送 **N** 個 ID」')
+    elif int(m.group(1)) != len(live_ids):
+        errs.append(f'host_layer.md: 宣稱實送 {m.group(1)} 個 ID，'
+                    f'server_sends 算出 {len(live_ids)}')
+    m = re.search(r'只出現在\*\*被註解掉\*\*的 `CPacketComposer` 呼叫（(\d+) 個', text)
+    if not m:
+        errs.append('host_layer.md: 找不到 A.3 的「（N 個」標題數字')
+    elif int(m.group(1)) != tot['dead_only_names']:
+        errs.append(f'host_layer.md: A.3 宣稱 {m.group(1)} 個，'
+                    f'server_sends 算出 {tot["dead_only_names"]}')
+    for n in tot['dead_only']:
+        if f'| `{n}` |' not in text:
+            errs.append(f'host_layer.md: A.3 缺少 dead-only 名稱 {n}')
+    return errs
+
+
 def anchors_of(path):
     """GitHub-ish anchors for the headings of a markdown file."""
     out = set()
@@ -311,13 +350,13 @@ def main():
             else:
                 expect_cells = None
 
-    try:
-        errors += check_crypto_vectors()
-    except Exception:
-        if debug:
-            traceback.print_exc()
-        errors.append('check_crypto_vectors: crashed (%s)'
-                      % sys.exc_info()[1])
+    for fn in (check_crypto_vectors, check_server_sends):
+        try:
+            errors += fn()
+        except Exception:
+            if debug:
+                traceback.print_exc()
+            errors.append('%s: crashed (%s)' % (fn.__name__, sys.exc_info()[1]))
 
     if errors:
         for e in errors:

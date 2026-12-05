@@ -43,11 +43,17 @@ NAME_RE = re.compile(r'^(?:S2C|C2S|C2H|H2C|C2L|L2C|C2G|G2C|S2H|H2S|C2M|M2C|'
                      r'S2S|S2U|U2S)_')
 
 
-def strip_comments(text):
+def strip_comments(text, preserve_len=False):
     """Remove // line comments and /* */ block comments (state machine).
 
     String literals do not occur in the dispatch tables we scan, so a simple
     scanner is enough; it keeps newlines so line-based scanning still works.
+
+    `preserve_len=True` blanks the comments *in place* instead of deleting
+    them, so `strip_comments(src, True)` has the same length as `src` and any
+    offset found in the raw text can be reused on the stripped text.  That is
+    how `tools/server_sends.py` decides whether a `CPacketComposer` call site
+    is real or commented out.
     """
     out = []
     i, n = 0, len(text)
@@ -55,11 +61,18 @@ def strip_comments(text):
     while i < n:
         if in_block:
             j = text.find('*/', i)
-            if j < 0:
+            if j < 0:                       # unterminated block comment
+                chunk = text[i:]
+                out.append(''.join(c if c == '\n' else ' ' for c in chunk)
+                           if preserve_len else '\n' * chunk.count('\n'))
                 break
-            out.append('\n' * text.count('\n', i, j))
+            chunk = text[i:j]
+            out.append(''.join(c if c == '\n' else ' ' for c in chunk)
+                       if preserve_len else '\n' * chunk.count('\n'))
             i = j + 2
             in_block = False
+            if preserve_len:
+                out.append('  ')
         else:
             j = text.find('//', i)
             k = text.find('/*', i)
@@ -67,10 +80,18 @@ def strip_comments(text):
                 out.append(text[i:k])
                 in_block = True
                 i = k + 2
+                if preserve_len:
+                    out.append('  ')
             elif j >= 0:
-                out.append(text[i:j])
+                chunk = text[i:j]
+                out.append(chunk)
                 e = text.find('\n', j)
-                i = n if e < 0 else e
+                e = n if e < 0 else e
+                if preserve_len:
+                    out.append(''.join(c if c == '\n' else ' ' for c in text[j:e]))
+                    i = e
+                else:
+                    i = e
             else:
                 out.append(text[i:])
                 break
