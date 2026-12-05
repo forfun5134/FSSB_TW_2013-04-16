@@ -17,7 +17,7 @@
 
 ## 附錄 A. 官方 server 實際送出的封包
 
-以 `CPacketComposer X(...)` 為準，官方 server 實送 **142** 個 ID（含 S2C 與 C2H/H2C 類）。`C2H/H2C` 屬 host(P2P) 路徑，由 client 端送出，不在遊戲伺服器 TCP 上。
+以 `CPacketComposer X(...)` 為準，官方 server 實送 **148** 個 ID（含 S2C 與 C2H/H2C 類）。`C2H/H2C` 屬 host(P2P) 路徑，由 client 端送出，不在遊戲伺服器 TCP 上。
 
 ### A.1 官方 server 送出清單
 
@@ -41,6 +41,7 @@
 | 6011 | `S2C_FS_AVATAR_SELECT_RES` | `CLobbyProcessPacket.cpp`: iResult, iIsEmptySlot, iSlotType, iCurSlotNum, iTotalSlotNum, (BYTE *) AvatarInfo.szGameID, MAX_USERID_LENGTH + 1, AvatarInfo.iLv, AvatarInfo.iLeague, AvatarInfo.Status.iGamePosition, pGameUser->GetUserSkillPoint(), pGameUser->GetUserCoin(), pGameUser->GetUserSkillPoint()； |
 | 6013 | `S2C_FS_LOGINSVR_ERROR` | `CFSLoginThread.cpp`: iErrorCode |
 | 6017 | `S2C_TEAM_MEMBER_RES` | `CFSGameRoom.cpp`: OP, Buffer, Size, pUser->GetClubUniformLogo(), pMemberUser->GetPositionSlot(), pUser->GetPositionSlot(), pUser->GetSvrGroup(), (BYTE)0, pUser->GetReady(), OP, Buffer, Size, pUser->GetClubUniformLogo(), pMemberUser->GetPositionSlot(), pUser->GetPositionSlot(), pUser->GetSvrGroup()； |
+| 6021 | `S2C_FS_CLUBMEMBER_CNT` | `CFSLoginThread.cpp`: processID, (WORD)pMgr->GetMBCnt(processID), iOp, iCoin, Point；`ClubSvrProxy.cpp`: (int)rs.processID, (BYTE*)&rs, sizeof(SG2S_CHANGE_MEMBERID_INFO) |
 | 6023 | `S2C_READY_RES` | `CFSGameRoom.cpp`: iErrorCode；`CFSGameRoom.cpp`: iErrorCode, iSuccess；`CFSGameRoom.cpp`: iErrorCode, iSuccess |
 | 6025 | `S2C_GAMESTART_RES` | `CFSGameRoom.cpp`: iSuccess, iSuccess；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0, GetNetWorkType(), GetNetWorkType(), (PBYTE)szUDPServerIP, sizeof(char) * (MAX_IPADDRESS_LENGTH+1), usPort；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0,  |
 | 6025 | `S2C_STARTGAME_REQ` |  |
@@ -183,7 +184,14 @@
 | 8024 | `S2C_TEAMINFO_IN_TEAM_RES` |  |
 | 8024 | `S2C_TEAM_INFO_IN_TEAM_RES` | `CFSGameTeam.cpp`: Buffer, Size；`CTeamProcessPacket.cpp`: Buffer, Size |
 | 8028 | `S2C_REQUEST_TEAM_MATCH_RES` | `CFSGameTeamManager.cpp`: iMode, CFSGameServer::GetInstance()->GetGroup(), pTeam->GetSvrGroup(), pTeam->GetTeamNumber(), (BYTE*)pTeam->GetTeamName() , sizeof(char) * (MAX_TEAM_NAME_LENGTH+1), pTeam->GetAvrMemberLevel(), iMode, CFSGameServer::GetInstance()->GetGroup(), pTeam->GetSvrGroup(), iSuccess, |
+| 8037 | `S2C_CREATE_AVATAR_RES` |  |
+| 8037 | `S2C_FS_AVATAR_CREATE_RES` | `CFSLoginThread.cpp`: iOPCode, outStat.iGamePosition, iCharType, iFace, iOutMinHeight, iOutMaxHeight, outStat.iHeight, outStat.iWeight, outStat.iStatRun, outStatMax.iStatRun, outStat.iStatJump, outStatMax.iStatJump, outStat.iStatStr, outStatMax.iStatStr, outStat.iStatPass, outStatMax.iStatPass；`CFSL |
 | 8039 | `S2C_FS_AVATAR_DELETE_RES` | `CFSLoginThread.cpp`: iErrorCode, (PBYTE)szGameID, sizeof(char) * ( MAX_USERID_LENGTH + 1), iErrorCode, (PBYTE)szGameID, sizeof(char) * ( MAX_USERID_LENGTH + 1), iErrorCode, (PBYTE)szGameID, sizeof(char) * ( MAX_USERID_LENGTH + 1) |
+| 8041 | `S2C_CHECK_EMPTYSLOT_RES` |  |
+| 8041 | `S2C_CHECK_EMPTY_SLOT_RES` | `CFSLoginThread.cpp`: iEmptySlot, (short)(iSlotType+1), (short)iCharacterTypeNum |
+| 8101 | `S2C_GET_DUPLICATION_GAMEID_RES` | `CFSLoginThread.cpp`: (BYTE)1, (BYTE)sInfo.bCamp, sInfo.iGameIDIndex, (PBYTE) sInfo.szGameID , MAX_USERID_LENGTH + 1, sInfo.iLevel, sInfo.iPosition, (BYTE)0 |
+| 8103 | `S2C_CHECK_DUPLICATION_GAMEID_RES` | `CFSLoginThread.cpp`: iResult, (BYTE)iResult |
+| 8105 | `S2C_SET_DUPLICATION_GAMEID_RES` | `CFSLoginThread.cpp`: (BYTE)iResult |
 | 10011 | `S2C_DUPLICATION_CLUBNAME_RES` | `CClubProcessPacket.cpp`: (BYTE)0, (BYTE)1, (BYTE)pClub->GetClubSInfo()->byCamp, (PBYTE)pClub->GetClubName(),MAX_USERID_LENGTH+1, (BYTE)0；`CLobbyProcessPacket.cpp`: (BYTE)1, (BYTE)pClub->GetClubSInfo()->byCamp, (PBYTE)pClub->GetClubName(),MAX_USERID_LENGTH+1, (BYTE)0, iSuccess |
 | 10013 | `S2C_CHECK_DUPLICATION_CLUBNAME_RES` | `CClubProcessPacket.cpp`: iResult |
 | 10015 | `S2C_SET_DUPLICATION_CLUBNAME_RES` | `CClubProcessPacket.cpp`: iResult |
@@ -198,6 +206,8 @@
 - 6029 `S2C_SCORE_ADD_RES`
 - 6033 `S2C_CHANGE_GAME_MODE_RES`
 - 6071 `S2C_AVATAR_FEATURE_RES`
+- 6202 `S2C_CHARACTER_SLOT_INFO_RES`
+- 6204 `S2C_BUY_CHARACTER_SLOT_RES`
 - 6425 `S2C_CLUB_MEMBER_RES`
 - 6463 `S2C_CLUB_ADD_NOTICE_RES`
 - 6473 `S2C_CLUB_ADD_LINENOTICE_RES`
@@ -218,8 +228,6 @@
 - 7066 `S2C_PEER_DISCONNECTED_RES`
 - 7203 `S2C_LEAGUE_UP_REQ`
 - 8016 `S2C_CANCEL_REG_TEAM_RES`
-- 8037 `S2C_CREATE_AVATAR_RES`
-- 8041 `S2C_CHECK_EMPTYSLOT_RES`
 
 ## 1. 角色動作（1000–1035，C2H/H2C）
 
@@ -479,9 +487,9 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6005 | S2C_FS_USERRECORD_LIST |  |  |  |
 | 6006 | C2S_FS_USERRECORD_LIST_REQ |  |  |  |
 | 6007 | S2C_FS_GAMESVR_LIST_RES | `Process_GameServerList` (InterfaceLayer_Channel.cpp) | iNumGameServer, ServerInfo, ServerInfo[] | `0xa60cd0:sub_A6C920` |
-| 6008 | C2S_FS_GAMESVR_LIST_REQ |  |  |  |
+| 6008 | C2S_FS_GAMESVR_LIST_REQ | `Process_FSRequestGameSvrList` (CFSLoginThread.cpp) [server] | iLeague |  |
 | 6009 | S2C_FS_GAMESVR_SELECT_RES | `Process_GameServerSelect` (InterfaceLayer_Channel.cpp) | sPort, szGameID[], szIPAddress[] | `0xa60cd0:sub_A72440` |
-| 6010 | C2S_FS_GAMESVR_SELECT_REQ |  |  |  |
+| 6010 | C2S_FS_GAMESVR_SELECT_REQ | `Process_FSChooseGameSvr` (CFSLoginThread.cpp) [server] | iProcessID |  |
 | 6011 | S2C_FS_AVATAR_SELECT_RES | `Process_CharacterList` (InterfaceLayer_Channel.cpp) | iCode, m_iIsChar, m_iSlotType, m_iCurSlotNum, m_iTotalSlotNum, pGameIDInfo, iItemNum, iItem, pGameIDInfo[] | `0x6f4690:sub_70D5E0`; `0x642ec0:sub_64C070`; `0x856660:sub_859070`; `0x75c0f0:sub_75D610` |
 | 6012 | C2S_FS_AVATAR_SELECT_REQ | `Process_FSIAvatarSelectInItem` (CItemshopProcessPacket.cpp) [server] | iDir |  |
 | 6013 | S2C_FS_LOGINSVR_ERROR | `Process_LoginServerError` (InterfaceLayer_Channel.cpp) | iCode |  |
@@ -489,7 +497,8 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6016 | C2S_FS_AVATAR_INFO_REQ |  |  |  |
 | 6017 | S2C_TEAM_MEMBER_RES | `Process_RoomUserList` (InterfaceLayer_Room.cpp) | iCode, iTeamID, pGameIDInfo, iItemNum, iItem, btObserver, iChief, GameIDInfo[], szGameID[] | `0xa60cd0:goto:LABEL_133`; `0x6f4690:sub_68E9F0,sub_B0BE80`; `0xa28430:sub_A2FC10,vtbl+82`; `0x80d250:sub_813C60` |
 | 6018 | C2S_TEAM_MEMBER_REQ | `Process_FSRRequestTeamMemberList` (CRoomProcessPacket.cpp) [server] |  |  |
-| 6020 | C2S_TEAM_CHANGE_REQ | `Process_FSRRequestTeamChange` (CRoomProcessPacket.cpp) [server] | iDestTeamIdx |  |
+| 6020 | C2S_FS_CLUBMEMBER_CNT, C2S_TEAM_CHANGE_REQ | `Process_FSClubMemberCnt` (CFSLoginThread.cpp) [server] | processID |  |
+| 6021 | S2C_FS_CLUBMEMBER_CNT |  |  | `0x80d250:sub_80E3B0` |
 | 6022 | C2S_READY_REQ | `Process_FSRRequestReady` (CRoomProcessPacket.cpp) [server] |  |  |
 | 6023 | S2C_READY_RES | `Process_ReadyResult` (InterfaceLayer_Room.cpp) | iErrorCode |  |
 | 6024 | C2S_GAME_READY_OK_REQ, C2S_PLAY_READY_OK_REQ | `Process_FSGPlayReadyOk` (CRoomProcessPacket.cpp) [server] |  |  |
@@ -593,8 +602,11 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6162 | S2C_CLUB_RANK_LIST_RES | `Process_ClubRankList` (InterfaceLayer_Rank.cpp) | iRankType, m_iRankCategory, m_iRankPage, iNumRank, iClubSerialNum, iClubMark, iGrade, iValue, iIsMyClub, szClubName[] |  |
 | 6163 | C2S_CLUB_RANK_REQ | `Process_FSClubRank` (CClubProcessPacket.cpp) [server] |  |  |
 | 6164 | S2C_CLUB_RANK_RES | `Process_ClubRank` (InterfaceLayer_Rank.cpp) | iClubSerialNum, iCharacterType, iFaceID, iItemNum, iItem, iClubUniformMark, iSeasonNum, m_aSeasonRecord, iTotalNum, m_aTotalRecord, m_RankerID[], m_szOpenClub[] |  |
-| 6201 | C2S_CHARACTER_SLOT_INFO_REQ |  |  |  |
-| 6205 | C2S_SELECT_GAMEMODE_REQ |  |  |  |
+| 6201 | C2S_CHARACTER_SLOT_INFO_REQ | `Process_FSCharacterSlotInfo` (CFSLoginThread.cpp) [server] | iType |  |
+| 6202 | S2C_CHARACTER_SLOT_INFO_RES |  |  |  |
+| 6203 | C2S_BUY_CHARACTER_SLOT_REQ |  |  |  |
+| 6204 | S2C_BUY_CHARACTER_SLOT_RES |  |  |  |
+| 6205 | C2S_SELECT_GAMEMODE_REQ | `Process_FSSelectGameMode` (CFSLoginThread.cpp) [server] | sMode |  |
 
 ## 9. 大廳／聊天（3001–5202）
 
@@ -620,4 +632,5 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 4014 | S2C_INVITE_RESULT | `Process_InviteResult` (InterfaceLayer_Room.cpp) | iMode, iRes, szUserID[] | `0xa60cd0:goto:LABEL_133`; `0x80d250:sub_8239F0` |
 | 5001 | C2S_CHAT | `Process_FSLChat` (CLobbyProcessPacket.cpp) [server] | iType, szToGameID, iChatSize, szText |  |
 | 5002 | S2C_CHAT | `Process_Chat` (InterfaceLayer_ClubList.cpp) | iType, iResult, iLen, szChat, szGameID[] | `0xa60cd0:sub_A68840`; `0x642ec0:sub_64B890`; `0xa28430:vtbl+66`; `0x80d250:sub_819DD0`; `0x856660:sub_85FF20`; `0x75c0f0:sub_75E640` |
+| 5201 | C2S_NOTICE_REQ | `Process_FSNoticeReq` (CFSLoginThread.cpp) [server] |  |  |
 | 5202 | S2C_NOTICE | `Process_Notice` (InterfaceLayer_Channel.cpp) | iCode, iType, iPC | `0x6f4690:sub_70D1A0`; `0x642ec0:sub_64C070`; `0xa28430:vtbl+71`; `0x80d250:sub_813C60`; `0x5ece70:sub_5F1330` |

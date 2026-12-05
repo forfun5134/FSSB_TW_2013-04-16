@@ -3,9 +3,10 @@
 由 `FreeStyleU_DEVM.exe` (Hex-Rays 反編譯) 逆向，並以 JCE 官方 FSSB 原始碼
 (`iurymds/FreeStyleBasketball`) 的 `FSGameCommon.h` / `PacketDef.h` 交叉核對。
 
-- 封包 ID 總數: **683**（官方名稱 405、server handler 143、client handler 197、exe 分派 377、payload 93）
+- 封包 ID 總數: **683**（官方名稱 421、server handler 158、client handler 198、exe 分派 521）
 - 主索引: [packet_reference.md](packet_reference.md)（方向型 payload + exe compose 點）
 - 語意總覽: [packet_semantics.md](packet_semantics.md)
+- ID 衝突: [id_conflicts.md](id_conflicts.md)（Nexus / Tournament / LoginServer 等未併入的協議層）
 
 ## 目錄
 
@@ -18,11 +19,13 @@
 7. [大廳/房間層協定](lobby_room.md) — 3001–3012、6007–6012、6038–6039 逐欄剖析與 exe 分派器
 8. [房內層協定](room_layer.md) — 6015–6070 房內封包、6017/6030 版面差異、時序與模擬器實作
 9. [C->S 封包](packets_c2s.md) · [S->C 封包](packets_s2c.md) · [其他方向](packets_other.md) — 舊版 407 ID 分類表
-10. [Server 實作](../server_ts/README.md) — TypeScript 7.1 + Bun + SQLite
+10. [ID 衝突](id_conflicts.md) — 同號不同義的官方協議層（Nexus 1xxx–5xxx、Tournament 11xxx）
+11. [Server 實作](../server_ts/README.md) — TypeScript 7.1 + Bun + SQLite
 
 ## 產生方式
 
 ```
+python3 tools/extract_official_handlers.py # 官方 case→handler（全伺服器/ client）
 python3 tools/extract_structs2.py   # 官方 source -> tools/structs2.json
 python3 tools/build_master.py       # 交鋒比對 -> tools/master_table.json
 python3 tools/gen_docs.py           # 產生本目錄 md

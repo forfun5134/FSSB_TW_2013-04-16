@@ -536,20 +536,44 @@ client 端的 `CDataMyQuest` 物件證實。
 
 ---
 
-## 15. UI 事件（32xxx，非網路封包）
+## 15. UDP/P2P 中繼（32xxx，官方 Nexus 協議）
 
-`32xxx` **不是伺服器封包**，而是 client 內部事件總線 ID：
-`sub_C6E650(32118, <event_id>, buf, len)` 把「剛送出的封包」包成 UI 事件
-（32118 = 事件通道）。例：
+> **更正（2026-12-05）**：此前把 `32xxx` 判為「client 內部 UI 事件匯流排」
+> 是錯的。`32xxx` 是官方 **Nexus**（center/login 轉送伺服器）的
+> **UDP / P2P 中繼協議**，TW exe 有完整實作。證據：exe 收到 32100 後會
+> 立刻組成 32101 回傳（`sub_722AF0`：`if (a2==32100) { ... sub_C6E600(32101,...) }`），
+> 與 `S2C_REQUIRE_UDP_PACKET → C2S_UDP_DATA` 語意完全吻合；
+> 32103/32107 由 client 組成、32102/32108/32110 由 client 處理，皆在
+> `CInterfaceLayer_Room::sub_80D250`。
 
-```
-sub_C6E600(15015, ...)  → sub_C6E650(32118, 15015, ...)
-sub_C6E600(32101, ...)  → sub_C6E650(32118, 32101, ...)
-```
+官方定義（`program/server/FSServer_Ver_0_8/Nexus/NexusCommon.h`）：
 
-`32100–32117`（偶數/奇數交錯）為 client 內部事件 ID，`32xxx` 的奇數
-（32101/32103/32107/32109/32113/32115/32117）由 client 送進 UI 層。
-`0xa60cd0` 分派器把它們全部丟到 `LABEL_133`（未知 ID）→ 確認非協定封包。
+| ID | 官方名稱 | 方向 | exe |
+|---:|---|---|---|
+| 32100 | `S2C_REQUIRE_UDP_PACKET` | S→C | `sub_722AF0`（讀 1 int → 送 32101）；Room `sub_83D060`；game `sub_A29BD0` |
+| 32101 | `C2S_UDP_DATA` | C→S | client 組成（`sub_C6E600(32101,…)`） |
+| 32102 | `S2C_ADD_UDP_PEER` | S→C | Room `sub_83D320` |
+| 32103 | `C2S_ADD_UDP_PEER_FAIL` | C→S | client 組成 |
+| 32104 | `S2C_REMOVE_PEER` | S→C | —（未見獨立 handler） |
+| 32105 | `C2S_P2P_READY` | C→S | — |
+| 32106 | `S2C_P2P_All_READY` | S→C | Room `sub_83D520` |
+| 32107 | `C2S_START_P2P` | C→S | client 組成 |
+| 32108 | `S2C_END_P2P` | S→C | Room `sub_83DB10` |
+| 32110 | `S2C_REMOVEALL_PEER` | S→C | Room `sub_83DC70` |
+| 32112 | 官方未定義 | — | Room `sub_83E120` |
+| 32114 | 官方未定義 | — | Room `sub_83E6C0` |
+
+- `32118` **不是封包 ID**：它是 client 內部 UI 事件通道，
+  `sub_C6E650(32118, <封包 id>, buf, len)` 把「剛送出的封包」包成 UI 事件
+  （例：`sub_C6E600(32101,…) → sub_C6E650(32118, 32101,…)`）。
+- `0xa60cd0` 主分派器把 32xxx 丟到 `LABEL_133`（未知 ID）**不代表它是內部
+  事件** — 真正的處理在 Room 層（見上表）與 game 層。
+- Nexus 的 **1xxx–5xxx**（`C2S_REQ_CHECK_VERSION` 1001、`C2S_REQ_LOGIN` 1005、
+  `C2S_REQ_CHOOSE_CHANNEL` 2001、`C2S_REQ_QUICK_JOIN` 3009、
+  `C2S_WHISPER` 5003、`C2S_REQ_FRIEND_LIST` 5009、`C2S_NOTICE_REQ` 5201…）
+  與 SW exe 的 1xxx/2xxx/3xxx/4xxx/5xxx 版**互相冲突**（例：exe 1001 =
+  `C2H_CHARACTER_MOVE`，Nexus 1001 = `C2S_REQ_CHECK_VERSION`），屬不同
+  伺服器/版本層，**未併入**本文件的主表（見 [id_conflicts.md](id_conflicts.md)）。
 
 ---
 

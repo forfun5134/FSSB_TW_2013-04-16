@@ -60,9 +60,19 @@ def load_defs(path):
 defs = {}
 defs.update(load_defs(f'{FSSB}/program/client/Current/Source/GameEx/PacketDef.h'))
 defs.update(load_defs(f'{FSSB}/program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h'))
+# LoginServer 用它自己的名字登錄同一個 ID（8036/8040 等），併入以保持
+# 名稱完整；它與上面兩個 header 無同號衝突。見 docs/id_conflicts.md §3.3。
+defs.update(load_defs(f'{FSSB}/program/server/FSServer_Ver_0_8/LoginServer/FSLoginCommon.h'))
 name2id = {}
 for n, i in defs.items():
     name2id.setdefault(i, []).append(n)
+
+# ID -> 官方 server handler。官方 server 可能用與 client 不同的名字註冊
+# 同一 ID（如 8036），所以查表時以 ID 反查，避免漏掉。
+srv_by_id = {}
+for n, (f, fn) in official.get('server', {}).items():
+    if n in defs:
+        srv_by_id.setdefault(defs[n], (f, fn))
 
 
 def dec_of(i):
@@ -99,16 +109,20 @@ def row(i):
                             or ', '.join(x.get('adds') or [])
             break
     if not reads:
+        h = None
         for n in names:
             h = official['server'].get(n)
             if h:
-                handler = f'`{h[1]}` ({h[0]}) [server]'
-                e = structs.get(h[1])
-                if e:
-                    for x in e:
-                        if x['file'] == h[0]:
-                            reads = ', '.join(x.get('reads') or [])
                 break
+        if h is None:
+            h = srv_by_id.get(i)
+        if h:
+            handler = f'`{h[1]}` ({h[0]}) [server]'
+            e = structs.get(h[1])
+            if e:
+                for x in e:
+                    if x['file'] == h[0]:
+                        reads = ', '.join(x.get('reads') or [])
     return f'| {i} | {name} | {handler} | {reads} | {dec_of(i)} |'
 
 

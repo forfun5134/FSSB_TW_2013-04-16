@@ -1,9 +1,5 @@
 {
  "client": {
-  "PACKET_TYPE_DISCONN": [
-   "InterfaceLayer.cpp",
-   "OnTCPDisconnect"
-  ],
   "S2C_CLUB_MEMBER_LIST": [
    "InterfaceLayer.cpp",
    "Process_ClubMemberList"
@@ -88,42 +84,6 @@
    "InterfaceLayer_Channel.cpp",
    "Process__HSGuidAck"
   ],
-  "WM_LBUTTONDOWN": [
-   "InterfaceLayer_Channel.cpp",
-   "OnMouseLeftDown"
-  ],
-  "WM_LBUTTONUP": [
-   "InterfaceLayer_Channel.cpp",
-   "OnMouseLeftUp"
-  ],
-  "WM_RBUTTONDOWN": [
-   "InterfaceLayer_Channel.cpp",
-   "OnMouseRightDown"
-  ],
-  "WM_RBUTTONUP": [
-   "InterfaceLayer_Channel.cpp",
-   "OnMouseRightUp"
-  ],
-  "WM_MOUSEMOVE": [
-   "InterfaceLayer_Channel.cpp",
-   "OnMouseOver"
-  ],
-  "WM_LBUTTONDBLCLK": [
-   "InterfaceLayer_Channel.cpp",
-   "OnMouseLeftDBClk"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_PACKET_ERROR": [
-   "InterfaceLayer_Channel.cpp",
-   "SendRequest__HSGuid"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_FILE_ERROR": [
-   "InterfaceLayer_Channel.cpp",
-   "SendRequest__HSGuid"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_MEM_ERROR": [
-   "InterfaceLayer_Channel.cpp",
-   "SendRequest__HSGuid"
-  ],
   "S2C_CLUB_LIST_RES": [
    "InterfaceLayer_ClubList.cpp",
    "Process_ClubList"
@@ -203,18 +163,6 @@
   "S2C_ENTER_RANKING_RES": [
    "InterfaceLayer_ClubList.cpp",
    "Process_EnterRanking"
-  ],
-  "ERROR_FILE_NOT_FOUND": [
-   "InterfaceLayer_ClubList.cpp",
-   "SendRequest_ClubSimpleInfo"
-  ],
-  "ERROR_PATH_NOT_FOUND": [
-   "InterfaceLayer_ClubList.cpp",
-   "SendRequest_ClubSimpleInfo"
-  ],
-  "ERROR_NO_ASSOCIATION": [
-   "InterfaceLayer_ClubList.cpp",
-   "SendRequest_ClubSimpleInfo"
   ],
   "S2C_CREATE_AVATAR_RES": [
    "InterfaceLayer_CreateChar.cpp",
@@ -320,10 +268,6 @@
    "InterfaceLayer_Lobby.cpp",
    "Process_EnterClub"
   ],
-  "WM_SETFOCUS": [
-   "InterfaceLayer_Lobby.cpp",
-   "OnActivate"
-  ],
   "S2C_UNIFORM_LIST_RES": [
    "InterfaceLayer_ManageUniform.cpp",
    "Process_UniformListRes"
@@ -371,22 +315,6 @@
   "S2C_CLUB_UNIFORM_USE_TRY_RES": [
    "InterfaceLayer_MyClub.cpp",
    "Process_UniformFeature"
-  ],
-  "WM_KEYDOWN": [
-   "InterfaceLayer_Popup.cpp",
-   "OnActivate"
-  ],
-  "VK_RETURN": [
-   "InterfaceLayer_Popup.cpp",
-   "OnActivate"
-  ],
-  "VK_ESCAPE": [
-   "InterfaceLayer_Popup.cpp",
-   "OnActivate"
-  ],
-  "WM_ACTIVATE": [
-   "InterfaceLayer_Popup.cpp",
-   "OnActivate"
   ],
   "S2C_TOTAL_RANKING_RES": [
    "InterfaceLayer_Rank.cpp",
@@ -540,10 +468,6 @@
    "InterfaceLayer_Room.cpp",
    "Process_ChangeTeamMemberNumRes"
   ],
-  "ID_PACKET_LURKER": [
-   "InterfaceLayer_Room.cpp",
-   "Process_HostReadyReq"
-  ],
   "S2C_EXIT_SKILLPAGE_RES": [
    "InterfaceLayer_Skill.cpp",
    "Process_ExitSkill"
@@ -567,390 +491,6 @@
   "S2C_INSERT_TO_SLOT_RES": [
    "InterfaceLayer_Skill.cpp",
    "Process_SkillEquipResult"
-  ],
-  "STATE_MOVE": [
-   "LogicCharacter.cpp",
-   "SendState_Catch"
-  ],
-  "STATE_TURN": [
-   "LogicCharacter.cpp",
-   "SendState_Catch"
-  ],
-  "STATE_STAND": [
-   "LogicCharacter.cpp",
-   "SendState_Catch"
-  ],
-  "RENDER_ONLY": [
-   "LogicCharacter.cpp",
-   "SendPacket_PassOut"
-  ],
-  "NETWORK_ONLY": [
-   "LogicCharacter.cpp",
-   "SendPacket_PassOut"
-  ],
-  "TO_ALL": [
-   "LogicCharacter.cpp",
-   "SendPacket_PassOut"
-  ],
-  "FSM_PLAY_ATTACK": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "FSM_PLAY_OFFENCE": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "FSM_PLAY_DEFENCE": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "FSM_TURNSTART_WAITING": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "DIR_FRONT": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "DIR_BACK": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "DIR_LEFT": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "DIR_RIGHT": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_S"
-  ],
-  "SHOOT_POSTSIDE": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "SHOOT_DRIVEIN_DUNK": [
-   "LogicCharacter.cpp",
-   "SendState_Pivot"
-  ],
-  "SHOOT_DRIVEIN_LAYUP": [
-   "LogicCharacter.cpp",
-   "SendState_Pivot"
-  ],
-  "SHOOT_FADEAWAY": [
-   "LogicCharacter.cpp",
-   "SendState_Pivot"
-  ],
-  "SHOOT_HOOK": [
-   "LogicCharacter.cpp",
-   "SendState_Pivot"
-  ],
-  "B_TYPE_41": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_44": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_59": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_65": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_67": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_26": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_97": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_99": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_6": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_7": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_8": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_9": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_5": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_21": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_22": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_23": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_24": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_31": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_45": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_40": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_25": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_68": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "B_TYPE_98": [
-   "LogicCharacter.cpp",
-   "OnKeyUp_D_"
-  ],
-  "GF_KEYCODE_4": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_UP": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_DOWN": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_LEFT": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_RIGHT": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_DIR_7": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_DIR_9": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_DIR_1": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_DIR_3": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_F": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "GF_KEYCODE_S": [
-   "LogicCharacter.cpp",
-   "SendPGPacket_5SecViolation_Cancel"
-  ],
-  "E_TYPE_8": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_9": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_10": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_5": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_6": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_1": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_3": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_2": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "E_TYPE_4": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "CAM_CHANGE": [
-   "LogicCharacter.cpp",
-   "SendState_Rotate"
-  ],
-  "DIR_POST_FRONT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "DIR_POST_BACK": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "DIR_POST_LEFT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "DIR_POST_RIGHT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "B_TYPE_1": [
-   "LogicCharacter.cpp",
-   "SendTipInPacket"
-  ],
-  "B_TYPE_3": [
-   "LogicCharacter.cpp",
-   "SendTipInPacket"
-  ],
-  "ROTATE_0": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "ROTATE_45_LEFT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "ROTATE_90_LEFT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "ROTATE_180_LEFT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "ROTATE_45_RIGHT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "ROTATE_90_RIGHT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "ROTATE_180_RIGHT": [
-   "LogicCharacter.cpp",
-   "SendState_Move"
-  ],
-  "STATE_BLOCK": [
-   "LogicCharacter.cpp",
-   "SendState_Sound"
-  ],
-  "STATE_REBOUND": [
-   "LogicCharacter.cpp",
-   "SendState_Sound"
-  ],
-  "STATE_SHOOT": [
-   "LogicCharacter.cpp",
-   "SendState_Sound"
-  ],
-  "STATE_SHOOT2": [
-   "LogicCharacter.cpp",
-   "SendState_Sound"
-  ],
-  "STATE_PASSIN": [
-   "LogicCharacter.cpp",
-   "SendState_Sound"
-  ],
-  "STATE_STEALIN": [
-   "LogicCharacter.cpp",
-   "SendState_Sound"
-  ],
-  "STATE_COLLISION": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "N_TYPE_6": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "N_TYPE_1": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "N_TYPE_2": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "N_TYPE_3": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "N_TYPE_4": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "N_TYPE_5": [
-   "LogicCharacter.cpp",
-   "SendState_Collision"
-  ],
-  "STATE_TIPIN": [
-   "LogicCharacter.cpp",
-   "SendState_Block"
-  ],
-  "STATE_ALLYOOP": [
-   "LogicCharacter.cpp",
-   "SendState_Block"
-  ],
-  "STATE_ROTATE": [
-   "LogicLayer_Game.cpp",
-   "SendState_Collision"
-  ],
-  "GF_KEYCODE_SPACE": [
-   "LogicLayer_Game.cpp",
-   "SendTCPPacket_PlayCheck"
-  ],
-  "GF_KEYCODE_1": [
-   "LogicLayer_Game.cpp",
-   "SendTCPPacket_PlayCheck"
-  ],
-  "GF_KEYCODE_9": [
-   "LogicLayer_Game.cpp",
-   "SendTCPPacket_PlayCheck"
-  ],
-  "GF_KEYCODE_ESCAPE": [
-   "LogicLayer_Game.cpp",
-   "SendTCPPacket_PlayCheck"
   ],
   "H2C_PG_CHARINFO": [
    "LogicLayer_Game.cpp",
@@ -1220,26 +760,6 @@
    "LogicLayer_Game.cpp",
    "Process_GameStartHalftimeRes"
   ],
-  "AIEVENT_BALL_FAR": [
-   "LogicLayer_Host.cpp",
-   "SendPGPacket2C_Playwaiting_Full"
-  ],
-  "AIEVENT_BALL_NEAR": [
-   "LogicLayer_Host.cpp",
-   "SendPGPacket2C_Playwaiting_Full"
-  ],
-  "AIEVENT_BALL_HAVE": [
-   "LogicLayer_Host.cpp",
-   "SendPGPacket2C_Playwaiting_Full"
-  ],
-  "ID_NEW_INCOMING_CONNECTION": [
-   "LogicLayer_Host.cpp",
-   "ProcessPacket"
-  ],
-  "ID_DISCONNECTION_NOTIFICATION": [
-   "LogicLayer_Host.cpp",
-   "ProcessPacket"
-  ],
   "C2H_PG_CONNECTION_CERT": [
    "LogicLayer_Host.cpp",
    "ProcessPGPacket_ConnectCert"
@@ -1283,146 +803,6 @@
   "C2H_BALL_BLOCK": [
    "LogicLayer_Host.cpp",
    "Process_BallBlock"
-  ],
-  "B_TYPE_2": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_4": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_10": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_11": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_7": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_10": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_11": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_14": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_15": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_90": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_91": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_92": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_93": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_94": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_95": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_96": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_100": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_101": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_102": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_103": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_8": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_9": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_12": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_13": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_84": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_86": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_74": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_75": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_87": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_89": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_76": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_77": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_88": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "B_TYPE_78": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
-  ],
-  "N_TYPE_16": [
-   "RenderCharacter.cpp",
-   "OnMotionBlur"
   ]
  },
  "server": {
@@ -1541,46 +921,6 @@
   "C2S_SET_DUPLICATION_CLUBNAME_REQ": [
    "CClubProcessPacket.cpp",
    "Process_FSSetDuplicationClubName"
-  ],
-  "FS_TEAM": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "FS_RANKING": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "FS_ITEM": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "FS_SKILL": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "NEXUS_WAITROOM": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "NEXUS_GAMEROOM": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "FS_CLUB": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "FS_CLUB_SERVER_PROXY": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "FS_CENTER_SERVER_PROXY": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
-  ],
-  "S2G_USER_LOGIN_INFO_RES": [
-   "CFSGameThread.cpp",
-   "Process_FSLoginPost"
   ],
   "C2S_EXIT_ITEMPAGE_REQ": [
    "CItemshopProcessPacket.cpp",
@@ -1710,10 +1050,6 @@
    "CLobbyProcessPacket.cpp",
    "Process_FSEnterClubReq"
   ],
-  "NEXUS_INITIAL": [
-   "CLoginProcessPacket.cpp",
-   "Process_AntiCpGuidReq"
-  ],
   "C2S_ANTICPGUID_REQ": [
    "CLoginProcessPacket.cpp",
    "Process_AntiCpGuidReq"
@@ -1722,17 +1058,9 @@
    "CLoginProcessPacket.cpp",
    "Process_FSLogin"
   ],
-  "W2S_CHECK": [
-   "CLoginProcessPacket.cpp",
-   "Process_Watcher"
-  ],
   "C2S_CASH_INFO_REQ": [
    "CLoginProcessPacket.cpp",
    "Process_FSCashInfo2"
-  ],
-  "NEXUS_LOGINSUCCESS": [
-   "CLoginProcessPacket.cpp",
-   "Process_FSAnnounce"
   ],
   "C2S_ANTICPSVR_ACK": [
    "CProcessPacket.cpp",
@@ -1785,22 +1113,6 @@
   "C2S_USER_INFO_REQ": [
    "CProcessPacket.cpp",
    "Process_FSLRequestUserInfo"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_HSHIELD_ERROR": [
-   "CProcessPacket.cpp",
-   "Process_AntiCPSvrAck"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_PACKET_ERROR": [
-   "CProcessPacket.cpp",
-   "Process_AntiCPSvrAck"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_FILE_ERROR": [
-   "CProcessPacket.cpp",
-   "Process_AntiCPSvrAck"
-  ],
-  "ERROR_ANTICPSVR_ANALACKMSG_MEM_ERROR": [
-   "CProcessPacket.cpp",
-   "Process_AntiCPSvrAck"
   ],
   "C2S_TOTAL_RANKING_REQ": [
    "CRankProcessPacket.cpp",
@@ -2078,177 +1390,81 @@
    "CTeamProcessPacket.cpp",
    "Process_FSTChangeTeamMemberNum"
   ],
-  "S2G_SVR_TO_SVR": [
-   "CenterSvrProxy.cpp",
-   "Process_SvrToSvr"
+  "C2S_REQ_USERCERT2": [
+   "CFSLoginThread.cpp",
+   "Process_FSLogin2"
   ],
-  "S2G_USER_DB_INFO_RES": [
-   "CenterSvrProxy.cpp",
-   "Process_UserDBInfo"
+  "C2S_GET_DUPLICATION_GAMEID_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSGetDuplicationGameID"
   ],
-  "S2G_USER_DB_INFO_NONE": [
-   "CenterSvrProxy.cpp",
-   "Process_UserDBInfoNone"
+  "C2S_CHECK_DUPLICATION_GAMEID_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSCheckDuplicationGameID"
   ],
-  "S2G_USER_SAVEDB": [
-   "CenterSvrProxy.cpp",
-   "Process_UserSaveDB"
+  "C2S_SET_DUPLICATION_GAMEID_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSetDuplicationGameID"
   ],
-  "S2G_FRIEND_LIST": [
-   "CenterSvrProxy.cpp",
-   "Process_FriendList"
+  "C2S_NOTICE_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSNoticeReq"
   ],
-  "S2G_MSG_AT_FRIEND": [
-   "CenterSvrProxy.cpp",
-   "Process_MsgAtFriend"
+  "C2S_FS_GAMESVR_LIST_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSRequestGameSvrList"
   ],
-  "S2G_MSG_TO_FRIEND_FAIL": [
-   "CenterSvrProxy.cpp",
-   "Process_MsgToFriendFail"
+  "C2S_FS_GAMESVR_SELECT_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSChooseGameSvr"
   ],
-  "S2G_ADD_FRIEND": [
-   "CenterSvrProxy.cpp",
-   "Process_AddFriendReq"
+  "C2S_FS_AVATAR_CREATE_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSCreateAvatar"
   ],
-  "S2G_DEL_FRIEND": [
-   "CenterSvrProxy.cpp",
-   "Process_DelFriend"
+  "C2S_FS_AVATAR_DELETE_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSDeleteAvatar"
   ],
-  "S2G_USER_STATUS_UPDATE": [
-   "CenterSvrProxy.cpp",
-   "Process_UserStatusUpdate"
+  "C2S_FS_ENTER_SHOP_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSEnterShop"
   ],
-  "S2G_USER_NOTIFY": [
-   "CenterSvrProxy.cpp",
-   "Process_UserNotify"
+  "C2S_FS_EXIT_SHOP_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSExitShop"
   ],
-  "S2G_USER_SMALLINFO": [
-   "CenterSvrProxy.cpp",
-   "Process_UserSInfo"
+  "C2S_FS_SHOP_LIST_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSShopList"
   ],
-  "S2G_USER_FORCE_OUT_REQ": [
-   "CenterSvrProxy.cpp",
-   "Process_FriendIDChangeNotify"
+  "C2S_FS_ITEM_LIST_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSelectShop"
   ],
-  "S2G_CHANGE_FRIEND_USERID": [
-   "CenterSvrProxy.cpp",
-   "Process_FriendIDChangeNotify"
+  "C2S_FS_ITEM_SELECT_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSelectItem"
   ],
-  "SP_ITEM_STOCK": [
-   "CenterSvrProxy.cpp",
-   "Process_UserDBInfo"
+  "C2S_CHECK_EMPTY_SLOT_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSCheckEmptySlot"
   ],
-  "FR_RES_NONE": [
-   "CenterSvrProxy.cpp",
-   "Process_DelFriend"
+  "C2S_CHARACTER_SLOT_INFO_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSCharacterSlotInfo"
   ],
-  "FR_RES_OK": [
-   "CenterSvrProxy.cpp",
-   "Process_DelFriend"
+  "C2S_SELECT_GAMEMODE_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSelectGameMode"
   ],
-  "USER_ST_SHOULD_RES": [
-   "CenterSvrProxy.cpp",
-   "Process_UserNotify"
+  "C2S_FS_CLUBMEMBER_CNT": [
+   "CFSLoginThread.cpp",
+   "Process_FSClubMemberCnt"
   ],
-  "USER_ST_WAIT_RES": [
-   "CenterSvrProxy.cpp",
-   "Process_UserNotify"
-  ],
-  "S2G_CLUB_INFO_RES": [
+  "S2L_CLUB_MEMBERS_LOCATION": [
    "ClubSvrProxy.cpp",
-   "Process_ClubInfoRes"
-  ],
-  "S2G_CLUB_INFO_FIN": [
-   "ClubSvrProxy.cpp",
-   "Process_ClubInfoFin"
-  ],
-  "S2G_CLUB_LINENOTICE_LIST": [
-   "ClubSvrProxy.cpp",
-   "Process_ClubLineNoticeList"
-  ],
-  "S2G_CLUB_MEMBER_UPDATE": [
-   "ClubSvrProxy.cpp",
-   "Process_MemberUpdate"
-  ],
-  "S2G_CLUB_CREATE_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_CreateRes"
-  ],
-  "S2G_CLUB_DESTROY_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_DestroyRes"
-  ],
-  "S2G_CLUB_MEMBER_JOIN_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_MemberJoinRes"
-  ],
-  "S2G_CLUB_MEMBER_BREAK_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_MemberBreakRes"
-  ],
-  "S2G_CLUB_MEMBER_ADMIN_UPDATE": [
-   "ClubSvrProxy.cpp",
-   "Process_MemberAdminUpdate"
-  ],
-  "S2G_CLUB_PRNOTICE_LIST": [
-   "ClubSvrProxy.cpp",
-   "Process_PRNoticeList"
-  ],
-  "S2G_CLUB_WORK_PRNOTICE_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_WorkPRNoticeRes"
-  ],
-  "S2G_CLUB_WORK_NOTICE_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_WorkNoticeRes"
-  ],
-  "S2G_CLUB_WORK_LINENOTICE_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_WorkLineNoticeRes"
-  ],
-  "S2G_CLUB_ADD_MARK_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_MarkRes"
-  ],
-  "S2G_CLUB_MARK_UPDATE": [
-   "ClubSvrProxy.cpp",
-   "Process_MarkUpdate"
-  ],
-  "S2G_CLUB_INFO_MODIFY_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_ClubInfoModifyRes"
-  ],
-  "S2G_CLUB_UNIFORM_LIST": [
-   "ClubSvrProxy.cpp",
-   "Process_UniformList"
-  ],
-  "S2G_CLUB_BUY_UNIFORM": [
-   "ClubSvrProxy.cpp",
-   "Process_BuyUniform"
-  ],
-  "S2G_CLUB_DEL_UNIFORM": [
-   "ClubSvrProxy.cpp",
-   "Process_DelUniform"
-  ],
-  "S2G_CLUB_USING_UNIFORM": [
-   "ClubSvrProxy.cpp",
-   "Process_UsingUniform"
-  ],
-  "S2G_CLUB_RANKING_UPDATE": [
-   "ClubSvrProxy.cpp",
-   "Process_RankingUpdate"
-  ],
-  "S2G_CLUB_CHAT": [
-   "ClubSvrProxy.cpp",
-   "Process_ClubChat"
-  ],
-  "S2G_CHANGE_CLUB_MEMBERID": [
-   "ClubSvrProxy.cpp",
-   "Process_FriendIDChangeNotify"
-  ],
-  "S2G_CHANGE_CLUB_NAME_RES": [
-   "ClubSvrProxy.cpp",
-   "Process_RequestClubNameChange"
+   "Process_MemberLocation"
   ]
  }
 }
