@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Generate docs/game_layer.md — the game-layer (7001-7110 + C2H/H2C) reference.
+"""Generate the game-layer (7001-7110 + C2H/H2C) reference.
+
+WARNING: this script is NOT the source of docs/game_layer.md.  The checked-in
+file is hand-curated: it carries per-packet exe compose addresses, line
+numbers and status notes that this generator does not produce (a plain run
+would overwrite 1310 lines with 1200).  Treat the output as a *draft*: write
+it to a scratch path via GAME_DOC_OUT and diff before copying anything back.
+
 
 Sources:
   tools/game_dispatch.json  - sub_A28430 (0xA28430) id -> handler
@@ -10,6 +17,7 @@ import re, json, os
 
 ROOT = "/home/user/FSSB_TW_2013-04-16"
 os.chdir(ROOT)
+OUT = os.environ.get('GAME_DOC_OUT', 'docs/game_layer.md')
 
 master = json.load(open('tools/master_table.json'))
 structs = json.load(open('tools/structs2.json'))
@@ -345,5 +353,5 @@ out.append("  其餘 game `S2C_*` 可能在未辨識的 vtable 路徑。")
 out.append("- 7019/7071/7073/7075/7112 不在官方 `FSGameCommon.h`/`PacketDef.h`，屬 exe 版特有 ID。")
 out.append("")
 
-open('docs/game_layer.md', 'w').write('\n'.join(out))
+open(OUT, 'w').write('\n'.join(out))
 print("wrote docs/game_layer.md")

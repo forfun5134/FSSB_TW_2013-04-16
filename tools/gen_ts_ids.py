@@ -30,6 +30,10 @@ DIR_MAP = {
     'Host->C': 'H2C',
     'Host->UDP': 'H2U',
     'UDP->Host': 'U2H',
+    'C->UDP': 'C2U',
+    'UDP->C': 'U2C',
+    'Game->Rank': 'G2R',
+    'Rank->Game': 'R2G',
 }
 
 out = []

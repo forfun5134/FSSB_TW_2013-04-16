@@ -21,7 +21,6 @@ FSSB = packet_ids.FSSB
 _T = packet_ids.load()
 official = _T['official']
 structs = json.load(open(f'{TOOLS}/structs2.json'))
-master = _T['master']
 id2srv = _T['id2srv']
 id2cli = _T['id2cli']
 id2srv_dead = _T['id2srv_dead']
@@ -105,8 +104,7 @@ def payload_of(h, both=False):
 
 def row(i):
     names = sorted(name2id.get(i, []))
-    m = master.get(str(i), {})
-    name = ', '.join(names) or m.get('client') or m.get('server') or '—'
+    name = ', '.join(names) or '—'
     handler = ''
     reads = ''
     # 以 ID 查表（不是名字）：同一 ID 可同時是 client 的動作與 server 的回包
@@ -154,6 +152,7 @@ SECTIONS = [
      '逐欄詳情在 [lobby_room.md](lobby_room.md) 與 [room_layer.md](room_layer.md)。'),
 ]
 
+OUT = os.environ.get('HOST_DOC_OUT', 'docs/host_layer.md')
 out = []
 out.append('# 主機層與社群層逐欄對照（Host / Social）')
 out.append('')
@@ -215,10 +214,16 @@ for title, lo, hi, note in SECTIONS:
     out.append('| ID | 官方名稱 | 官方 handler | payload | exe 分派 |')
     out.append('|---:|---|---|---|---|')
     for i in range(lo, hi):
-        if not name2id.get(i) and str(i) not in master:
+        # 只靠官方 header 的名稱決定要不要列（不再參考 master_table.json：
+        # 那份表用寬鬆 regex，會把 `//#define C2H_CHARACTER_CHARSTATE 1100`
+        # 這種已註解掉的舊名也收進來，害表格多出三列已停用的 ID）。
+        if not name2id.get(i) or i not in _T['ids']:
+            # `1100`/`6701`/`7068` 只在 header 的**註解掉的** `#define` 裡
+            # （`//#define C2H_CHARACTER_CHARSTATE 1100`），extract 已把它們排除
+            # 在聯集之外；這裡必須跟著排除，否則文件會列出幽靈 ID。
             continue
         out.append(row(i))
     out.append('')
 
-open('docs/host_layer.md', 'w').write('\n'.join(out))
+open(OUT, 'w').write('\n'.join(out))
 print('wrote docs/host_layer.md')

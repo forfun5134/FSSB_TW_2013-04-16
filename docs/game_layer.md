@@ -141,7 +141,10 @@
 - exe compose: `sub_A488F0` → `sub_C6E600(7003, 0, buf)`（0 byte）
 
 ### 7004 — C2S_PLAY_SCENE_REQ
-- server handler: `Process_FSGPlaySceneRequest (CRoomProcessPacket.cpp)`
+- server handler: `Process_FSGPlaySceneRequest (CRoomProcessPacket.cpp)` — **(停用)**
+- 官方 `case C2S_PLAY_SCENE_REQ:` 被註解（`CRoomProcessPacket.cpp:131`），函式本體
+  仍在、`Read` 也還在，所以欄位可信；但**官方伺服器不會呼叫它**。
+- exe compose: `sub_A2B570`（2 int）
 - request payload:
 ```c
   int iSceneType;
@@ -149,7 +152,8 @@
 ```
 
 ### 7006 — C2S_PLAY_SCENE_END
-- server handler: `Process_FSGPlaySceneEnd (CRoomProcessPacket.cpp)`
+- server handler: `Process_FSGPlaySceneEnd (CRoomProcessPacket.cpp)` — **(停用)**
+- exe compose: `sub_A2B150`（2 int）
 - request payload:
 ```c
   int iSceneType;
@@ -157,11 +161,14 @@
 ```
 
 ### 7008 — C2S_TURN_START_EVENT
-- server handler: `Process_FSGTurnStartEvent (CRoomProcessPacket.cpp)`
-- request payload: 空（官方 handler 整個被註解）
+- server handler: `Process_FSGTurnStartEvent (CRoomProcessPacket.cpp)` — **(停用)**
+- request payload: 空
+- exe compose: `sub_A2B250`（0 byte）→ **client 照送、伺服器不處理**；欄位只能由
+  exe 端推（本封包 0 byte）
 
 ### 7010 — C2S_TURN_END_EVENT
-- server handler: `Process_FSGTurnEndEvent (CRoomProcessPacket.cpp:1053)`
+- server handler: `Process_FSGTurnEndEvent (CRoomProcessPacket.cpp:1053)` — **(停用)**
+- exe compose: `sub_A2B300`（2 int）→ client 照送、伺服器不處理；下面是 exe 的格式
 - request payload（官方 `Read` 為條件式，exe 固定送 2 int）:
 ```c
   int iType;      // 0 = 得分, 1 = 其它
@@ -187,12 +194,14 @@
 ```
 
 ### 7016 — C2S_COUNTER_START
-- server handler: `Process_FSGCounterStart (CRoomProcessPacket.cpp)`
-- request payload: 空（官方 handler 整段被註解）
+- server handler: `Process_FSGCounterStart (CRoomProcessPacket.cpp)` — **(停用)**
+- request payload: 空
+- exe：**沒有 compose 點**（client 也不送）→ 兩端都不使用，純 header 殘留
 
 ### 7020 — C2S_TIME_REQ
-- server handler: `Process_FSGTimeRequest (CRoomProcessPacket.cpp)`
-- request payload:
+- server handler: `Process_FSGTimeRequest (CRoomProcessPacket.cpp)` — **(停用)**
+- exe：**沒有 compose 點**（client 不送），官方 `case` 也被註解 → 兩端都不用
+- request payload（僅供參考）:
 ```c
   int iTeamIdx;
   BOOL bOffense;
@@ -220,8 +229,9 @@
 - exe compose: `sub_A2C4B0` 送 **2 byte**（`sub_A3E120()` 的 short），官方不讀
 
 ### 7036 — C2S_PICKUP_BALL
-- server handler: `Process_FSGPickupBall (CRoomProcessPacket.cpp)`
-- request payload: 空（官方 FSM 呼叫被註解）
+- server handler: `Process_FSGPickupBall (CRoomProcessPacket.cpp)` — **(停用)**
+- request payload: 空
+- exe compose: `sub_A2C5F0`（0 byte）→ client 照送、伺服器不處理
 
 ### 7051 — C2S_GAME_RESULT_REQ
 - server handler: `Process_FSGSendGameResult (CRoomProcessPacket.cpp)`
@@ -233,11 +243,14 @@
 ### 7053 — C2S_GAME_POG_REQ
 - server handler: (無)
 - client handler: (無)
-- 狀態: **dead ID** — 官方 server/client 原始碼除了 `FSGameCommon.h:471` 的 `#define` 外完全沒有使用；exe 也没有 `sub_C6E600(7053,…)` compose 點。仅保留定義。
+- 狀態: **dead ID** — 官方 server/client 原始碼除了 `FSGameCommon.h:471` 的 `#define` 外完全沒有使用；exe 也沒有 `sub_C6E600(7053,…)` compose 點。僅保留定義。
 
 ### 7061 — C2S_GAMEEXIT_REQ
-- server handler: `Process_FSGGameExit (CRoomProcessPacket.cpp)`
-- request payload: 空（官方為空函式）
+- server handler: `Process_FSGGameExit (CRoomProcessPacket.cpp)` — **handler body 停用**
+- `case C2S_GAMEEXIT_REQ:` 生效，但函式本體整段被 `/* */` 包住 → 官方伺服器
+  收到後什麼都不做
+- request payload: 空
+- exe：**沒有 compose 點**（client 也不送）
 
 ### 7064 — C2S_GAME_TERMINATED_RES
 - server handler: `Process_FSGTerminateGame (CRoomProcessPacket.cpp)`

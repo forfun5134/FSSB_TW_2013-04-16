@@ -5,8 +5,10 @@ Cross-checks every packet ID found anywhere (official headers, exe dispatch,
 master table) against the official server/client handlers and the extracted
 payload tables (structs2.json).
 """
+import glob
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
@@ -35,6 +37,55 @@ try:
     gtypes = json.load(open(f'{TOOLS}/global_types.json'))
 except Exception:
     gtypes = {}
+
+
+# ------------------------------------------------------- handler body status
+# A `case X: Process_Foo();` can be live while Process_Foo()'s own body is
+# entirely commented out (e.g. 7061 Process_FSGGameExit, 8029
+# Process_FSLClubTeamList).  Extract that set so the table can say so instead
+# of printing "no payload" as if it were an empty payload.
+_SRC_DIRS = ['/tmp/fssb/program/server/FSServer_Ver_0_8',
+             '/tmp/fssb/program/client/Current/Source']
+# incl. the `#ifdef`-indented definitions in CProcessPacket.cpp
+_FUNC_RE = re.compile(r'^[\t ]*(?:void|int|bool|BOOL|HRESULT|C\w+\*)\s+\w+::(\w+)\s*\([^;{]*\)\s*\{', re.M)
+# `*` alone on a line inside a /* */ comment still "counts" as code for the
+# crude check below; treat a body made only of punctuation as empty too.
+_EMPTY_BODY = re.compile(r'^[\s;{}*\-/]*$')
+
+
+def _strip_comments(t):
+    t = re.sub(r'/\*.*?\*/', '', t, flags=re.S)
+    t = re.sub(r'//[^\n]*', '', t)
+    return t
+
+
+def _commented_bodies():
+    """-> (all (file, func) pairs, those whose body is only comments)."""
+    dead, allp = set(), set()
+    if not os.path.isdir('/tmp/fssb'):
+        return allp, dead
+    for f in (glob.glob(_SRC_DIRS[0] + '/**/*.cpp', recursive=True)
+              + glob.glob(_SRC_DIRS[1] + '/**/*.cpp', recursive=True)):
+        raw = open(f, encoding='latin-1', errors='replace').read()
+        for m in _FUNC_RE.finditer(raw):
+            i, depth = m.end() - 1, 0
+            for j in range(i, len(raw)):
+                if raw[j] == '{':
+                    depth += 1
+                elif raw[j] == '}':
+                    depth -= 1
+                    if depth == 0:
+                        break
+            body = _strip_comments(raw[i + 1:j])
+            allp.add((os.path.basename(f), m.group(1)))
+            if _EMPTY_BODY.match(body):
+                # key on (file, name): the same method name exists in several
+                # classes (e.g. Process_MySkillList in two InterfaceLayer files)
+                dead.add((os.path.basename(f), m.group(1)))
+    return allp, dead
+
+
+BODY_ALL, BODY_COMMENTED = _commented_bodies()
 
 
 def guess_type(n):
@@ -146,9 +197,33 @@ def _dir_of(i):
 # payload 一律取**解析端**的 reads（表格與統計都用這一個函式，兩者不會漂移）：
 #   C→S / C→Host → server handler（伺服器解析請求）
 #   S→C / Host→C / H2U / U2H → client handler（client 解析回包）
-_PARSER = {'C->S': 'server', 'C->Host': 'server',
+_PARSER = {'C->S': 'server', 'C->Host': 'server', 'C->UDP': 'server',
+           'C->Center': 'server', 'Game->Rank': 'server',
            'S->C': 'client', 'Host->C': 'client',
-           'Host->UDP': 'client', 'UDP->Host': 'client'}
+           'Host->UDP': 'client', 'UDP->Host': 'client', 'UDP->C': 'client',
+           'Center->C': 'client', 'Rank->Game': 'client'}
+
+
+def _commented_defs():
+    """`//#define C2H_... 1100` lines: names the headers themselves retired.
+
+    `packet_ids.load_defs()` is anchored, so these never reach the union; they
+    are counted here only so the reader knows the header carries dead aliases
+    (1100 C2H_CHARACTER_CHARSTATE, 6701 C2H_PG_SCENEEND, 1000/1001/1002/1003
+    C2H_CHARACTER_STATE/STARTPOS/STOPPOS/GONEXTSTATE).
+    """
+    out = {}
+    for f in ('program/client/Current/Source/GameEx/PacketDef.h',
+              'program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h'):
+        try:
+            txt = open(f'{packet_ids.FSSB}/{f}', encoding='latin-1').read()
+        except OSError:
+            continue
+        for n, v in re.findall(r'(?m)^[ \t]*//[ \t]*#define\s+([A-Za-z0-9_]+)\s+(\d+)',
+                               txt):
+            if packet_ids.is_pkt(n):
+                out[n] = int(v)
+    return out
 
 
 def payload_row(i):
@@ -164,11 +239,41 @@ def payload_row(i):
     side = _PARSER.get(dir_)
     srv, cli = id2srv.get(i), id2cli.get(i)
     src = srv if side == 'server' else cli if side == 'client' else None
-    if src is None:
-        src = srv or cli
+    fallback = [h for h in (srv, cli) if h]
+    if src is None and fallback:
+        src = fallback.pop(0)
     if not src:
         return ''
-    return payload_summary(f'{src[0]} ({src[1]})', 'reads')
+    r = payload_summary(f'{src[0]} ({src[1]})', 'reads')
+    # A handler that is only reachable through an #ifdef the shipping build
+    # does not define (see 6382/6385) may have no reads, so check the other
+    # side before giving up.
+    while not r and fallback:
+        h = fallback.pop(0)
+        r = payload_summary(f'{h[0]} ({h[1]})', 'reads')
+    return r
+
+
+def payload_note(i):
+    """Marker for a handler whose body is entirely commented out.
+
+    Two official `case`s can name the same method (InterfaceLayer_Skill and
+    InterfaceLayer_MySkill both declare Process_MySkillList); the extraction
+    keeps whichever file matched first, so only flag the ID when *no*
+    same-named body anywhere in the tree is live.
+    """
+    if not BODY_COMMENTED:
+        return ''
+    for h in (id2srv.get(i), id2cli.get(i)):
+        if not h:
+            continue
+        fn, fname = h[0], h[1]
+        if (fname, fn) in BODY_COMMENTED:
+            live = any(n == fn and (f, n) not in BODY_COMMENTED
+                       for f, n in BODY_ALL)
+            if not live:
+                return ' (handler body 停用)'
+    return ''
 
 
 def generate():
@@ -204,6 +309,8 @@ def generate():
     out.append(f'| 有官方 server handler | {n_srv} |')
     out.append(f'| 有官方 client handler | {n_cli} |')
     out.append(f'| 僅有「停用」的 handler（官方註解掉 case） | server {n_srv_dead} / client {n_cli_dead} |')
+    out.append(f'| 官方 header 裡被 `//` 註解掉的 `#define`（舊名，未計入聯集） | '
+               f'{len(_commented_defs())} 個 |')
     out.append(f'| 有 exe 分派 | {n_dec} |')
     out.append(f'| 有 payload 表 | {n_pay} |')
     out.append('')
@@ -216,6 +323,8 @@ def generate():
     out.append('`exe compose` 是 exe 端 `sub_C6E600(<id>, len, buf)` 的呼叫點。')
     out.append('')
     out.append('「(停用)」= 官方原始碼裡該 `case` 被 `//` 註解掉，handler 函式本體仍在。')
+    out.append('payload 欄的「(handler body 停用)」= `case` 仍生效，但該 handler 的函式本體整段被 `/* */` 包住；'
+               '伺服器收到後什麼都不做（例如 7061、8029）。')
     out.append('TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但官方伺服器版本不處理，')
     out.append('因此欄位只作參考、不算進上面的 handler 統計。')
     out.append('')
@@ -235,7 +344,8 @@ def generate():
         cli_s = f'`{cli[0]}`' if cli else (
             f'`{id2cli_dead[i][0]}` (停用)' if i in id2cli_dead else '')
         dec_s = '<br>'.join(f'`{d}`' for d in id2dec_full.get(i, id2dec.get(i, [])))
-        pay = payload_row(i).replace('|', '\\|')
+        pay = (payload_row(i) or '') + payload_note(i)
+        pay = pay.replace('|', '\\|')
         cs = compose.get(str(i), [])
         comp_s = '<br>'.join(f'`{c["addr"]}` ({c["length"]})' for c in cs[:3])
         out.append(f'| {i} | {nm} | {dir_} | {srv_s} | {cli_s} | {dec_s} | {pay} | {comp_s} |')

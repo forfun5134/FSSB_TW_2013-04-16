@@ -14,13 +14,14 @@
 
 | 項目 | 數量 |
 |---|---|
-| 所有 ID（聯集） | 704 |
-| 有官方名稱 | 425 |
+| 所有 ID（聯集） | 707 |
+| 有官方名稱 | 431 |
 | 有官方 server handler | 144 |
 | 有官方 client handler | 196 |
-| 僅有「停用」的 handler（官方註解掉 case） | server 11 / client 2 |
+| 僅有「停用」的 handler（官方註解掉 case） | server 14 / client 2 |
+| 官方 header 裡被 `//` 註解掉的 `#define`（舊名，未計入聯集） | 7 個 |
 | 有 exe 分派 | 431 |
-| 有 payload 表 | 260 |
+| 有 payload 表 | 261 |
 
 ## 2. 完整 ID 表
 
@@ -30,6 +31,7 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 `exe compose` 是 exe 端 `sub_C6E600(<id>, len, buf)` 的呼叫點。
 
 「(停用)」= 官方原始碼裡該 `case` 被 `//` 註解掉，handler 函式本體仍在。
+payload 欄的「(handler body 停用)」= `case` 仍生效，但該 handler 的函式本體整段被 `/* */` 包住；伺服器收到後什麼都不做（例如 7061、8029）。
 TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但官方伺服器版本不處理，
 因此欄位只作參考、不算進上面的 handler 統計。
 
@@ -84,7 +86,6 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 1047 | — | ? |  |  | `0xa4be60:sub_A59970`<br>`0xa25300:sub_A41090` |  |  |
 | 1050 | C2H_INPUT_SIGNAL | C->Host |  |  |  |  |  |
 | 1060 | C2H_DASHDRIBBLE_INFO | C->Host |  | `ProcessPacket_DashDribble` | `0xa4be60:sub_A55330`<br>`0xa25300:sub_A1D010,sub_581290,sub_57B2B0,sub_47DAC0,sub_554580` | dword dwCharID, int nEventID, int nSuccess, float fRotate |  |
-| 1100 | C2H_CHARACTER_CHARSTATE | C->Host |  |  |  |  |  |
 | 1101 | C2H_USER_LOGIN | C->Host |  | `ProcessPacket_UserLogin` | `0xa4be60:sub_A4DA90`<br>`0xa25300:sub_A30320` | dword dwUserID, dword dwTeamID, int nSize, unsigned char Buffer, int nIsHost, int nCharID, int nCharType, float fScale, int nItemCnt, int nItemNameSize, unsigned char Buffer2, int nWithBall, SVector vecStartPos |  |
 | 1102 | C2H_USER_LOGOUT | C->Host |  | `ProcessPacket_UserLogout` | `0xa4be60:sub_A4E2A0`<br>`0xa25300:sub_A30B50` | dword dwUserID |  |
 | 1103 | C2H_USER_REQUEST | C->Host |  | `ProcessPacket_UserRequest` | `0xa4be60:sub_A4DEE0`<br>`0xa25300:sub_A30BF0` | int nCount, dword dwUserID, dword dwTeamID, int nSize, unsigned char Buffer, int nIsHost, int nCharID, int nCharType, float fScale, int nItemCnt, int nItemNameSize, unsigned char Buffer2, int nWithBall, SVector vecStartPos |  |
@@ -201,7 +202,7 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 6033 | S2C_CHANGE_GAME_MODE_RES | S->C |  | `Process_GameModeChange` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_819BF0` | int iCode, int iGameMode, int iParamNum, ? pGameModeInfo, int iFullCourt |  |
 | 6034 | C2S_ROOM_INFO_IN_ROOM_REQ | C->S | `Process_FSRRequestRoomInfoInRoom` |  |  |  | `00811E20` ((char *)&v2 - (char *)&v1)<br>`00AACCD0` ((char *)&v2 - (char *)&v1) |
 | 6036 | S2C_ATTENTION_PLAYER | S->C |  | `Process_HotPlayer` | `0xa28430:vtbl+108` | int iCode, int iType, int iCategory, int iRank, char szGameID[] |  |
-| 6037 | S2C_CONNECT_HOST_REQ | S->C |  | `Process_ConnectToHost` |  |  |  |
+| 6037 | S2C_CONNECT_HOST_REQ | S->C |  | `Process_ConnectToHost` |  |  (handler body 停用) |  |
 | 6038 | C2S_USER_INFO_REQ | C->S | `Process_FSLRequestUserInfo` |  |  | short sType, char szGameID, BYTE bGroup, short sRankType | `0045A560` (v6 - (char *)&v7)<br>`00469980` (v6 - (char *)&v7)<br>`00639D30` (v6 - (char *)&v7) |
 | 6039 | S2C_USER_INFO_RES | S->C |  | `Process_UserInfo` | `0xa60cd0:sub_A6C560`<br>`0x6f4690:sub_7188B0`<br>`0x642ec0:sub_64C520`<br>`0x80d250:sub_81B900`<br>`0x856660:sub_85F320`<br>`0x75c0f0:sub_766CF0` | BYTE btOk |  |
 | 6040 | C2S_CHANGE_COURT_REQ | C->S | `Process_FSRChangeGameCourt` |  |  | int iDir | `0082DAF0` ((char *)&v3 - (char *)&v2) |
@@ -338,7 +339,7 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 6348 | — | ? |  |  | `0xa60cd0:sub_A670C0`<br>`0x6f4690:sub_71C250`<br>`0x642ec0:sub_655790`<br>`0x80d250:sub_839D00` |  |  |
 | 6350 | — | ? |  |  | `0xa60cd0:sub_A677C0`<br>`0x6f4690:sub_71CB90`<br>`0x642ec0:sub_655F60`<br>`0x80d250:sub_83A470` |  |  |
 | 6381 | S2C_ANTICPSVR_REQ | S->C |  | `ProcessTCPPacket__HSQueryMsgFromServer` | `0xa60cd0:sub_A67EC0`<br>`0xa28430:sub_A2F3D0`<br>`0x5ece70:sub_5F8090` |  |  |
-| 6382 | C2S_ANTICPSVR_ACK | C->S | `Process_AntiCPSvrAck` |  |  |  | `008D04B0` (&v9[v6] - (_BYTE *)&v8)<br>`00A67EC0` (&v26[v23] - (_BYTE *)&v25) |
+| 6382 | C2S_ANTICPSVR_ACK | C->S | `Process_AntiCPSvrAck` |  |  | BYTE byAckMsg | `008D04B0` (&v9[v6] - (_BYTE *)&v8)<br>`00A67EC0` (&v26[v23] - (_BYTE *)&v25) |
 | 6383 | S2C_ANTICPSVR_RES | S->C |  | `ProcessTCPPacket__HSAckRes` | `0xa60cd0:sub_A68290`<br>`0xa28430:sub_A2F4D0`<br>`0x5ece70:sub_5F8190` | DWORD dwRet |  |
 | 6385 | C2S_ANTICPGUID_REQ | C->S | `Process_AntiCpGuidReq` |  |  |  | `00624070` (0)<br>`006AE6E0` (0)<br>`0094E890` (0) |
 | 6386 | S2C_ANTICPGUID_ACK | S->C |  | `Process__HSGuidAck` |  |  |  |
@@ -352,7 +353,7 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 6421 | S2C_CLUB_MEMBER_UPDATE | S->C |  | `Process_ClubMemberUpdate` | `0x6f4690:sub_71DE10`<br>`0x642ec0:sub_6445B0`<br>`0x5eb290:vtbl[45` | ? ClubMember, ? ClubMember[] |  |
 | 6422 | S2C_CLUB_MYADMINLEV_UPDATE | S->C |  | `Process_ClubAdminUpdate` | `0x5eb290:vtbl[47` |  |  |
 | 6423 | S2C_CLUB_MEMBER_DEL | S->C |  | `Process_ClubMemberDelete` | `0x5eb290:vtbl[46` | char szGameID[] |  |
-| 6424 | C2S_CLUB_MEMBER_REQ | C->S | `Process_FSClubMemberReq` |  |  |  |  |
+| 6424 | C2S_CLUB_MEMBER_REQ | C->S | `Process_FSClubMemberReq` |  |  |  (handler body 停用) |  |
 | 6425 | S2C_CLUB_MEMBER_RES | S->C |  |  |  |  |  |
 | 6426 | C2S_CLUB_ADMIN_MEMBER_REQ | C->S | `Process_FSClubAdminMemberReq` |  |  | BYTE page | `0065E460` (v3 - &v2)<br>`00791BE0` (v3 - &v2) |
 | 6427 | S2C_CLUB_ADMIN_MEMBER_RES | S->C |  | `Process_ClubMember` |  |  |  |
@@ -425,7 +426,6 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 6632 | — | ? |  |  | `0xa4be60:sub_A58360` |  |  |
 | 6633 | — | ? |  |  | `0xa4be60:sub_A580D0` |  |  |
 | 6660 | — | ? |  |  | `0xa4be60:sub_A4C9B0` |  |  |
-| 6701 | C2H_PG_SCENEEND | C->Host |  |  |  |  | `00865950` (v3 - v4) |
 | 6702 | C2H_PG_GOALIN | C->Host |  | `ProcessPGPacket_GoalIn` | `0xa4be60:sub_A481F0` | dword dwCharID, int nGoalPoint, int nShootConfirmValue |  |
 | 6703 | C2H_PG_GOALREQ | C->Host |  | `ProcessPGPacket_GoalReq` | `0xa4be60:sub_A47FA0` | dword dwCharID, int nGoalPoint | `00865AD0` ((char *)&v3 - (char *)&v2) |
 | 6704 | C2H_PG_GAMEREADY | C->Host |  | `ProcessPGPacket_GameReady` | `0xa4be60:sub_A480B0` | dword dwCharID |  |
@@ -476,13 +476,12 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 7052 | S2C_GAME_RESULT_RES | S->C |  | `ProcessTCPPacket_GameResult` | `0xa28430:sub_A2D2A0,vtbl+68` |  |  |
 | 7053 | C2S_GAME_POG_REQ | C->S |  |  |  |  |  |
 | 7054 | S2C_GAME_POG_RES | S->C |  |  |  |  |  |
-| 7061 | C2S_GAMEEXIT_REQ | C->S | `Process_FSGGameExit` |  |  |  |  |
+| 7061 | C2S_GAMEEXIT_REQ | C->S | `Process_FSGGameExit` |  |  |  (handler body 停用) |  |
 | 7063 | S2C_GAME_TERMINATED_REQ | S->C |  | `ProcessTCPPacket_DisconnectUser` | `0xa28430:sub_A2D2A0` | int iErrorCode, char szGameID[] |  |
 | 7064 | C2S_GAME_TERMINATED_RES | C->S | `Process_FSGTerminateGame` |  |  |  | `00A31370` ((char *)&v2 - (char *)&v1) |
 | 7065 | C2S_DISCONNECTED_REQ, C2S_PEER_DISCONNECTED_REQ | C->S | `Process_FSGDisconnectedGame` |  |  |  | `00A31450` ((char *)&v8 - (char *)v7) |
 | 7066 | S2C_PEER_DISCONNECTED_RES | S->C |  |  |  |  |  |
 | 7067 | C2S_GAME_TIME_RES | C->S | `Process_FSGSetGameTime` |  |  | int iPlayTime | `00A48CA0` ((char *)&v3 - (char *)&v2) |
-| 7068 | S2C_GAME_TIME_RES | S->C |  |  |  |  |  |
 | 7069 | C2S_CHECK_GAME_PLAY_REQ | C->S | `Process_FSRCheckGamePlayInput` |  |  |  | `00A2BDE0` (0)<br>`00A6BE80` (0) |
 | 7070 | S2C_OBSERVER_LOG_RES | S->C |  | `ProcessTCPPacket_ObserverRes` |  |  | `00A2C000` ((char *)&v9 - (char *)v8) |
 | 7071 | — | ? |  |  | `0xa28430:sub_A2A940` |  |  |
@@ -539,10 +538,10 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 8022 | S2C_TEAM_POWER_RES | S->C |  |  |  |  |  |
 | 8023 | C2S_TEAMINFO_IN_TEAM_REQ, C2S_TEAM_INFO_IN_TEAM_REQ | C->S | `Process_FSTRequsetTeamInfo` |  |  |  | `00811F00` ((char *)&v2 - (char *)&v1)<br>`00AAE140` ((char *)&v2 - (char *)&v1) |
 | 8024 | S2C_TEAMINFO_IN_TEAM_RES, S2C_TEAM_INFO_IN_TEAM_RES | S->C |  | `Process_TeamInfo` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_8132F0` | int iTeamID, int iClubNo, short stUserCnt, short stPosition, short stLv, short stState, short stMaxMember, char szTeamName[], char szPassword[] |  |
-| 8025 | C2S_CHANGE_TEAM_INFO_REQ | C->S | `Process_FSTChanageTeamMode` |  |  |  |  |
+| 8025 | C2S_CHANGE_TEAM_INFO_REQ | C->S | `Process_FSTChanageTeamMode` |  |  |  (handler body 停用) |  |
 | 8027 | C2S_REQUEST_TEAM_MATCH_REQ | C->S | `Process_FSTRequestTeamMatch` |  |  | int iMode, BYTE bSvrGroup, int iTeamIdx, int iResult | `00781AF0` ((char *)&v6 - (char *)v5)<br>`00781EA0` ((char *)&v7 - (char *)v6)<br>`0081BD40` (v190 - (_BYTE *)v189) |
 | 8028 | S2C_REQUEST_TEAM_MATCH_RES | S->C |  | `Process_TeamMatchRes` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_81ECC0` | int iOPCode, BYTE byGroup, int iTeamID, int iLevelAvg, int iSuccess, char szBuffer[] |  |
-| 8029 | C2S_CLUB_TEAM_LIST_REQ | C->S | `Process_FSLClubTeamList` |  |  |  | `00647F20` ((char *)&v6 - (char *)v5)<br>`007146F0` ((char *)&v7 - (char *)v6) |
+| 8029 | C2S_CLUB_TEAM_LIST_REQ | C->S | `Process_FSLClubTeamList` |  |  |  (handler body 停用) | `00647F20` ((char *)&v6 - (char *)v5)<br>`007146F0` ((char *)&v7 - (char *)v6) |
 | 8036 | C2S_CREATE_AVATAR_REQ | C->S | `Process_FSCreateAvatar` |  |  | int iOPCode, int iGamePosition, int iCharType, int iFace, int iHeight, int iHair, int iUpWear, int iLowerWear, char szGameID | `00664590` ((char *)&v8 - (char *)v7)<br>`00664730` (v10 - v9)<br>`00664CC0` ((char *)&v8 - (char *)&v7) |
 | 8037 | S2C_CREATE_AVATAR_RES | S->C |  | `Process_CreateCharRes` |  | int iCode, int m_iPosition, int m_iCharacterType, int m_iFace, int m_iHeightMin, int m_iHeightMax, int m_iHeight, int m_iWeight, SCharStat m_aCharStat, int m_iItemHair, int m_iItemUpper, int m_iItemLower, int iItemNum, int iItem, int iResult, short m_stSlotType, short m_stCharTypeNum, short m_stSelectFaceNum |  |
 | 8038 | C2S_FS_AVATAR_DELETE_REQ | C->S | `Process_FSDeleteAvatar` |  |  | char szGameID, char szSSN2 | `00623B20` (&v3 - v2) |
@@ -628,8 +627,8 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 8760 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x5eb290:sub_5EC920` |  |  |
 | 8803 | — | ? |  |  | `0xa28430:vtbl+81` |  |  |
 | 8805 | — | ? |  |  | `0xa28430:UI(LABEL_53)`<br>`0x5ece70:vtbl[36` |  |  |
-| 9001 | H2U_PUB_ADDR_REQ | Host->UDP |  |  |  |  |  |
-| 9002 | U2H_PUB_ADDR_RES | UDP->Host |  |  |  |  |  |
+| 9001 | C2U_PUB_ADDR_REQ, H2U_PUB_ADDR_REQ | Host->UDP |  |  |  |  |  |
+| 9002 | U2C_PUB_ADDR_RES, U2H_PUB_ADDR_RES | UDP->Host |  |  |  |  |  |
 | 9010 | H2C_CLIENT_OPEN_REQ | Host->C |  |  |  |  |  |
 | 9011 | C2H_CLIENT_OPEN_RES | C->Host |  |  |  |  |  |
 | 9012 | C2H_HOST_OPEN_REQ | C->Host |  |  |  |  |  |
@@ -705,6 +704,12 @@ TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但�
 | 9989 | — | ? |  |  | `0xa60cd0:goto:LABEL_133` |  |  |
 | 9990 | — | ? |  |  | `0xa60cd0:goto:LABEL_133` |  |  |
 | 9991 | — | ? |  |  | `0xa60cd0:goto:LABEL_133` |  |  |
+| 10001 | G2R_USER_SEASONRANK_REQ | Game->Rank |  |  |  |  |  |
+| 10002 | R2G_USER_SEASONRANK_RES | Rank->Game | `Process_UserAllRankRequest` (停用) |  |  |  |  |
+| 10003 | G2R_USER_TOTALRANK_REQ | Game->Rank |  |  |  |  |  |
+| 10004 | R2G_USER_TOTALRANK_RES | Rank->Game | `Process_UserAllRankRequest` (停用) |  |  |  |  |
+| 10005 | G2R_USER_RANK_REQ | Game->Rank |  |  |  |  |  |
+| 10006 | R2G_USER_RANK_RES | Rank->Game | `Process_UserAllRankRequest` (停用) |  |  |  |  |
 | 10010 | C2S_DUPLICATION_CLUBNAME_REQ | C->S | `Process_FSGetDuplicationClubName` |  |  |  | `006AD7E0` (0)<br>`007C4670` (v12 - v11) |
 | 10011 | S2C_DUPLICATION_CLUBNAME_RES | S->C |  |  |  |  |  |
 | 10012 | C2S_CHECK_DUPLICATION_CLUBNAME_REQ | C->S | `Process_FSCheckDuplicationClubName` |  |  | char szClubName_After | `007C2B00` (v38 - v37) |

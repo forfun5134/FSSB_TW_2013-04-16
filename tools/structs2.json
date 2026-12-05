@@ -2392,6 +2392,8 @@
    ],
    "types": {
     "dwRet": "DWORD",
+    "byReqMsg": "BYTE [SIZEOF_GUIDREQMSG]",
+    "byAckMsg": "BYTE [SIZEOF_GUIDACKMSG]",
     "szGameKey": "char []",
     "szLoginTime": "char [MAX_LOGINTIME_LENGTH + 1]",
     "iIsPCRoom": "int",
@@ -2413,7 +2415,9 @@
     "C2S_ANTICPSVR_ACK"
    ],
    "types": {
-    "dwRet": "DWORD"
+    "dwRet": "DWORD",
+    "byReqMsg": "BYTE [SIZEOF_REQMSG]",
+    "byAckMsg": "BYTE [SIZEOF_ACKMSG]"
    }
   },
   {
@@ -2426,7 +2430,9 @@
     "C2S_ANTICPSVR_ACK"
    ],
    "types": {
-    "dwRet": "DWORD"
+    "dwRet": "DWORD",
+    "byReqMsg": "BYTE [SIZEOF_REQMSG]",
+    "byAckMsg": "BYTE [SIZEOF_ACKMSG]"
    }
   },
   {
@@ -2439,7 +2445,9 @@
     "C2S_ANTICPSVR_ACK"
    ],
    "types": {
-    "dwRet": "DWORD"
+    "dwRet": "DWORD",
+    "byReqMsg": "BYTE [SIZEOF_REQMSG]",
+    "byAckMsg": "BYTE [SIZEOF_ACKMSG]"
    }
   },
   {
@@ -2453,6 +2461,8 @@
    ],
    "types": {
     "dwRet": "DWORD",
+    "byReqMsg": "BYTE [SIZEOF_REQMSG]",
+    "byAckMsg": "BYTE [SIZEOF_ACKMSG]",
     "dwPre": "DWORD",
     "dwNext": "DWORD",
     "dwRe1": "DWORD",
@@ -14277,6 +14287,41 @@
    }
   }
  ],
+ "BroadCastClubRanking": [
+  {
+   "file": "ClubManager.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "S2G_CLUB_RANKING_UPDATE"
+   ],
+   "types": {
+    "ss": "SS2G_CLUB_RANKING_UPDATE"
+   }
+  },
+  {
+   "file": "ClubThread.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "S2G_CLUB_RANKING_UPDATE"
+   ],
+   "types": {
+    "ss": "SS2G_CLUB_RANKING_UPDATE"
+   }
+  },
+  {
+   "file": "ClubManager.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "S2G_CLUB_RANKING_UPDATE"
+   ],
+   "types": {
+    "ss": "SS2G_CLUB_RANKING_UPDATE"
+   }
+  }
+ ],
  "Process_ClubInfoReq": [
   {
    "file": "ClubThread.cpp",
@@ -14757,19 +14802,6 @@
    ],
    "types": {
     "ss": "SS2G_CLUB_MEMBER_UPDATE"
-   }
-  }
- ],
- "BroadCastClubRanking": [
-  {
-   "file": "ClubThread.cpp",
-   "reads": [],
-   "adds": [],
-   "composer_ids": [
-    "S2G_CLUB_RANKING_UPDATE"
-   ],
-   "types": {
-    "ss": "SS2G_CLUB_RANKING_UPDATE"
    }
   }
  ],
@@ -15386,6 +15418,26 @@
     "szClubName_After": "char [MAX_USERID_LENGTH+1]",
     "pUser": "CFSGameUser  *",
     "pClubProxy": "CClubSvrProxy*"
+   }
+  }
+ ],
+ "SendCRCCheck": [
+  {
+   "file": "CFSGameClient.cpp",
+   "reads": [],
+   "adds": [
+    "byReqMsg"
+   ],
+   "composer_ids": [
+    "S2C_ANTICPSVR_REQ"
+   ],
+   "types": {
+    "pServer": "CFSGameServer*",
+    "pUser": "CFSGameUser*",
+    "dwRet": "DWORD",
+    "dwResult": "DWORD",
+    "byReqMsg": "BYTE [ANTICPSVRREQLEN]",
+    "m_pCRCReqInfo": "dwRet"
    }
   }
  ],
@@ -19394,6 +19446,37 @@
     "iSlotType": "int",
     "iCurSlotNum": "int",
     "iTotalSlotNum": "int"
+   }
+  }
+ ],
+ "Process_AntiCPSvrAck": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [
+    "byAckMsg"
+   ],
+   "adds": [
+    "dwRet"
+   ],
+   "composer_ids": [
+    "S2C_ANTICPSVR_RES"
+   ],
+   "types": {
+    "byAckMsg": "BYTE [ANTICPSVRACKLEN]",
+    "dwRet": "DWORD"
+   }
+  }
+ ],
+ "Process_AntiCpGuidReq": [
+  {
+   "file": "CProcessPacket.cpp",
+   "reads": [],
+   "adds": [],
+   "composer_ids": [
+    "S2C_ANTICPGUID_ACK"
+   ],
+   "types": {
+    "dwRet": "DWORD"
    }
   }
  ],

@@ -5,7 +5,7 @@ TCP 封包協定。封包 ID 與語意以 JCE 官方 FSSB 原始碼
 （`iurymds/FreeStyleBasketball`）的 `FSGameCommon.h` / `PacketDef.h` 交叉核對。
 
 > 重要：此 TL 版主程式使用的編解碼器與官方用戶端 `Lurker/CTCPPacketCoder.cpp`
-> **方向相反**（詳見 [加密](#加密)）。因此不能直接照抄官方 `Encryption.h` 的
+> **方向相反**（詳見 [加密](#3-加密)）。因此不能直接照抄官方 `Encryption.h` 的
 > 變數對應；但除了 `s1` 之外的所有常數完全一致。
 
 ---

@@ -11,7 +11,7 @@ server_ts/
 ├── src/
 │   ├── coder.ts          # 握手密鑰衍生 + C→S / S→C 加解密（移植自 coder.py）
 │   ├── protocol.ts       # 8-byte header、Writer/Reader、協定常數
-│   ├── ids.ts            # 704 個封包 ID 表（tools/gen_ts_ids.py 產生）
+│   ├── ids.ts            # 707 個封包 ID 表（tools/gen_ts_ids.py 產生）
 │   ├── world.ts          # 頻道/房間/道具/技能 + SQLite 持久化
 │   ├── conn.ts           # 每連線狀態、握手、封包分派
 │   ├── handlers.ts       # 各 ID 的 payload 組拆（對應 docs/room_layer.md）

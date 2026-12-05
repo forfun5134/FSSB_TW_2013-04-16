@@ -1354,10 +1354,6 @@
 - name: `S2C_PEER_DISCONNECTED_RES`
 - payload: (no client handler)
 
-### 7068 — S2C_GAME_TIME_RES
-- name: `S2C_GAME_TIME_RES`
-- payload: (no client handler)
-
 ### 7070 — S2C_OBSERVER_LOG_RES
 - server name: `S2C_OBSERVER_LOG_RES`
 - client name: `S2C_OBSERVER_LOG_RES`

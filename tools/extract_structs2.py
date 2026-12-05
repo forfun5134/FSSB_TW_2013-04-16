@@ -7,7 +7,10 @@ for official client/server packet handlers.  Handles both the server style
 import re, json, os, glob
 
 ROOT = "/tmp/fssb"
-DECL_RE = re.compile(r'^\s*((?:unsigned\s+|signed\s+)?[A-Za-z_][\w]*(?:\s*[\*])?)\s+([^;{]+);', re.M)
+# `[...];` *or* `[...] = {0,};` — the brace-initialised form used by
+# BYTE byAckMsg[SIZEOF_ACKMSG] = {0,} used to be dropped, leaving 6382's
+# payload without a type.
+DECL_RE = re.compile(r'^\s*((?:unsigned\s+|signed\s+)?[A-Za-z_][\w]*(?:\s*[\*])?)\s+([^;{]+?)(?:\s*=\s*\{[^}]*\})?;', re.M)
 
 def strip_comments(s):
     s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
@@ -39,7 +42,10 @@ def funcs_from(path):
     lines = s.splitlines()
     res = {}
     for i, l in enumerate(lines):
-        m = re.match(r'^[A-Za-z_][\w:<>~*&\s]*?\b(\w+)\s*::\s*(\w+)\s*\(', l)
+        # allow leading indentation: CProcessPacket.cpp wraps its two
+        # Process_AntiCPSvrAck / Process_AntiCpGuidReq bodies in #ifdef/#else,
+        # so the definitions are tab-indented and used to be skipped.
+        m = re.match(r'^\s*[A-Za-z_][\w:<>~*&\s]*?\b(\w+)\s*::\s*(\w+)\s*\(', l)
         if m and not l.rstrip().endswith(';'):
             name = m.group(2)
             depth = 0

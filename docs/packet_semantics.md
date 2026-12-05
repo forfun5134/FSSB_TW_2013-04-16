@@ -98,8 +98,18 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 - **用途**：HackShield/AntiCp GUID 交換。6385 空；6386 官方 adds
   `iIsPCRoom, bySvrGroup, pUserIDInfo[], pGameIDInfo[], szGameKey[],
   szIPAddress[], byAckMsg[]`。
-- 注意：`C2S_ANTICP_ACK (6382)` → `S2C_ANTICP_ACK (6383)` 是**另一條**
+- 注意：`C2S_ANTICPSVR_ACK (6382)` → `S2C_ANTICPSVR_RES (6383)` 是**另一條**
   AntiCp 流程（見 §6 與 protocol_overview §6）。
+- **長度有兩種，無法從原始碼判定出貨版**：伺服器 `CProcessPacket.cpp` 把 6382
+  寫成兩份、用 `#ifdef _CRCMEMCHK` / `#else` 分岔，client 也對應分成
+  HShield 版與 `#else` 版：
+  - `_CRCMEMCHK`：`Read((PBYTE)byAckMsg, ANTICPSVRACKLEN)` = **40 B**
+    （`AntiCpSvrFunc.h:23`），client 側 `BYTE byAckMsg[40]`。
+  - 非 `_CRCMEMCHK`：`Read((PBYTE)byAckMsg, SIZEOF_ACKMSG)` = **56 B**
+    （client `common/HShield.h:187`），即完整 HackShield ack。
+  即使 6382 走 56 B 版，exe 的組框是迴圈 `memcpy`，長度仍是動態的，所以本文件
+  不寫死位元組數。6385 則只在 `#ifndef _CRCMEMCHK` 才存在（另一份 `#ifdef`
+  版本不存在，因此 `official_handlers.json` 只看到一份）。
 
 ---
 
@@ -180,9 +190,11 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 ### S2C_POSITION_SELECT_REQ (7201) / C2S_POSITION_SELECT_RES (7202)
 - **用途**：選擇位置（SG/PG…）。7202：`int iPosition`。
 
-### S2C_HOT_PLAYER (6036) / S2C_CONNECT_TO_HOST (6037)
+### S2C_ATTENTION_PLAYER (6036) / S2C_CONNECT_HOST_REQ (6037)
 - 6036：`iCode, iType, iCategory, iRank, szGameID[]`（熱門玩家）。
-- 6037：通知連到 host。
+- 6037：通知連到 host。**注意：client handler `Process_ConnectToHost`
+  （`InterfaceLayer_Room.cpp`）本體整段被 `/* */` 註解**，TW exe 收到後
+  不會有任何反應；要不要實作看你的 client 版本。
 
 ---
 
@@ -229,7 +241,7 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 ### C2S_GAMESTART_PAUSE_REQ (6046) → S2C_GAMESTART_PAUSE_RES (6047)
 - **用途**：暫停。6047：`int iTeam`。
 
-### C2S_USER_IPADDRESS_RES (6048) → S2C_ROOM_IPADDRESS_RES (6049) / 6050
+### C2S_USER_IPADDRESS_RES (6048) → S2C_USER_IPADDRESS_REQ (6049) / C2S_ROOM_IPADDRESS_RES (6050)
 - **用途**：網路檢查（UDP relay 位址）。
 - 6048：4×(`szIP[16], usPort`)；6049：`iNetworkCode[, szIP[16], usPort]`；
   6050：`iNum, N×(szGameID[15], 4×(szIP[16]+usPort))`。
@@ -247,26 +259,26 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 ### C2S_REQ_EXIT_ROOM (4001) → S2C_EXIT_ROOM_RESULT (4002)
 - **用途**：離開房間。4001 空；4002：`int iCode`。
 
-### C2S_REQ_INVITE_USER (4003) → S2C_INVITE_RESULT (4014)
+### C2S_INVITE_USER (4003) → S2C_INVITE_RESULT (4014)
 - **用途**：邀請玩家。4003：`int iMode, char szInviteUserID[]`；
   4014：`iMode, iRes, szUserID[]`。
 
-### C2S_REQ_FORCE_OUT_USER (4005) → S2C_BAN_USER (4006)
+### C2S_MAKE_USER_EXIT (4005) → S2C_MAKE_USER_EXIT (4006)
 - **用途**：房主踢人。4005：`char szBannedUserID[]`；4006：`szGameID[]`。
 
 ### C2S_TEAM_INFO_IN_ROOM (7302) → S2C_TEAM_INFO_IN_ROOM (7301)
 - **用途**：房內隊伍資訊。7301：`m_TeamHome, m_TeamAway`。
 
-### C2S_SEND_LOADING_PROGRESS (7303) → S2C_LOADING_PROGRESS (7304)
+### C2S_LOADING_PROGRESS_SND (7303) → S2C_LOADING_PROGRESS_RES (7304)
 - **用途**：載入進度。7303：`int iLoadProgress`。
 
-### C2S_USER_PING_INFO (7305)
+### C2S_PING_CHECK_REQ (7305)
 - **用途**：ping/影格資訊。`iMode, iTick, iFrameTime`。
 
-### C2S_CHANGE_TEAM_MEMBER_NUM (7307) → S2C_CHANGE_TEAM_MEMBER_NUM_RES (7308)
+### C2S_CHANGE_TEAM_MEMBER_NUM_REQ (7307) → S2C_CHANGE_TEAM_MEMBER_NUM_RES (7308)
 - **用途**：變更隊伍人數。7307：`int iMemberNum, char szGameID[]`；7308：`iNumber`。
 
-### S2C_GAMESTART_FAIL (6052)
+### C2S_GAMESTART_FAIL (6052)
 - **用途**：遊戲啟動失敗通知。
 
 ---
@@ -278,8 +290,11 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
   char szIP[16]`；6084：`int iType`（0=請求 host, 1=準備好）。
 - **exe 無 6083 literal**（不送不收）。
 
-### C2S_CHECK_ALIVE_REQ (6083) / S2C_CHECK_ALIVE_RES (6083)
-- 官方 6083 同時是 `C2S_CHECK_ALIVE_REQ`（server `Process_FSCheckAlive`）。
+### 6083 的雙重身分（`C2S_CHECK_ALIVE_REQ` = `S2C_TCP_CONNECT_READY_REQ`）
+- 官方 header 把同一個號給了兩個名字：client 版 `S2C_TCP_CONNECT_READY_REQ`、
+  server 版 `C2S_CHECK_ALIVE_REQ`（server `Process_FSCheckAlive`）。
+  **不是** `S2C_CHECK_ALIVE_RES` —— 那個名字屬 `CommonLib/FSCommon.h` 的 6084
+  （見 [id_conflicts.md](id_conflicts.md) §3.2）。
 
 ### C2S_GAME_START_OK_REQ (6085) → S2C_GAME_BONUS_NOTICE_REQ (6086)
 - **用途**：client 通知開始（帶 shoot seed）。6085：`int iShootSeed`；
@@ -291,10 +306,10 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 ### C2S_SELECT_UNIFORM_REQ (6089) → 6087 + S2C_SELECT_UNIFORM_RES (6090)
 - **用途**：選擇球衣。6089：`int iType`；6090：`int iType`（exe 讀 1 byte）。
 
-### C2S_CHAT_MODE (6091)
+### C2S_SELECT_CHAT_TAB_REQ (6091)
 - **用途**：聊天模式。`int iMode`。
 
-### C2S_CHECK_OLD_CHARACTER (6094)
+### C2S_SEND_CHARACTER_CHECK_REQ (6094)
 - **用途**：檢查舊角色。6094：`char szGameID[]`；server 回
   `iSuccess, bSvr, iGameIDIndex, szGameIDOld`。
 
@@ -302,11 +317,11 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 
 ## 7. 道具頁（Item Page）
 
-### C2S_ENTER_ITEMPAGE_REQ (6061) → S2C_ENTER_ITEM_RES (6062)
+### C2S_ENTER_ITEMPAGE_REQ (6061) → S2C_ENTER_ITEMPAGE_RES (6062)
 - **用途**：進入道具頁。6062：`iCode, iCategory`（官方 adds
   `iSuccess, iSpecialItemTab`；client reads `bPPLNike, bPPLAgain2006`）。
 
-### C2S_EXIT_ITEMPAGE_REQ (6063) → S2C_EXIT_ITEM_RES (6064)
+### C2S_EXIT_ITEMPAGE_REQ (6063) → S2C_EXIT_ITEMPAGE_RES (6064)
 - **用途**：離開道具頁。6064：`iCode`（官方 adds `iSuccess`）。
 
 ### C2S_USERITEM_LIST_REQ (6065) → S2C_USERITEM_LIST_RES (6066)
@@ -325,32 +340,36 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
   iLvCondition, recvID, title, textLen, text, szSSN2])`。
 - 6070：`iOpCode, [iSuccess, iItem, iPointBonus, iOpCodeNext]`。
 
-### C2S_RESET_FEATURE (6073) / C2S_AVATAR_SELECT_IN_ITEM (6075)
-- 6075：`int iDir`（在道具頁選角色）。
+### C2S_RESET_FEATURE_REQ (6073) / C2S_AVATAR_SELECT_INITEM_REQ (6075)
+- 6075：`int iDir`（在道具頁選角色）。**注意**：client `PacketDef.h` 把
+  `C2S_AVATAR_SELECT_INITEM_REQ` 定在 **6071**、server `FSGameCommon.h` 定在 **6075**
+  （見 [id_conflicts.md](id_conflicts.md) §3.1），且 server 端 `case` 已被註解。
+  本文件採 server 版；若客戶端是 TW exe，送出的號要再以 exe 驗（兩號在 exe 內
+  都沒有字面值）。
 
-### S2C_MONEY_CHANGE (6077)
+### S2C_MONEY_CHANGE_RES (6077)
 - **用途**：金錢變動。`iCode, iCoin, iPoint`。
 
-### C2S_CASH_INFO2 (6078) / C2S_SHOPITEM_SELECT (6079) → S2C_SHOPITEM_SELECT_RES (6080)
+### C2S_CASH_INFO_REQ (6078) / C2S_SHOPITEM_SELECT_REQ (6079) → S2C_SHOPITEM_SELECT_RES (6080)
 - 6079：`int iOp, int iItemCode`；6080：`iOpCode`。
 
-### C2S_DELETE_USER_LOCATION (6081) → S2C_ENTER_LOBBY (6082)
+### C2S_GOBACK_CHANNEL_PAGE_REQ / C2S_LOGOUT_REQ (6081) → S2C_GOBACK_CHANNEL_PAGE_RES / S2C_LOGOUT_RES (6082)
 - **用途**：刪除角色位置紀錄。
 
-### C2S_UNIFORM_LIST (6121) → S2C_UNIFORM_LIST_RES (6122)
+### C2S_UNIFORM_LIST_REQ (6121) → S2C_UNIFORM_LIST_RES (6122)
 - **用途**：球衣清單。6121：`int iPage`；6122：`iPage, iItemNum, N×sUniform`。
 
-### C2S_SET_UNIFORM (6123) → S2C_SET_USE_UNIFORM_RES (6124)
+### C2S_SET_USE_UNIFORM_REQ (6123) → S2C_SET_USE_UNIFORM_RES (6124)
 - **用途**：設定球衣。6123：`int iOp, int iItemIdx`；6124：`iSuccess, iItemIdx`。
 
 ---
 
 ## 8. 技能商店（Skill Shop）
 
-### C2S_ENTER_SKILLPAGE_REQ (6101) → S2C_ENTER_SKILL_RES (6102)
+### C2S_ENTER_SKILLPAGE_REQ (6101) → S2C_ENTER_SKILLPAGE_RES (6102)
 - **用途**：進入技能頁。6102：`iCode`（官方 adds `iSuccess`）。
 
-### C2S_EXIT_SKILLPAGE_REQ (6103) → S2C_EXIT_SKILL_RES (6104)
+### C2S_EXIT_SKILLPAGE_REQ (6103) → S2C_EXIT_SKILLPAGE_RES (6104)
 - **用途**：離開技能頁。6104：`iCode`。
 
 ### C2S_SKILL_LIST_REQ (6105) → S2C_SKILL_LIST_RES (6106)
@@ -363,22 +382,22 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 - 6108：`iSuccess, iCategory, iTrainingNo, iSkillNo, iConditionSkillNo,
   iPointBonus, iFreestyleNo, iConditionFreestyleNo`（失敗僅 `iSuccess=-14`）。
 
-### S2C_STAT_INFO (6110)
+### S2C_STAT_CHANGE_REQ (6110)
 - **用途**：能力值資訊。`iSkillParam1, iSkillParam2, pGameIDInfo[]`。
 
-### C2S_USER_SKILL_INVENTORY_REQ (6113) → S2C_MY_SKILL_LIST (6114)
+### C2S_USER_SKILL_INVENTORY_REQ (6113) → S2C_USER_SKILL_INVENTORY_RES (6114)
 - **用途**：我的技能清單。6113：`int iType`；6114：`iNum, SkillSlot[]`。
 
-### C2S_USER_SKILL_SLOT_REQ (6115) → S2C_GAME_SKILL_LIST (6116)
+### C2S_USER_SKILL_SLOT_REQ (6115) → S2C_USER_SKILL_SLOT_RES (6116)
 - **用途**：裝備技能槽。6115：`int iType`；6116：`iMaxSlotNum, stPeriod,
   stPeriod2, iNum, m_aGameSkillSlot[]`。
 
-### C2S_INSERT_TO_SLOT_REQ (6117) → S2C_SKILL_EQUIP_RESULT (6118)
+### C2S_INSERT_TO_SLOT_REQ (6117) → S2C_INSERT_TO_SLOT_RES (6118)
 - **用途**：技能裝備。6117：`int iType, int iSkillNo`；6118：`iSuccess,
   iSkillKind, iSkillIndex, iPrevSkillIndex`（官方 adds `iSuccessCode, iType,
   iSkillNo, iConditionSkillNo`）。
 
-### C2S_INSERT_TO_INVENTORY_REQ (6119) → S2C_SKILL_INVENTORY_RESULT (6120)
+### C2S_INSERT_TO_INVENTORY_REQ (6119) → S2C_INSERT_TO_INVENTORY_RES (6120)
 - **用途**：技能放回倉庫。6119：`int iKind, int iOp, int iSkillNo`；
   6120：`iSuccessCode, iKind, iOp, iSkillNo`。
 
@@ -386,33 +405,39 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 
 ## 9. 排名（Rank）
 
-### C2S_ENTER_RAKING_PAGE (6151) → S2C_ENTER_RANKING (6152)
+### C2S_ENTER_RANKING_REQ (6151) → S2C_ENTER_RANKING_RES (6152)
 - **用途**：進入排行頁。6152：`iLeague, iYear, iMonth`。
 
-### C2S_TOTAL_RANKING_LIST (6153) → S2C_RANK_LIST (6154)
+### C2S_TOTAL_RANKING_REQ (6153) → S2C_TOTAL_RANKING_RES (6154)
 - **用途**：總排行。6153：`iGameMode, iType, iCategory, iPage`；
   6154：`iRankType, iCategory, iPage, iNumRank, N×(iGrade, iValue, szGameID)`。
 
-### C2S_CHANGE_COMMENT (6155)
+### C2S_CHANGE_RANK_COMMENT_REQ (6155)
 - **用途**：改簽名。`iType, iCategory, szGameID, szComment`。
 
-### C2S_USER_RAKING (6157) → S2C_RANKER_INFO (6158)
+### C2S_USER_RANKING_REQ (6157) → S2C_USER_RANKING_RES (6158)
 - **用途**：玩家排行資料。6157：`iGameMode, iGameIDIndex, szGameID`；
   6158：`iCode, iCharacterType, iFaceID, iItemNum, m_aSeasonRecord,
   m_aTotalRecord, m_RankerID[], szAlias[]`。
 
-### C2S_EXIT_RANKING_PAGE (6159) → S2C_EXIT_RANKING (6160)
+### C2S_EXIT_RANKING_REQ (6159) → S2C_EXIT_RANKING_RES (6160)
 - 6160：`iCode`。
 
-### C2S_CLUB_RANK_LIST (6161) → S2C_CLUB_RANK_LIST (6162)
+### C2S_CLUB_RANK_LIST_REQ (6161) → S2C_CLUB_RANK_LIST_RES (6162)
 - **用途**：俱樂部排行。6161：`iType, iCategory, iPage`。
 
-### C2S_CLUB_RANK (6163) → S2C_CLUB_RANK (6164)
+### C2S_CLUB_RANK_REQ (6163) → S2C_CLUB_RANK_RES (6164)
 - **用途**：俱樂部排行資料。6163：`szClubName`。
 
 ### C2S_USER_ALL_RANK_REQUEST (10002/10004/10006)
 - **用途**：全民排行（三個_mode_）。reads `szRequestGameID, szGameID, iLeague,
   iSeasonUserRank, iSeasonUserValue, iTotalUserRank, iTotalUserValue`。
+- **方向更正**：10002/10004/10006 是 `R2G_*_RES`（Rank→Game 回包），
+  請求端 10001/10003/10005 是 `G2R_*_REQ`。GameServer 的
+  `CRankProcessPacket.cpp:60-62` 把這三個 `case` **整段包在 `/* */` 裡**，
+  所以官方伺服器根本不處理——`Process_UserAllRankRequest` 只是括號內的死碼。
+- **注意**：`1002`/`1023` 這種四位數 ID（host 層動作）與 `10001`–`10006`
+  五位數 ID 是兩個完全不同的號段，別因為長得像就併在一起看。
 
 ---
 
@@ -492,6 +517,12 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 | 8011/8012 | `C2S_CANCEL_TEAM_MATCH_REQ` / `S2C_CANCEL_TEAM_MATCH_RES` | 取消配對 |
 | 8013/8014 | `C2S_REG_TEAM_REQ` / `S2C_REG_TEAM_RES` | 登記隊伍 |
 | 8015/8016 | `C2S_CANCEL_REG_TEAM_REQ` / `S2C_CANCEL_REG_TEAM_RES` | 取消登記 |
+
+> 這一區有 6 個 ID 的**官方 server `case` 被註解**（`C2S` 側全滅）：8009
+> (`Process_FSTEnterTeamRoom`)、8015 (`Process_FSTRExitTeamRoom`)，加上遊戲層的
+> 7004/7006/7008/7010/7036。其中 8009、7004、7006、7008、7010、7036 的
+> **exe 仍有 compose 點**（client 照送）；8015 連 compose 都沒有。
+> 實作伺服器時若要「照官方行為」，這幾支應該收下封包但不回應。
 | 8017/8018 | `S2C_GOTO_TEAM_MODE_REQ` / `C2S_GOTO_TEAM_MODE_RES` | 切到組隊模式 |
 | 8019/8020 | `C2S_CREATE_TEAM_REQ` / `S2C_CREATE_TEAM_RES` | 建立隊伍 |
 | 8021/8022 | `C2S_TEAM_POWER_REQ` / `S2C_TEAM_POWER_RES` | 隊伍戰力 |
@@ -684,8 +715,11 @@ user id）組成，格式比 Room 層的「否定回應」完整版得多：
 摘要：7001–7110 為遊戲進行期，`7003–7036` 為 client→host/game 輸入，
 `7041/7052/7063/7070/7102/7104/7108` 為結果/統計，`7101–7107` 為遊戲結束
 Control（換邊/重開/離開）。7001/7005/7007/7009/7011/7017/7021/7023/7025/7037/
-7039/7043/7045/7054/7066/7068 官方查無 send site（dead ID）；7019/7071/7073/
-7075/7112 為 exe 內部 ID。
+7039/7043/7045/7054/7066 官方查無 send site（dead ID）；7068
+（`S2C_GAME_TIME_RES`）連 header 的 `#define` 都被註解掉，不在 707 聯集內；
+7019/7071/7073/7075/7112 為 exe 內部 ID。**7061（`C2S_GAMEEXIT_REQ`）的 server handler
+`Process_FSGGameExit` 本體整段被 `/* */` 註解**，官方伺服器收到不做任何事；
+TW exe 仍會送（compose 點存在），所以這一支是「送了但沒人處理」。
 
 ---
 

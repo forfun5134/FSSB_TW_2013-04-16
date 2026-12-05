@@ -165,7 +165,7 @@ OP4_END   : int OP, int iTeamIdx
 官方 `GetUserInfoRoom`（`CFSGameUser.cpp:803`）欄位：
 `iTeamIdx(int), szGameID[15], iIsChief(int), bSex(byte), bPCBang(byte),
 iLv(int), iGamePosition(int), iCharacterType(int), iFace(int), iHeight(int),
-iFeatureNum(int), iFeature[iFeatureNum](int)`。
+iFeatureNum(int), iFeature[iFeatureNum]`（型別 int）。
 `GetUserInfoTeam` 另有 `iReady` 等；`MAX_LOGINID_LENGTH=14` → `szGameID[15]`。
 
 **exe 版與官方不同**：exe 的 user record（自 `sub_813C60` 反推，日誌字串

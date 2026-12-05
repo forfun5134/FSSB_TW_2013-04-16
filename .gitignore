@@ -15,3 +15,6 @@ server_ts/data/
 # Editors / OS
 .DS_Store
 *.swp
+
+# stray sqlite if the server is started from the repo root
+/data/

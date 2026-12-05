@@ -202,10 +202,23 @@
 ### 6012 — C2S_FS_AVATAR_SELECT_REQ
 - server name: `C2S_FS_AVATAR_SELECT_REQ`
 - client name: `C2S_FS_AVATAR_SELECT_REQ`
-- server handler: `Process_FSIAvatarSelectInItem (CItemshopProcessPacket.cpp)`
+- server handler: `Process_FSChooseAvatarInfo (CLobbyProcessPacket.cpp)`
 - request payload:
 ```c
   int iDir;
+```
+- response(s):
+  - ids: 6011 (S2C_FS_AVATAR_SELECT_RES)
+  - fields:
+```c
+    int iResult;
+    int iIsEmptySlot;
+    int iSlotType;
+    int iCurSlotNum;
+    int iTotalSlotNum;
+    SAvatarInfo AvatarInfo;
+    int iCash;
+    int iItemChannelNum;
 ```
 
 ### 6016 — C2S_FS_AVATAR_INFO_REQ
@@ -538,16 +551,12 @@
 
 ### 6075 — C2S_AVATAR_SELECT_INITEM_REQ
 - name: `C2S_AVATAR_SELECT_INITEM_REQ`
-- server handler: `Process_FSIAvatarSelectInItem (CItemshopProcessPacket.cpp)`
-- request payload:
-```c
-  int iDir;
-```
+- request payload: (no server handler)
 
 ### 6078 — C2S_CASH_INFO_REQ
 - server name: `C2S_CASH_INFO_REQ`
 - client name: `C2S_CASH_INFO_REQ`
-- server handler: `Process_FSCashInfo2 (CLoginProcessPacket.cpp)`
+- server handler: `Process_FSCashInfo (CProcessPacket.cpp)`
 - request payload: (none / not extracted)
 
 ### 6079 — C2S_SHOPITEM_SELECT_REQ
@@ -857,20 +866,7 @@
 ### 6155 — C2S_CHANGE_RANK_COMMENT_REQ
 - server name: `C2S_CHANGE_RANK_COMMENT_REQ`
 - client name: `C2S_CHANGE_RANK_COMMENT_REQ`
-- server handler: `Process_FSRChangeComment (CRankProcessPacket.cpp)`
-- request payload:
-```c
-  int iType;
-  int iCategory;
-  char szGameID[MAX_USERID_LENGTH+1];
-  char szComment[MAX_COMMENT_LENGTH+1];
-```
-- response(s):
-  - ids: 6156 (S2C_CHANGE_RANK_COMMENT_RES)
-  - fields:
-```c
-    int iSuccess;
-```
+- request payload: (no server handler)
 
 ### 6157 — C2S_USER_RANKING_REQ
 - server name: `C2S_USER_RANKING_REQ`
@@ -1103,13 +1099,26 @@
 - server name: `C2S_ANTICPSVR_ACK`
 - client name: `C2S_ANTICPSVR_ACK`
 - server handler: `Process_AntiCPSvrAck (CProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload:
+```c
+  BYTE byAckMsg[ANTICPSVRACKLEN];
+```
+- response(s):
+  - ids: 6383 (S2C_ANTICPSVR_RES)
+  - fields:
+```c
+    DWORD dwRet;
+```
 
 ### 6385 — C2S_ANTICPGUID_REQ
 - server name: `C2S_ANTICPGUID_REQ`
 - client name: `C2S_ANTICPGUID_REQ`
 - server handler: `Process_AntiCpGuidReq (CLoginProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload:
+```c
+```
+- response(s):
+  - ids: 6386 (S2C_ANTICPGUID_ACK)
 
 ### 6411 — C2S_ENTER_CLUB_REQ
 - server name: `C2S_ENTER_CLUB_REQ`
@@ -1359,33 +1368,22 @@
 ### 7004 — C2S_PLAY_SCENE_REQ
 - server name: `C2S_PLAY_SCENE_REQ`
 - client name: `C2S_PLAY_SCENE_REQ`
-- server handler: `Process_FSGPlaySceneRequest (CRoomProcessPacket.cpp)`
-- request payload:
-```c
-  int iSceneType;
-  int iSceneIdx;
-```
+- request payload: (no server handler)
 
 ### 7006 — C2S_PLAY_SCENE_END
 - server name: `C2S_PLAY_SCENE_END`
 - client name: `C2S_PLAY_SCENE_END`
-- server handler: `Process_FSGPlaySceneEnd (CRoomProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload: (no server handler)
 
 ### 7008 — C2S_TURN_START_EVENT
 - server name: `C2S_TURN_START_EVENT`
 - client name: `C2S_TURN_START_EVENT`
-- server handler: `Process_FSGTurnStartEvent (CRoomProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload: (no server handler)
 
 ### 7010 — C2S_TURN_END_EVENT
 - server name: `C2S_TURN_END_EVENT`
 - client name: `C2S_TURN_END_EVENT`
-- server handler: `Process_FSGTurnEndEvent (CRoomProcessPacket.cpp)`
-- request payload:
-```c
-  int iType;
-```
+- request payload: (no server handler)
 
 ### 7012 — C2S_QUARTER_END_ACK
 - server name: `C2S_QUARTER_END_ACK`
@@ -1411,17 +1409,11 @@
 ### 7016 — C2S_COUNTER_START
 - server name: `C2S_COUNTER_START`
 - client name: `C2S_COUNTER_START`
-- server handler: `Process_FSGCounterStart (CRoomProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload: (no server handler)
 
 ### 7020 — C2S_TIME_REQ
 - name: `C2S_TIME_REQ`
-- server handler: `Process_FSGTimeRequest (CRoomProcessPacket.cpp)`
-- request payload:
-```c
-  int iTeamIdx;
-  BOOL bOffense;
-```
+- request payload: (no server handler)
 
 ### 7028 — C2S_REBOUND
 - server name: `C2S_REBOUND`
@@ -1453,8 +1445,7 @@
 ### 7036 — C2S_PICKUP_BALL
 - server name: `C2S_PICKUP_BALL`
 - client name: `C2S_PICKUP_BALL`
-- server handler: `Process_FSGPickupBall (CRoomProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload: (no server handler)
 
 ### 7051 — C2S_GAME_RESULT_REQ
 - server name: `C2S_GAME_RESULT_REQ`
@@ -1705,8 +1696,7 @@
 ### 8009 — C2S_ENTER_READY_TEAM_REQ
 - server name: `C2S_ENTER_READY_TEAM_REQ`
 - client name: `C2S_ENTER_READY_TEAM_REQ`
-- server handler: `Process_FSTEnterTeamRoom (CTeamProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- request payload: (no server handler)
 
 ### 8011 — C2S_CANCEL_TEAM_MATCH_REQ
 - server name: `C2S_CANCEL_TEAM_MATCH_REQ`
@@ -1741,16 +1731,7 @@
 
 ### 8015 — C2S_CANCEL_REG_TEAM_REQ
 - name: `C2S_CANCEL_REG_TEAM_REQ`
-- server handler: `Process_FSTRExitTeamRoom (CRoomProcessPacket.cpp)`
-- request payload:
-```c
-```
-- response(s):
-  - ids: S2C_EXIT_READY_TEAM_RES
-  - fields:
-```c
-    int iErrorCode;
-```
+- request payload: (no server handler)
 
 ### 8018 — C2S_GOTO_TEAM_MODE_RES
 - name: `C2S_GOTO_TEAM_MODE_RES`

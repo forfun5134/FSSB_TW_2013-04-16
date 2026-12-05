@@ -28,9 +28,14 @@ os.chdir(ROOT)
 TOOLS = os.path.join(ROOT, 'tools')
 FSSB = os.environ.get('FSSB', '/tmp/fssb')
 
+# Every `X2Y_` direction prefix that actually appears in the authoritative
+# headers.  C2U/U2C (9001/9002) and G2R/R2G (10001-10006, the ranking svr
+# hop) were missing here at first, which silently dropped 8 real packet IDs
+# even though `master_table.json` already carried them.
 PKT_PREFIX = ('C2S', 'S2C', 'C2H', 'H2C', 'C2L', 'L2C', 'C2G', 'G2C',
               'S2H', 'H2S', 'C2M', 'M2C', 'S2L', 'L2S', 'C2R', 'R2C',
-              'C2A', 'A2C', 'S2S', 'S2U', 'U2S', 'H2U', 'U2H')
+              'C2A', 'A2C', 'S2S', 'S2U', 'U2S', 'H2U', 'U2H',
+              'C2U', 'U2C', 'G2R', 'R2G', 'S2W', 'W2S')
 
 
 def is_pkt(name):
@@ -197,6 +202,7 @@ def load():
         'id2dec_full': id2dec_full,
         'master': master,
         'official': official,
+        'official_dead': dead,
     }
 
 

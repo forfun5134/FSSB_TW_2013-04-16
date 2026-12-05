@@ -15,6 +15,18 @@
 
 > **慣例**：表格為**官方 source**的欄位；凡官方與 TW exe 不同版時，
 > 以 exe 的 compose/decomposer 為準（見 [packet_semantics.md](packet_semantics.md) §0）。
+>
+> **`SG2S_*` 不是封包名**：`SG2S_CHANGE_MEMBERID_INFO`、`SG2S_USER_DB_INFO_REQ`、
+> `SG2S_USER_SAVEDB`、`SG2S_CHANGE_USERID_INFO`（定義在
+> `CommonLib/FSCenterCommon.h`、`FSClubCommon.h`）是 LoginServer / Center /
+> Club server 之間的**記憶體結構**，被 `CPacketComposer::Add` 當成 byte blob
+> 送出。表格中出現它們只表示「這段 payload 是該 struct 的原始 dump」，
+> 不要當成要實作的封包 ID。同理，`6021`/`8037`/`8041` 在
+> `LoginServer/FSLoginCommon.h` 的名稱（`S2C_FS_CLUBMEMBER_CNT`、
+> `S2C_FS_AVATAR_CREATE_RES`、`S2C_CHECK_EMPTY_SLOT_RES`）與 client
+> `PacketDef.h` 的 `S2C_CREATE_AVATAR_RES`/`S2C_CHECK_EMPTYSLOT_RES` 同號
+> 不同名，本表沿用 client 名、LoginServer 名並列（見
+> [id_conflicts.md](id_conflicts.md) §3.3）。
 
 ## 附錄 A. 官方 server 實際送出的封包
 
@@ -42,7 +54,7 @@
 | 6011 | `S2C_FS_AVATAR_SELECT_RES` | `CLobbyProcessPacket.cpp`: iResult, iIsEmptySlot, iSlotType, iCurSlotNum, iTotalSlotNum, (BYTE *) AvatarInfo.szGameID, MAX_USERID_LENGTH + 1, AvatarInfo.iLv, AvatarInfo.iLeague, AvatarInfo.Status.iGamePosition, pGameUser->GetUserSkillPoint(), pGameUser->GetUserCoin(), pGameUser->GetUserSkillPoint()； |
 | 6013 | `S2C_FS_LOGINSVR_ERROR` | `CFSLoginThread.cpp`: iErrorCode |
 | 6017 | `S2C_TEAM_MEMBER_RES` | `CFSGameRoom.cpp`: OP, Buffer, Size, pUser->GetClubUniformLogo(), pMemberUser->GetPositionSlot(), pUser->GetPositionSlot(), pUser->GetSvrGroup(), (BYTE)0, pUser->GetReady(), OP, Buffer, Size, pUser->GetClubUniformLogo(), pMemberUser->GetPositionSlot(), pUser->GetPositionSlot(), pUser->GetSvrGroup()； |
-| 6021 | `S2C_FS_CLUBMEMBER_CNT` | `CFSLoginThread.cpp`: processID, (WORD)pMgr->GetMBCnt(processID), iOp, iCoin, Point；`ClubSvrProxy.cpp`: (int)rs.processID, (BYTE*)&rs, sizeof(SG2S_CHANGE_MEMBERID_INFO) |
+| 6021 | `S2C_FS_CLUBMEMBER_CNT` | `CFSLoginThread.cpp`: processID, (WORD)pMgr->GetMBCnt(processID), iOp, iCoin, Point；`ClubSvrProxy.cpp`: (int)rs.processID, (BYTE*)&rs, sizeof(SG2S_CHANGE_MEMBERID_INFO)（`SG2S_*` 是內部 struct，見 §0）|
 | 6023 | `S2C_READY_RES` | `CFSGameRoom.cpp`: iErrorCode；`CFSGameRoom.cpp`: iErrorCode, iSuccess；`CFSGameRoom.cpp`: iErrorCode, iSuccess |
 | 6025 | `S2C_GAMESTART_RES` | `CFSGameRoom.cpp`: iSuccess, iSuccess；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0, GetNetWorkType(), GetNetWorkType(), (PBYTE)szUDPServerIP, sizeof(char) * (MAX_IPADDRESS_LENGTH+1), usPort；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0,  |
 | 6025 | `S2C_STARTGAME_REQ` |  |
@@ -122,11 +134,11 @@
 | 6322 | `S2C_MSG_AT_FRIEND` | `CenterSvrProxy.cpp`: (BYTE*)rs.sendID, MAX_USERID_LENGTH+1, (short)rs.msgLen, (BYTE*)msg, rs.msgLen, iType, (PBYTE)rs.sendID, MAX_USERID_LENGTH + 1, (int)rs.msgLen, iType, iResult, (PBYTE)rs.recvID, MAX_USERID_LENGTH + 1, (int)rs.msgLen |
 | 6322 | `S2C_MSG_AT_FRIEND_RES` |  |
 | 6331 | `S2C_ADD_FRIEND_RES` | `CFSGameUser.cpp`: (BYTE)0, (BYTE*)fr->GetGameID(), MAX_USERID_LENGTH+1, (BYTE)fr->GetPosition(), pClub->GetSerialNum(), (BYTE*)pClub->GetClubName(), MAX_CLUB_NAME_LENGTH+1, (DWORD)pClubInfo->dwEmblemNum, (BYTE)pMyMember->adminLev, (BYTE*)pClubInfo->szMasterID, MAX_USERID_LENGTH+1, (BYTE)(pClubInfo- |
-| 6336 | `S2C_DEL_FRIEND_RES` | `CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1；`CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1, (BYTE*)&ss, sizeof(SG2S_USER_DB_INFO_REQ), (BYTE*)&ss, sizeof(SG2S_USER_SAVEDB), (BYTE*)gameID, MAX_USERID_LENGTH+1 |
+| 6336 | `S2C_DEL_FRIEND_RES` | `CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1；`CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1, (BYTE*)&ss, sizeof(SG2S_USER_DB_INFO_REQ), (BYTE*)&ss, sizeof(SG2S_USER_SAVEDB), (BYTE*)gameID, MAX_USERID_LENGTH+1（`SG2S_*` = 內部 struct）|
 | 6340 | `S2C_USER_STATUS_UPDATE` | `CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1, (BYTE)rs.status, (BYTE)rs.position, (BYTE)0 |
 | 6340 | `S2C_USER_STATUS_UPDATE_RES` |  |
 | 6341 | `S2C_ACCEPT_PRESENT_RESULT` | `CProcessPacket.cpp`: &iErrorCode, (BYTE)index |
-| 6342 | `S2C_CHANGE_FRIEND_USERID` | `CenterSvrProxy.cpp`: (BYTE*) rs , sizeof(SG2S_CHANGE_USERID_INFO) |
+| 6342 | `S2C_CHANGE_FRIEND_USERID` | `CenterSvrProxy.cpp`: (BYTE*) rs , sizeof(SG2S_CHANGE_USERID_INFO)（`SG2S_*` = 內部 struct）|
 | 6381 | `S2C_ANTICPSVR_REQ` | `CFSGameClient.cpp`: (BYTE*)byReqMsg, ANTICPSVRREQLEN；`CFSGameClient.cpp`: (BYTE*)byReqMsg, SIZEOF_REQMSG |
 | 6383 | `S2C_ANTICPSVR_RES` | `CProcessPacket.cpp`: dwRet；`CProcessPacket.cpp`: dwRet, (BYTE*)pClient->GetGuidReqMsg(), SIZEOF_GUIDREQMSG |
 | 6386 | `S2C_ANTICPGUID_ACK` | `CProcessPacket.cpp`: (BYTE*)pClient->GetGuidReqMsg(), SIZEOF_GUIDREQMSG, iType, iCategory, iPage |
@@ -279,7 +291,6 @@ Host 權威的角色動作。官方 client handler 的 `Read` 序列即 payload�
 
 | ID | 官方名稱 | 官方 handler | payload | exe 分派 |
 |---:|---|---|---|---|
-| 1100 | C2H_CHARACTER_CHARSTATE |  |  |  |
 | 1101 | C2H_USER_LOGIN | `ProcessPacket_UserLogin` (LogicLayer_Game.cpp) | dwUserID, dwTeamID, nSize, Buffer, nIsHost, nCharID, nCharType, fScale, nItemCnt, nItemNameSize, Buffer2, nWithBall, vecStartPos | `0xa4be60:sub_A4DA90`; `0xa25300:sub_A30320` |
 | 1102 | C2H_USER_LOGOUT | `ProcessPacket_UserLogout` (LogicLayer_Game.cpp) | dwUserID | `0xa4be60:sub_A4E2A0`; `0xa25300:sub_A30B50` |
 | 1103 | C2H_USER_REQUEST | `ProcessPacket_UserRequest` (LogicLayer_Game.cpp) | nCount, dwUserID, dwTeamID, nSize, Buffer, nIsHost, nCharID, nCharType, fScale, nItemCnt, nItemNameSize, Buffer2, nWithBall, vecStartPos | `0xa4be60:sub_A4DEE0`; `0xa25300:sub_A30BF0` |
@@ -325,7 +336,6 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6618 | H2C_PG_BACKCOURT_VIOLATION | `ProcessPGPacket_Violation_BackCourt` (LogicLayer_Game.cpp) |  | `0xa25300:sub_A36E80` |
 | 6619 | H2C_PG_PLAYWAITING_FULL | `ProcessPGPacket_Playwaiting_Full` (LogicLayer_Game.cpp) | dwCharID | `0xa4be60:sub_A485D0`; `0xa25300:sub_A31C90` |
 | 6620 | C2H_PG_8SECVIOLATION_START | `ProcessPGPacket_8SecViolation_Start` (LogicLayer_Game.cpp) | nTime, nState | `0xa4be60:sub_A57FF0` |
-| 6701 | C2H_PG_SCENEEND |  |  |  |
 | 6702 | C2H_PG_GOALIN | `ProcessPGPacket_GoalIn` (LogicLayer_Host.cpp) | dwCharID, nGoalPoint, nShootConfirmValue | `0xa4be60:sub_A481F0` |
 | 6703 | C2H_PG_GOALREQ | `ProcessPGPacket_GoalReq` (LogicLayer_Host.cpp) | dwCharID, nGoalPoint | `0xa4be60:sub_A47FA0` |
 | 6704 | C2H_PG_GAMEREADY | `ProcessPGPacket_GameReady` (LogicLayer_Host.cpp) | dwCharID | `0xa4be60:sub_A480B0` |
@@ -422,7 +432,7 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 
 ## 7. 遊戲層（7001–7110）
 
-詳細語意在 [game_layer.md](game_layer.md)；此表列官方 handler 與 exe 分派。7001/7005/7007/7009/7011/7017/7021/7023/7025/7037/7039/7043/7045/7054/7066/7068 官方查無 send site（dead ID）。
+詳細語意在 [game_layer.md](game_layer.md)；此表列官方 handler 與 exe 分派。7001/7005/7007/7009/7011/7017/7021/7023/7025/7037/7039/7043/7045/7054/7066 官方查無 send site（dead ID）；7068 只出現在 header 的註解 `//#define`，不在 707 聯集內。
 
 | ID | 官方名稱 | 官方 handler | payload | exe 分派 |
 |---:|---|---|---|---|
@@ -465,7 +475,6 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 7065 | C2S_DISCONNECTED_REQ, C2S_PEER_DISCONNECTED_REQ | `Process_FSGDisconnectedGame` (CRoomProcessPacket.cpp) [server] |  |  |
 | 7066 | S2C_PEER_DISCONNECTED_RES |  |  |  |
 | 7067 | C2S_GAME_TIME_RES | `Process_FSGSetGameTime` (CRoomProcessPacket.cpp) [server] | iPlayTime |  |
-| 7068 | S2C_GAME_TIME_RES |  |  |  |
 | 7069 | C2S_CHECK_GAME_PLAY_REQ | `Process_FSRCheckGamePlayInput` (CRoomProcessPacket.cpp) [server] |  |  |
 | 7070 | S2C_OBSERVER_LOG_RES | `ProcessTCPPacket_ObserverRes` (LogicLayer_Game.cpp) |  |  |
 | 7101 | C2S_EXIT_TRAINING_REQ | `Process_FSLExitTraining` (CLobbyProcessPacket.cpp) [server] |  | `0x6f4690:sub_725D10`; `0x80d250:sub_843900` |

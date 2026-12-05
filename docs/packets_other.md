@@ -35,21 +35,11 @@
 
 ### 1005 — C2H_CHARACTER_PUTBALL
 - name: `C2H_CHARACTER_PUTBALL`
-- client handler: `Process_PutBall (LogicLayer_Host.cpp)`
-- payload (C->Host):
-```c
-  dword dwUserID;
-  dword dwDestUserID;
-  float fPassTime;
-```
+- payload (C->Host): (none / not extracted)
 
 ### 1006 — C2H_CHARACTER_GETBALL
 - name: `C2H_CHARACTER_GETBALL`
-- client handler: `Process_GetBall (LogicLayer_Host.cpp)`
-- payload (C->Host):
-```c
-  dword dwUserID;
-```
+- payload (C->Host): (none / not extracted)
 
 ### 1007 — C2H_CHARACTER_SHOOT
 - name: `C2H_CHARACTER_SHOOT`
@@ -363,10 +353,6 @@
 ```
 - decompiled: dispatcher `0xa4be60` handler `sub_A55330` via `None`
 
-### 1100 — C2H_CHARACTER_CHARSTATE
-- name: `C2H_CHARACTER_CHARSTATE`
-- payload (C->Host): (none / not extracted)
-
 ### 1101 — C2H_USER_LOGIN
 - name: `C2H_USER_LOGIN`
 - client handler: `ProcessPacket_UserLogin (LogicLayer_Game.cpp)`
@@ -425,7 +411,6 @@
 
 ### 1105 — C2H_NETWORK_CHECK
 - name: `C2H_NETWORK_CHECK`
-- client handler: `Send (InterfaceLayer_Room.cpp)`
 - payload (C->Host): (none / not extracted)
 
 ### 1106 — H2C_NETWORK_CHECK_RES
@@ -635,10 +620,6 @@
 - payload (C->Host): (none / not extracted)
 - decompiled: dispatcher `0xa4be60` handler `sub_A57FF0` via `None`
 
-### 6701 — C2H_PG_SCENEEND
-- name: `C2H_PG_SCENEEND`
-- payload (C->Host): (none / not extracted)
-
 ### 6702 — C2H_PG_GOALIN
 - name: `C2H_PG_GOALIN`
 - client handler: `ProcessPGPacket_GoalIn (LogicLayer_Host.cpp)`
@@ -711,3 +692,27 @@
 ### 9013 — H2C_HOST_OPEN_RES
 - name: `H2C_HOST_OPEN_RES`
 - payload (Host->C): (none / not extracted)
+
+### 10001 — G2R_USER_SEASONRANK_REQ
+- name: `G2R_USER_SEASONRANK_REQ`
+- payload (Game->Rank): (none / not extracted)
+
+### 10002 — R2G_USER_SEASONRANK_RES
+- name: `R2G_USER_SEASONRANK_RES`
+- payload (Rank->Game): (none / not extracted)
+
+### 10003 — G2R_USER_TOTALRANK_REQ
+- name: `G2R_USER_TOTALRANK_REQ`
+- payload (Game->Rank): (none / not extracted)
+
+### 10004 — R2G_USER_TOTALRANK_RES
+- name: `R2G_USER_TOTALRANK_RES`
+- payload (Rank->Game): (none / not extracted)
+
+### 10005 — G2R_USER_RANK_REQ
+- name: `G2R_USER_RANK_REQ`
+- payload (Game->Rank): (none / not extracted)
+
+### 10006 — R2G_USER_RANK_RES
+- name: `R2G_USER_RANK_RES`
+- payload (Rank->Game): (none / not extracted)

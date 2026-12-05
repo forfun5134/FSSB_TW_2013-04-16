@@ -8,17 +8,24 @@ shows up as a handler.  `tools/packet_ids.py` + `tools/gen_reference.py` /
 `official_handlers.json` instead.  This table is kept for `master_table.json`
 (ID -> name -> direction) and for `tools/gen_docs.py`.
 """
-import re, json, os, glob
+import re, json, os, glob, sys
 
 ROOT = "/tmp/fssb"
 SRVPKT = os.path.join(ROOT, "program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h")
 CLIPKT = os.path.join(ROOT, "program/client/Current/Source/GameEx/PacketDef.h")
 
 def load_defs(path):
+    """`#define NAME <int>` at the start of a line.
+
+    The pattern must be anchored: the headers deliberately keep the old names
+    as `//#define C2H_CHARACTER_CHARSTATE 1100` next to the live ones, and a
+    loose `#define` regex picks those up -- which made 1100 and 6701 look like
+    live packet names when the TW/official client has them commented out.
+    """
     s = open(path, encoding='latin-1').read()
     d = {}
-    for n, v in re.findall(r'#define\s+([A-Za-z0-9_]+)\s+(\d+)', s):
-        if re.match(r'^(C2S|S2C|C2H|H2C|C2U|U2C|H2U|U2H|S2G|G2S|S2W|W2S|C2G|G2C)_', n):
+    for n, v in re.findall(r'(?m)^[ \t]*#define\s+([A-Za-z0-9_]+)\s+(\d+)', s):
+        if re.match(r'^(C2S|S2C|C2H|H2C|C2U|U2C|H2U|U2H|S2G|G2S|S2W|W2S|C2G|G2C|G2R|R2G)_', n):
             d[int(v)] = n
     return d
 
@@ -26,10 +33,11 @@ srv = load_defs(SRVPKT)
 cli = load_defs(CLIPKT)
 
 def direction(name):
-    p = re.match(r'^(C2S|S2C|C2H|H2C|C2U|U2C|H2U|U2H|S2G|G2S|S2W|W2S|C2G|G2C)_', name).group(1)
+    p = re.match(r'^(C2S|S2C|C2H|H2C|C2U|U2C|H2U|U2H|S2G|G2S|S2W|W2S|C2G|G2C|G2R|R2G)_', name).group(1)
     return {'C2S':'C->S','S2C':'S->C','C2H':'C->Host','H2C':'Host->C','C2U':'C->UDP','U2C':'UDP->C',
             'H2U':'Host->UDP','U2H':'UDP->Host','S2G':'S->Center','G2S':'Center->S','S2W':'S->Web',
-            'W2S':'Web->S','C2G':'C->Center','G2C':'Center->C'}[p]
+            'W2S':'Web->S','C2G':'C->Center','G2C':'Center->C',
+            'G2R':'Game->Rank','R2G':'Rank->Game'}[p]
 
 master = {}
 for i, n in srv.items():
@@ -37,33 +45,25 @@ for i, n in srv.items():
 for i, n in cli.items():
     master.setdefault(i, {})['client'] = n; master[i].setdefault('dir', direction(n))
 
-# ---- official client handler extraction (whole client tree) ----
-cli_files = glob.glob(os.path.join(ROOT, "program/client/Current/Source/**/*.cpp"), recursive=True)
-cli_files += glob.glob(os.path.join(ROOT, "program/client/Current/Source/**/*.h"), recursive=True)
-name_to_handler = {}
-for f in cli_files:
-    s = open(f, encoding='latin-1', errors='replace').read()
-    base = os.path.basename(f)
-    for m in re.finditer(r'case\s+([A-Z][A-Z0-9_]+)\s*:', s):
-        nm = m.group(1)
-        seg = s[m.end():m.end()+900]
-        cm = re.search(r'(?:(?:m_p\w+|p\w+)\s*->\s*)?((?:Process|Send|TrySend|On)[A-Za-z0-9_]*)\s*\(', seg)
-        if cm and nm not in name_to_handler:
-            name_to_handler[nm] = (base, cm.group(1))
+# ---- official handlers (shared, comment-aware) ----------------------------
+# Do NOT re-scan the sources here: extract_official_handlers.py already does it
+# with the comments stripped (*and* keeps the commented-out cases separately).
+# A second, loose `case` regex in this file is what made 10002-10006 and 7004
+# look like they had live server handlers when the case was inside /* */.
+sys.path.insert(0, 'tools')
+import packet_ids  # noqa: E402
 
-# ---- official server handler extraction ----
-srv_files = glob.glob(os.path.join(ROOT, "program/server/FSServer_Ver_0_8/GameServer/*.cpp"))
-srv_files += glob.glob(os.path.join(ROOT, "program/server/FSServer_Ver_0_8/*/*.cpp"))
-srv_name_to_handler = {}
-for f in srv_files:
-    s = open(f, encoding='latin-1', errors='replace').read()
-    base = os.path.basename(f)
-    for m in re.finditer(r'case\s+([A-Z][A-Z0-9_]+)\s*:', s):
-        nm = m.group(1)
-        seg = s[m.end():m.end()+900]
-        cm = re.search(r'\b(Process_[A-Za-z0-9_]*)\s*\(', seg)
-        if cm and nm not in srv_name_to_handler:
-            srv_name_to_handler[nm] = (base, cm.group(1))
+_T = packet_ids.load()
+official, official_dead = _T['official'], _T['official_dead']
+
+
+def handler_of(name, table):
+    for n in name:
+        h = table.get(n)
+        if h:
+            return h          # (file, func) as stored in official_handlers.json
+    return None
+
 
 # ---- decompiled handler mapping ----
 disp = json.load(open('tools/dispatch_map.json'))
@@ -80,10 +80,16 @@ for i, v in master.items():
     rec = dict(v)
     nm = v.get('client') or v.get('server')
     nm2 = v.get('server') or v.get('client')
-    ch = name_to_handler.get(nm) or name_to_handler.get(nm2)
-    sh = srv_name_to_handler.get(nm) or srv_name_to_handler.get(nm2)
+    names = [x for x in (nm, nm2) if x]
+    ch = handler_of(names, official['client'])
+    sh = handler_of(names, official['server'])
+    chd = handler_of(names, official_dead['client'])
+    shd = handler_of(names, official_dead['server'])
     rec['cli_handler'] = f"{ch[1]} ({ch[0]})" if ch else None
     rec['srv_handler'] = f"{sh[1]} ({sh[0]})" if sh else None
+    # 官方把 case 註解掉的 handler：函式仍在，只是沒接上 dispatch
+    rec['cli_dead'] = f"{chd[1]} ({chd[0]})" if not ch and chd else None
+    rec['srv_dead'] = f"{shd[1]} ({shd[0]})" if not sh and shd else None
     rec['dec'] = dec.get(i)
     out[str(i)] = rec
 

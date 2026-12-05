@@ -32,6 +32,7 @@
 | `client/Tournament/Source/GameEx/PacketDef.h` | 11000–11039 | 聯賽（Tournament）專用 client，非 TW 主用戶端 |
 | `LoginServer/FSLoginCommon.h` | 5201、6020、6021、6202–6204、8036/8037、8040/8041、8100–8105 | 登入伺服器命名。**只有主表沒用到的 ID（5201、6021、6202–6204、8100–8105）併入聯集**，見 §3.4；8036/8040 為 client 版同名異名（見 §3.3） |
 | `CommonLib/FSCommon.h` | 6084（`S2C_CHECK_ALIVE_RES`） | 與 client 版 6084 衝突（見 §3） |
+| `CommonLib/FSClubCommon.h` | 50211、50220–（Club server ↔ LoginServer） | Club server 對 LoginServer 的內部通道。唯一「有官方 handler 但 exe 完全沒有分派」的 ID `S2L_CLUB_MEMBERS_LOCATION = 50211` 就在這裡（見 §3.5） |
 
 ### 2.1 Nexus 與 exe 的 1xxx–5xxx 衝突範例
 
@@ -75,17 +76,26 @@ TW exe 兩個 ID 都沒有字面常數（`grep 6071/6075` 無命中），無法�
 （`0x6f4690:sub_70BE00`、`0xa28430:sub_A3D320`、`0x80d250:sub_823BA0`…），
 與「TCP 連線就緒回應」語意一致。
 
-### 3.3 8036 / 8040：同號不同名
+### 3.3 8036 / 8040 / 8037 / 8041：同號不同名（client vs LoginServer）
 
-| ID | client 版名稱 | LoginServer 版名稱 |
+| ID | client `PacketDef.h` | LoginServer `FSLoginCommon.h` |
 |---:|---|---|
-| 8036 | `C2S_CREATE_AVATAR_REQ` | `C2S_FS_AVATAR_CREATE_REQ` |
-| 8040 | `C2S_CHECK_EMPTYSLOT_REQ` | `C2S_CHECK_EMPTY_SLOT_REQ` |
+| 8036 | `C2S_CREATE_AVATAR_REQ` | `C2S_FS_AVATAR_CREATE_REQ`（`:51`） |
+| 8037 | `S2C_CREATE_AVATAR_RES` | `S2C_FS_AVATAR_CREATE_RES`（`:52`） |
+| 8040 | `C2S_CHECK_EMPTYSLOT_REQ` | `C2S_CHECK_EMPTY_SLOT_REQ`（`:56`） |
+| 8041 | `S2C_CHECK_EMPTYSLOT_RES` | `S2C_CHECK_EMPTY_SLOT_RES`（`:57`） |
 
-官方 server handler 以 LoginServer 版命名注册
+官方 server handler 以 LoginServer 版命名註冊
 （`Process_FSCreateAvatar` / `Process_FSCheckEmptySlot`，
-見 `LoginServer/CFSLoginThread.cpp`）。host_layer.md 已透過
-ID→handler 反查把兩者對齊。
+見 `LoginServer/CFSLoginThread.cpp`）。`host_layer.md` 已透過
+ID→handler 反查把兩者對齊，並在表格中**兩名並列**（`S2C_CREATE_AVATAR_RES`
+與 `S2C_FS_AVATAR_CREATE_RES` 各一列），這是刻意的：只認 client 名會讓
+LoginServer 的送出點消失。
+
+同樣情形還有 **6020**（client `C2S_TEAM_CHANGE_REQ` vs LoginServer
+`C2S_FS_CLUBMEMBER_CNT`，`:37`）與 **6021**（LoginServer 獨有
+`S2C_FS_CLUBMEMBER_CNT`，`:38`）——6020 的主表名稱保留 client 版，
+LoginServer 的同號定義只在 §3.4 說明；6021 沒有 client 版，故併入聯集。
 
 ### 3.4 `FSLoginCommon.h` 的併入規則（只補空號，不改名）
 
@@ -121,6 +131,18 @@ ID→handler 反查把兩者對齊。
 > 8100–8105 是 TW 版早期的「重複 GameID 檢查」流程：client 只送出
 > 8100/8102/8104（`sub_C6E600` 有字面值），三個 `_RES` 從未在 exe 出現，
 > 因為回包由 LoginServer 產生、client 以 32118 UI 事件轉發。
+
+### 3.5 `S2L_CLUB_MEMBERS_LOCATION` (50211)：唯一「無 exe 痕跡」的官方封包
+
+- 定義：`CommonLib/FSClubCommon.h:18`，`enum { S2L_CLUB_MEMBERS_LOCATION = 50211 }`。
+- 官方 handler：`LoginServer/ClubSvrProxy.cpp:63`
+  `case S2L_CLUB_MEMBERS_LOCATION: Process_MemberLocation(recvPacket);`
+  payload 是 `SS2L_CLUB_MEMBERS_LOCATION`（`FSClubCommon.h:287`）的原始 dump。
+- 送出端：`ClubServer/ClubThread.cpp:276`、`:313`
+  `CPacketComposer sp(S2L_CLUB_MEMBERS_LOCATION); sp.Add((BYTE*)&ss, sizeof(ss));`
+- exe：`sub_C6E600(50211, …)` **0 次**、任何分派器 **0 次** → TW 用戶端完全不碰。
+- 判定：**不併入 707 的聯集**。列入文件只是為了讓「官方封包 ↔ exe 封包」的
+  差集完整；若你要實作 Club server 側才需要它，屆時應以 5021x 獨立號段處理。
 
 ---
 

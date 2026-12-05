@@ -34,7 +34,6 @@ def main():
     id2srv_dead = _T['id2srv_dead']
     id2cli_dead = _T['id2cli_dead']
     id2dec_full = _T['id2dec_full']
-    master = _T['master']
     structs = load('structs2.json')
 
     def has_payload(i):
@@ -49,13 +48,11 @@ def main():
 
     rows = []
     for i in sorted(ids):
-        m = master.get(str(i), {})
         rows.append(dict(
             id=i,
-            name=', '.join(sorted(name_of.get(i, [])))
-                 or m.get('server') or m.get('client') or '?',
+            name=', '.join(sorted(name_of.get(i, []))) or '?',
             official=sorted(name_of.get(i, [])),
-            dir=m.get('dir') or '?',
+            dir=gen_reference._dir_of(i),
             srv_handler=f'{id2srv[i][0]} ({id2srv[i][1]})' if i in id2srv else '',
             cli_handler=f'{id2cli[i][0]} ({id2cli[i][1]})' if i in id2cli else '',
             srv_dead=f'{id2srv_dead[i][0]} ({id2srv_dead[i][1]})'
@@ -80,7 +77,7 @@ def main():
     print('--- ids with NO official name ---')
     for r in rows:
         if not r['official']:
-            print(f'  {r["id"]:6d}  master={r["name"]!r} dec={r["dec"][:60]}')
+            print(f'  {r["id"]:6d}  dec={r["dec"][:60]}')
     print()
     print('--- ids with official name but NO handler and NO dispatch ---')
     for r in rows:
