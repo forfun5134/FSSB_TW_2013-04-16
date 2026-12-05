@@ -1669,11 +1669,14 @@ describe('mail / gift / friend (63xx)', () => {
     // 0 (`FR_RES_NONE` means "nothing happened").
     b.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 1]));
     {
+      // opcode 1 is 27 B, not 18: after res and position `sub_A66810` reads one
+      // more BYTE (`0xA66A53`) and two ints (`0xA66A71`/`0xA66A8C`).
       const body = await expectPacket(b, 6331, 'b:6331 (accepted)');
-      expect(body.length).toBe(18);
+      expect(body.length).toBe(27);
       expect(body[0]).toBe(1);
       expect(body[16]).toBe(2); // FR_RES_OK
       expect(body[17]).toBe(0); // position
+      expect(Array.from(body.subarray(18))).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
     }
     {
       const body = await expectPacket(b, 6340, 'b:6340 (peer online)');
@@ -1685,7 +1688,7 @@ describe('mail / gift / friend (63xx)', () => {
     }
     {
       const body = await expectPacket(a, 6331, 'a:6331 (peer accepted)');
-      expect(body.length).toBe(18);
+      expect(body.length).toBe(27);
       expect(body[16]).toBe(2);
       expect(new TextDecoder().decode(body.subarray(1, 16)).replace(/\0+$/, '')).toBe('BOB');
     }

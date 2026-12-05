@@ -548,13 +548,22 @@ class Conn(threading.Thread):
     #   id[15], relation(B15: 1 guild / 2 pending / 4 friend / 5 blocked),
     #   status(B16: USER_ST_*), position(B17), B18, B19, i32, i32
     def on_add_friend(self, payload):
-        """6330 -> 6331 `BYTE opcode, char friendID[15] [, res, position]`."""
+        r"""6330 -> 6331.
+
+        `sub_A66810` reads `BYTE opcode, char id[15]` and, **only for opcode 1**,
+        `BYTE res, BYTE position, BYTE unk18, int unk19, int unk20` — so opcode 0
+        answers with 16 B and opcode 1 with 19 B (the two ints are stored, never
+        rendered, but they still occupy the packet).
+        """
         if len(payload) < 17:
             return
         opcode = payload[0]
         friendID = payload[1:16]
-        if opcode == 0:
-            self.send_packet(6331, struct.pack('<B', 0) + friendID)
+        # The prototype has no friend database, so an incoming request is
+        # accepted with FR_RES_OK = 2 and an all-zero tail.
+        self.send_packet(6331, struct.pack('<B', 1 if opcode else 0) + friendID
+                         + (struct.pack('<B', 2) + b'\0' * 2 + struct.pack('<ii', 0, 0)
+                            if opcode else b''))
 
     def on_total_ranking(self, payload):
         """6154 — `sub_7D3550` reads **six** ints, then 23-byte rows.

@@ -319,20 +319,38 @@ export function delPaperPayload(opcode: number, indices: number[]): Uint8Array {
 }
 
 /**
- * 6331 `S2C_ADD_FRIEND_RES` (`CProcessPacket::Process_AddFriend`, `:1581`):
+ * 6331 `S2C_ADD_FRIEND_RES` (`CProcessPacket::Process_AddFriend`, `:1581`).
  *
- *   BYTE opcode ; char friendID[15] ; [opcode == 1] BYTE res, BYTE position
+ * The exe reader is `sub_A66810` (`case 6331`), and its reads are:
+ *
+ *   BYTE opcode                     `0xA6684B` `push $0x1`
+ *   char friendID[15]               `0xA66866` `push $0xf`
+ *   [opcode == 1] BYTE res          `0xA66A1A` `push $0x1`   FR_RES_*
+ *   [opcode == 1] BYTE position     `0xA66A38` `push $0x1`
+ *   [opcode == 1] BYTE unknown      `0xA66A53` `push $0x1`
+ *   [opcode == 1] int  unknown      `0xA66A71` `push $0x4`
+ *   [opcode == 1] int  unknown      `0xA66A8C` `push $0x4`
+ *
+ * so opcode 0 is **16 B** and opcode 1 is **27 B**.  An earlier 18-byte version
+ * (res + position only) left the last nine bytes unread; the extra BYTE and the
+ * two ints are only ever stored, never displayed, but they still occupy the
+ * packet — a 18-byte body makes the client read 9 bytes past the end.
  */
 export function addFriendPayload(
   opcode: number,
   friendId: string,
   res?: number,
   position?: number,
+  unknown18?: number,
+  unknown20?: number,
 ): Uint8Array {
   const w = new Writer().u8(opcode & 0xff).str(friendId, USERID_FIELD);
   if (opcode === 1) {
     w.u8((res ?? 0) & 0xff);
     w.u8((position ?? 0) & 0xff);
+    w.u8(0); // BYTE at offset 18 — never read by the client UI
+    w.i32(unknown18 ?? 0); // int at 19
+    w.i32(unknown20 ?? 0); // int at 23
   }
   return w.toBytes();
 }

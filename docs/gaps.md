@@ -386,7 +386,7 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | 6310 → 6311 (+6314) | `Process_SendPaper`（`:1416`） | `Process_SendPaperRes`（`:5428`）/ `sub_4597E0`（6314） | 已實作 | **A** |
 | 6316 → 6317 | `Process_DelPaperOrPresent`（`:1502`） | `PopupMailBox::Command(2)` | 已實作 | **A** |
 | 6320/6321 → **5002** | `Process_MsgToFriend`（`:1561`）→ `CenterSvrProxy::Process_MsgAtFriend`（`:156`） | `Process_Chat`（5002） | 已實作（走 5002） | **A** |
-| 6330 → 6331 (+6340) | `Process_AddFriend`（`:1581`）→ `CenterThread::Process_AddFriend`（`:335`）→ `SendAddFriendRes`（`:729`） | `Process_AddFriend`（`:5245`）、exe `sub_A66810`；6340 → `sub_63D2C0` | 已實作（opcode 0/1 + `FR_RES_*` + 雙向 6340） | **B** |
+| 6330 → 6331 (+6340) | `Process_AddFriend`（`:1581`）→ `CenterThread::Process_AddFriend`（`:335`）→ `SendAddFriendRes`（`:729`） | `Process_AddFriend`（`:5245`）、exe `sub_A66810`（opcode 0 = 16 B、**opcode 1 = 27 B**）；6340 → `sub_63D2C0` | 已實作（opcode 0/1 + `FR_RES_*` + 雙向 6340） | **B** |
 | 6335 → 6336 | `Process_DelFriend`（`:1610`）→ CenterServer | `Process_DelFriend`（`:5361`） | 已實作（雙向） | **A** |
 | 6300 / 6301 / 6302 | 登入時 `SendPaperList`/`SendPresentList`（`CLoginProcessPacket.cpp:800/807`）、`SendFriendList`（`CenterSvrProxy.cpp:150`） | 6300 走 base handler（exe `sub_5FC870`）；6301/6302 為 `Process_PaperList`（`:5389`）/`Process_PresentList`（`:5464`） | 已實作，**6300 為 exe 版面**（`int` 計數 + 28 B 列）；僅在非空時推 | **B** |
 

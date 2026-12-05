@@ -1086,6 +1086,9 @@
   // only when btOpcode == 1:
   BYTE btRes;              // FR_RES_* code, NOT 0/1
   BYTE btPosition;
+  BYTE btUnk18;            // stored, never rendered
+  int  iUnk19;             // stored, never rendered
+  int  iUnk23;             // stored, never rendered
 ```
 - note (**`btRes` is a `FR_RES_*` code**): `FSCenterCommon.h:244` declares
   `FR_RES_NONE=0, FR_RES_REJECT=1, FR_RES_OK=2, FR_RES_MYLISTFULL=3,
@@ -1099,7 +1102,11 @@
   `BYTE res` where `0 = cancel, 1 = accept` (`Process_AddFriend`, `:1581`
   comment; client `Com_AddFriend_a`).  Do not reuse the C2S value as the S2C
   answer.
-- note (opcode 0 has no tail): 16 bytes; opcode 1 is 18 bytes.
+- note (opcode 0 has no tail): 16 bytes; **opcode 1 is 27 bytes**, not 18.  The
+  exe reads `$1`(opcode) `$0xf`(id) then, in the opcode-1 branch, `$1`(res)
+  `$1`(position) `$1` `$4` `$4` — see `0xA66A1A / 0xA66A38 / 0xA66A53 /
+  0xA66A71 / 0xA66A8C`.  An 18-byte body leaves the client reading nine bytes
+  past the packet.
 - decompiled: `sub_A66810`; the same handler is entered for opcode 0 and 1 and
   reads the tail only in the opcode-1 branch.
 
