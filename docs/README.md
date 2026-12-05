@@ -12,6 +12,7 @@
 2. [C->S 封包](packets_c2s.md) — 158 個
 3. [S->C 封包](packets_s2c.md) — 171 個
 4. [其他方向](packets_other.md) — 78 個
+5. [遊戲層封包](game_layer.md) — 7001–7110、C2H/H2C 主機權威封包
 
 ## 產生方式
 
@@ -19,6 +20,8 @@
 python3 tools/extract_structs2.py   # 官方 source -> tools/structs2.json
 python3 tools/build_master.py       # 交鋒比對 -> tools/master_table.json
 python3 tools/gen_docs.py           # 產生本目錄 md
+python3 tools/parse_game_dispatch.py # 0xA28430 -> tools/game_dispatch.json
+python3 tools/gen_game_doc.py       # 產生 game_layer.md
 ```
 
 ## 主要工具
@@ -27,3 +30,4 @@ python3 tools/gen_docs.py           # 產生本目錄 md
 - `tools/extract_all.py` / `tools/augment_dec.py` — 分派器 case→handler
 - `tools/build_master.py` — 官方↔反編譯 ID/handler 主表
 - `tools/extract_structs2.py` — handler 的 payload 讀寫序列與型別
+- `tools/parse_game_dispatch.py` — 遊戲層 0xA28430 分派器 ID→handler

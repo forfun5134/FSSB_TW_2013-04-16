@@ -232,12 +232,15 @@ cmd   = (H[6] | H[0]<<8) ^ s2_key;
 `sub_A60CD0` 的 `LABEL_133` 為 fallback：經 vtable `+44`→`+44`→`+172(v7,id,Src,len)`
 轉給 UI。`LABEL_96` 特例處理 15010/15012/15014/15016/15021。
 
-> 注意：7001–7110 的「遊戲進行」封包大多不在這兩個 dispatcher 中，而是由遊戲層
-> `CLogicLayer_Game` / `CLogicLayer_VSLobby` 的 vtable 分派（log 字串可見
-> `ProcessTCPPacket_CharacterInfo`、`ProcessTCPPacket_NPCInfo` 等）。本文件目前
-> 只覆蓋 UI/介面層；遊戲層 handler 尚未完整展開。
+> 注意：7001–7110 的「遊戲進行」封包主要是**遊戲層** `CLogicLayer_Game` 在處理：
+> - `0xA28430`（`sub_A28430`）= 遊戲層 `ProcessTCPPacket_Decompose`，涵蓋 UI/房間/遊戲
+>   的 S2C/C2S（7013/7019/7043/7052/7063/7071/7073/7075/7102/7112 等）。
+> - `0xA25300`（`CLogicLayer_Game::sub_A25300`）= C2H/H2C 主機權威封包 handler。
+>
+> 遊戲層完整整理見 [game_layer.md](game_layer.md)。
 
-完整 ID→handler 映射見 `tools/master_table.json` 與 `tools/dispatch_map.json`。
+完整 ID→handler 映射見 `tools/master_table.json`、`tools/dispatch_map.json`、
+`tools/game_dispatch.json`。
 
 ---
 
