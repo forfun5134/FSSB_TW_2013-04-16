@@ -150,6 +150,33 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onInsertInventory(conn, payload);
       break;
 
+    // ---- game layer (docs/game_layer.md §4) ----
+    case 7101:
+      // C2S_EXIT_TRAINING_REQ -> 7102 S2C_EXIT_TRAINING_RES
+      conn.sendPacket(7102, new Writer().i32(1).toBytes());
+      break;
+    case 7103: {
+      // C2S_SET_OPTION_REQ -> 7104 S2C_SET_OPTION_RES
+      const r = new Reader(payload);
+      const iType = payload.length >= 4 ? r.i32() : 0;
+      const iOp = payload.length >= 8 ? r.i32() : 0;
+      conn.sendPacket(
+        7104,
+        new Writer().i32(iType).i32(iOp).i32(0).toBytes(),
+      );
+      break;
+    }
+    case 7107: {
+      // C2S_QUICK_ROOM_INFO_REQ -> 7108 S2C_QUICK_ROOM_INFO_RES
+      const r = new Reader(payload);
+      const iType = payload.length >= 4 ? r.i32() : 0;
+      conn.sendPacket(
+        7108,
+        new Writer().i32(iType).i32(1).zeros(128).toBytes(),
+      );
+      break;
+    }
+
     // ---- AntiCp ----
     case 6382:
       conn.sendPacket(6383, new Writer().i32(0).toBytes());

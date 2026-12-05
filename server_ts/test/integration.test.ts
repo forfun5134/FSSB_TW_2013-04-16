@@ -255,6 +255,24 @@ describe('server integration', () => {
     body = await expectPacket(c, 6383, '6382 -> 6383');
     expect(body.length).toBe(4);
 
+    // game layer control (docs/game_layer.md §4)
+    c.send(7103, new Uint8Array([1, 0, 0, 0, 2, 0, 0, 0]));
+    body = await expectPacket(c, 7104, '7103 -> 7104');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(1);
+      expect(dv.getInt32(4, true)).toBe(2);
+      expect(dv.getInt32(8, true)).toBe(0);
+    }
+
+    c.send(7107, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
+    body = await expectPacket(c, 7108, '7107 -> 7108');
+    expect(body.length).toBe(4 + 4 + 128);
+
+    c.send(7101, new Uint8Array(0));
+    body = await expectPacket(c, 7102, '7101 -> 7102');
+    expect(body.length).toBe(4);
+
     c.close();
   }, 15000);
 });
