@@ -2119,3 +2119,99 @@ describe('club (6411..6493)', () => {
     c.close();
   }, 15000);
 });
+
+/**
+ * Team lobby (80xx).
+ *
+ * The emulator has no teams, so every list is empty — but 8002 is an **OP
+ * stream** and the client keeps the old page until `OP0_CLEAN … OP4_END`
+ * arrives, so "empty" still means two packets.  The five-int `OP0_CLEAN` is the
+ * 2006-08-29 revision (`CFSGameTeamManager.cpp:335`); the older
+ * `SendWaitTeamList` above it writes `iOp` alone and would desync this client.
+ */
+describe('team lobby (80xx)', () => {
+  async function login(c: Client, gameid: string): Promise<void> {
+    const enc = new TextEncoder();
+    c.send(1003, new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+  }
+
+  test('8001 -> 8002 is an empty OP stream: 5-int clean, then end', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'TEAMER');
+
+    // iType 0 (whole list), iDir 1, iFindStartID 0, iPage 0
+    c.send(8001, new Uint8Array([
+      0, 0, 0, 0,
+      1, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+    ]));
+    // OP0_CLEAN — five ints, not one: the exe reads iOp, iGameMode, iType,
+    // iMode and iPage before it decides whether the page is valid.
+    const clean = await expectPacket(c, 8002, '8001 -> 8002 (OP0_CLEAN)');
+    expect(clean.length).toBe(20);
+    {
+      const dv = new DataView(clean.buffer, clean.byteOffset, clean.byteLength);
+      expect(dv.getInt32(0, true)).toBe(0); // OP0_CLEAN
+      expect(dv.getInt32(4, true)).toBe(0); // iGameMode
+      expect(dv.getInt32(8, true)).toBe(0); // iType echoed
+      expect(dv.getInt32(12, true)).toBe(0); // iMode: whole list
+      expect(dv.getInt32(16, true)).toBe(0); // iPage
+    }
+    // OP4_END — a bare int, so the client leaves its `clean` state.
+    const end = await expectPacket(c, 8002, '8001 -> 8002 (OP4_END)');
+    expect(end.length).toBe(4);
+    expect(new DataView(end.buffer, end.byteOffset, end.byteLength).getInt32(0, true)).toBe(4);
+
+    // A wait-list request (iType 3) flips iMode to 1 and keeps the page.
+    c.send(8001, new Uint8Array([
+      3, 0, 0, 0,
+      1, 0, 0, 0,
+      0, 0, 0, 0,
+      2, 0, 0, 0,
+    ]));
+    const wait = await expectPacket(c, 8002, '8001 -> 8002 (wait list)');
+    const dv = new DataView(wait.buffer, wait.byteOffset, wait.byteLength);
+    expect(dv.getInt32(8, true)).toBe(3); // iType
+    expect(dv.getInt32(12, true)).toBe(1); // iMode: tournament list
+    expect(dv.getInt32(16, true)).toBe(2); // iPage echoed
+    await expectPacket(c, 8002, '8001 -> 8002 (OP4_END)');
+
+    c.close();
+  }, 15000);
+
+  test('8019 is refused with iErrorCode -1, team ids stay silent', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'TEAMER');
+
+    c.send(8019, new Uint8Array(64)); // STeamInfo + short sGameMode
+    const body = await expectPacket(c, 8020, '8019 -> 8020');
+    expect(body.length).toBe(4);
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(-1);
+
+    // 8003/8005/8007/8021/8023/8025/8027/8029 need a team room; a reply here
+    // would be the emulator inventing state it does not have.
+    for (const pid of [8003, 8005, 8007, 8021, 8023, 8025, 8027, 8029]) {
+      c.send(pid, new Uint8Array(32));
+    }
+    c.send(6078, new Uint8Array(0));
+    const sentinel = await expectPacket(c, 6077, 'team ids stay silent');
+    expect(sentinel.length).toBe(12);
+
+    c.close();
+  }, 15000);
+});

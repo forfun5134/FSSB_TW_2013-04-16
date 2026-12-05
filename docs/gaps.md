@@ -542,7 +542,7 @@ ASCII 英數與 `0xB0A1..0xC8FE` 的雙位元組字；空白、標點、落單�
 | 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模）；7308 的上游 7307 在官方是死碼（§10.13） | **C** |
 | 俱樂部 6411–6493 | `src/club.ts` | 版面已照 exe 實作（§10.11）；沒有俱樂部資料庫，所以清單永遠是空的、其餘請求照官方早退而靜默 | **C** |
 | 排行榜的**實際名次** | `src/ranking.ts` | 版面已照 exe 實作，但沒有對局記錄表 → 所有清單為空、名次全 `-1` | **C** |
-| 團隊區 8001–8041 | 無 case | 18 個請求；官方 handler 已定位在 `CTeamProcessPacket.cpp`，模擬器未建模團隊（需要另一套房間狀態機） | **C** |
+| 團隊區 8001–8041 | `CLobbyProcessPacket.cpp:79-83`（只接 8001/8005/8019/8020/8029）+ `CTeamProcessPacket.cpp` | 8001 空頁、8019 拒絕（`-1`）、其餘靜默；不建模團隊房間 | **C** |
 | 好友/信件**持久化** | `src/social.ts` | 只存在 process 記憶體，重開 server 清空（官方存 ODBC / CenterServer） | **C** |
 | `world.leave()` | `world.ts:480` | 仍只 `conns.delete`；斷線不會清 seat（4001 才會） | **B** |
 | `catalog` / 商店目錄 | 6068 | 6068 只回 4-int 表頭 + 空列表 | **C** |
@@ -588,6 +588,30 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 
 **不要**把 7063 當 7061 的回包：7063 `{ int -1, char szUserID[15] }` 是
 `Process_FSGDisconnectedGame`（7065）的廣播。
+
+### 10.15 團隊大廳（80xx）
+
+模擬器**不建模團隊**：`CFSGameTeamManager` + `CFSGameTeamRoom` 是在既有房間狀態機
+之上再疊一層，且 client 要按「建立隊伍」才會走進去。因此只做「不讓 client 卡住」
+的最小集：
+
+| ID | 做法 | 依據 |
+|---|---|---|
+| 8001 → 8002 | **空頁 OP stream**：`OP0_CLEAN`（20 B，5 個 int）+ `OP4_END`（4 B） | 官方 `SendWholeTeamListInLobbyInPage`（`CFSGameTeamManager.cpp:229`）；exe `sub_A8B1B0`（`case 0x1F42`） |
+| 8019 → 8020 | 拒絕，`int iErrorCode = -1` | 官方只寫 error code（`Process_FSLCreateTeam`） |
+| 8003/8005/8007/8009/8011/8013/8015/8017/8021/8023/8025/8027/8029 | 靜默 | 需要團隊房間；官方 lobby dispatch 只接 8001/8005/8019/8020/8029，其餘落到 `CProcessPacket` 也沒有 team case |
+
+**8002 的 `OP0_CLEAN` 是 5 個 int，不是 1 個**：`iOp, iGameMode, iType, iMode, iPage`
+（`iGameMode` 是 2006-08-29 加的，同一檔案上方的舊 `SendWaitTeamList` 只寫 `iOp`）。
+只送 1 個 int 會讓 client 把 `iGameMode` 當成 `iType`、把 `iMode` 當成頁數，
+整頁判斷錯誤。`OP1_CREATE` 的列是 `TEAM_INFO_SIZE` blob（`GetTeamInfoInLobby`），
+目前不序列化——沒有隊伍就不會走到。
+
+**8001 的 C2S 是四個 int**：`iType, iDir, iFindStartID, iPage`。exe composer
+`sub_714170`（`:387023`）把按鈕 id 5..8 映射成 `iType` 0..4 之後才送出，
+所以伺服器收到的 `iType` **不是** `iGameMode`；官方 `Process_FSLTeamList`（`:1100`）
+自己也把前兩個 int 當 `iGameMode` / `iReadMode`，再用 `iType` 選清單
+（3 = 全部等待、4 = 錦標賽等待 → 回 3 且 `iMode = 0`、5 → 回 3 且 `iMode = 1`）。
 
 ### 10.14 其餘已知差異（摘要）
 

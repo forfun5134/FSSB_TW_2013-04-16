@@ -44,6 +44,12 @@ import {
   clubResultPayload,
   isValidClubName,
 } from './club.ts';
+import {
+  TEAM_RES_FAIL,
+  createTeamResult,
+  teamListClean,
+  teamListEnd,
+} from './team.ts';
 import type { Conn } from './conn.ts';
 import {
   GAME_ADDR,
@@ -536,6 +542,44 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       break;
     }
 
+    // ---- team lobby (80xx) ----
+    // 8001 `C2S_WAIT_TEAM_LIST_REQ(int iType, int iDir, int iFindStartID, int iPage)`
+    // The exe composer (`sub_714170`, `:387181`) writes four ints: the `iType`
+    // 0..4 that its own button handlers map from (0=whole, 1=half, 2=full,
+    // 3=wait-all, 4=wait-tournament), then the direction, the find-start id and
+    // the page.  The emulator has no teams, so every request gets an empty
+    // `OP0_CLEAN … OP4_END` page with the same type echoed back.
+    case 8001: {
+      const r = new Reader(payload);
+      onWaitTeamList(conn, r);
+      break;
+    }
+    // 8019 `C2S_CREATE_TEAM_REQ` — team creation is not modelled, so the client
+    // is refused with `iErrorCode = -1` instead of being left to hang.
+    case 8019:
+      conn.sendPacket(8020, createTeamResult(TEAM_RES_FAIL));
+      break;
+    // 8003 `C2S_READY_TEAM_LIST_REQ`, 8005 `C2S_ENTER_WAIT_TEAM_REQ`,
+    // 8007 `C2S_EXIT_WAIT_TEAM_REQ`, 8009/8011/8013/8015, 8021..8029, 8037,
+    // 8039, 8041 — all of them need a team room or a LoginServer avatar table.
+    // The official lobby dispatch only wires 8001/8002/8005/8019/8020/8029
+    // (`CLobbyProcessPacket.cpp:79-83`); the rest fall through to
+    // `CProcessPacket::ProcessPacket`, which has no team case either.
+    case 8003:
+    case 8005:
+    case 8007:
+    case 8009:
+    case 8011:
+    case 8013:
+    case 8015:
+    case 8017:
+    case 8021:
+    case 8023:
+    case 8025:
+    case 8027:
+    case 8029:
+      break;
+
     // ---- AntiCp ----
     case 6382:
       conn.sendPacket(6383, new Writer().i32(0).toBytes());
@@ -991,6 +1035,40 @@ function onPingCheck(conn: Conn, payload: Uint8Array): void {
     }
     for (const c of connsIn(conn.world, room)) c.sendPacket(7306, body);
   }
+}
+
+/**
+ * 8001 `C2S_WAIT_TEAM_LIST_REQ(int iType, int iDir, int iFindStartID, int iPage)`
+ * -> 8002 `S2C_WAIT_TEAM_LIST_RES`, an OP stream.
+ *
+ * `Process_FSLTeamList` (`CLobbyProcessPacket.cpp:1100`) reads `iGameMode` and
+ * `iReadMode` first and then, in every branch, two more ints — so the wire form
+ * is always four ints.  The `iType` the *client* sends is not `iGameMode` though:
+ * the exe composer (`sub_714170`, `:387023`) maps its button id 5..8 onto
+ * `iType` 0..4 and sends `(iType, iDir, iFindStartID, iPage)`, and the server
+ * uses `iType` to pick the list (`3` = wait-all, `4` = wait-tournament → echoed
+ * back as `3` with `iMode = 0`, `5` → `3` with `iMode = 1`).
+ *
+ * With no teams the reply is still a three-frame stream, because the client's
+ * `Process_TeamList` keeps the previous page on screen until it sees
+ * `OP0_CLEAN … OP4_END`:
+ *
+ *   8002  OP0_CLEAN  int iOp, iGameMode, iType, iMode, iPage   (20 B)
+ *   8002  OP4_END    int iOp                                   (4 B)
+ */
+function onWaitTeamList(conn: Conn, r: Reader): void {
+  const iType = r.i32();
+  r.i32(); // iDir: -1 prev / 0 same / 1 next
+  r.i32(); // iFindStartID (only meaningful when iType says "wait")
+  const iPage = r.i32();
+  // iType >= 3 selects the wait list, which the server splits into
+  // "whole" (iMode 0) and "tournament" (iMode 1) sub-lists.
+  const gameMode = iType >= 2 ? iType : 0;
+  conn.sendPacket(
+    8002,
+    teamListClean({ gameMode, type: iType, mode: iType >= 3 ? 1 : 0, page: iPage }),
+  );
+  conn.sendPacket(8002, teamListEnd());
 }
 
 // 3001 -> 3002 --------------------------------------------------------

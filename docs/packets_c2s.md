@@ -1745,15 +1745,24 @@
 ### 8001 — C2S_WAIT_TEAM_LIST_REQ
 - server name: `C2S_WAIT_TEAM_LIST_REQ`
 - client name: `C2S_WAIT_TEAM_LIST_REQ`
-- server handler: `Process_FSLTeamList (CLobbyProcessPacket.cpp)`
-- request payload:
+- server handler: `Process_FSLTeamList (CLobbyProcessPacket.cpp:1100)`
+- request payload (**always four ints**):
 ```c
-  int iGameMode;
-  int iReadMode;
-  int iPage;
-  int iDir;
-  int iFindStartID;
+  int iType;               // 0 whole / 1 half / 2 full / 3 wait-all / 4 wait-tournament
+  int iDir;                // -1 prev, 0 same, 1 next
+  int iFindStartID;        // only meaningful for the wait lists
+  int iPage;               // requested page
 ```
+- note: the exe composer is `sub_714170` (`:387023`): its button ids 5/6/7/8 map
+  to `Src` 0/1/2/3 and it then writes `Src, dir, findStartID, page`
+  (`sub_C6E600(8001, …)` at `:387181`).  The **server** reads the first two ints
+  as `iGameMode`/`iReadMode` (`:1107`) and then re-reads two more in every
+  branch, so the count matches; but the value that selects the list is `iType`,
+  not `iGameMode`.
+- server also re-maps `iType` 4/5 to 3 with `iMode` 0/1
+  (`CFSGameTeamManager.cpp:355-370`) — "wait, whole" vs "wait, tournament".
+- response: 8002, an OP stream (`OP0_CLEAN` + N×`OP1_CREATE` + `OP4_END`)
+- simulator: empty page, `iType` echoed, `iMode = 1` when `iType >= 3`
 
 ### 8003 — C2S_READY_TEAM_LIST_REQ
 - server name: `C2S_READY_TEAM_LIST_REQ`
@@ -1854,14 +1863,17 @@
 - request payload:
 ```c
   STeamInfo TeamInfo;
-  short sGameMode;
+  short sGameMode;         // 2 bytes, not an int
 ```
 - response(s):
   - ids: 8020 (S2C_CREATE_TEAM_RES)
   - fields:
 ```c
-    int iErrorCode;
+    int iErrorCode;        // 0 = created; the packet carries nothing else
 ```
+- note: `STeamInfo` + `short` means the C2S body is *not* a round 4-byte size —
+  do not parse it with `struct.pack('<i' * n)`.
+- simulator: refused with `-1` (teams are not modelled, see `gaps.md` §10.15).
 
 ### 8021 — C2S_TEAM_POWER_REQ
 - name: `C2S_TEAM_POWER_REQ`

@@ -364,6 +364,14 @@ class Conn(threading.Thread):
             pass                                          # no S->C peer id exists
         elif pid in (7004, 7006, 7008, 7010, 7016, 7020, 7036, 7053, 7061):
             pass                                          # dead requests, see docs/packets_c2s.md
+        # ---- team lobby (80xx, docs/gaps.md §10.15) ----
+        elif pid == 8001:                                 # C2S_WAIT_TEAM_LIST_REQ
+            self.on_wait_team_list(payload)
+        elif pid == 8019:                                 # C2S_CREATE_TEAM_REQ
+            self.send_packet(8020, struct.pack('<i', -1))  # teams not modelled
+        elif pid in (8003, 8005, 8007, 8009, 8011, 8013, 8015, 8017,
+                     8021, 8023, 8025, 8027, 8029):
+            pass                                          # need a team room
         elif pid == 7103:                                 # C2S_SET_OPTION_REQ
             self.send_packet(7104, struct.pack('<iii',
                 struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 2,
@@ -595,6 +603,25 @@ class Conn(threading.Thread):
             b += self.gameid.encode().ljust(15, b'\0')[:15]
             b += struct.pack('<i', 0)
         self.send_packet(6154, bytes(b))
+
+    def on_wait_team_list(self, payload):
+        """8001 -> 8002 — an OP stream, five-int `OP0_CLEAN` then `OP4_END`.
+
+        C2S is always four ints: `iType, iDir, iFindStartID, iPage` (the exe
+        composer `sub_714170` maps its buttons onto iType 0..4).  No team exists
+        here, so the page is empty — but the client keeps the old page on screen
+        unless it sees `OP0_CLEAN … OP4_END`.
+
+        `iGameMode` in the 20-byte clean frame was added 2006-08-29
+        (`CFSGameTeamManager.cpp:335`); the older `SendWaitTeamList` above it
+        writes `iOp` alone and would desync this client build.
+        """
+        iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        iPage = struct.unpack_from('<i', payload, 12)[0] if len(payload) >= 16 else 0
+        iMode = 1 if iType >= 3 else 0
+        game_mode = iType if iType >= 2 else 0
+        self.send_packet(8002, struct.pack('<5i', 0, game_mode, iType, iMode, iPage))
+        self.send_packet(8002, struct.pack('<i', 4))
 
     def on_user_ranking(self, payload):
         r"""6158 — exe `sub_7D4820`, six ints between the id and the item array:

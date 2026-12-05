@@ -1730,17 +1730,34 @@
 ### 8002 — S2C_WAIT_TEAM_LIST_RES
 - server name: `S2C_WAIT_TEAM_LIST_RES`
 - client name: `S2C_WAIT_TEAM_LIST_RES`
-- client handler: `Process_TeamList (InterfaceLayer_Lobby.cpp)`
-- payload:
+- client handler: `Process_TeamList (InterfaceLayer_Lobby.cpp)`; exe `sub_A8B1B0`
+  (`case 0x1F42` in the lobby layer, `:786680`)
+- payload (**OP stream — one of three frames per packet**):
 ```c
-  int iOPCode;
-  int iType;
-  int iMode;
-  int m_iTeamPage;
-  SLobbyTeamInfo TeamInfo;
-  int iTeamID;
-  SLobbyTeamInfo TeamInfo[];
+  // OP0_CLEAN — five ints, 20 B
+  int iOp;                 // 0
+  int iGameMode;           // 0 whole list, 1 half court, 2 full court
+  int iType;               // 2 whole team list, 3 wait list
+  int iMode;               // 0 whole team list, 1 tournament (wait) list
+  int iPage;               // iSentPage the server actually filled
+  // OP1_CREATE — int iOp, then TEAM_INFO_SIZE bytes
+  int iOp;                 // 1
+  BYTE TeamInfo[TEAM_INFO_SIZE];   // CFSGameTeam::GetTeamInfoInLobby blob
+  // OP4_END — one int, 4 B
+  int iOp;                 // 4
 ```
+- note: **`OP0_CLEAN` is five ints, not one.**  `iGameMode` was added 2006-08-29
+  (`CFSGameTeamManager.cpp:335`); the older `SendWaitTeamList` just above it in
+  the same file writes `iOp` alone, which is the trap — a client of this build
+  reads all five, so a 4-byte clean frame shifts `iType`/`iMode`/`iPage` and the
+  page check fails.
+- note: the client keeps its previous page on screen until it sees
+  `OP0_CLEAN … OP4_END`, so an empty list is **two** packets (20 B + 4 B), never
+  zero.
+- note: `OP1_CREATE`'s row size is `TEAM_INFO_SIZE`; no team exists in the
+  emulator, so it is never serialised (see `gaps.md` §10.15).
+- decompiled: `sub_A8B1B0` — five `push $0x4` reads at `0xA8B223 … 0xA8B263`
+  before the `iType` switch (`jmp *0xa8bab4(,%eax,4)`)
 
 ### 8004 — S2C_READY_TEAM_LIST_RES
 - server name: `S2C_READY_TEAM_LIST_RES`

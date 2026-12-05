@@ -557,6 +557,22 @@ def main(host='127.0.0.1', port=10001):
     assert len(body) == 43 + 27 * 4, 'id, then SIX ints, then the 27 rank slots'
     assert (char_type, face) != (0, 0), 'type/face pick the avatar + face xml'
 
+    # --- 8001 -> 8002 (team lobby: empty OP stream, 5-int clean) --------
+    s.sendall(coder.encode_cs(8001, struct.pack('<4i', 0, 1, 0, 0)))
+    body = expect(s, coder, 8002, '8001 -> 8002 S2C_WAIT_TEAM_LIST_RES (clean)')
+    op, gmode, typ, imode, page = struct.unpack_from('<5i', body, 0)
+    print(f"    OP={op} iGameMode={gmode} iType={typ} iMode={imode} iPage={page}")
+    assert op == 0 and len(body) == 20, 'OP0_CLEAN is five ints, 20 B'
+    body = expect(s, coder, 8002, '8001 -> 8002 (OP4_END)')
+    print(f"    OP={struct.unpack_from('<i', body, 0)[0]} len={len(body)}")
+    assert struct.unpack_from('<i', body, 0)[0] == 4
+
+    # team creation is refused, not ignored
+    s.sendall(coder.encode_cs(8019, b'\0' * 64))
+    body = expect(s, coder, 8020, '8019 -> 8020 S2C_CREATE_TEAM_RES')
+    print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]}")
+    assert struct.unpack_from('<i', body, 0)[0] == -1
+
     # --- dead ids stay silent (docs/gaps.md §10.13b) --------------------
     # 7105 / 7204 / 7061 and the commented-out room cases have no S->C peer;
     # the 6078 sentinel proves nothing came back.
