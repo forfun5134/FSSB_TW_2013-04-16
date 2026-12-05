@@ -318,9 +318,12 @@ iCount × ( char szGameID[15], int iGamePosition )
 ## 5. 缺口與版本差異
 
 1. **6023 / 6027 / 6029 / 6036 / 6037 / 6049 / 6050 / 6056 / 6059 / 6060**
-   在 exe 中無 client handler。其中 6029（S2C_SCORE_ADD_RES）與
-   6047（S2C_GAMESTART_PAUSE_RES）在官方 server 也 **只定義未送出**，
-   屬於保留的死碼。
+   在 exe 中無 client handler（payload 由 `docs/host_layer.md` §8 表列）。
+   - 6029（S2C_SCORE_ADD_RES）在官方 server **只定義未送出**（死碼）。
+   - 6047（S2C_GAMESTART_PAUSE_RES）官方 server **有送**（`CFSGameRoom.cpp`、
+     `CFSGameTeamRoom.cpp`），exe 端無 handler → 屬 client 不處理的保留封包。
+   - 6033（S2C_CHANGE_GAME_MODE_RES）官方 server **無送**（由 6034 替代），
+     但 TW exe client 會處理（見 §3）。
 2. **6021** 在官方 header 未定義，exe 用它傳練習房錯誤碼（-4/-5/-6）。
 3. **6017 / 6030 的 record 版面** exe 與官方不同（§4.1/§4.2），是此版本
    與 JCE 原始碼最大的分歧；模擬器需照 exe。
