@@ -302,9 +302,16 @@ client ──TCP──> login server (1003/1004, 1023/1024, 1013/1014, 6385/6386
 
 ### S2C_UNIFORM_ENABLE (6087)
 - **用途**：球衣功能啟用。6087：`int iEnable`（exe 讀 1 byte）。
+- **送點**：`SendUniformInfo(0)`（建立/進入房間，`CLobbyProcessPacket.cpp:492-495`
+  等 5 處）與 `SendUniformInfo(2)`（球衣到期）。模擬器在 3006/3008 之後補送
+  `iEnable = 0`。
 
-### C2S_SELECT_UNIFORM_REQ (6089) → 6087 + S2C_SELECT_UNIFORM_RES (6090)
+### C2S_SELECT_UNIFORM_REQ (6089) → S2C_SELECT_UNIFORM_RES (6090)
 - **用途**：選擇球衣。6089：`int iType`；6090：`int iType`（exe 讀 1 byte）。
+- **6087 不是 6089 的回包**：`SendUniformInfo(1, iType)` 只送 6090，且要旗標真的
+  翻轉（`iType 1` 需 `m_iClubUniformCode > 0`、`iType 0` 需 `m_bUseClubUniform`）。
+  6087 `iEnable` 屬於 mode 0/2（進房、球衣到期）。
+- 模擬器沒有俱樂部球衣，兩個方向都不翻旗標 → 6089 **完全靜默**。
 
 ### C2S_SELECT_CHAT_TAB_REQ (6091)
 - **用途**：聊天模式。`int iMode`。

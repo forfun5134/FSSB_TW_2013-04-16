@@ -165,7 +165,7 @@ regex 掃到，曾讓 ID 總數虛胖到 710。現在全部排除：
 | `tools/build_master.py` 的 handler 欄不權威 | 它自己掃 `case`，不剝註解，會把停用 case 算成 live | 已改為讀 `packet_ids` 的 `official`/`official_dead`；輸出 410 ID（不是 707） |
 | `tools/extract_structs2.py` 只認 `Class::Method` 形式 | `#ifdef` 內縮排的定義曾漏掉（6382/6385） | 已修正（允許行首空白、允許 `= {0,}` 初始化） |
 | `structs2.json` 同一 (file, handler) 可能多筆 | 取「最後一筆」；改成「第一個非空」會動到 10 餘列 | 刻意保持現狀並在文件註明 |
-| `dispatch_map_full.json` 的 521 個 case | **不是** ID 聯集（含內部 ID 5011/5013/5552/6140） | 只用來填「exe 分派」欄 |
+| `dispatch_map_full.json` 的 521 個 case | **不是** ID 聯集（含內部 ID 5011/5013/5552/6140）；且它**只涵蓋 11 個已逐行驗證的分派器**，不是 client 全部分派路徑 | 只用來填「exe 分派」欄。任何「client 不處理某 ID」的結論都必須回到 `FreeStyleU_DEVM.exe.c` 用 `case 0xNNNNu` / 十進位 `case N:` / `( a2 == N )` / `sub_C6E600(N,` 四種形式交叉；反例見 §10.19 |
 
 ---
 
@@ -535,6 +535,7 @@ ASCII 英數與 `0xB0A1..0xC8FE` 的雙位元組字；空白、標點、落單�
 | 商品購買完整目錄 6079→6080 | `onShopItemSelect` | 目前只回 `iOp, itemCode, 0, -1`（未上架）；完整 `Command_ShopItemBuy` 需要商店目錄 | **B** |
 | 制服清單 6121→6122 | 已實作 | 衣櫃空 → 只回空清單；無資料來源 | **C** |
 | `iExpMin/iExpMax` | `levelUpExp()` | 官方表在 cfg，repo 沒有 → 用 `100×1.25^(lv-2)` 近似 | **C** |
+| EXP/skill point 的**數值** | `CFSGameRoom.cpp:5230-5300` | **算式已完整還原**（見下），缺的是 `CFGCODE_EXP_POINT*` 指向的 DB 列 | **C** |
 | `GetUserCoin/SkillPoint` | `coinOf()/skillPointOf()` | 硬回 0；DB 無欄位 | **C** |
 | `IsClubMember` | 6011/6039 | 硬回 0；無俱樂部模型 | **C** |
 | `iLeague` | 6011/6039 | 硬回 0；無聯賽/升降級 | **C** |
@@ -546,6 +547,24 @@ ASCII 英數與 `0xB0A1..0xC8FE` 的雙位元組字；空白、標點、落單�
 | 好友/信件**持久化** | `src/social.ts` | 只存在 process 記憶體，重開 server 清空（官方存 ODBC / CenterServer） | **C** |
 | `world.leave()` | `world.ts:480` | 仍只 `conns.delete`；斷線不會清 seat（4001 才會） | **B** |
 | `catalog` / 商店目錄 | 6068 | 6068 只回 4-int 表頭 + 空列表 | **C** |
+
+**EXP / skill point 的官方算法（已還原，缺資料不缺程式）**：
+
+```c
+iEstEFF = iESTIMATE_EFF[iTeam][j] + iEstEFFAdd;          // 寫回 GameRecord
+iParam  = iLeague;           // <3 用原值
+        = (diff >= 16 && 贏方是弱者) ? 3 : 4;            // iLeague == 3
+        = 4;                                             // iLeague > 3
+training server : GetCfg(CFGCODE_EXP_POINT_BEGINNER, iEstEFF)              -> iParam[0]
+game mode 1     : 10 人 -> CFGCODE_EXP_POINT_5_5 / 8 人 -> CFGCODE_EXP_POINT_4_4
+                   -> iExp = iParam[iParam]
+其他            : GetCfg(CFGCODE_EXP_POINT, iEstEFF)                      -> iParam[iParam]
+skill point     : 同一組 CfgCode，索引改成 iEstEFF + 7
+```
+`CFGCODE_EXP_POINT` = 27、`_BEGINNER` = 45、`_5_5` = 46、`_4_4` = 48
+（`CommonLib/FSCommon.h:89/110/112/117`）。每個 CfgCode 對應的 `iParam[0..4]`
+五個整數存在 DB 設定表，repo 內沒有 dump；`tools/` 也沒有任何來源。
+所以「EXP 是 0」目前是**正確的已知限制**，不是待修的 bug。
 
 **「假 success」檢查**：目前回 `0`/`1` 但不代表真的做了事的地方只剩
 `6063→6064`、`6103→6104`（頁面離開，官方也只回 iSuccess）與
@@ -720,6 +739,59 @@ ready 的同一瞬間就發出 6083，倒數已經是 0，送 `{2,0}` 只會被�
 `m_iThumbnailTurn++`，只有 `% 3 == 0` 才 `BroadCast` 並歸零。所以 5 顆三分球
 （15 分）只會產生 **1 個** 7043，這正是測試裡釘住的行為。
 
+### 10.19 S2C reader 覆蓋率：三方矩陣與它的兩個盲點
+
+用三份資料建矩陣（`tools/dispatch_map_full.json` 的 reader 欄 ×
+`tools/server_sends.py` 的 `live_names()` × `server_ts/src` 的 `sendPacket(`），
+涵蓋 198 個 S2C 類 ID（不含 32xxx P2P）：
+
+| (exe reader, 官方有 live send, 模擬器有送) | 數量 | 判讀 |
+|---|---|---|
+| (T, T, T) | 64 | 已完整 |
+| (F, T, F) | 32 | 官方會送、exe 無已知 reader、模擬器不送 → 多為 §9 的工具盲點，見下 |
+| (F, T, T) | 29 | 模擬器自造（官方不送），需逐筆確認是否有害 |
+| (F, F, F) | 27 | 無關 |
+| (T, T, F) | **19** | **真缺口候選** = 6036, 6086, 6090, 6315, 6381, 6420-6423, 7025, 7301, 8004/8006/8008/8010/8014/8017/8024/8028 |
+| (T, F, F) | 20 | 只有 exe reader，官方不送 → 死 reader |
+| 其餘 | 5 | (T,F,T) 3、(F,F,T) 2 |
+
+19 個真缺口候選與 §10.18 的排除表**完全一致**；本輪把它們逐一追完後，
+6090 確認**刻意靜默**（無俱樂部球衣），19 個全部已有書面理由。
+
+> 這張表只回答「有沒有送」，**不回答「送得對不對」**。6087 就是反例：它在矩陣裡
+> 一直是 `emu = T`，但送出的時機完全錯誤（被當成 6089 的回包），真正的送點
+> （進房／建房）從缺——這種「有送但送錯」的缺口用三方矩陣永遠看不出來，
+> 必須逐個對回官方 send site。詳見本節末段。
+
+另外兩欄本身也不可信：
+
+1. **`reader = F` 不代表 exe 不處理。** `dispatch_map_full.json` 只涵蓋 11 個
+   已逐行驗證的分派器；本輪有 **56 個「官方會送、reader 欄為 F」** 的 ID，
+   其中至少 6013 `0x177D`、6164 `0x1814`、6322 `0x18B2`、6427 `0x191B`、
+   7110 `0x1BC6` 在全檔用字面 `case 0xNNNNu` 找得到 handler（6013 的 handler
+   是 `sub_7DB450`，在 `0x6f4690` 那張表的**另一條**分派路徑上）。
+2. **`官方 live send = T` 也不代表 client 會用到。** 反例是 6315
+   `S2C_RECV_PAPER` 與 6316 `S2C_RECV_PRESENT`：`CFSGameUser.cpp:2666/2703`
+   確實送了，但 client 端是 `case` 還是別的機制從未定位，而模擬器改用 6314
+   投遞信件——文件層面必須保留「官方有送、client reader 未定位」的雙重註記，
+   不能寫成「client 不支援」。
+
+**本輪順帶修掉的實作錯誤（6089）**：`onSelectUniform` 原本在 `iType == 0` 時
+回 6087，`iType == 1` 時靜默——兩者都與官方相反。
+
+| | 官方（`CFSGameUser::SendUniformInfo(1, iType)`，`:3370`） | 修正前模擬器 | 修正後 |
+|---|---|---|---|
+| `iType = 0` | 旗標沒開 → 什麼都不送 | 送 6087 `iEnable = 0` | 靜默 |
+| `iType = 1` | 無俱樂部球衣 → 什麼都不送 | 靜默 | 靜默 |
+| 6087 的真正來源 | `SendUniformInfo(0/2)`：建房／進房 `CLobbyProcessPacket.cpp:495/615/706`、改模式 `:1591/1654`、球衣到期 `CFSGameUser.cpp:3482/3513` | 誤當 6089 的回包，真正的送點從缺 | 6089 不送；**建房 3006、進房 3008 之後補送 6087 `iEnable = 0`** |
+
+6087/6090 的 exe reader 都確認過：`0x80d250` → `sub_823BA0`（6087，
+`*(this + 1640) = *a2 != 0`）、`sub_823C00`（6090，`*(this + 1641) = *a2 != 0`
+後 `sub_82BA60` 刷新 UI）。兩者都只讀 `a2` 第一個 int 的非零性。
+
+測試改動：6089 的兩個 `iType` 都必須**完全靜默**；3005/3007 之後則必須收到
+6087 `iEnable = 0`（`integration.test.ts` 與 `test_client.py` 都補上）。
+
 ### 10.14 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
@@ -741,8 +813,14 @@ ready 的同一瞬間就發出 6083，倒數已經是 0，送 `{2,0}` 只會被�
    6030 → 6031 → 6025 → 6024）**與**遊戲層對局記錄**（6028/7014/7012/7028/
    7030/7032/7034/7003/7067/7303 進、7052/7013/7063/7304/6029 出），見
    `server_ts/README.md`。仍未實作：32xxx P2P 中繼（含 32100–32117）、
-   observer 路徑的 7052、EXP/skill point 的實際數值（缺 `CFGCODE_EXP_POINT_*` 設定）。
+   observer 路徑的 7052。EXP/skill point **算式已完全還原**
+   （`CFSGameRoom.cpp:5230-5300`，見 10.12 末段），缺的是 `g_pFSDBCfg->GetCfg()`
+   背後的 DB 資料表本身——repo 內沒有任何 dump，所以在補到資料前只能維持 0／佔位，
+   這不是程式缺口，再翻 `.cpp` 也找不到數值。
 2. **驗證層**：271 個「有名字但 exe 不處理」的 ID，值得逐一確認 client 端是否有
    對應 `case`（現有 `packet_reference.md` 已列，但沒有標「client 會不會處理」）。
+   §10.19 已把 S2C 方向量化成 198 列矩陣，並指出 `dispatch_map_full.json` 只涵蓋
+   11 個分派器、至少 5 個字面 `case` 被漏掉——下一步應該是把剩下那 56 個
+   「reader 未定位」的 ID 用字面 case 補掃一輪。
 3. **逆向層**：`1038–1047` 等 TW 特有 host 中繼封包的欄位格式仍只有 exe 證據（**C**），
    若要做完整 P2P 需要再從 `sub_A4xxxx` 系列逐一還原。

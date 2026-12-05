@@ -639,11 +639,15 @@
 ### 6089 — C2S_SELECT_UNIFORM_REQ
 - server name: `C2S_SELECT_UNIFORM_REQ`
 - client name: `C2S_SELECT_UNIFORM_REQ`
-- server handler: `Process_FSClubSelectUniform (CRoomProcessPacket.cpp)`
+- server handler: `Process_FSClubSelectUniform (CProcessPacket.cpp:1627)`
 - request payload:
 ```c
   int iType;
 ```
+- response(s): 只有 6090 `S2C_SELECT_UNIFORM_RES (int iType)`，且僅在球衣旗標
+  真的翻轉時送出（`CFSGameUser::SendUniformInfo(1, iType)`，`CFSGameUser.cpp:3370`）。
+  6087 `S2C_UNIFORM_ENABLE` 由 mode 0（進房）／mode 2（到期）送出，**不是** 6089 的回包。
+  模擬器沒有俱樂部球衣 → 靜默。
 
 ### 6091 — C2S_SELECT_CHAT_TAB_REQ
 - server name: `C2S_SELECT_CHAT_TAB_REQ`

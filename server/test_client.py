@@ -142,6 +142,10 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 3006, '3005 -> 3006 S2C_CREATE_ROOM_RESULT')
     print(f"    iResult={struct.unpack_from('<i', body, 0)[0]} "
           f"iErrorCode={struct.unpack_from('<i', body, 4)[0]}")
+    # Official `Process_FSLCreateRoom` tail: SendUniformInfo(0) -> 6087 iEnable = 0
+    body = expect(s, coder, 6087, '3005 -> 6087 S2C_UNIFORM_ENABLE')
+    assert struct.unpack_from('<i', body, 0)[0] == 0, body
+    print("    6087 iEnable=0 OK (SendUniformInfo(0) on room entry)")
 
     # --- 3001 room list (1 room) ----------------------------------------
     s.sendall(coder.encode_cs(3001, struct.pack('<iiii', 0, 0, 0, 1)))
@@ -163,6 +167,9 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 3008, '3007 -> 3008 S2C_JOIN_ROOM_RESULT')
     print(f"    iMode={struct.unpack_from('<i', body, 0)[0]} "
           f"iResult={struct.unpack_from('<i', body, 4)[0]}")
+    # Process_FSLEnterRoom also runs SendUniformInfo(0) -> 6087 iEnable = 0.
+    body = expect(s, coder, 6087, '3007 -> 6087 S2C_UNIFORM_ENABLE')
+    assert struct.unpack_from('<i', body, 0)[0] == 0, body
 
     # --- 6038 user info --------------------------------------------------
     info = b''.join([struct.pack('<h', 0), b'TESTER'.ljust(15, b'\0'), b'\0'])
@@ -336,6 +343,8 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 3006, '3005 -> 3006 S2C_CREATE_ROOM_RESULT')
     print(f"    iResult={struct.unpack_from('<i', body, 0)[0]} "
           f"(1:1 room)")
+    body = expect(s, coder, 6087, '3005 -> 6087 S2C_UNIFORM_ENABLE')
+    assert struct.unpack_from('<i', body, 0)[0] == 0, body
 
     # The 6022 above already drove the room into `netcheck`, so the rest of the
     # chain (6084 -> 6030 -> 6031 -> 6025 -> 6024) follows directly.
@@ -422,18 +431,19 @@ def main(host='127.0.0.1', port=10001):
     # sibling 6083 on the server side, but the TW client never sends 6083.
 
     # --- 6089 -----------------------------------------------------------
-    # 6087 (iEnable) is not an answer to 6089: SendUniformInfo(0, _) sends it
-    # when the room is entered.  6090 only goes out when iType==1 actually has
-    # a club uniform to switch to, which the emulator never has.
-    s.sendall(coder.encode_cs(6089, struct.pack('<i', 1)))
-    s.settimeout(0.6)
-    try:
-        extra = s.recv(4096)
-        raise AssertionError(f'unexpected reply to 6089: {extra!r}')
-    except socket.timeout:
-        print("  6089 -> no answer OK (no club uniform)")
-    finally:
-        s.settimeout(5)
+    # SendUniformInfo(1, iType) answers *only* 6090, and only when the club
+    # uniform flag flips.  6087 (iEnable) belongs to mode 0 (room entry), it is
+    # never a reply to 6089.  No club uniform -> both iType values are silent.
+    for iType in (0, 1):
+        s.sendall(coder.encode_cs(6089, struct.pack('<i', iType)))
+        s.settimeout(0.6)
+        try:
+            extra = s.recv(4096)
+            raise AssertionError(f'unexpected reply to 6089 ({iType}): {extra!r}')
+        except socket.timeout:
+            print(f"  6089 type={iType} -> no answer OK (no club uniform)")
+        finally:
+            s.settimeout(5)
 
     # --- 6085 -----------------------------------------------------------
     # 6085 GameStartOK itself has no answer; 6086 needs FiveWinBonusMode,

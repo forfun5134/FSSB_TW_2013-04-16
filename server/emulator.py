@@ -872,6 +872,10 @@ class Conn(threading.Thread):
         print(f"[{self.addr}] create room {rid} name={name!r} max={uMaxUser}")
         # exe reads 3 ints: iResult, iErrorCode, iUnk
         self.send_packet(3006, struct.pack('<iii', 1, 0, 0))
+        # `Process_FSLCreateRoom` then runs SendGameCourt(0) + SendUniformInfo(0)
+        # (CLobbyProcessPacket.cpp:492-495).  Mode 0 always emits 6087
+        # `S2C_UNIFORM_ENABLE(iEnable)`; no club uniform -> iEnable = 0.
+        self.send_packet(6087, struct.pack('<i', 0))
 
     # 3007 -> 3008 --------------------------------------------------------
     def on_join_room(self, payload):
@@ -888,6 +892,10 @@ class Conn(threading.Thread):
         print(f"[{self.addr}] join room {uRoomID} -> {'ok' if ok else 'fail'}")
         # exe reads 4 ints: iMode, iResult, iUnk1, iErrorCode
         self.send_packet(3008, struct.pack('<iiii', iMode, ok, 0, 0 if ok else -2))
+        # Process_FSLEnterRoom also runs SendUniformInfo(0) -> 6087 iEnable = 0
+        # (CLobbyProcessPacket.cpp:615/706).
+        if ok:
+            self.send_packet(6087, struct.pack('<i', 0))
 
     # 6038 -> 6039 --------------------------------------------------------
     def on_user_info_req(self, payload):
@@ -1308,17 +1316,14 @@ class Conn(threading.Thread):
     def on_select_uniform(self, payload):
         """`CFSGameTeam::ProcessUniform` (`CFSGameTeam.cpp:1940`).
 
-        `iMode == 0` (room entry) is the only path that sends 6087 `iEnable`,
-        and it goes to the team chief alone.  `iType == 1` only answers 6090 when
-        the team actually owns a club uniform (`m_iClubUniformCode > 0`);
-        `iType == 0` (switch back to the normal kit) always answers.  The
-        emulator has no club uniform, so `iType == 1` is silent.
+        `iMode == 1` (an answer to 6089) sends *only* 6090, and only when the
+        club-uniform flag actually flips: `iType == 1` needs `m_iClubUniformCode
+        > 0` and `iType == 0` needs `m_bUseClubUniform == true`.  The emulator
+        has no club uniforms, so both directions are silent -- 6087 belongs to
+        `iMode == 0` (room entry), it is never a reply to 6089.
         """
         iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
-        print(f"[{self.addr}] select uniform type={iType}")
-        if iType == 1:
-            return
-        self.send_packet(6090, struct.pack('<i', iType))
+        print(f"[{self.addr}] select uniform type={iType} (no club uniform -> silent)")
 
     # 6105 -> 6106 -------------------------------------------------------
     def on_skill_list(self, payload):

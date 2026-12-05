@@ -289,6 +289,9 @@ describe('server integration', () => {
     c.send(3005, create);
     body = await expectPacket(c, 3006, '3005 -> 3006');
     expect(new DataView(body.buffer).getInt32(0, true)).toBe(1);
+    // `SendUniformInfo(0)` right after the create-room result -> 6087 iEnable 0.
+    body = await expectPacket(c, 6087, '3005 -> 6087');
+    expect(new DataView(body.buffer).getInt32(0, true)).toBe(0);
 
     // 3007 -> 3008
     c.send(
@@ -299,6 +302,9 @@ describe('server integration', () => {
     );
     body = await expectPacket(c, 3008, '3007 -> 3008');
     expect(new DataView(body.buffer).getInt32(4, true)).toBe(1);
+    // `SendUniformInfo(0)` after the join result -> 6087 iEnable 0.
+    body = await expectPacket(c, 6087, '3007 -> 6087');
+    expect(new DataView(body.buffer).getInt32(0, true)).toBe(0);
 
     // 6018 -> 6017 (OP0/OP1/OP1/OP4)
     c.send(6018, new Uint8Array(0));
@@ -478,10 +484,13 @@ describe('server integration', () => {
     body = await expectPacket(c, 6060, '6058 -> 6060');
     expect(body.length).toBe(0);
 
-    // 6089 uniform: no club uniform exists, so 6087 is 0 and 6090 is not sent.
-    c.send(6089, new Uint8Array([0, 0, 0, 0]));
-    body = await expectPacket(c, 6087, '6089 -> 6087');
-    expect(new DataView(body.buffer).getInt32(0, true)).toBe(0);
+    // 6089 uniform: mode 1 answers *only* 6090, and only when the club-uniform
+    // flag flips.  The emulator has no club uniforms, so both `iType = 0` and
+    // `iType = 1` are silent -- 6087 belongs to mode 0 (room entry).
+    for (const iType of [0, 1]) {
+      c.send(6089, u32(iType));
+      await quiet(c, 250);
+    }
 
     // 6069 -> 6070: op stream in, op stream out ending with -1.
     c.send(
@@ -601,12 +610,14 @@ describe('server integration', () => {
       1, 0, 0, 0,
     ]));
     await expectPacket(a, 3006, 'a:3006');
+    await expectPacket(a, 6087, 'a:6087');
 
     // B joins room 1000
     b.send(3007, new Uint8Array([
       0, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]));
     await expectPacket(b, 3008, 'b:3008');
+    await expectPacket(b, 6087, 'b:6087');
 
     // drain the roster A already knows about
     a.send(6018, new Uint8Array(0));
@@ -728,11 +739,13 @@ describe('server integration', () => {
           1, 0, 0, 0,
         ]));
         await expectGamePacket(c, 3006, `${gid}:3006`);
+        await expectGamePacket(c, 6087, `${gid}:6087`);
       } else {
         c.send(3007, new Uint8Array([
           0, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         ]));
         await expectGamePacket(c, 3008, `${gid}:3008`);
+        await expectGamePacket(c, 6087, `${gid}:6087`);
       }
       // drain the roster snapshot
       c.send(6018, new Uint8Array(0));
@@ -923,10 +936,12 @@ describe('server integration', () => {
       1, 0, 0, 0,
     ]));
     await expectGamePacket(a, 3006, 'a:3006');
+    await expectGamePacket(a, 6087, 'a:6087');
     b.send(3007, new Uint8Array([
       0, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ]));
     await expectGamePacket(b, 3008, 'b:3008');
+    await expectGamePacket(b, 6087, 'b:6087');
     b.send(6022, new Uint8Array([1, 0, 0, 0]));
     await expectGamePacket(b, 6023, 'b:6023');
     a.send(6022, new Uint8Array([1, 0, 0, 0]));
@@ -996,8 +1011,10 @@ describe('server integration', () => {
       1, 0, 0, 0,
     ]));
     await expectPacket(a, 3006, 'a:3006');
+    await expectPacket(a, 6087, 'a:6087');
     b.send(3007, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, 232, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
     await expectPacket(b, 3008, 'b:3008');
+    await expectPacket(b, 6087, 'b:6087');
 
     // ---- 5001 iType 0 -> 5002 to the whole room (sender included) ----------
     const text = enc.encode('hello room');

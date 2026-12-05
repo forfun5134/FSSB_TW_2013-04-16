@@ -355,10 +355,14 @@ iCount × ( char szGameID[15], int iGamePosition )
   `6031` 走 `Process_FSGInitialGame`（`CRoomProcessPacket.cpp:917`）→
   `GameStartReady` → **`6025`**。把 `6030` 當 `6031` 的回包會讓整條
   `6025 → 6024` 鏈斷掉。
-- **6089 只有 `iType==0` 或「有俱樂部球衣」才回 6090**：
-  `CFSGameTeam::ProcessUniform`（`CFSGameTeam.cpp:1974`）在 `iType==1` 且
-  `m_iClubUniformCode <= 0` 時什麼都不送；`6087 iEnable` 是進房時
-  `iMode==0` 推給隊chief 的，不是 6089 的應答。
+- **6089 不是 6087 + 6090**：官方 `Process_FSClubSelectUniform`
+  （`CProcessPacket.cpp:1627`）→ `CFSGameUser::SendUniformInfo(1, iType)`
+  （`CFSGameUser.cpp:3370`）只會送 **6090**，而且只在旗標翻轉時送
+  （`iType==1` 需 `m_iClubUniformCode > 0`、`iType==0` 需 `m_bUseClubUniform`）。
+  `6087 iEnable` 來自 `SendUniformInfo(0/2)`：建房/進房
+  （`CLobbyProcessPacket.cpp:495/615/706`）、改模式（`:1591/1654`）、
+  球衣到期（`CFSGameUser.cpp:3482/3513`）。模擬器無俱樂部球衣 → 6089 完全靜默、
+  3006/3008 之後補送 `6087 iEnable = 0`。
 - **6085 沒有應答**：`CFSGameRoom::GameStartOK`（`:2010`）只擲
   `CheckGameBonusMode` 與活動抽籤，`6086 S2C_GAME_BONUS_NOTICE_REQ`
   不是從這裡送的。
@@ -484,7 +488,7 @@ client                                  server
 ```
 6084(iType=0) -> 6083(iType=1, hostIP) 廣播
 6084(iType=1) -> 雙方就緒
-6089(iType)   -> 6087(iEnable) + 6090(iType)
+6089(iType)   -> 6090(iType)（僅在球衣旗標翻轉時；6087 屬建房/進房的 mode 0）
 6085(iShootSeed) -> 遊戲開始（服務端 GameStartOK）
 ```
 

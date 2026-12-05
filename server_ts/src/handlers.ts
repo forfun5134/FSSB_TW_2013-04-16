@@ -1216,6 +1216,12 @@ function onCreateRoom(conn: Conn, payload: Uint8Array): void {
   conn.seq = seq;
   conn.roomId = room.id;
   conn.sendPacket(3006, new Writer().i32(1).i32(0).i32(0).toBytes());
+  // `Process_FSLCreateRoom` ends with 3006, then `SendGameCourt(0)` and
+  // `pUser->SendUniformInfo(0)` (`CLobbyProcessPacket.cpp:492-495`).  Mode 0
+  // always emits 6087 `S2C_UNIFORM_ENABLE(int iEnable)` — with no club uniform
+  // the flag is 0, and the client's `sub_823BA0` only stores it.  Skipping it
+  // leaves the client on whatever the previous room set.
+  conn.sendPacket(6087, new Writer().i32(0).toBytes());
 }
 
 // 3007 -> 3008 --------------------------------------------------------
@@ -1256,6 +1262,10 @@ function onJoinRoom(conn: Conn, payload: Uint8Array): void {
     3008,
     new Writer().i32(iMode).i32(ok).i32(0).i32(ok ? 0 : -2).toBytes(),
   );
+  // `Process_FSLEnterRoom` mirrors the create path: `SendGameCourt` + then
+  // `pUser->SendUniformInfo(0)` (`CLobbyProcessPacket.cpp:615/:706`), i.e. 6087
+  // `iEnable = 0` right after 3008.
+  if (ok) conn.sendPacket(6087, new Writer().i32(0).toBytes());
 }
 
 // 6038 -> 6039 --------------------------------------------------------
@@ -2598,31 +2608,26 @@ function onGameStartOk(conn: Conn, payload: Uint8Array): void {
 }
 
 /**
- * 6089 `C2S_SELECT_UNIFORM_REQ(int iType)` -> 6087 + 6090.
+ * 6089 `C2S_SELECT_UNIFORM_REQ(int iType)` -> 6090 only.
  *
- * Official `Process_FSClubSelectUniform` -> `CFSGameUser::SendUniformInfo(1,
- * iType)`:
+ * Official `Process_FSClubSelectUniform` (CProcessPacket.cpp:1627) reads one
+ * `int iType` and calls `CFSGameUser::SendUniformInfo(1, iType)`
+ * (CFSGameUser.cpp:3370).  Mode 1 is the "request" branch; it sends **only**
+ * 6090 `S2C_SELECT_UNIFORM_RES(int iType)`, and only when the flag flips:
  *
- *  - 6087 `S2C_UNIFORM_ENABLE(int iEnable)` is **only** sent when the caller
- *    asks for mode 0, i.e. on entering the room — it is not an answer to 6089.
- *    `iEnable = (m_iClubUniformCode > 0)`.
- *  - 6090 `S2C_SELECT_UNIFORM_RES(int iType)` is sent on 6089, but only when
- *    the request actually *changes* something: `iType == 1` needs a club
- *    uniform to exist, and `iType == 0` needs it to be currently on.
+ *   iType == 1 && m_iClubUniformCode > 0 && !m_bUseClubUniform  -> use club kit
+ *   iType == 0 && m_bUseClubUniform                             -> use normal kit
  *
- * The old handler always replied `6087 = 1` and echoed 6090.  The emulator has
- * no club uniforms, so 6087 must be `0` and 6090 must not be sent at all
- * (there is nothing to switch).
+ * 6087 `S2C_UNIFORM_ENABLE(int iEnable)` belongs to mode 0/2 (room entry and
+ * uniform expiry) and is never an answer to 6089 — the earlier handler that
+ * replied 6087 here was wrong.  The emulator has no club uniforms
+ * (`m_iClubUniformCode == 0`, `m_bUseClubUniform == false`), so `iType == 1`
+ * is silent and `iType == 0` is silent too: with the flag already false the
+ * official code has nothing to flip either.  Nothing is sent.
  */
 function onSelectUniform(conn: Conn, payload: Uint8Array): void {
-  const r = new Reader(payload);
-  const iType = payload.length >= 4 ? r.i32() : 0;
-  // `SendUniformInfo(0, _)` — the room is entered with uniforms disabled.
-  if (iType === 0) {
-    conn.sendPacket(6087, new Writer().i32(0).toBytes());
-    return;
-  }
-  // iType == 1 requires `m_iClubUniformCode > 0`; no club support -> no 6090.
+  void conn;
+  void payload;
 }
 
 // ---- skill shop -----------------------------------------------------

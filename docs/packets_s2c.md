@@ -583,15 +583,27 @@
 ### 6087 — S2C_UNIFORM_ENABLE
 - server name: `S2C_UNIFORM_ENABLE`
 - client name: `S2C_UNIFORM_ENABLE`
-- client handler: `Process_UniformEnable (InterfaceLayer_Room.cpp)`
+- client handler: `Process_UniformEnable (InterfaceLayer_Room.cpp)` → `0x80d250:sub_823BA0`
+  （只把 `*a2 != 0` 存進 `this + 1640` 後刷新 UI）
 - payload:
 ```c
-  int iEnable;
+  int iEnable;   // 1 = 該隊有可用的俱樂部球衣；exe 只讀 1 byte 的非零性
 ```
+- server send: `CFSGameUser::SendUniformInfo(0)`（`iMode 0`，建立/進入房間時
+  無條件送，`CLobbyProcessPacket.cpp:492-495` 等 5 處）與 `SendUniformInfo(2)`
+  （球衣到期，`CFSGameUser.cpp:3482/3513`）。**不是** 6089 的回包。
 
 ### 6090 — S2C_SELECT_UNIFORM_RES
 - name: `S2C_SELECT_UNIFORM_RES`
-- payload: (no client handler)
+- payload:
+```c
+  int iType;
+```
+- client reader: `0x80d250` → `sub_823C00`（`*(this + 1641) = *a2 != 0` 後
+  `sub_82BA60` 刷新球衣 UI）
+- server send: `CFSGameUser::SendUniformInfo(1, iType)`（`CFSGameUser.cpp:3370`），
+  只在 `iType 1` 需 `m_iClubUniformCode > 0`、`iType 0` 需 `m_bUseClubUniform`
+  時送出；**不是** 6089 的固定回包，6087 也不是。
 
 ### 6093 — S2C_LOADGAME_REQ
 - server name: `S2C_LOADGAME_REQ`
