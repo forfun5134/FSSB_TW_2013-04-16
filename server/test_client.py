@@ -550,6 +550,56 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iType={t} iCategory={cat} iPage={page} iNumRank={num} iIsMyClub={mine}")
     assert mine == 0 and len(body) == 20
 
+    # === Club 6411-6493 (docs/packets_c2s.md §4.18 / gaps.md §10.11) =====
+    # --- 6411 -> 6412 / 6413 -> 6414 (enter / leave the club page) -------
+    # Both replies are a bare `int iCode`; the consumers react only to 0.
+    s.sendall(coder.encode_cs(6411, struct.pack('<i', 0)))
+    body = expect(s, coder, 6412, '6411 -> 6412 S2C_ENTER_CLUE_RES')
+    print(f"    iCode={struct.unpack_from('<i', body, 0)[0]} len={len(body)}")
+    assert len(body) == 4
+
+    # --- 6440 -> 6441 (club list; empty page + search-word echo) ---------
+    s.sendall(coder.encode_cs(6440, struct.pack('<BB', 0, 0)))
+    body = expect(s, coder, 6441, '6440 -> 6441 S2C_CLUB_LIST_RES')
+    print(f"    btCount={body[0]} btLen={body[1]} len={len(body)}")
+    assert body[0] == 0 and body[1] == 0
+
+    # The echo: the client keeps it in m_szFindWord for the search box.
+    s.sendall(coder.encode_cs(6440, struct.pack('<BB', 0, 2) + b'AB'))
+    body = expect(s, coder, 6441, '6440 -> 6441 (search echo)')
+    print(f"    btLen={body[1]} findWord={body[2:]!r}")
+    assert body[1] == 2 and body[2:] == b'AB'
+
+    # --- 6442 -> 6443 (club PR list; empty + strlen+1 echo) --------------
+    s.sendall(coder.encode_cs(6442, struct.pack('<BB', 0, 0)))
+    body = expect(s, coder, 6443, '6442 -> 6443 S2C_CLUB_PR_LIST_RES')
+    print(f"    btCount={body[0]} echo={body[1:]!r} len={len(body)}")
+    assert body[0] == 0 and body[1] == 1 and body[2] == 0
+
+    # --- 6450 -> 6451 (create: CheckID fails, then the points check) -----
+    NUL = b'\0'
+    for name, want, why in (
+        (b'MY CLUB', 2, 'space is not allowed by CheckID -> result 2'),
+        (b'SUPERCLUB', 3, 'skill point 0 < CLUB_CREATE_PRICE 10000 -> result 3'),
+    ):
+        s.sendall(coder.encode_cs(6450, name.ljust(15, NUL) + bytes(12)))
+        body = expect(s, coder, 6451, f'6450 -> 6451 S2C_CLUB_CREATE_RES ({name.decode()})')
+        echoed = body[0:15].split(NUL)[0]
+        print(f"    szClubName={echoed!r} btResult={body[15]} len={len(body)}")
+        assert echoed == name, f'name echo lost: {echoed!r}'
+        assert body[15] == want, why
+
+    # --- requests that need a club are silent (6440 is the sentinel) -----
+    for pid in (6445, 6452, 6454, 6456, 6460, 6480, 6490):
+        s.sendall(coder.encode_cs(pid, bytes(8)))
+    s.sendall(coder.encode_cs(6440, struct.pack('<BB', 0, 0)))
+    body = expect(s, coder, 6441, 'club requests needing a club -> silent')
+    assert body == b'\x00\x00'
+
+    s.sendall(coder.encode_cs(6413, struct.pack('<i', 0)))
+    body = expect(s, coder, 6414, '6413 -> 6414 S2C_EXIT_CLUE_RES')
+    print(f"    iCode={struct.unpack_from('<i', body, 0)[0]}")
+
     # --- 6163 (unknown club) is silent ----------------------------------
     s.sendall(coder.encode_cs(6163, b'NOCLUB'.ljust(15, b'\0')))
     s.sendall(coder.encode_cs(6078, b''))

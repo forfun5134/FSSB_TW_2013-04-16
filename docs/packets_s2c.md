@@ -1053,21 +1053,30 @@
 
 ### 6412 — S2C_ENTER_CLUB_RES
 - server name: `S2C_ENTER_CLUB_RES`
-- client name: `S2C_ENTER_CLUE_RES`
-- client handler: `Process_EnterClub (InterfaceLayer_Lobby.cpp)`
+- client name: `S2C_ENTER_CLUE_RES` (the TW client's spelling)
+- client handler: `Process_EnterClub (InterfaceLayer_Lobby.cpp:3009)`
 - payload:
 ```c
-  int iCode;
+  int iCode;               // 0 = ok (switch page); anything else = stay put
 ```
+- note: `CLobbyProcessPacket.cpp:2067` sends `0` when `pLobby->Exit()` succeeds and
+  `-1` otherwise; the consumer only tests `== 0`, so the rest of the value is free.
+  The official handler *also* sends `10011 S2C_DUPLICATION_CLUBNAME_RES`, but that id
+  does not exist in this client (`PacketDef.h` has no 10011) — see gaps §10.11.
+- decompiled: exe `case 0x190A`
+- simulator: `clubResultPayload(0)` — a bare `int`.
 
 ### 6414 — S2C_EXIT_CLUB_RES
 - server name: `S2C_EXIT_CLUB_RES`
 - client name: `S2C_EXIT_CLUE_RES`
-- client handler: `Process_ClubExit (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_ClubExit (InterfaceLayer_ClubList.cpp:732)`
 - payload:
 ```c
-  int iCode;
+  int iCode;               // 0 = back to the lobby
 ```
+- note: `CClubProcessPacket.cpp:104` answers on **both** paths (unlike the
+  club-page enter, which returns early when there is no lobby).
+- simulator: `clubResultPayload(0)`.
 
 ### 6420 — S2C_CLUB_MEMBER_LIST
 - server name: `S2C_CLUB_MEMBER_LIST`
@@ -1135,33 +1144,51 @@
 ### 6441 — S2C_CLUB_LIST_RES
 - server name: `S2C_CLUB_LIST_RES`
 - client name: `S2C_CLUB_LIST_RES`
-- client handler: `Process_ClubList (InterfaceLayer_ClubList.cpp)`
-- payload:
+- client handler: `Process_ClubList (InterfaceLayer_ClubList.cpp:352)`
+- payload (**exe layout**; the source's 15-byte name is wrong):
 ```c
   BYTE btCount;
-  SClubInfo ClubInfo;
-  BYTE btNumMembers;
-  BYTE btYear;
-  BYTE btMonth;
-  BYTE btDay;
-  BYTE btLen;
-  SClubInfo ClubInfo[];
-  char m_szFindWord[];
+  struct {
+    int   iClubID;
+    char  szClubName[17];  // exe memcpy(..., 0x11); source MAX_CLUB_NAME_LENGTH+1 = 15
+    DWORD dwClubMark;      // AFTER the name, BEFORE the master id
+    char  szMasterID[15];  // MAX_LOGINID_LENGTH+1
+    BYTE  btNumMembers;
+    BYTE  btYear;          // client adds 2000
+    BYTE  btMonth;
+    BYTE  btDay;
+  } rows[btCount];         // 49 bytes each
+  BYTE btLen;              // strlen(str), NOT strlen+1
+  char szFindWord[btLen];  // echo of the 6440 search word
 ```
+- note: the trailing echo is functional — the consumer `memcpy`s it to
+  `m_szFindWord` (`InterfaceLayer_ClubList.cpp:394`) and the search box renders it.
+  An empty page is therefore `00 00` (2 bytes), not `00`.
+- decompiled: `sub_637510` (`case 0x1929`); source composer `CClubProcessPacket.cpp:210`
+- simulator: `clubListPayload([], word)` — always empty, echo preserved.
 
 ### 6443 — S2C_CLUB_PR_LIST_RES
 - server name: `S2C_CLUB_PR_LIST_RES`
 - client name: `S2C_CLUB_PR_LIST_RES`
-- client handler: `Process_ClubPRList (InterfaceLayer_ClubList.cpp)`
-- payload:
+- client handler: `Process_ClubPRList (InterfaceLayer_ClubList.cpp:396)`
+- payload (**exe layout**):
 ```c
   BYTE btCount;
-  SClubPRInfo ClubPRInfo;
-  BYTE btLen;
-  SClubPRInfo ClubPRInfo[];
-  char szClubPR[];
-  char m_szFindWord[];
+  struct {
+    int   iClubID;
+    char  szClubName[17];  // 0x11 in sub_6377A0 as well
+    DWORD dwClubMark;
+    BYTE  btLen;           // strlen(PR)+1 (NUL included)
+    char  szPR[btLen];
+  } rows[btCount];
+  BYTE btLen;              // strlen(findWord)+1 — 01 00 for "no search"
+  char szFindWord[btLen];
 ```
+- note: the tail is written by `CFSGameUser::SendClubPRList` (`CFSGameUser.cpp:2885`);
+  the exe row loop never reads it, but removing it would desynchronise a client that
+  later starts parsing the tail. Duplicating the official bytes is the safe choice.
+- decompiled: `sub_6377A0` (`case 0x192B`)
+- simulator: `clubPrListPayload([], word)`.
 
 ### 6446 — S2C_CLUB_SINFO_RES
 - server name: `S2C_CLUB_SINFO_RES`
@@ -1205,47 +1232,66 @@
 ### 6451 — S2C_CLUB_CREATE_RES
 - server name: `S2C_CLUB_CREATE_RES`
 - client name: `S2C_CLUB_CREATE_RES`
-- client handler: `Process_ClubCreate (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_ClubCreate (InterfaceLayer_ClubList.cpp:587)`
 - payload:
 ```c
-  BYTE btResult;
-  char szClubName[];
+  char szClubName[15];   // MAX_CLUB_NAME_LENGTH+1 — 15 *here* (not 17)
+  BYTE btResult;         // 0 ok, 1 duplicate, 2 forbidden word, 3 not enough points,
+                         // 4 already in a club
 ```
+- note: the name is echoed on **every** branch because each client `case` prints it;
+  the width is 15 here (source writes `MAX_CLUB_NAME_LENGTH+1`, consumer reads
+  `MAX_LOGINID_LENGTH+1` — both 15), unlike 6441/6443.
+- simulator: result **2** when `CheckID` rejects the name (`CProcessPacket.cpp:1335`),
+  otherwise **3**, because `GetUserSkillPoint()` is 0 and `CLUB_CREATE_PRICE` is 10000.
 
 ### 6453 — S2C_CLUB_DESTROY_RES
 - server name: `S2C_CLUB_DESTROY_RES`
 - client name: `S2C_CLUB_DESTROY_RES`
-- client handler: `Process_ClubDestroy (InterfaceLayer_ClubList.cpp)`
-- payload: (none / not extracted)
+- client handler: `Process_ClubDestroy (InterfaceLayer_ClubList.cpp:708)`
+- payload: **(empty)** — the composer has no `Add` call (`ClubSvrProxy.cpp:344`)
+- note: unreachable in the emulator: 6452 needs a club the account owns
+  (`CClubProcessPacket.cpp:494`), so the reply is never composed.
+- simulator: silent (6452 has no reply).
 
 ### 6455 — S2C_CLUB_JOIN_RES
 - server name: `S2C_CLUB_JOIN_RES`
 - client name: `S2C_CLUB_JOIN_RES`
-- client handler: `Process_ClubJoin (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_ClubJoin (InterfaceLayer_ClubList.cpp:637)`
 - payload:
 ```c
-  BYTE btRes;
-  char szClubName[];
+  BYTE btRes;            // 0 joined, 1 request queued, 2 cannot join, 3 wrong group
+  char szClubName[15];   // MAX_USERID_LENGTH+1 in the composer (ClubSvrProxy.cpp:399)
 ```
+- note: unreachable in the emulator — 6454 forwards to ClubServer, which drops the
+  request when `FindClub` fails (`ClubThread.cpp:460`).
+- simulator: silent.
 
 ### 6457 — S2C_CLUB_BREAK_RES
 - server name: `S2C_CLUB_BREAK_RES`
 - client name: `S2C_CLUB_BREAK_RES`
-- client handler: `Process_ClubQuit (InterfaceLayer_ClubList.cpp)`
+- client handler: `Process_ClubQuit (InterfaceLayer_ClubList.cpp:670)`
 - payload:
 ```c
-  BYTE btRes;
+  BYTE btRes;            // 0 left, 1 master cannot leave, 2 "destroy the club?"
 ```
+- note: 6456 returns before composing when `GetClubSN() <= 0`
+  (`CClubProcessPacket.cpp:537`), so the emulator stays silent.
+- simulator: silent.
 
 ### 6461 — S2C_CLUB_NOTICE_RES
 - server name: `S2C_CLUB_NOTICE_RES`
 - client name: `S2C_CLUB_NOTICE_RES`
-- client handler: `Process_ClubNotice (InterfaceLayer_MyClub.cpp)`
+- client handler: `Process_ClubNotice (InterfaceLayer_MyClub.cpp:319)`
 - payload:
 ```c
-  BYTE btLen;
-  char szNotice[];
+  BYTE btLen;            // strlen(notice)+1; 0 when the club has no notice
+  char szNotice[btLen];
 ```
+- note: `CFSGameUser::SendClubNotice` (`CFSGameUser.cpp:2903`) returns when
+  `FindClub(GetClubSN())` fails, so there is no "empty notice" packet to send
+  either — the emulator stays silent (§10.11).
+- simulator: silent.
 
 ### 6463 — S2C_CLUB_ADD_NOTICE_RES
 - server name: `S2C_CLUB_ADD_NOTICE_RES`
@@ -1255,15 +1301,14 @@
 ### 6471 — S2C_CLUB_LINENOTICE_RES
 - server name: `S2C_CLUB_LINENOTICE_RES`
 - client name: `S2C_CLUB_LINENOTICE_RES`
-- client handler: `Process_ClubBoard (InterfaceLayer_MyClub.cpp)`
+- client handler: `Process_ClubBoard (InterfaceLayer_MyClub.cpp:336)`
 - payload:
 ```c
   BYTE btCount;
-  SArticle Article;
-  BYTE btLen;
-  SArticle Article[];
-  char szArticle[];
+  struct { WORD wIndex; char szGameID[15]; BYTE btLen; char szArticle[btLen]; } rows[];
 ```
+- note: same early return as 6461 (`CFSGameUser.cpp:2959`) → silent.
+- simulator: silent.
 
 ### 6473 — S2C_CLUB_ADD_LINENOTICE_RES
 - server name: `S2C_CLUB_ADD_LINENOTICE_RES`
@@ -1274,7 +1319,9 @@
 - server name: `S2C_CLUB_UNIFORM_LIST_RES`
 - client name: `S2C_CLUB_UNIFORM_LIST_RES`
 - client handler: `Process_ClubUniform (InterfaceLayer_MyClub.cpp)`
-- payload: (none / not extracted)
+- payload: uniform rows; never composed in the emulator (6480 requires
+  `GetClubSN() > 0`, `CClubProcessPacket.cpp:695`).
+- simulator: silent.
 
 ### 6483 — S2C_CLUB_UNIFORM_USING_RES
 - server name: `S2C_CLUB_UNIFORM_USING_RES`
@@ -1285,27 +1332,22 @@
 - server name: `S2C_CLUB_UNIFORM_USE_TRY_RES`
 - client name: `S2C_CLUB_UNIFORM_USE_TRY_RES`
 - client handler: `Process_UniformFeature (InterfaceLayer_MyClub.cpp)`
-- payload: (none / not extracted)
+- payload: feature list; unreachable (6484 needs a club, `:716`).
+- simulator: silent.
 
 ### 6491 — S2C_CLUB_ADD_MARK_RES
 - server name: `S2C_CLUB_ADD_MARK_RES`
 - client name: `S2C_CLUB_ADD_MARK_RES`
 - client handler: `Process_ClubMarkUpload (InterfaceLayer_MyClub.cpp)`
-- payload:
-```c
-  BYTE btCode;
-  DWORD dwClubMark;
-```
+- payload: `BYTE` upload result; unreachable (6490 needs a club, `:657`).
+- simulator: silent.
 
 ### 6493 — S2C_CLUB_MARK_UPDATE
 - server name: `S2C_CLUB_MARK_UPDATE`
 - client name: `S2C_CLUB_MARK_UPDATE`
 - client handler: `Process_ClubMarkUpdate (InterfaceLayer_MyClub.cpp)`
-- payload:
-```c
-  BYTE btCode;
-  DWORD dwClubMark;
-```
+- payload: `int iClubID, DWORD dwClubMark`; unreachable (6492 needs a club, `:681`).
+- simulator: silent.
 
 ### 6494 — S2C_CHANGE_CLUB_NEMBER_USERID
 - name: `S2C_CHANGE_CLUB_NEMBER_USERID`

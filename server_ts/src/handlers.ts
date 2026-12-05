@@ -31,6 +31,16 @@ import {
   totalRankingPayload,
   userRankingPayload,
 } from './ranking.ts';
+import {
+  CLUB_CREATE_PRICE,
+  ClubCreateResult,
+  clubCreatePayload,
+  clubListPayload,
+  clubNameField,
+  clubPrListPayload,
+  clubResultPayload,
+  isValidClubName,
+} from './club.ts';
 import type { Conn } from './conn.ts';
 import {
   GAME_ADDR,
@@ -134,6 +144,56 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       break;
     case 6335: // C2S_DEL_FRIEND_REQ -> 6336
       onDelFriend(conn, payload);
+      break;
+
+    // ---- club (6411..6493) ----
+    // 6411 `C2S_ENTER_CLUB_REQ` -> 6412 (the official handler also sends a
+    // 6486 duplicate-name check, but that id does not exist in this client).
+    case 6411:
+      conn.sendPacket(6412, clubResultPayload(0));
+      break;
+    // 6413 `C2S_EXIT_CLUB_REQ` -> 6414
+    case 6413:
+      conn.sendPacket(6414, clubResultPayload(0));
+      break;
+    // 6440 `C2S_CLUB_LIST_REQ(BYTE page, BYTE findLen, char find[findLen])`
+    //   -> 6441; 6442 `C2S_CLUB_PR_LIST_REQ(同)` -> 6443
+    case 6440:
+      onClubList(conn, payload);
+      break;
+    case 6442:
+      conn.sendPacket(6443, clubPrListPayload([], clubFindWord(payload)));
+      break;
+    // 6450 `C2S_CLUB_CREATE_REQ` -> 6451.  The official handler refuses before
+    // touching the proxy when `GetUserSkillPoint() < CLUB_CREATE_PRICE`
+    // (`CClubProcessPacket.cpp:441`); the emulator's skill point balance is 0,
+    // so result 3 is the honest answer, not a fake success.
+    case 6450:
+      onClubCreate(conn, payload);
+      break;
+    // Everything below needs either `GetClubSN() > 0` (the account belongs to a
+    // club) or a `CClubManager` entry for that club, and the emulator has
+    // neither.  The official handlers all `return` **before** composing, so the
+    // honest answer is silence — a fabricated 0 would claim an action that was
+    // never taken.  Line refs are `GameServer/CClubProcessPacket.cpp`:
+    case 6424: // C2S_CLUB_MEMBER_REQ         -> 6425  handler body is empty (:125)
+    case 6426: // C2S_CLUB_ADMIN_MEMBER_REQ   -> 6427  `FindClub` fails (:137)
+    case 6428: // C2S_CLUB_MEMBER_ADMIN_UPDATE-> 6429  `GetClubSN()==0` (:143)
+    case 6444: // C2S_CLUB_ADD_PR             -> (none, PR list is the reply)
+    case 6445: // C2S_CLUB_SINFO_REQ          -> 6446  `FindClub` fails (:308)
+    case 6447: // C2S_CLUB_SINFO_MODIFY_REQ   -> 6448  `GetClubSN()==0` (:371)
+    case 6452: // C2S_CLUB_DESTROY_REQ        -> 6453  `FindClub` fails (:494)
+    case 6454: // C2S_CLUB_JOIN_REQ           -> 6455  unknown CSN (ClubThread.cpp:460)
+    case 6456: // C2S_CLUB_BREAK_REQ          -> 6457  `GetClubSN()<=0` (:537)
+    case 6460: // C2S_CLUB_NOTICE_REQ         -> 6461  `FindClub` fails (CFSGameUser.cpp:2913)
+    case 6462: // C2S_CLUB_ADD_NOTICE_REQ     -> 6463  `GetClubSN()==0` (:591)
+    case 6470: // C2S_CLUB_LINENOTICE_REQ     -> 6471  `FindClub` fails (CFSGameUser.cpp:2959)
+    case 6472: // C2S_CLUB_ADD_LINENOTICE_REQ -> 6473  `GetClubSN()==0` (:629)
+    case 6480: // C2S_CLUB_UNIFORM_LIST_REQ   -> 6481  `GetClubSN()==0` (:695)
+    case 6482: // C2S_CLUB_UNIFORM_USING_REQ  -> 6483  `GetClubSN()==0` (:703)
+    case 6484: // C2S_CLUB_UNIFORM_USE_TRY   -> 6485  `GetClubSN()==0` (:716)
+    case 6490: // C2S_CLUB_ADD_MARK_REQ       -> 6491  `GetClubSN()==0` (:657)
+    case 6492: // C2S_CLUB_ADD_MARK_COMPLETE  -> 6493  `GetClubSN()==0` (:681)
       break;
 
     // ---- ranking (6151..6164) ----
@@ -2846,6 +2906,73 @@ function onClubRank(_conn: Conn, payload: Uint8Array): void {
   if (payload.length < 15) return;
   // Nothing to look up: the club manager starts empty, so every name is unknown
   // and the official handler returns before composing anything.
+}
+
+
+// ---------------------------------------------------------------- 64xx: club ----
+//
+// The club graph lives on a separate `CClubSvrProxy` + `CClubManager`, so the
+// emulator models "no clubs at all": every account has `GetClubSN() == 0` and the
+// manager is empty.  Two requests still produce a real reply — the club *list*
+// (which is legitimately empty) and the enter/leave transitions — because the
+// client renders those pages from the reply alone.
+
+/**
+ * 6440 `C2S_CLUB_LIST_REQ` -> 6441.
+ *
+ * Request: `BYTE page, BYTE findLen, char findWord[findLen]` (`findLen` is
+ * clamped to 0..63, and 0/1 collapse to "no search").  The reply echoes the
+ * search word back, because the client stores it in `m_szFindWord` and uses it
+ * as the search box's placeholder — dropping it leaves the previous query on
+ * screen.
+ */
+function onClubList(conn: Conn, payload: Uint8Array): void {
+  conn.sendPacket(6441, clubListPayload([], clubFindWord(payload)));
+}
+
+/**
+ * 6450 `C2S_CLUB_CREATE_REQ` -> 6451.
+ *
+ * Request: `char szClubName[15], BYTE byType, BYTE urlLen, char url[urlLen],
+ * BYTE introLen, char intro[introLen]` (`CClubProcessPacket.cpp:421-431`).
+ * The reply is `szClubName[15] + BYTE btResult`, and the name is echoed even on
+ * failure because every client branch prints it.
+ *
+ * The emulator holds no points (`GetUserSkillPoint()` is 0 for every account),
+ * so the official price check fails and the answer is result 3.  Being in a
+ * club is checked first in the official code only *after* the name checks; since
+ * no account can be in a club here, 3 is always reachable and always true.
+ */
+function onClubCreate(conn: Conn, payload: Uint8Array): void {
+  const name = clubNameField(payload);
+  // `CheckID` first, then the points check — the official order
+  // (`CClubProcessPacket.cpp:438` then `:457`), so an illegal name is reported
+  // as "forbidden characters" and never as "not enough points".
+  const result = !isValidClubName(name)
+    ? ClubCreateResult.ForbiddenWord
+    : skillPointOf(conn.world, conn.gameid) < CLUB_CREATE_PRICE
+      ? ClubCreateResult.NotEnoughPoint
+      : ClubCreateResult.OK;
+  conn.sendPacket(6451, clubCreatePayload(name, result));
+}
+
+/**
+ * Shared 6440/6442 request tail: `BYTE page, BYTE findLen, char findLen bytes`.
+ *
+ * The official handlers collapse `findLen <= 1` to "no search" and clamp
+ * anything above 64 down to 63 (`CClubProcessPacket.cpp:184` / `:249`), then
+ * `FSStrTrim` the result.
+ */
+function clubFindWord(payload: Uint8Array): string {
+  const r = new Reader(payload);
+  let findWord = '';
+  if (payload.length >= 2) {
+    void r.u8(); // page — every page is empty, so the direction is unused
+    let len = r.u8();
+    if (len > 63) len = 63;
+    if (len > 1 && payload.length >= r.pos + len) findWord = r.str(len);
+  }
+  return findWord;
 }
 
 function concat(a: Uint8Array, b: Uint8Array): Uint8Array {

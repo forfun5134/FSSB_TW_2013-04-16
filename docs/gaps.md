@@ -445,7 +445,53 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 （連錯誤碼都沒有）。模擬器沒有俱樂部，所以任何名字都查不到 → 靜默是唯一正確行為；
 送一包全 0 的 6164 會讓 client 去載入 `c0.xml` 並把角色清空。
 
-### 10.11 尚未解決的硬編碼 / 缺口清冊
+### 10.11 俱樂部（6411–6493，本節新實作）
+
+模擬器**沒有俱樂部資料庫**，但這不是「全部跳過」的藉口：官方把俱樂部放在另一支
+`ClubServer` 後面（`ClubServer/ClubThread.cpp` + `CommonLib/FSClubCommon.h`），
+而一個全新、尚未有人開團的伺服器，`GetClubSN()` 對每個帳號都是 0、`CClubManager`
+是空的。照這個狀態走官方 handler，會得到下面這張表——**其中兩類真的會回包**，
+其餘官方在組包之前就 `return`。
+
+| 請求 → 回應 | 官方 server | client / exe consumer | 模擬器 | 級別 |
+|---|---|---|---|---|
+| 6411 → 6412 | `CLobbyProcessPacket.cpp:2067`（`int iSuccess`，`pLobby->Exit` 成功 = 0） | `Process_EnterClub`（`InterfaceLayer_Lobby.cpp:3009`，只讀 `int`，==0 才換層）；exe `case 0x190A` | 已實作 `iCode = 0` | **A** |
+| 6413 → 6414 | `CClubProcessPacket.cpp:104`（`int iSuccess`） | `Process_ClubExit`（`InterfaceLayer_ClubList.cpp:732`） | 已實作 `iCode = 0` | **A** |
+| 6440 → 6441 | `CClubProcessPacket.cpp:174`（`BYTE page, BYTE strlen, str[strlen]`；`strlen > 64 → 63`、`<= 1 → 0`） | `Process_ClubList`（`:352`）；exe `sub_637510`（`case 0x1929`） | 已實作（**空清單 + 搜尋字回音**） | **A** |
+| 6442 → 6443 | `Process_FSClubPRListReq`（`:245`）+ `CFSGameUser::SendClubPRList`（`CFSGameUser.cpp:2874`） | `Process_ClubPRList`（`:396`）；exe `sub_6377A0`（`case 0x192B`） | 已實作（空清單 + `strlen+1` 回音） | **A** |
+| 6450 → 6451 | `Process_FSClubCreateReq`（`:416`）：`CheckID` → 已在團 → `GetUserSkillPoint() < 10000` | `Process_ClubCreate`（`:587`，讀 `name[15]` + `BYTE btResult`） | 已實作：非法名 → **2**、點數不足 → **3** | **A** |
+| 6424 → 6425 | `Process_FSClubMemberReq`（`:125`）—— **函式 body 是空的** | `InterfaceLayer_MyClub.cpp:627` → PopupClub | 靜默（官方也不回） | **A** |
+| 6426 / 6428 | `:130` / `:140`，`FindClub` / `GetClubSN()==0` 早退 | `Process_ClubMember` / `Process_ClubMemberAdmin` | 靜默 | **A** |
+| 6444 `C2S_CLUB_ADD_PR` | `:259`，需要 `adminLev >= CLUB_ADMINISTRATOR` | 無對應 S2C（結果走 6443） | 靜默 | **A** |
+| 6445 / 6447 | `:292` / `:368`，`FindClub(clubSerial)` 失敗即 `return` | `Process_ClubInfo`（MyClub `:236`） | 靜默 | **A** |
+| 6452 / 6454 / 6456 | `:482` / `:514` / `:531`；6454 把請求轉給 ClubServer，`FindClub` 失敗就沒有回應（`ClubThread.cpp:460`） | `Process_ClubDestroy`（`:708`）/ `Process_ClubJoin`（`:637`）/ `Process_ClubQuit`（`:670`） | 靜默 | **A** |
+| 6460 / 6462 / 6470 / 6472 | `:577` / `:587` / `:616` / `:626`；`SendClubNotice` 的 `FindClub` 失敗（`CFSGameUser.cpp:2913` / `:2959`） | `Process_ClubNotice`（MyClub `:319`）/ `Process_ClubBoard`（`:336`） | 靜默 | **A** |
+| 6480 / 6482 / 6484 / 6490 / 6492 | `:692` / `:700` / `:713` / `:654` / `:677`，全部 `GetClubSN() == 0` 早退 | `Process_ClubUniform` / `Process_ClubMarkUpload` … | 靜默 | **A** |
+
+**這一區的官方 source 比 TW client 舊，兩處不能照抄：**
+
+1. **6441 / 6443 的俱樂部名稱是 17 bytes。** 官方 composer 寫
+   `MAX_CLUB_NAME_LENGTH+1`，而 `FSClubCommon.h:98` 是 `14` → 15 bytes；
+   兩個 exe consumer 都是 `memcpy(&v9[1], Src, 0x11u)`（`sub_637510` /
+   `sub_6377A0`）。列寬直接決定後面 `dwClubMark` / `szMasterID` 的位置，寫成
+   15 會讓整排欄位錯開 2 bytes。→ **照 exe 用 17**。
+2. **6441 的 `dwClubMark` 在 `szMasterID` 之前**（exe 讀 `v9[6]`、再讀 15 bytes
+   的 master id），官方 source 的 `sp.Add` 順序也是 emblem → masterID，兩者一致；
+   但把名稱寫成 15 時，`v9[6]`（byte 24）會吃到名稱尾巴，看起來像「順序不同」。
+   寬度修正後順序就回到一致。
+
+**兩個不能省的尾巴**：6441 與 6443 都以「搜尋字回音」結尾。6441 用
+`BYTE btLen` + 原字串（client `memcpy` 到 `m_szFindWord`，即 `this+301`，搜尋框
+直接顯示它）；6443 用官方的 `strlen+1`（含 NUL，所以空搜尋是 `01 00` 不是 `00`）。
+少了 6441 的回音，client 會把上一個搜尋字留在框裡，看起來像「搜尋沒生效」。
+
+**6451 的 `CheckID` 是真的規則，不是裝飾**：`CProcessPacket.cpp:1335` 只放行
+ASCII 英數與 `0xB0A1..0xC8FE` 的雙位元組字；空白、標點、落單的 lead byte、空字串
+全部失敗 → 結果 **2**（client 顯示「특수문자나 욕설이 포함된…」）。模擬器照抄這段
+（`isValidClubName`），並照官方順序**先驗名、後驗點數**，所以「有空白又沒錢」的名字
+回 2 而不是 3。
+
+### 10.12 尚未解決的硬編碼 / 缺口清冊
 
 依「會不會讓 client 顯示錯誤」分級：
 
@@ -458,8 +504,8 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | `IsClubMember` | 6011/6039 | 硬回 0；無俱樂部模型 | **C** |
 | `iLeague` | 6011/6039 | 硬回 0；無聯賽/升降級 | **C** |
 | `iCharacterType/iFace` | 6011/6039 | 硬回 1/1；無創角流程（`C2S_FS_AVATAR_CREATE_REQ` 未實作） | **C** |
-| 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模）；7308 的上游 7307 在官方是死碼（§10.11） | **C** |
-| 60xx 俱樂部 6411–6493 | 無 case | 23 個請求、client 全部有 consumer，但沒有俱樂部資料模型（官方靠 ClubServer） | **C** |
+| 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模）；7308 的上游 7307 在官方是死碼（§10.13） | **C** |
+| 俱樂部 6411–6493 | `src/club.ts` | 版面已照 exe 實作（§10.11）；沒有俱樂部資料庫，所以清單永遠是空的、其餘請求照官方早退而靜默 | **C** |
 | 排行榜的**實際名次** | `src/ranking.ts` | 版面已照 exe 實作，但沒有對局記錄表 → 所有清單為空、名次全 `-1` | **C** |
 | 團隊區 8001–8041 | 無 case | 18 個請求；官方 handler 已定位在 `CTeamProcessPacket.cpp`，模擬器未建模團隊（需要另一套房間狀態機） | **C** |
 | 好友/信件**持久化** | `src/social.ts` | 只存在 process 記憶體，重開 server 清空（官方存 ODBC / CenterServer） | **C** |
@@ -470,7 +516,7 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 `6063→6064`、`6103→6104`（頁面離開，官方也只回 iSuccess）與
 `6078→6077`（餘額 0 是真的）。其餘已改為依實際狀態回值。
 
-### 10.12 官方 server「死碼」：不必實作，但**必須知道為什麼**
+### 10.13 官方 server「死碼」：不必實作，但**必須知道為什麼**
 
 以下請求在官方 2006 原始碼裡有 handler，看起來像缺口，實際上這版 binary 不會產生
 client 可見的結果。實作它們等於送一個官方從不送的封包。
@@ -487,7 +533,7 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 **不等於**「該實作」。這一輪逐一回到官方 handler 讀第一行，才發現 7307 是
 `return false;`。剩下的 40 個「有 consumer 的缺口」要照同樣方法一個一個確認。
 
-### 10.13 其餘已知差異（摘要）
+### 10.14 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|

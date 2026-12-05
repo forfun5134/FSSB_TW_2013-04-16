@@ -1814,3 +1814,157 @@ describe('ranking (6151..6164)', () => {
     c.close();
   }, 15000);
 });
+
+// ---------------------------------------------------------------------------
+// Club (64xx).  The emulator has no club database, so the assertions are about
+// the *layout* the exe consumes and about the emulator staying silent where the
+// official server also stays silent.
+// ---------------------------------------------------------------------------
+describe('club (6411..6493)', () => {
+  async function login(c: Client, gameid: string): Promise<void> {
+    const enc = new TextEncoder();
+    c.send(1003, new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+  }
+
+  test('6411 / 6413 answer with a bare int iCode = 0', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'CLUBBER');
+
+    c.send(6411, new Uint8Array([0, 0, 0, 0]));
+    let body = await expectPacket(c, 6412, '6411 -> 6412');
+    expect(body.length).toBe(4);
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(0);
+
+    c.send(6413, new Uint8Array(0));
+    body = await expectPacket(c, 6414, '6413 -> 6414');
+    expect(body.length).toBe(4);
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(0);
+
+    c.close();
+  }, 15000);
+
+  test('6440 -> 6441 is an empty page plus the search echo', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'CLUBBER');
+
+    // page 0, no search
+    c.send(6440, new Uint8Array([0, 0]));
+    let body = await expectPacket(c, 6441, '6440 -> 6441 (no search)');
+    // BYTE btCount = 0, BYTE btLen = 0
+    expect(Array.from(body)).toEqual([0, 0]);
+
+    // page 0, search "AB" — the echo must come back or the client keeps showing
+    // whatever was in the search box before.
+    c.send(6440, new Uint8Array([0, 2, 0x41, 0x42]));
+    body = await expectPacket(c, 6441, '6440 -> 6441 (echo)');
+    expect(Array.from(body)).toEqual([0, 2, 0x41, 0x42]);
+
+    // A 1-byte search string is erased by the official handler (`strlen <= 1`).
+    c.send(6440, new Uint8Array([0, 1, 0x41]));
+    body = await expectPacket(c, 6441, '6440 -> 6441 (1-byte search)');
+    expect(Array.from(body)).toEqual([0, 0]);
+
+    c.close();
+  }, 15000);
+
+  test('6441 row layout matches the exe: name[17], mark, master[15], y/m/d', async () => {
+    // Byte-level check against a hand-built row, so a future field-width change
+    // fails here instead of in the client.  The builder is the same code the
+    // handler uses with an empty list.
+    const { clubListPayload } = await import('../src/club.ts');
+    const payload = clubListPayload(
+      [{ id: 7, name: 'ABC', mark: 0x11223344, masterId: 'BOSS', members: 5, year: 2026, month: 12, day: 5 }],
+      '',
+    );
+    expect(payload.length).toBe(1 + 4 + 17 + 4 + 15 + 1 + 3 + 1);
+    const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+    expect(payload[0]).toBe(1); // btCount
+    expect(dv.getInt32(1, true)).toBe(7);
+    expect(new TextDecoder().decode(payload.subarray(5, 22)).replace(/\0+$/, '')).toBe('ABC');
+    // `dwClubMark` sits at 5+17 = 22, i.e. *before* the master id.
+    expect(dv.getInt32(22, true)).toBe(0x11223344);
+    expect(new TextDecoder().decode(payload.subarray(26, 41)).replace(/\0+$/, '')).toBe('BOSS');
+    expect(payload[41]).toBe(5); // btNumMembers
+    expect(payload[42]).toBe(26); // btYear, client adds 2000
+    expect(payload[43]).toBe(12); // btMonth
+    expect(payload[44]).toBe(5); // btDay
+    expect(payload[45]).toBe(0); // btLen of the search echo
+  }, 15000);
+
+  test('6442 -> 6443 is an empty list plus the strlen+1 search echo', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'CLUBBER');
+
+    c.send(6442, new Uint8Array([0, 0]));
+    let body = await expectPacket(c, 6443, '6442 -> 6443 (no search)');
+    // btCount = 0, then `len = strlen("")+1 = 1` and that one NUL byte.
+    expect(Array.from(body)).toEqual([0, 1, 0]);
+
+    c.send(6442, new Uint8Array([0, 2, 0x41, 0x42]));
+    body = await expectPacket(c, 6443, '6442 -> 6443 (echo)');
+    expect(Array.from(body)).toEqual([0, 3, 0x41, 0x42, 0]);
+
+    c.close();
+  }, 15000);
+
+  test('6450 -> 6451 refuses with CheckID for a bad name, points otherwise', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'CLUBBER');
+
+    // "MY CLUB" has a space -> CheckID fails -> result 2 (forbidden characters),
+    // and the name still comes back in the popup.
+    const bad = new TextEncoder().encode('MY CLUB');
+    c.send(6450, new Uint8Array([...bad, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    let body = await expectPacket(c, 6451, '6450 -> 6451 (bad name)');
+    expect(body.length).toBe(16); // name[15] + BYTE result
+    expect(new TextDecoder().decode(body.subarray(0, 15)).replace(/\0+$/, '')).toBe('MY CLUB');
+    expect(body[15]).toBe(2);
+
+    // A legal name fails the points check instead: skill point 0 < 10000.
+    const good = new TextEncoder().encode('SUPERCLUB');
+    c.send(6450, new Uint8Array([...good, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    body = await expectPacket(c, 6451, '6450 -> 6451 (no points)');
+    expect(body.length).toBe(16);
+    expect(new TextDecoder().decode(body.subarray(0, 15)).replace(/\0+$/, '')).toBe('SUPERCLUB');
+    expect(body[15]).toBe(3);
+
+    c.close();
+  }, 15000);
+
+  test('club handlers that need a club stay silent, like the official server', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'CLUBBER');
+
+    // 6411 first, so the club page is "open" the way the client opens it.
+    c.send(6411, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6412, '6411 -> 6412');
+
+    for (const pid of [6424, 6426, 6428, 6444, 6445, 6447, 6452, 6454, 6456, 6460, 6462, 6470, 6472, 6480, 6482, 6484, 6490, 6492]) {
+      c.send(pid, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0]));
+    }
+    // 6440 is the sentinel: it must be the very next S->C packet, i.e. none of
+    // the 18 requests above composed anything.
+    c.send(6440, new Uint8Array([0, 0]));
+    const body = await expectPacket(c, 6441, 'after silent club requests');
+    expect(Array.from(body)).toEqual([0, 0]);
+
+    c.close();
+  }, 15000);
+});

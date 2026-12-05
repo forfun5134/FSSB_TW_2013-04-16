@@ -1167,30 +1167,32 @@
 ### 6411 — C2S_ENTER_CLUB_REQ
 - server name: `C2S_ENTER_CLUB_REQ`
 - client name: `C2S_ENTER_CLUE_REQ`
-- server handler: `Process_FSEnterClubReq (CLobbyProcessPacket.cpp)`
+- server handler: `Process_FSEnterClubReq (CLobbyProcessPacket.cpp:2067)`
 - request payload:
 ```c
+  int iCode;               // the client always sends 0 (InterfaceLayer_Lobby.cpp:4156)
 ```
 - response(s):
-  - ids: 6412 (S2C_ENTER_CLUB_RES), 10011 (S2C_DUPLICATION_CLUBNAME_RES)
+  - ids: 6412 (S2C_ENTER_CLUB_RES); the source also emits 10011, which this client
+    does not know (§10.11)
   - fields:
 ```c
-    int iSuccess;
+    int iSuccess;          // 0 = lobby parked, club page opened
 ```
+- simulator: replies `iSuccess = 0`.
 
 ### 6413 — C2S_EXIT_CLUB_REQ
 - server name: `C2S_EXIT_CLUB_REQ`
 - client name: `C2S_EXIT_CLUE_REQ`
-- server handler: `Process_FSExitClubReq (CClubProcessPacket.cpp)`
-- request payload:
-```c
-```
+- server handler: `Process_FSExitClubReq (CClubProcessPacket.cpp:104)`
+- request payload: (empty — `InterfaceLayer_ClubList.cpp:1244` sends a bare header)
 - response(s):
   - ids: 6414 (S2C_EXIT_CLUB_RES)
   - fields:
 ```c
     int iSuccess;
 ```
+- simulator: replies `iSuccess = 0`.
 
 ### 6424 — C2S_CLUB_MEMBER_REQ
 - server name: `C2S_CLUB_MEMBER_REQ`
@@ -1221,25 +1223,31 @@
 ### 6440 — C2S_CLUB_LIST_REQ
 - server name: `C2S_CLUB_LIST_REQ`
 - client name: `C2S_CLUB_LIST_REQ`
-- server handler: `Process_FSClubListReq (CClubProcessPacket.cpp)`
+- server handler: `Process_FSClubListReq (CClubProcessPacket.cpp:174)`
 - request payload:
 ```c
-  BYTE page;
-  BYTE strlen;
+  BYTE page;               // paging direction, 0 = first page
+  BYTE strlen;             // >64 is clamped to 63, <=1 means "no search"
+  char str[strlen];
 ```
 - response(s):
   - ids: 6441 (S2C_CLUB_LIST_RES)
+  - fields: see packets_s2c.md — 49-byte rows + the search echo
+- simulator: empty page + echo of `str`.
 
 ### 6442 — C2S_CLUB_PR_LIST_REQ
 - server name: `C2S_CLUB_PR_LIST_REQ`
 - client name: `C2S_CLUB_PR_LIST_REQ`
-- server handler: `Process_FSClubPRListReq (CClubProcessPacket.cpp)`
+- server handler: `Process_FSClubPRListReq (CClubProcessPacket.cpp:245)`
 - request payload:
 ```c
   BYTE page;
-  BYTE strlen;
-  char FindStr[64];
+  BYTE strlen;             // same clamping rules as 6440
+  char str[strlen];
 ```
+- response(s):
+  - ids: 6443 (S2C_CLUB_PR_LIST_RES)
+- simulator: empty page + `strlen+1` echo.
 
 ### 6444 — C2S_CLUB_ADD_PR
 - server name: `C2S_CLUB_ADD_PR`
@@ -1280,18 +1288,27 @@
 ### 6450 — C2S_CLUB_CREATE_REQ
 - server name: `C2S_CLUB_CREATE_REQ`
 - client name: `C2S_CLUB_CREATE_REQ`
-- server handler: `Process_FSClubCreateReq (CClubProcessPacket.cpp)`
+- server handler: `Process_FSClubCreateReq (CClubProcessPacket.cpp:416)`
 - request payload:
 ```c
-  char szClubName[MAX_CLUB_NAME_LENGTH+1];
-  BYTE type;
+  char szClubName[15];     // MAX_CLUB_NAME_LENGTH+1, NUL padded, FSStrTrim'd
+  BYTE type;               // JTY_DONOT / JTY_WAIT / JTY_QUICK
   BYTE urlLen;
-  char szURL[MAX_CLUB_URL_LENGTH+1];
+  char szURL[urlLen];
   BYTE introLen;
-  char szIntro[MAX_CLUB_INTRO_LENGTH+1];
+  char szIntro[introLen];
 ```
 - response(s):
   - ids: 6451 (S2C_CLUB_CREATE_RES)
+  - fields:
+```c
+    char szClubName[15];
+    BYTE btResult;         // 0 ok, 1 dup, 2 forbidden, 3 points, 4 already in club
+```
+- note: the official order is `CheckID` → already-in-club → `GetUserSkillPoint() <
+  CLUB_CREATE_PRICE` (`:438`, `:447`, `:457`), i.e. a bad name is reported as 2 even
+  when the account also lacks the 10000 points.
+- simulator: `2` for a name `CheckID` rejects, otherwise `3` (points are always 0).
 
 ### 6452 — C2S_CLUB_DESTROY_REQ
 - server name: `C2S_CLUB_DESTROY_REQ`
@@ -1368,11 +1385,14 @@
 ### 6482 — C2S_CLUB_UNIFORM_USING_REQ
 - server name: `C2S_CLUB_UNIFORM_USING_REQ`
 - client name: `C2S_CLUB_UNIFORM_USING_REQ`
-- server handler: `Process_FSClubUniformUsingReq (CClubProcessPacket.cpp)`
+- server handler: `Process_FSClubUniformUsingReq (CClubProcessPacket.cpp:700)`
 - request payload:
 ```c
   int itemIndex;
 ```
+- response(s): 6483 (S2C_CLUB_UNIFORM_USING_RES)
+- note: returns at once when `GetClubSN() == 0` (`:703`) → no reply.
+- simulator: silent.
 
 ### 6484 — C2S_CLUB_UNIFORM_USE_TRY_REQ
 - server name: `C2S_CLUB_UNIFORM_USE_TRY_REQ`

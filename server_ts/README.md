@@ -15,6 +15,8 @@ server_ts/
 │   ├── world.ts          # 頻道/房間/道具/技能 + SQLite 持久化
 │   ├── conn.ts           # 每連線狀態、握手、封包分派
 │   ├── handlers.ts       # 各 ID 的 payload 組拆（對應 docs/room_layer.md）
+│   ├── ranking.ts        # 61xx 排行榜版面（exe consumer 為準）
+│   ├── club.ts           # 64xx 俱樂部版面 + CheckID（無俱樂部 DB，清單恆空）
 │   ├── game.ts           # 對局狀態機、每人記錄、6025/6030/7052/7013 建構器
 │   ├── listen.ts         # TCP listener（server 與測試共用）
 │   └── server.ts         # 進入點（--port/--bind/--db/--reset）
@@ -45,7 +47,7 @@ bun run src/server.ts --port 10001 --reset
 ## 驗證
 
 ```bash
-bun test                    # 23 個測試：coder 向量 + 端對端（含整場對局、63xx 社交、排行榜）
+bun test                    # 29 個測試：coder 向量 + 端對端（含整場對局、63xx 社交、排行榜、64xx 俱樂部）
 cd ../server && python3 test_client.py 127.0.0.1 10001
 ```
 
@@ -60,6 +62,12 @@ Python 的 `server/test_client.py` 可直接對 TS server 跑（同一協定）�
   7101/7103/7107、AntiCp 6382/6385。
 - 道具/技能的 S2C 版面以 **exe 端 consumer**為準（6066/6068/6070 皆為
   variable-length）；三端不一致處整理在 `docs/gaps.md` §10。
+- **俱樂部（64xx）**：模擬器沒有俱樂部資料庫，狀態等同「新開的伺服器」——每個帳號
+  `GetClubSN() == 0`、`CClubManager` 空。這狀態下 6411/6413（進出俱樂部頁，回 `int
+  iCode = 0`）、6440/6442（清單，回空頁 + 搜尋字回音）、6450（建立，`CheckID` 失敗回
+  **2**、點數 0 < 10000 回 **3**）真的有回包；其餘 18 個請求在官方就是組包前 `return`
+  或 `FindClub` 失敗，所以**靜默**（不送假的好結果）。版面見 `docs/packets_s2c.md`
+  §6441/6443/6451，分歧與依據見 `docs/gaps.md` §10.11。
 - 6055 換位依官方語意：只有隊長（`IsTeamChief`）能改，成功後**廣播** 6056 給全房。
 - 6085 不回 6086（需要跨場連勝 ≥ 5 才會觸發，模擬器沒有該狀態）。
 - **開局握手**（`docs/room_layer.md` §6.1）：`6022 → 6083 → 6084 → 6030 →
@@ -75,7 +83,7 @@ Python 的 `server/test_client.py` 可直接對 TS server 跑（同一協定）�
 - 尚未實作：observer 路徑的 7052/7070、EXP/skill point 實值、球場內物理
   （client 端權威，host 中繼）、LoginServer-only 的重複 GameID 檢查（8100–8105）、
   **Nexus UDP/P2P（32xxx）**、排行榜的**實際名次**（無對局記錄表 → 清單全空）、
-  俱樂部（6411–6493）與團隊（8001–8041）的商業邏輯、以及好友/信件的**持久化**
+  團隊（8001–8041）的商業邏輯、以及好友/信件的**持久化**
   （63xx 目前只存在 process 記憶體，重開 server 就清空；官方存在 ODBC/CenterServer）。
   - 32xxx 的 payload 佈局已從 exe 反向整理在
     `docs/packet_semantics.md` §15（含 §15.1 解析端、§15.2 host/遊戲層組框），
