@@ -21,7 +21,7 @@ dispatch = json.load(open(f'{TOOLS}/dispatch_map.json'))
 
 
 def scan_server_sends():
-    """IDs the official server actually composes (CPacketComposer X(...))."""
+    """IDs the official server composes, with the Add() fields of each site."""
     import glob
     sends = {}
     for path in glob.glob(
@@ -31,11 +31,14 @@ def scan_server_sends():
             txt = open(path, encoding='latin-1').read()
         except OSError:
             continue
+        base = os.path.basename(path)
         for m in re.finditer(
             r'CPacketComposer\s+\w+\(\s*((?:S2C|C2S|C2H|H2C|H2U|U2H)_[A-Z0-9_]+)\s*\)',
             txt,
         ):
-            sends.setdefault(m.group(1), os.path.basename(path))
+            seg = txt[m.start():m.start() + 1200]
+            adds = re.findall(r'\.Add\(([^;]+)\);', seg)
+            sends.setdefault(m.group(1), []).append((base, adds[:16]))
     return sends
 
 
@@ -150,16 +153,27 @@ srv_only_s2c = sorted(
     (i, n) for n, i in defs.items()
     if n.startswith('S2C') and i not in srv_ids
 )
-srv_composed = sorted(srv_ids)
 
 out.append('## 附錄 A. 官方 server 實際送出的封包')
 out.append('')
-out.append(f'官方 source 中 `CPacketComposer X(...)` 實送 **{len(srv_ids)}** 個 ID'
-           f'（含 S2C 與 C2H/H2C 類）。P2P 的 `C2H/H2C` 由 host 送出，'
-           f'不在遊戲伺服器 TCP 路徑。')
+out.append(f'以 `CPacketComposer X(...)` 為準，官方 server 實送 **{len(srv_ids)}** 個 ID'
+           f'（含 S2C 與 C2H/H2C 類）。`C2H/H2C` 屬 host(P2P) 路徑，'
+           f'由 client 端送出，不在遊戲伺服器 TCP 上。')
 out.append('')
-out.append('官方 header 定義為 `S2C_*` 但官方 server **沒有送出點**的 ID'
-           f'（共 {len(srv_only_s2c)} 個 — 多為保留/停用，TW 版可能另有出路）：')
+out.append('### A.1 官方 server 送出清單')
+out.append('')
+out.append('| ID | 官方名稱 | 官方送出點（檔名：Add 欄位） |')
+out.append('|---|---|---|')
+for i in sorted(srv_ids):
+    for n in sorted(n for n, v in defs.items() if v == i):
+        sites = srv_sends.get(n, [])
+        desc = '；'.join(
+            f'`{f}`: ' + ', '.join(a.strip() for a in adds) for f, adds in sites
+        )
+        out.append(f'| {i} | `{n}` | {desc[:300]} |')
+out.append('')
+out.append('### A.2 官方 header 有 `S2C_*` 但官方 server 無送出點'
+           f'（{len(srv_only_s2c)} 個，保留/停用）')
 out.append('')
 for i, n in srv_only_s2c:
     out.append(f'- {i} `{n}`')

@@ -14,9 +14,178 @@
 
 ## 附錄 A. 官方 server 實際送出的封包
 
-官方 source 中 `CPacketComposer X(...)` 實送 **142** 個 ID（含 S2C 與 C2H/H2C 類）。P2P 的 `C2H/H2C` 由 host 送出，不在遊戲伺服器 TCP 路徑。
+以 `CPacketComposer X(...)` 為準，官方 server 實送 **142** 個 ID（含 S2C 與 C2H/H2C 類）。`C2H/H2C` 屬 host(P2P) 路徑，由 client 端送出，不在遊戲伺服器 TCP 上。
 
-官方 header 定義為 `S2C_*` 但官方 server **沒有送出點**的 ID（共 30 個 — 多為保留/停用，TW 版可能另有出路）：
+### A.1 官方 server 送出清單
+
+| ID | 官方名稱 | 官方送出點（檔名：Add 欄位） |
+|---|---|---|
+| 1004 | `C2H_CHARACTER_PASSIN` |  |
+| 1004 | `S2C_USERCERT_RESULT` | `CLoginProcessPacket.cpp`: iErrorCode, (int)1, (int)0；`CFSLoginThread.cpp`: iErrorCode, (BYTE *)pLoginUser->GetLoginInfo().szUKey, MAX_USERKEY_LENGTH + 1, (BYTE *)pLoginUser->GetLoginTime(), MAX_LOGINTIME_LENGTH + 1, (BYTE *)pLoginUser->GetLoginInfo().szBillingID, 130 + 1, iErrorCode, iErrorCode, iE |
+| 3002 | `S2C_ROOM_INFO` | `CFSGameTeam.cpp`: &OP, Buffer, Size, iErrorCode；`CFSRoomManager.cpp`: &OP, &iRoomID, &OP, Buffer, Size；`CFSRoomManager.cpp`: &OP, Buffer, Size, &OP, Buffer, Size；`CFSRoomManager.cpp`: &OP, Buffer, Size；`CFSRoomManager.cpp`: &OP, &OP, Buffer, Size, &OP；`CFSRoomManager.cpp`: &OP, &iRoomType, &iMode,  |
+| 3004 | `S2C_L_USER_INFO` | `CFSLobby.cpp`: &OP, Buffer, Size, &OP, Buffer, Size；`CFSLobby.cpp`: &OP, Buffer, Size, &OP, &iType；`CFSLobby.cpp`: &OP, &iType, &OP, Buffer, Size, &OP；`CFSLobby.cpp`: &OP, &iType, &iPage, &OP, Buffer, Size, &OP；`CFSLobby.cpp`: &OP, &OP, Buffer, Size, &OP, &OP；`Channel.cpp`: &OP, Buffer, Size, &OP,  |
+| 3006 | `S2C_CREATE_ROOM_RESULT` | `CLobbyProcessPacket.cpp`: &iRoomType, &iRoomID；`CLobbyProcessPacket.cpp`: &iRoomType, &ErrorCode, &iRoomType, &ErrorCode；`CLobbyProcessPacket.cpp`: &iRoomType, &ErrorCode |
+| 3008 | `S2C_JOIN_ROOM_RESULT` | `CLobbyProcessPacket.cpp`: iRoomType, iMode, &iErrorCode, iRoomType, iMode, &iErrorCode；`CLobbyProcessPacket.cpp`: iRoomType, iMode, &iErrorCode；`CLobbyProcessPacket.cpp`: iRoomType, iMode, &iErrorCode, iRoomType, iMode, &iErrorCode；`CLobbyProcessPacket.cpp`: iRoomType, iMode, &iErrorCode；`CLobbyPro |
+| 3012 | `S2C_INVITE_USER` | `CProcessPacket.cpp`: &iMode, (PBYTE)pUser->GetUserID(), sizeof(char) * (MAX_USERID_LENGTH+1), &uRoomID, &iMode, (PBYTE)pTeam->GetTeamName(), sizeof(char) * (MAX_TEAM_NAME_LENGTH+1), &uRoomID, (short)iTotalNum, (short)iaPos[i], (short)iaLv[i] |
+| 4002 | `S2C_EXIT_ROOM_RESULT` | `CRoomProcessPacket.cpp`: iResult；`CRoomProcessPacket.cpp`: &iResult, (BYTE*)szBannedUserID, sizeof(char)*(MAX_USERID_LENGTH+1) |
+| 4006 | `S2C_MAKE_USER_EXIT` | `CFSGameTeam.cpp`: (BYTE*)szGameID, sizeof(char)*(MAX_USERID_LENGTH+1), m_TeamInfo.uMaxUser；`CRoomProcessPacket.cpp`: (BYTE*)szBannedUserID, sizeof(char)*(MAX_USERID_LENGTH+1)；`CTeamProcessPacket.cpp`: (BYTE*)szBannedUserID, sizeof(char)*(MAX_USERID_LENGTH+1)；`CTeamProcessPacket.cpp`: (BYTE*)szGameI |
+| 4010 | `S2C_ROOM_INFO_IN_ROOM` | `CFSGameRoom.cpp`: Buffer, iSize；`CRoomProcessPacket.cpp`: Buffer, Size, pRoom->GetGameCourt() |
+| 5002 | `S2C_CHAT` | `CFSGameRoom.cpp`: &iChatType, (PBYTE)szTemp, MAX_LOGINID_LENGTH + 1, &iChatSize；`CFSGameTeam.cpp`: &iChatType, (PBYTE)szTemp, MAX_LOGINID_LENGTH + 1, &iChatSize；`CLobbyProcessPacket.cpp`: &iType, (PBYTE)pUser->GetUserID(), MAX_LOGINID_LENGTH + 1, &iChatSize, &iType, (PBYTE)pUser->GetUserID(), MAX_L |
+| 5202 | `S2C_NOTICE` | `CFSGameRoom.cpp`: (int)12, (int)0, (int)17, (int)2；`CFSGameRoom.cpp`: (int)17, (int)2, pUser->GetFSTimeCount(), pUser->GetFSTimeTotal(), pUser->GetFSTimeTotal()-pUser->GetFSTimeRemainTime()；`CFSGameRoom.cpp`: (int)23, (int)2, pUser->GetCurrentStep(), pUser->GetCurrentPCRoomPlayTime(), pUser->GetCur |
+| 6003 | `S2C_CHANGE_LOBBY_RES` | `CLobbyProcessPacket.cpp`: iErrorCode |
+| 6007 | `S2C_FS_GAMESVR_LIST_RES` | `CLobbyProcessPacket.cpp`: iGameSvrNum, pProcessInfo->iProcessID, pProcessInfo->iChannelType, (BYTE *)pProcessInfo->szGameName, MAX_GAME_NAME + 1, pProcessInfo->uUserCount, pProcessInfo->uMaxUser；`CFSLoginThread.cpp`: iTournamentMode, iGameSvrNum |
+| 6009 | `S2C_FS_GAMESVR_SELECT_RES` | `CLobbyProcessPacket.cpp`: (BYTE *) AvatarInfo.szGameID, MAX_USERID_LENGTH + 1, (BYTE *) pProcessInfo->szIP, MAX_IPADDRESS_LENGTH + 1, pProcessInfo->iPort；`CFSLoginThread.cpp`: (BYTE *) szGameID, MAX_USERID_LENGTH + 1, (BYTE *) szIP, MAX_IPADDRESS_LENGTH + 1, usPort；`CFSLoginThread.cpp`: (BYTE *) Av |
+| 6011 | `S2C_FS_AVATAR_SELECT_RES` | `CLobbyProcessPacket.cpp`: iResult, iIsEmptySlot, iSlotType, iCurSlotNum, iTotalSlotNum, (BYTE *) AvatarInfo.szGameID, MAX_USERID_LENGTH + 1, AvatarInfo.iLv, AvatarInfo.iLeague, AvatarInfo.Status.iGamePosition, pGameUser->GetUserSkillPoint(), pGameUser->GetUserCoin(), pGameUser->GetUserSkillPoint()； |
+| 6013 | `S2C_FS_LOGINSVR_ERROR` | `CFSLoginThread.cpp`: iErrorCode |
+| 6017 | `S2C_TEAM_MEMBER_RES` | `CFSGameRoom.cpp`: OP, Buffer, Size, pUser->GetClubUniformLogo(), pMemberUser->GetPositionSlot(), pUser->GetPositionSlot(), pUser->GetSvrGroup(), (BYTE)0, pUser->GetReady(), OP, Buffer, Size, pUser->GetClubUniformLogo(), pMemberUser->GetPositionSlot(), pUser->GetPositionSlot(), pUser->GetSvrGroup()； |
+| 6023 | `S2C_READY_RES` | `CFSGameRoom.cpp`: iErrorCode；`CFSGameRoom.cpp`: iErrorCode, iSuccess；`CFSGameRoom.cpp`: iErrorCode, iSuccess |
+| 6025 | `S2C_GAMESTART_RES` | `CFSGameRoom.cpp`: iSuccess, iSuccess；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0, GetNetWorkType(), GetNetWorkType(), (PBYTE)szUDPServerIP, sizeof(char) * (MAX_IPADDRESS_LENGTH+1), usPort；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0,  |
+| 6025 | `S2C_STARTGAME_REQ` |  |
+| 6027 | `S2C_READYHOST_REQ` | `CFSGameRoom.cpp`: ；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, (USHORT)0, iNetWorkType, iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, 0, GetNetWorkType(), iSuccess；`CFSGameRoom.cpp`: (PBYTE)pHostUser->GetUserID() , sizeof(char) * (MAX_USERID_LENGTH+1), iNetT |
+| 6027 | `S2C_READY_HOST_REQ` |  |
+| 6030 | `S2C_INITIALGAME_REQ` | `CFSGameRoom.cpp`: iPlayerNum, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, usPort；`CFSGameUser.cpp`: (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, usPort, iPlayerNum, (BYTE *) AvatarInfo.szGameID, MAX_USERID_LENGTH + 1, (BYTE)0, iID, iTeamIdx, AvatarInfo.Status.iHeight, AvatarInfo.Status.iWeight |
+| 6036 | `S2C_ATTENTION_PLAYER` | `CFSGameRoom.cpp`: iIsPlayer, (PBYTE)AvatarInfo.szGameID, sizeof(char) * (MAX_USERID_LENGTH+1 ), iType, iCategory, AvatarInfo.AvatarRank.iSeasonRank[iCategory], AvatarInfo.AvatarRank.iTotalRank[iCategory], iRank |
+| 6037 | `S2C_CONNECT_HOST_REQ` | `CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, usPort, iNetWorkType；`CFSGameRoom.cpp`: iSuccess, (BYTE *)szIPAddress, MAX_IPADDRESS_LENGTH +1, usPort, iNetWorkType |
+| 6039 | `S2C_USER_INFO_RES` | `CProcessPacket.cpp`: (BYTE)1, sType, (PBYTE)AvatarInfo.szGameID, sizeof(char) * (MAX_USERID_LENGTH + 1), pMyUser->GetSvrGroup(), sIsFriend, (PBYTE)szClubName, sizeof(char) * (20 + 1), (short)AvatarInfo.iCharacterType, (short)AvatarInfo.iFace；`CenterSvrProxy.cpp`: (BYTE)0, (short)rs.type, (BYTE*)rs. |
+| 6041 | `S2C_CHANGE_COURT_RES` | `CFSGameRoom.cpp`: m_iCourtIdx；`CFSGameRoom.cpp`: m_iCourtIdx, (BYTE*) (AvatarInfo.szGameID), sizeof(char) * (MAX_USERID_LENGTH+1), AvatarInfo.iLv, AvatarInfo.Status.iGamePosition, iCategory, iRecord, iMode, m_RoomInfo.uRoomID, GetUserCount() |
+| 6043 | `S2C_UDP_RESPONSE_REQ` | `CFSGameRoom.cpp`: iMode, m_RoomInfo.uRoomID, GetUserCount(), (BYTE*)AvatarInfo.szGameID , sizeof(char) * (MAX_USERID_LENGTH+1), AvatarInfo.Status.iGamePosition |
+| 6045 | `S2C_ROOM_MEMBER_RES` | `CFSGameRoom.cpp`: iMode, m_RoomInfo.uRoomID, GetUserCount(), (BYTE*)AvatarInfo.szGameID , sizeof(char) * (MAX_USERID_LENGTH+1), AvatarInfo.Status.iGamePosition；`CFSGameTeam.cpp`: iMode, m_TeamInfo.uTeamID, GetMemberNum(), (BYTE*)AvatarInfo.szGameID , sizeof(char) * (MAX_USERID_LENGTH+1), AvatarInfo |
+| 6047 | `S2C_GAMESTART_PAUSE_REQ` |  |
+| 6047 | `S2C_GAMESTART_PAUSE_RES` | `CFSGameRoom.cpp`: pUser->GetHomeAwayIdx(), pUser->GetHomeAwayIdx(), iType, (PBYTE)pHostUser->GetUserNetConfig()->GetIPAddress(IP_LOCAL_HOST), sizeof(char) * (MAX_IPADDRESS_LENGTH+1)；`CFSGameRoom.cpp`: pUser->GetHomeAwayIdx(), iType, (PBYTE)pHostUser->GetUserNetConfig()->GetIPAddress(IP_LOCAL_HOST), |
+| 6049 | `S2C_USER_IPADDRESS_REQ` | `CFSGameRoom.cpp`: GetNetWorkType(), (PBYTE)szUDPServerIP, sizeof(char) * (MAX_IPADDRESS_LENGTH+1), usPort, bNAT；`CFSGameRoom.cpp`: GetNetWorkType(), (PBYTE)szUDPServerIP, sizeof(char) * (MAX_IPADDRESS_LENGTH+1), usPort, pUser->GetHomeAwayIdx(), pUser->GetHomeAwayIdx()；`CFSGameRoom.cpp`: GetNetWorkT |
+| 6050 | `C2S_ROOM_IPADDRESS_RES` |  |
+| 6050 | `S2C_ROOM_IPADDRESS_RES` | `CFSGameRoom.cpp`: GetUserCount()+iObserverCount, (PBYTE)pUser->GetUserID(), sizeof(char) * (MAX_USERID_LENGTH+1), (PBYTE)pUser->GetUserNetConfig()->GetIPAddress(IP_FROM_HOST), sizeof(char) * (MAX_IPADDRESS_LENGTH+1), pUser->GetUserNetConfig()->GetPort(IP_FROM_HOST), (PBYTE)pUser->GetUserNetConfig() |
+| 6054 | `S2C_CHANGE_ROOM_PASS_RES` | `CRoomProcessPacket.cpp`: (BYTE*)szPassWord , sizeof(char) * (MAX_TEAM_PASS_LENGTH + 1), (BYTE*)pUser->GetUserID(),sizeof(char)*(MAX_USERID_LENGTH+1), &iLoadProgress, &iMode；`CTeamProcessPacket.cpp`: (BYTE*)szPassWord , sizeof(char) * (MAX_TEAM_PASS_LENGTH + 1), iErrorCode |
+| 6056 | `S2C_CHANGE_POSITION_RES` | `CFSGameTeam.cpp`: (short)iSlot, (short)(m_iaPositionSlot[iSlot]-10), (short)1, (PBYTE)pUser->GetUserID(), sizeof(char)*(MAX_USERID_LENGTH+1)；`CFSGameTeam.cpp`: (short)iSlot, (short)m_iaPositionSlot[iSlot]-10, m_TeamInfo.uMaxUser, m_TeamInfo.uMaxUser；`CTeamProcessPacket.cpp`: (short)sSlotNumber, (sh |
+| 6057 | `S2C_CHANGE_POSITION_SLOTNUM_REQ` | `CFSGameTeam.cpp`: (short)1, (PBYTE)pUser->GetUserID(), sizeof(char)*(MAX_USERID_LENGTH+1), (short)iSlot, (short)m_iaPositionSlot[iSlot]-10, m_TeamInfo.uMaxUser |
+| 6059 | `S2C_GAME_START_HALFTIME_REQ` |  |
+| 6059 | `S2C_GAME_START_HALFTIME_RES` | `CFSGameTeam.cpp`: bStatus |
+| 6060 | `S2C_GAME_START_HALFTIME_NOW_REQ` |  |
+| 6060 | `S2C_GAME_START_HALFTIME_NOW_RES` | `CFSGameTeam.cpp`:  |
+| 6062 | `S2C_ENTER_ITEMPAGE_RES` | `CLobbyProcessPacket.cpp`: iSuccess, iSpecialItemTab, iSuccess；`CLobbyProcessPacket.cpp`: iSuccess, iSuccess, iSuccess |
+| 6064 | `S2C_EXIT_ITEMPAGE_RES` | `CItemshopProcessPacket.cpp`: iSuccess |
+| 6066 | `S2C_USERITEM_LIST_RES` | `CItemshopProcessPacket.cpp`: iCategory, iPage, iItemNum, aItemList[i].iItemIdx, aItemList[i].iItemCode0, (BYTE*)aItemList[i].szItemName, sizeof(char) * (MAX_ITEMNAME_LENGTH+1), aItemList[i].iType, (BYTE*)pUser->GetUserItemList()->GetItemPageAvatarID(), sizeof(char) * (MAX_USERID_LENGTH+1), aItemLis |
+| 6068 | `S2C_SHOPITEM_LIST_RES` | `CItemshopProcessPacket.cpp`: iKind, iCategory, iPage, iItemNum, iSlotNum, aItemList[i].iItemCode0, aItemList[i].iItemCode1, aItemList[i].iItemCode2, aItemList[i].iItemCode3 |
+| 6070 | `S2C_ITEM_SELECT_RES` | `CBillingManager.cpp`: iOp, iErrorCode, pBillingInfo->iItemCode, (BYTE*)pBillingInfo->szItemName, sizeof(char)*(MAX_ITEMNAME_LENGTH+1), iPointBonus, iEndOp, (BYTE)res, (BYTE*)pBillingInfo->szRecvID, MAX_USERID_LENGTH+1；`CBillingManager.cpp`: iOp, iErrorCode, pBillingInfo->iItemCode, iPointBonus, iEn |
+| 6077 | `S2C_MONEY_CHANGE_RES` | `CBillingManager.cpp`: iOp, iCoin, iPoint；`CFSGameUser.cpp`: -1, GetUserCoin(), GetUserSkillPoint(), (int)20, (int)1, m_iWin, m_iPoint；`CProcessPacket.cpp`: iOp, iCoin, Point；`ClubSvrProxy.cpp`: -1, user->GetUserCoin(), user->GetUserSkillPoint(), (BYTE*)pUser->GetUserID(), MAX_USERID_LENGTH+1；`ClubS |
+| 6080 | `S2C_SHOPITEM_SELECT_RES` | `CItemshopProcessPacket.cpp`: iOp, iItemCode, (BYTE*)ItemInfo.szItemName , sizeof(char) * (MAX_ITEMNAME_LENGTH+1), ItemInfo.iType, ItemInfo.iPointPrice, ItemInfo.iCondition, ItemInfo.iLvCondition, ItemInfo.iisUniform, iStrLen, (BYTE*)ItemInfo.szComment , (iStrLen + 1), (int)1, ItemInfo.iPropertyType |
+| 6082 | `S2C_GOBACK_CHANNEL_PAGE_RES` |  |
+| 6082 | `S2C_LOGOUT_RES` | `CLobbyProcessPacket.cpp`: iSuccess；`CenterSvrProxy.cpp`: 0；`CFSLoginThread.cpp`: iSuccess, iOp, SlotInfo.iItemCode, (BYTE*)SlotInfo.szItemName , sizeof(char) * (MAX_ITEMNAME_LENGTH+1)；`CenterSvrProxy.cpp`: 0, 0；`CenterSvrProxy.cpp`: 0, iType, iResult, (PBYTE)rs.recvID, MAX_USERID_LENGTH + 1 |
+| 6083 | `C2S_CHECK_ALIVE_REQ` |  |
+| 6083 | `S2C_TCP_CONNECT_READY_REQ` | `CFSGameRoom.cpp`: iType, (PBYTE)m_pTCPHostUser->GetUserID(), sizeof(char) * (MAX_USERID_LENGTH+1), GetNetWorkType(), (PBYTE)szUDPServerIP, sizeof(char) * (MAX_IPADDRESS_LENGTH+1), usPort, pUser->GetHomeAwayIdx()；`CFSGameRoom.cpp`: iType, (PBYTE)pHostUser->GetUserNetConfig()->GetIPAddress(IP_LOCAL_H |
+| 6086 | `S2C_GAME_BONUS_NOTICE_REQ` | `CFSGameTeam.cpp`: iType, iEnable, iType |
+| 6087 | `S2C_UNIFORM_ENABLE` | `CFSGameTeam.cpp`: iEnable, iType, iType；`CFSGameUser.cpp`: iEnable, iType, iType |
+| 6090 | `S2C_SELECT_UNIFORM_RES` | `CFSGameTeam.cpp`: iType, iType；`CFSGameTeam.cpp`: iType；`CFSGameTeamManager.cpp`: iType；`CFSGameUser.cpp`: iType, iType；`CFSGameUser.cpp`: iType；`CLobbyProcessPacket.cpp`: iType, iMode, iErrorCode；`CLobbyProcessPacket.cpp`: iType, iMode, iErrorCode |
+| 6090 | `S2S_SELECT_UNIFORM_RES` |  |
+| 6093 | `S2C_LOADGAME_REQ` | `CFSGameRoom.cpp`: iErrorCode |
+| 6095 | `S2C_SEND_CHARACTER_CHECK_RES` | `CItemshopProcessPacket.cpp`: iSuccess, bSvr, iGameIDIndex, (BYTE*) szGameIDOld , sizeof(char) * (MAX_USERID_LENGTH+1), (short)iGamePosition, (short)iLv, iSuccess |
+| 6102 | `S2C_ENTER_SKILLPAGE_RES` | `CLobbyProcessPacket.cpp`: iSuccess, iSuccess；`CLobbyProcessPacket.cpp`: iSuccess, iSuccess |
+| 6104 | `S2C_EXIT_SKILLPAGE_RES` | `CSkillShopProcessPacket.cpp`: iSuccess |
+| 6106 | `S2C_SKILL_LIST_RES` | `CSkillShopProcessPacket.cpp`: iCategory, iPage, iTrainingNum |
+| 6108 | `S2C_BUY_SKILL_RES` | `CBillingManager.cpp`: iErrorCode, iCategory, pBillingInfo->iItemCode, (PBYTE) pBillingInfo->szItemName , sizeof(char) * (MAX_SKILL_NAME_LEN+1), iPointBonus；`CBillingManager.cpp`: iErrorCode, iCategory, pBillingInfo->iItemCode, (PBYTE) pBillingInfo->szItemName , sizeof(char) * (MAX_SKILL_NAME_LEN+1) |
+| 6110 | `S2C_STAT_CHANGE_REQ` | `CProcessPacket.cpp`: (PBYTE)AvatarInfo.szGameID, sizeof(char) * (MAX_USERID_LENGTH + 1), AvatarInfo.Skill.iSkill0, AvatarInfo.Skill.iSkill1, AvatarInfo.Status.iStatRun, AvatarInfo.Status.iStatJump, AvatarInfo.Status.iStatStr, AvatarInfo.Status.iStatPass, AvatarInfo.Status.iStatDribble, AvatarInfo.S |
+| 6114 | `S2C_USER_SKILL_INVENTORY_RES` | `CFSGameUserSkill.cpp`: iSkillNum, iType, SkillInfo.iSkillNo, (BYTE*)SkillInfo.szName , sizeof(char) * (MAX_SKILL_NAME_LEN+1), (BYTE*)SkillInfo.szComment , sizeof(char) * (MAX_SKILL_COMMENT_LEN+1)；`CFSGameUserSkill.cpp`: iFreestyleNum, iType, FreestyleInfo.iSkillNo, (BYTE*)FreestyleInfo.szName , siz |
+| 6116 | `S2C_USER_SKILL_SLOT_RES` | `CFSGameUserSkill.cpp`: iSlotCount + 2, iSlotCount, iRemainDate0, iRemainDate1, iUseSkillNum, iType, SkillInfo.iSkillNo, (BYTE*)SkillInfo.szName , sizeof(char) * (MAX_SKILL_NAME_LEN+1), (BYTE*)SkillInfo.szComment , sizeof(char) * (MAX_SKILL_COMMENT_LEN+1)；`CFSGameUserSkill.cpp`: iSlotCount + 2, iSlo |
+| 6118 | `S2C_INSERT_TO_SLOT_RES` | `CSkillShopProcessPacket.cpp`: iSuccessCode, iType, iSkillNo, (PBYTE)szSkillName,sizeof(char)*(MAX_SKILL_NAME_LEN+1), (PBYTE)szConditionSkillName,sizeof(char)*(MAX_SKILL_NAME_LEN+1), iConditionSkillNo |
+| 6120 | `S2C_INSERT_TO_INVENTORY_RES` | `CSkillShopProcessPacket.cpp`: iSuccessCode, iKind, iOp, iSkillNo, iSuccessCode, iKind, iOp, iSuccessCode, iKind, iOp |
+| 6122 | `S2C_UNIFORM_LIST_RES` | `CItemshopProcessPacket.cpp`: iPage, iItemNum, aItemList[i].iItemIdx, aItemList[i].iItemCode0, iStatus, iSellPrice |
+| 6124 | `S2C_SET_USE_UNIFORM_RES` | `CItemshopProcessPacket.cpp`: iOp, iSuccess, iItemIdx |
+| 6152 | `S2C_ENTER_RANKING_RES` | `CClubProcessPacket.cpp`: iLeague, iYear, iMonth；`CLobbyProcessPacket.cpp`: iLeague, iYear, iMonth, iSuccess, iSpecialItemTab |
+| 6154 | `S2C_TOTAL_RANKING_RES` | `CRankProcessPacket.cpp`: iGameMode, iType, iCategory, iPage, iListNum, UserRank.iRank, UserRank.iGameIDIndex, (BYTE*) UserRank.szGameID , sizeof(char) * (MAX_USERID_LENGTH + 1), UserRank.iValue；`CRankProcessPacket.cpp`: iType, i, (BYTE*) NewRecord.NewRecord[i].szGameID , sizeof(char) * (MAX_USERID_ |
+| 6156 | `S2C_CHANGE_RANK_COMMENT_RES` | `CRankProcessPacket.cpp`: iSuccess |
+| 6158 | `S2C_USER_RANKING_RES` | `CRankProcessPacket.cpp`: iSuccess, iSuccess, iGameIDIndex, (BYTE*) szGameID , sizeof(char) * (MAX_USERID_LENGTH + 1), iCharacterType, iFace, iCount, pFeature[i]；`CRankProcessPacket.cpp`: iSuccess, iGameIDIndex, (BYTE*) szGameID , sizeof(char) * (MAX_USERID_LENGTH + 1), iCharacterType, iFace, iCount |
+| 6160 | `S2C_EXIT_RANKING_RES` | `CProcessPacket.cpp`: iSuccess |
+| 6162 | `S2C_CLUB_RANK_LIST_RES` | `CProcessPacket.cpp`: iType, iCategory, iPage, iListNum, RankInfo.iClubSerialNum, RankInfo.iClubMark, (BYTE*) RankInfo.szName , sizeof(char) * (MAX_CLUB_NAME_LENGTH + 1), RankInfo.iRank, RankInfo.iValue, iIsMyClub |
+| 6164 | `S2C_CLUB_RANK_RES` | `CProcessPacket.cpp`: iClubSN, (BYTE*) pClubInfo->szMasterID, sizeof(char) * (MAX_USERID_LENGTH + 1), (BYTE*) szAddDate ,  sizeof(char) * 11 |
+| 6206 | `S2C_SELECT_GAMEMODE_RES` | `CFSLoginThread.cpp`: sMode, sSuccess, sProcessNum, sChannelNum, (BYTE *)pProcessInfo->szGameName, MAX_GAME_NAME + 1 |
+| 6251 | `S2C_CHANNEL_TYPE` | `CLobbyProcessPacket.cpp`: ChannelType, GameMode, iSuccess, POSITION_RESULT, iResult, iPosition；`CLoginProcessPacket.cpp`: ChannelType, GameMode |
+| 6300 | `S2C_FRIEND_LIST` | `CFSGameUser.cpp`: friendCnt, (BYTE*)fr->GetGameID(), MAX_USERID_LENGTH+1, (BYTE)USER_ST_OFFLINE, (BYTE)USER_ST_DIFFCHANNEL, (BYTE)fr->GetStatus(), (BYTE)fr->GetPosition(), (BYTE)0 |
+| 6300 | `S2C_FRIEND_LIST_RES` |  |
+| 6301 | `S2C_PAPER_LIST` | `CFSGameUser.cpp`: cnt, (BYTE)paper->GetIndex(), (BYTE)paper->bIsCheck, (BYTE*)paper->szSendID, MAX_USERID_LENGTH+1, (BYTE*)paper->szTitle, MAX_PAPER_TITLE_LENGTH+1, (DWORD)paper->GetDate(), (BYTE)paper->GetIndex(), textLen, (BYTE*)paper->pText, textLen |
+| 6301 | `S2C_PAPER_LIST_RES` |  |
+| 6302 | `S2C_PRESENT_LIST` | `CFSGameUser.cpp`: cnt, (BYTE)present->GetIndex(), (BYTE)present->bIsCheck, (BYTE*)present->szSendID, MAX_USERID_LENGTH+1, (BYTE*)present->szTitle, MAX_PRESENT_TITLE_LENGTH+1, (DWORD)present->GetDate() |
+| 6302 | `S2C_PRESENT_LIST_RES` |  |
+| 6306 | `S2C_PAPER_INFO_RES` | `CFSGameUser.cpp`: (BYTE)paper->GetIndex(), textLen, (BYTE*)paper->pText, textLen, present, cnt, (BYTE)present->GetIndex(), (BYTE)present->bIsCheck, (BYTE*)present->szSendID, MAX_USERID_LENGTH+1, (BYTE*)present->szTitle, MAX_PRESENT_TITLE_LENGTH+1 |
+| 6308 | `S2C_PRESENT_INFO_RES` | `CFSGameUser.cpp`: (BYTE)present->GetIndex(), textLen, (BYTE*)present->pText, textLen, (int)present->iItemCode, (BYTE*)ItemInfo.szItemName, MAX_ITEMNAME_LENGTH+1, (int)ItemInfo.iLvCondition, (int)0, present->iValue0, present->iValue1, (int)1, present->iProperty0, present->iValue0, (int)2, present->i |
+| 6311 | `S2C_SEND_PAPER` | `CProcessPacket.cpp`: (BYTE)3, (BYTE*)recvID, MAX_USERID_LENGTH+1, (BYTE)1, (BYTE*)recvID, MAX_USERID_LENGTH+1；`CProcessPacket.cpp`: (BYTE)1, (BYTE*)recvID, MAX_USERID_LENGTH+1；`CProcessPacket.cpp`: errCode, (BYTE*)recvID, MAX_USERID_LENGTH+1, Opcode, indexCnt |
+| 6311 | `S2C_SEND_PAPER_RES` |  |
+| 6314 | `S2C_RECV_PAPER` | `CFSGameUser.cpp`: (BYTE)paper->GetIndex(), (BYTE*)paper->szSendID, MAX_USERID_LENGTH+1, (BYTE*)paper->szTitle, MAX_PAPER_TITLE_LENGTH+1, (DWORD)paper->GetDate(), (BYTE)present->GetIndex() |
+| 6314 | `S2C_RECV_PAPER_RES` |  |
+| 6315 | `S2C_RECV_PRESENT` | `CFSGameUser.cpp`: (BYTE)present->GetIndex(), (BYTE*)present->szSendID, MAX_USERID_LENGTH+1, (BYTE*)present->szTitle, MAX_PRESENT_TITLE_LENGTH+1, (DWORD)present->GetDate(), friendCnt, (BYTE*)fr->GetGameID(), MAX_USERID_LENGTH+1, (BYTE)USER_ST_OFFLINE, (BYTE)USER_ST_DIFFCHANNEL |
+| 6315 | `S2C_RECV_PRESENT_RES` |  |
+| 6317 | `S2C_DEL_PAPER_RES` | `CProcessPacket.cpp`: Opcode, indexCnt, index |
+| 6322 | `S2C_MSG_AT_FRIEND` | `CenterSvrProxy.cpp`: (BYTE*)rs.sendID, MAX_USERID_LENGTH+1, (short)rs.msgLen, (BYTE*)msg, rs.msgLen, iType, (PBYTE)rs.sendID, MAX_USERID_LENGTH + 1, (int)rs.msgLen, iType, iResult, (PBYTE)rs.recvID, MAX_USERID_LENGTH + 1, (int)rs.msgLen |
+| 6322 | `S2C_MSG_AT_FRIEND_RES` |  |
+| 6331 | `S2C_ADD_FRIEND_RES` | `CFSGameUser.cpp`: (BYTE)0, (BYTE*)fr->GetGameID(), MAX_USERID_LENGTH+1, (BYTE)fr->GetPosition(), pClub->GetSerialNum(), (BYTE*)pClub->GetClubName(), MAX_CLUB_NAME_LENGTH+1, (DWORD)pClubInfo->dwEmblemNum, (BYTE)pMyMember->adminLev, (BYTE*)pClubInfo->szMasterID, MAX_USERID_LENGTH+1, (BYTE)(pClubInfo- |
+| 6336 | `S2C_DEL_FRIEND_RES` | `CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1；`CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1, (BYTE*)&ss, sizeof(SG2S_USER_DB_INFO_REQ), (BYTE*)&ss, sizeof(SG2S_USER_SAVEDB), (BYTE*)gameID, MAX_USERID_LENGTH+1 |
+| 6340 | `S2C_USER_STATUS_UPDATE` | `CenterSvrProxy.cpp`: (BYTE*)rs.friendID, MAX_USERID_LENGTH+1, (BYTE)rs.status, (BYTE)rs.position, (BYTE)0 |
+| 6340 | `S2C_USER_STATUS_UPDATE_RES` |  |
+| 6341 | `S2C_ACCEPT_PRESENT_RESULT` | `CProcessPacket.cpp`: &iErrorCode, (BYTE)index |
+| 6342 | `S2C_CHANGE_FRIEND_USERID` | `CenterSvrProxy.cpp`: (BYTE*) rs , sizeof(SG2S_CHANGE_USERID_INFO) |
+| 6381 | `S2C_ANTICPSVR_REQ` | `CFSGameClient.cpp`: (BYTE*)byReqMsg, ANTICPSVRREQLEN；`CFSGameClient.cpp`: (BYTE*)byReqMsg, SIZEOF_REQMSG |
+| 6383 | `S2C_ANTICPSVR_RES` | `CProcessPacket.cpp`: dwRet；`CProcessPacket.cpp`: dwRet, (BYTE*)pClient->GetGuidReqMsg(), SIZEOF_GUIDREQMSG |
+| 6386 | `S2C_ANTICPGUID_ACK` | `CProcessPacket.cpp`: (BYTE*)pClient->GetGuidReqMsg(), SIZEOF_GUIDREQMSG, iType, iCategory, iPage |
+| 6412 | `S2C_ENTER_CLUB_RES` | `CLobbyProcessPacket.cpp`: iSuccess, (BYTE)pMember->adminLev；`CLobbyProcessPacket.cpp`: iSuccess |
+| 6412 | `S2C_ENTER_CLUE_RES` |  |
+| 6414 | `S2C_EXIT_CLUB_RES` | `CClubProcessPacket.cpp`: iSuccess |
+| 6414 | `S2C_EXIT_CLUE_RES` |  |
+| 6420 | `S2C_CLUB_MEMBER_LIST` | `CFSGameUser.cpp`: pClub->GetSerialNum(), (BYTE*)pClub->GetClubName(), MAX_CLUB_NAME_LENGTH+1, (DWORD)pClubInfo->dwEmblemNum, (BYTE)pMyMember->adminLev, (BYTE*)pClubInfo->szMasterID, MAX_USERID_LENGTH+1, (BYTE)(pClubInfo->sDate.year-2000), (BYTE)pClubInfo->sDate.month, (BYTE)pClubInfo->sDate.day, (B |
+| 6421 | `S2C_CLUB_MEMBER_UPDATE` | `ClubSvrProxy.cpp`: (BYTE*)pMember->GameID, MAX_USERID_LENGTH+1, (BYTE)pMember->status, (BYTE)USER_ST_ONLINE, (BYTE)USER_ST_DIFFCHANNEL, (BYTE)pMember->position, (BYTE)pMember->lev, (BYTE)pMember->sex；`ClubSvrProxy.cpp`: (BYTE*)pMember->GameID, MAX_USERID_LENGTH+1, (BYTE)pMember->status, (BYTE)USER_ |
+| 6422 | `S2C_CLUB_MYADMINLEV_UPDATE` | `CLobbyProcessPacket.cpp`: (BYTE)pMember->adminLev, (BYTE)1, (BYTE)pClub->GetClubSInfo()->byCamp, (PBYTE)pClub->GetClubName(),MAX_USERID_LENGTH+1, (BYTE)0, iSuccess；`ClubSvrProxy.cpp`: (BYTE)pMember->adminLev, (BYTE*)pMember->GameID, MAX_USERID_LENGTH+1, (BYTE)pMember->status, (BYTE)USER_ST_ONLINE,  |
+| 6423 | `S2C_CLUB_MEMBER_DEL` | `ClubSvrProxy.cpp`: (BYTE*)pUser->GetUserID(), MAX_USERID_LENGTH+1；`ClubSvrProxy.cpp`: (BYTE*)pTargetUser->GetUserID(), MAX_USERID_LENGTH+1, (BYTE*)pMember->GameID, MAX_USERID_LENGTH+1, (BYTE)rs.OpCode, (BYTE*)rs.TargetID, MAX_USERID_LENGTH+1, (BYTE)rs.res；`ClubSvrProxy.cpp`: (BYTE*)pMember->GameID, |
+| 6427 | `S2C_CLUB_ADMIN_MEMBER_RES` | `CFSGameUser.cpp`: (BYTE)(v.size()), (BYTE*)pMember->GameID, MAX_USERID_LENGTH+1, (BYTE)pMember->adminLev, (BYTE)pMember->position, (BYTE)pMember->lev, (BYTE)pMember->uniformNum, (WORD)pMember->servicePoint |
+| 6429 | `S2C_CLUB_MEMBER_ADMIN_UPDATE` | `ClubSvrProxy.cpp`: (BYTE)rs.OpCode, (BYTE*)rs.TargetID, MAX_USERID_LENGTH+1, (BYTE)rs.res, (BYTE)rs.uniformNum, (BYTE)CLUB_NORMAL |
+| 6441 | `S2C_CLUB_LIST_RES` | `CClubProcessPacket.cpp`: (BYTE)v.size(), (int)pInfo->dwSerialNum, (BYTE*)pInfo->szName, MAX_CLUB_NAME_LENGTH+1, (DWORD)pInfo->dwEmblemNum, (BYTE*)pInfo->szMasterID, MAX_USERID_LENGTH+1, (BYTE)pClub->GetRealMemberSize(), (BYTE)(pInfo->sDate.year-2000), (BYTE)pInfo->sDate.month, (BYTE)pInfo->sDate.da |
+| 6443 | `S2C_CLUB_PR_LIST_RES` | `CFSGameUser.cpp`: (BYTE)v.size(), (int)notice->iIndex, (BYTE*)notice->clubName, MAX_CLUB_NAME_LENGTH+1, (DWORD)notice->emblemNum, (BYTE)len, (BYTE*)notice->Text, len, (BYTE)len, (BYTE*)m_listPageInfo.str, len |
+| 6446 | `S2C_CLUB_SINFO_RES` | `CClubProcessPacket.cpp`: (BYTE)OpCode, pInfo->dwSerialNum, (BYTE*)pInfo->szName, MAX_CLUB_NAME_LENGTH+1, (DWORD)pInfo->dwEmblemNum, (BYTE*)pInfo->szMasterID, MAX_USERID_LENGTH+1, (BYTE)pClub->GetRealMemberSize(), (BYTE)(pInfo->sDate.year-2000), (BYTE)pInfo->sDate.month, (BYTE)pInfo->sDate.day, (BYT |
+| 6448 | `S2C_CLUB_SINFO_MODIFY_RES` | `ClubSvrProxy.cpp`: (BYTE)rs.res, (BYTE)rs.OpCode, (BYTE)pInfo->byType, (BYTE)len, (BYTE*)pInfo->szURL, len, (BYTE)len, (BYTE*)pInfo->szIntro, len |
+| 6451 | `S2C_CLUB_CREATE_RES` | `CClubProcessPacket.cpp`: (BYTE*)szClubName, MAX_CLUB_NAME_LENGTH+1, (BYTE)2, (BYTE*)szClubName, MAX_CLUB_NAME_LENGTH+1, (BYTE)4, (BYTE*)szClubName, MAX_CLUB_NAME_LENGTH+1, (BYTE)3, (BYTE*)szClubName, MAX_CLUB_NAME_LENGTH+1, (BYTE)4；`CClubProcessPacket.cpp`: (BYTE*)szClubName, MAX_CLUB_NAME_LENGTH+1 |
+| 6453 | `S2C_CLUB_DESTROY_RES` | `ClubSvrProxy.cpp`:  |
+| 6455 | `S2C_CLUB_JOIN_RES` | `ClubSvrProxy.cpp`: (BYTE)rs.res, (BYTE*)clubname, MAX_USERID_LENGTH+1 |
+| 6457 | `S2C_CLUB_BREAK_RES` | `CClubProcessPacket.cpp`: (BYTE)2, (BYTE)1；`CClubProcessPacket.cpp`: (BYTE)1；`ClubSvrProxy.cpp`: (BYTE)rs.res |
+| 6461 | `S2C_CLUB_NOTICE_RES` | `CFSGameUser.cpp`: (BYTE)len, (BYTE*)notice->Text, len, (BYTE)0, (BYTE)v.size() |
+| 6471 | `S2C_CLUB_LINENOTICE_RES` | `CFSGameUser.cpp`: (BYTE)v.size(), (WORD)notice->iIndex, (BYTE*)notice->GameID, MAX_USERID_LENGTH+1, (BYTE)len, (BYTE*)notice->Text, len |
+| 6481 | `S2C_CLUB_UNIFORM_LIST_RES` | `CFSGameUser.cpp`: (int)pClub->GetClubSInfo()->dwMarking, (BYTE)cnt, (int)pUniform->iItemIdx, (int)pUniform->iItemcode, (WORD)0, (WORD)pUniform->GetCurRemainDay(), (WORD)pUniform->UseTerm, (BYTE*)pUniform->gameID, MAX_USERID_LENGTH+1, m_bEnableOpt, MAX_OPTION_LIST |
+| 6485 | `S2C_CLUB_UNIFORM_USE_TRY_RES` | `CClubProcessPacket.cpp`: (BYTE)cnt, feature[i] |
+| 6491 | `S2C_CLUB_ADD_MARK_RES` | `ClubSvrProxy.cpp`: (BYTE)rs.OpCode, (DWORD)rs.SN, (BYTE)rs.OpCode, (DWORD)rs.markNum |
+| 6493 | `S2C_CLUB_MARK_UPDATE` | `ClubSvrProxy.cpp`: (BYTE)rs.OpCode, (DWORD)rs.markNum, -1, pUser->GetUserCoin(), pUser->GetUserSkillPoint() |
+| 7007 | `S2C_TURN_START_EVENT_REQ` | `CFSGameRoom.cpp`: iPlayerNum, (BYTE *)AvatarInfo.szGameID, MAX_USERID_LENGTH + 1 |
+| 7013 | `S2C_END_GAME` |  |
+| 7013 | `S2C_GAME_END` | `CFSGameRoom.cpp`: bAwayGroup, (int)0, bHomeGroup, (int)1, iErrorCode；`CFSGameRoom.cpp`: bHomeGroup, (int)1, iErrorCode；`CFSGameRoom.cpp`: iErrorCode；`CFSGameTeamRoom.cpp`: bAwayGroup, (int)0, bHomeGroup, (int)1, iErrorCode；`CFSGameTeamRoom.cpp`: bHomeGroup, (int)1, iErrorCode；`CFSGameTeamRoom.cpp`: |
+| 7025 | `S2C_DISPLAY_COUNTER` | `CFSGameRoom.cpp`: &iCounterType, &iCounter |
+| 7041 | `S2C_QUARTER_END_EVENT_REQ` | `CFSGameRoom.cpp`: iWin, iLose |
+| 7043 | `S2C_THUMBNAIL_RECORD` | `CFSGameRoom.cpp`: (BYTE*) (AvatarInfo.szGameID), sizeof(char) * (MAX_USERID_LENGTH+1), AvatarInfo.iLv, AvatarInfo.Status.iGamePosition, iCategory, iRecord, iMode, m_RoomInfo.uRoomID, GetUserCount() |
+| 7052 | `S2C_GAME_RESULT_RES` | `CFSGameRecord.cpp`: GetGameRecord(GAME_RECORD_WIN), iHomeScore, iAwayScore；`CFSGameRoom.cpp`: sMode, UserGameResult, iSize；`CFSGameRoom.cpp`: sMode, UserGameResult, iSize；`CFSGameRoom.cpp`: UserGameResult, iSize；`CFSGameRoom.cpp`: sMode, UserGameResult, iSize；`CFSGameRoom.cpp`: sMode, UserGameResul |
+| 7063 | `S2C_GAME_TERMINATED_REQ` | `CFSGameThread.cpp`: iErrorCode, (PBYTE)pUser->GetUserID() , sizeof(char) * ( MAX_USERID_LENGTH + 1 )；`CRoomProcessPacket.cpp`: iErrorCode, (PBYTE)pUser->GetUserID() , sizeof(char) * ( MAX_USERID_LENGTH + 1 ) |
+| 7070 | `S2C_OBSERVER_LOG_RES` | `CFSGameRoom.cpp`: (PBYTE) m_aTeam[i]->GetTeamName() , sizeof(char)*(MAX_TEAM_NAME_LENGTH+1), m_aTeam[i]->GetMemberNum(), (PBYTE)pUser->GetUserID() , sizeof(char)*(MAX_USERID_LENGTH+1), pGameRecord->GetGameRecord(GAME_RECORD_ASIST) + pGameRecord->GetExtraGameRecord(GAME_RECORD_ASIST), pGameRecord->G |
+| 7102 | `S2C_EXIT_TRAINING_RES` | `CLobbyProcessPacket.cpp`: iSuccess, POSITION_RESULT, iResult, iPosition |
+| 7104 | `S2C_SET_OPTION_RES` | `CProcessPacket.cpp`: iType, iOp, iResult |
+| 7108 | `S2C_QUICK_ROOM_INFO_RES` | `CLobbyProcessPacket.cpp`: &iType, &iSuccess, &iType, &iSuccess, Buffer, Size, &iType, &iSuccess；`CLobbyProcessPacket.cpp`: &iType, &iSuccess, Buffer, Size, &iType, &iSuccess, &iType；`CLobbyProcessPacket.cpp`: &iType, &iSuccess, &iType, &iSuccess, Buffer, Size, &iType, &iSuccess；`CLobbyProcessPacket |
+| 7110 | `S2C_SET_OPTION_LIST` | `CFSGameUser.cpp`: m_bEnableOpt, MAX_OPTION_LIST；`CFSLoginThread.cpp`: Opt, MAX_OPTION_LIST |
+| 7201 | `S2C_POSITION_SELECT_REQ` | `CFSGameUser.cpp`: 2, pAvatarInfo->Status.iGamePosition*2+1, (pAvatarInfo->Status.iGamePosition*2)+2, ((pAvatarInfo->Status.iGamePosition-1)/2)*2 +1, ((pAvatarInfo->Status.iGamePosition-1)/2)*2 +2, POSITION_TYPE_SEND；`CFSGameUser.cpp`: POSITION_TYPE_SEND, pAvatarInfo->Status.iGamePosition*2+1, (pAva |
+| 7301 | `S2C_TEAM_INFO_IN_ROOM` | `CFSGameTeamRoom.cpp`: (BYTE*)szHomeName,sizeof(char)*(MAX_TEAM_NAME_LENGTH+1), iWinContinue0, (BYTE*)szAwayName,sizeof(char)*(MAX_TEAM_NAME_LENGTH+1), iWinContinue1；`CFSGameTeamRoom.cpp`: (BYTE*)szHomeName,sizeof(char)*(MAX_TEAM_NAME_LENGTH+1), iWinContinue0, (BYTE*)szAwayName,sizeof(char)*(MAX_TEA |
+| 7304 | `S2C_LOADING_PROGRESS_RES` | `CRoomProcessPacket.cpp`: (BYTE*)pUser->GetUserID(),sizeof(char)*(MAX_USERID_LENGTH+1), &iLoadProgress, &iMode, &iTick, &iMode, &iTick, &iFrameTime |
+| 7306 | `C2S_PING_CHECK_RES` | `CRoomProcessPacket.cpp`: &iMode, &iTick, &iMode, &iTick, &iFrameTime；`CRoomProcessPacket.cpp`: &iMode, &iTick, &iFrameTime |
+| 7308 | `S2C_CHANGE_TEAM_MEMBER_NUM_RES` | `CFSGameTeam.cpp`: m_TeamInfo.uMaxUser, m_TeamInfo.uMaxUser, m_TeamInfo.uMaxUser；`CFSGameTeam.cpp`: m_TeamInfo.uMaxUser, m_TeamInfo.uMaxUser；`CFSGameTeam.cpp`: m_TeamInfo.uMaxUser；`CFSGameTeam.cpp`: m_TeamInfo.uMaxUser |
+| 8002 | `S2C_WAIT_TEAM_LIST_RES` | `CFSGameTeamManager.cpp`: &iOP, &iOP, Buffer, Size, &iOP, &iOP；`CFSGameTeamManager.cpp`: &iOP, Buffer, Size, &iOP, &iOP, &iOP, Buffer, Size；`CFSGameTeamManager.cpp`: &iOP, &iOP, Buffer, Size, &iOP；`CFSGameTeamManager.cpp`: &iOP, Buffer, Size, &iOP；`CFSGameTeamManager.cpp`: &OP, &iGameMode, &iType, & |
+| 8004 | `S2C_READY_TEAM_LIST_RES` | `CFSGameTeamManager.cpp`: &iOP, m_bSvrGroup, &iOP, m_bSvrGroup, Buffer, Size, &iOP；`CFSGameTeamManager.cpp`: &iOP, m_bSvrGroup, Buffer, Size, &iOP；`CFSGameTeamManager.cpp`: &OP, bGroup, &iMode, &iSentPage, &iOP, bGroup, Buffer, Size；`CFSGameTeamManager.cpp`: &iOP, bGroup, Buffer, Size, &OP；`CFSGameT |
+| 8006 | `S2C_ENTER_WAIT_TEAM_RES` | `CFSGameTeamManager.cpp`: iMode, iErrorCode, iType；`CLobbyProcessPacket.cpp`: iMode, iErrorCode, iType, iMode, iErrorCode；`CLobbyProcessPacket.cpp`: iMode, iErrorCode, iMode, iErrorCode, iType；`CLobbyProcessPacket.cpp`: iMode, iErrorCode, iType, iMode, iErrorCode；`CLobbyProcessPacket.cpp`: iMode, iE |
+| 8008 | `S2C_EXIT_WAIT_TEAM_RES` | `CFSGameTeam.cpp`: iErrorCode；`CFSGameTeamRoom.cpp`: iErrorCode；`CFSGameTeamRoom.cpp`: iErrorCode；`CFSGameThread.cpp`: iErrorCode；`CFSGameThread.cpp`: iErrorCode；`CFSGameThread.cpp`: iErrorCode；`CFSGameThread.cpp`: iErrorCode；`CFSGameThread.cpp`: iErrorCode；`CFSGameThread.cpp`: iErrorCode；`CFSGameTh |
+| 8010 | `S2C_ENTER_READY_TEAM_RES` | `CTeamProcessPacket.cpp`: &iMode, &iErrorCode, &iMode, &iErrorCode；`CTeamProcessPacket.cpp`: &iMode, &iErrorCode, &iMode, &iErrorCode；`CTeamProcessPacket.cpp`: &iMode, &iErrorCode；`CTeamProcessPacket.cpp`: &iMode, &iErrorCode；`CTeamProcessPacket.cpp`: &iMode, &iErrorCode；`CTeamProcessPacket.cpp`: &i |
+| 8012 | `S2C_CANCEL_TEAM_MATCH_RES` | `CRoomProcessPacket.cpp`: iErrorCode, iMode, iErrorCode |
+| 8014 | `S2C_REG_TEAM_RES` | `CFSGameTeamRoom.cpp`: iMode, iErrorCode；`CFSGameTeamRoom.cpp`: iMode, iErrorCode；`CFSGameThread.cpp`: iMode, iErrorCode, iMode, iErrorCode；`CFSGameThread.cpp`: iMode, iErrorCode；`CFSGameThread.cpp`: iMode, iErrorCode；`CFSGameThread.cpp`: iMode, iErrorCode；`CFSGameThread.cpp`: iMode, iErrorCode；`CPr |
+| 8017 | `S2C_GOTO_TEAM_MODE_REQ` | `CFSGameTeam.cpp`: iErrorCode |
+| 8020 | `S2C_CREATE_TEAM_RES` | `CLobbyProcessPacket.cpp`: iErrorCode；`CLobbyProcessPacket.cpp`: iErrorCode |
+| 8022 | `S2C_TEAM_POWER_RES` | `CTeamProcessPacket.cpp`: iMode, iWinContinue, iExpAdd, iPowerDiff0, iExpMulti0 |
+| 8024 | `S2C_TEAMINFO_IN_TEAM_RES` |  |
+| 8024 | `S2C_TEAM_INFO_IN_TEAM_RES` | `CFSGameTeam.cpp`: Buffer, Size；`CTeamProcessPacket.cpp`: Buffer, Size |
+| 8028 | `S2C_REQUEST_TEAM_MATCH_RES` | `CFSGameTeamManager.cpp`: iMode, CFSGameServer::GetInstance()->GetGroup(), pTeam->GetSvrGroup(), pTeam->GetTeamNumber(), (BYTE*)pTeam->GetTeamName() , sizeof(char) * (MAX_TEAM_NAME_LENGTH+1), pTeam->GetAvrMemberLevel(), iMode, CFSGameServer::GetInstance()->GetGroup(), pTeam->GetSvrGroup(), iSuccess, |
+| 8039 | `S2C_FS_AVATAR_DELETE_RES` | `CFSLoginThread.cpp`: iErrorCode, (PBYTE)szGameID, sizeof(char) * ( MAX_USERID_LENGTH + 1), iErrorCode, (PBYTE)szGameID, sizeof(char) * ( MAX_USERID_LENGTH + 1), iErrorCode, (PBYTE)szGameID, sizeof(char) * ( MAX_USERID_LENGTH + 1) |
+| 10011 | `S2C_DUPLICATION_CLUBNAME_RES` | `CClubProcessPacket.cpp`: (BYTE)0, (BYTE)1, (BYTE)pClub->GetClubSInfo()->byCamp, (PBYTE)pClub->GetClubName(),MAX_USERID_LENGTH+1, (BYTE)0；`CLobbyProcessPacket.cpp`: (BYTE)1, (BYTE)pClub->GetClubSInfo()->byCamp, (PBYTE)pClub->GetClubName(),MAX_USERID_LENGTH+1, (BYTE)0, iSuccess |
+| 10013 | `S2C_CHECK_DUPLICATION_CLUBNAME_RES` | `CClubProcessPacket.cpp`: iResult |
+| 10015 | `S2C_SET_DUPLICATION_CLUBNAME_RES` | `CClubProcessPacket.cpp`: iResult |
+
+### A.2 官方 header 有 `S2C_*` 但官方 server 無送出點（30 個，保留/停用）
 
 - 1014 `S2C_USERLOGIN_RESULT`
 - 1024 `S2C_USERCERT_RESULT2`
