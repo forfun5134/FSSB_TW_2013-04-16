@@ -257,6 +257,14 @@ def main(host='127.0.0.1', port=10001):
     iNetworkCode = struct.unpack_from('<i', body, 0)[0]
     print(f"    iNetworkCode={iNetworkCode} len={len(body)}")
 
+    # --- 6042 / 6320: read-only, no reply ---------------------------------
+    # 6042 is a network-quality sample and 6320 is forwarded to the
+    # CentreServer; neither ever answers on the game socket.  Send them and
+    # verify the next real request still gets its own answer (i.e. the server
+    # consumed the frames without desyncing).
+    s.sendall(coder.encode_cs(6042, struct.pack('<iif', 0, 12, 60.0) + b'\0' * 17))
+    s.sendall(coder.encode_cs(6320, struct.pack('<h', 4) + 'hey'.encode().ljust(128, b'\0')))
+
     # --- 6053 -> 6054 ---------------------------------------------------
     s.sendall(coder.encode_cs(6053, b'pw1234'.ljust(17, b'\0')))
     body = expect(s, coder, 6054, '6053 -> 6054 S2C_CHANGE_ROOM_PASS_RES')
@@ -324,6 +332,13 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iCount={iCount} record={113}B total={len(body)}")
     print(f"    iID={struct.unpack_from('<i', body, 4 + 17)[0]} "
           f"iTeamIdx={struct.unpack_from('<i', body, 4 + 21)[0]}")
+
+    # --- 6052 -> 6025 (iErrorCode = -1) ----------------------------------
+    # The room is in `load` right now (6030 arrived, 6031 has not).  A failed
+    # load screen reports 6052 and the room rolls back to wait with -1.
+    s.sendall(coder.encode_cs(6052, b''))
+    body = expect(s, coder, 6025, '6052 -> 6025 S2C_GAMESTART_RES (fail)')
+    print(f"    fail iErrorCode={struct.unpack_from('<i', body, 0)[0]} len={len(body)}")
 
     # --- 6031 -> 6025 ---------------------------------------------------
     s.sendall(coder.encode_cs(6031, struct.pack('<i', 1)))

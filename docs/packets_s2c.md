@@ -258,13 +258,20 @@
 - server name: `S2C_GAMESTART_RES`
 - client name: `S2C_STARTGAME_REQ`
 - client handler: `Process_StartGame (InterfaceLayer_Room.cpp)`
-- payload:
+- payload (**one shape, two meanings — `iErrorCode` decides**):
 ```c
-  int iErrorCode;
-  unsigned short usPort;
-  int iNetworkOption;
-  char szIPAddress[];
+  int iErrorCode;          // 0 = play, -1 = the load failed, go back to the room
+  char szIPAddress[16];    // game host address (TCP mode)
+  unsigned short usPort;   // game host port
+  int iNetworkOption;      // 0 = TCP, 1 = UDP
 ```
+- note: **this is the only 6025.**  It is *not* 6053 (that is
+  `C2S_CHANGE_ROOM_PASS_REQ`).  `CFSGameRoom::ProcessGameStartFail`
+  (`CFSGameRoom.cpp:2208`) broadcasts the same struct with `iErrorCode = -1`,
+  so a failed load and a successful start are distinguished by that int alone —
+  never by a different packet id.
+- note: the failure broadcast is gated on `GetFSRoomStatus() == load`
+  (`CRoomProcessPacket.cpp:1596`); a 6052 sent in the wait room is ignored.
 - decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
 
 ### 6027 — S2C_READYHOST_REQ

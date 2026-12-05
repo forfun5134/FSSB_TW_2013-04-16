@@ -613,6 +613,37 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 自己也把前兩個 int 當 `iGameMode` / `iReadMode`，再用 `iType` 選清單
 （3 = 全部等待、4 = 錦標賽等待 → 回 3 且 `iMode = 0`、5 → 回 3 且 `iMode = 1`）。
 
+### 10.16 開局失敗回滾（6052 → 6025 `-1`）與「刻意不回包」清單
+
+**6052 `C2S_GAME_START_FAIL_REQ` 沒有 payload**：官方
+`Process_FSGGameStartFail`（`CRoomProcessPacket.cpp:1579`）連 `Read` 都不呼叫，
+整個 body 直接丟掉（送空的合法、送雜訊也無害）。
+
+**回應是 6025，不是新的 id**：`CFSGameRoom::ProcessGameStartFail`
+（`CFSGameRoom.cpp:2208`）對**全房**廣播 `S2C_GAMESTART_RES`，`int iErrorCode = -1`，
+並把每個成員 `SetUserState(NEXUS_WAITROOM)`、`SetFSRoomStatus(WAIT)`、兩隊
+`SetTeamUserState(U_WAIT)`——房間從讀取畫面退回等待房。client 的
+`Process_StartGame` 只看第一個 int，所以成功與失敗**共用一个 id、靠 `iErrorCode` 區分**。
+
+- 前置條件：只有 `GetFSRoomStatus() == load`（`R_LOAD` / `R_NETWORK_CHECK_START` /
+  `R_NETWORK_CHECK_END`）才受理；在等待房送 6052 會被**靜默丟棄**。
+- exe 側 `case 0x17A4` / `case 0x17A5` **都是 0 命中**：client 送得出 6052，但沒有
+  reader。仍必須回包，因為**房間狀態機要回滾**，不能靠 client 是否解析。
+- 模擬器：`server_ts` `onGameStartFail`（`handlers.ts`）+ `server/emulator.py`
+  `on_game_start_fail`，兩邊都把 6025 補滿 26 B（`-1, szIP[16], u16 port, int opt`），
+  避免 client 讀到短記錄。
+
+**「讀了但不回包」的三個 id**（本輪從隱性 fall-through 改成顯性 `case …: break;`）：
+
+| ID | 伺服器做什麼 | 為何不回 |
+|---|---|---|
+| 6042 `C2S_UDP_RESPONSE_RES` | `Process_FSRUDPCheckResponse`（`CRoomProcessPacket.cpp:548`）把 `iResTime` 累加進 `ProcessUDPCheckCount` 並寫 log | 每個分支都直接 return；client 不等 ack |
+| 6320 `C2S_MSG_TO_ALLFRIEND` | 讀 `short msgLen` + **固定** `char msg[128]`（整框 130 B），轉給 CentreServer | 由 CentreServer 用它自己的 socket 廣播 5002；單機模擬器沒有好友圖 |
+| 6321 `C2S_MSG_TO_FRIEND` | 同上（`recvID[17]` + `msgLen` + `msg`） | 回覆是 5002 `S2C_CHAT`，不是 6322；exe 也確實沒有 `case 0x18B1` |
+
+> 6042 ≠ 6052：前者是網路品質取樣（永遠靜默），後者是讀取失敗回報（一定回 6025）。
+> 兩者先前被並列在同一行 no-response 註解裡，是本輪修掉的實質錯誤。
+
 ### 10.14 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
@@ -626,6 +657,7 @@ client 可見的結果。實作它們等於送一個官方從不送的封包。
 | 7103 / 7104 選項 | 三個 option 由 `CFSGameUser` 建構子 `memset` 成 **0**；`iType` 未知 → `iResult = -1`；值沒變 → **不回包** | **A** |
 | 7052 計分 | `rawEff = Σ w_i × stat` → 隊內排名 → `clamp(rank + iEstEFFAdd, 0, 6)`；權重表缺 `CFGCODE` | **C** |
 | 32xxx P2P | 完全未實作（含 32100–32117） | — |
+| 6052 開局失敗 | 全房 6025 `iErrorCode = -1` 並回滾到等待房（§10.16）；先前完全靜默 | **A** |
 
 ## 11. 建議的下一步（依價值排序）
 

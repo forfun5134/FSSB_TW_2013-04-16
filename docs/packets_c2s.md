@@ -349,14 +349,21 @@
 ### 6042 — C2S_UDP_RESPONSE_RES
 - server name: `C2S_UDP_RESPONSE_RES`
 - client name: `C2S_UDP_RESPONSE_RES`
-- server handler: `Process_FSRUDPCheckResponse (CRoomProcessPacket.cpp)`
+- server handler: `Process_FSRUDPCheckResponse (CRoomProcessPacket.cpp:548)`
 - request payload:
 ```c
   int iType;
   int iResTime;
-  float fFrmCnt;
-  char szGameID[MAX_USERID_LENGTH + 1];
+  float fFrmCnt;                        // `_RakNet_` builds only
+  char szGameID[MAX_USERID_LENGTH + 1]; // 17 B
 ```
+- **no response.**  The handler only adds `iResTime` into the per-user
+  `ProcessUDPCheckCount` and writes a log line; nothing is sent back on any
+  branch.  The client's own `Process_UDPCheckResponse` never waits for an ack,
+  so silence is the correct behaviour — the emulator keeps it as an explicit
+  `case …: break;` instead of relying on the default fall-through.
+- note: this is **not** 6052.  6042 is a network-quality sample; 6052 is the
+  "load failed" report that *does* produce a packet (6025, see below).
 
 ### 6044 — C2S_ROOM_MEMBER_REQ
 - server name: `C2S_ROOM_MEMBER_REQ`
@@ -393,8 +400,23 @@
 ### 6052 — C2S_GAME_START_FAIL_REQ
 - server name: `C2S_GAME_START_FAIL_REQ`
 - client name: `C2S_GAMESTART_FAIL`
-- server handler: `Process_FSGGameStartFail (CRoomProcessPacket.cpp)`
-- request payload: (none / not extracted)
+- server handler: `Process_FSGGameStartFail (CRoomProcessPacket.cpp:1579)`
+- request payload: **none** — the handler never calls `Read`; the whole body is
+  discarded, so an empty frame is valid and a non-empty one is harmless.
+- **response: 6025 `S2C_GAMESTART_RES` with `int iErrorCode = -1`**, broadcast to
+  *every* member of the room (`CFSGameRoom::ProcessGameStartFail`,
+  `CFSGameRoom.cpp:2208`).  Side effects on each member:
+  `SetUserState(NEXUS_WAITROOM)`, `SetFSRoomStatus(FS_ROOMSTATUS_WAIT)`, and
+  `SetTeamUserState(U_WAIT)` for both teams — i.e. the room rolls back from the
+  load screen to the wait room.
+- gate: the request is only honoured while the room is in `load`
+  (`R_LOAD` / `R_NETWORK_CHECK_START` / `R_NETWORK_CHECK_END`).  Sent from the
+  wait room it is dropped silently — the emulator mirrors that gate and does not
+  answer.
+- note: the client side has **no** opcode-6053 branch (exe `case 0x17A5` is a
+  zero-hit: `FreeStyleU_DEVM.exe.c` has no consumer for either 6052 or the
+  broadcast).  The id is still worth answering because the room state machine
+  has to unwind even if the local client never parses the reply.
 
 ### 6053 — C2S_CHANGE_ROOM_PASS_REQ
 - server name: `C2S_CHANGE_ROOM_PASS_REQ`
@@ -1067,17 +1089,32 @@
 ### 6320 — C2S_MSG_TO_ALLFRIEND
 - server name: `C2S_MSG_TO_ALLFRIEND`
 - client name: `C2S_MSG_TO_ALLFRIEND_REQ`
-- server handler: `Process_MsgToAllFriend (CProcessPacket.cpp)`
+- server handler: `Process_MsgToAllFriend (CProcessPacket.cpp:1544)`
 - request payload:
 ```c
-  short msgLen;
-  char msg[128];
+  short msgLen;    // 0 < msgLen <= 128, otherwise dropped
+  char msg[128];   // fixed 128 B buffer, *not* msgLen bytes on the wire
 ```
+- **no direct response.**  The handler reads the pair, then forwards
+  `{ userID, msgLen, msg }` to the CentreServer (`SendMsgToAllFriend`), which
+  re-broadcasts 5002 `S2C_CHAT` to every online friend from *its* socket.  The
+  game server never answers the sender on this connection, so a single-server
+  emulator (no CentreServer, no friend graph) correctly stays silent.
+- wire note: the payload is always `2 + 128` bytes — `msg` is a fixed array, so
+  the frame is 130 B regardless of `msgLen`.  Reading `msgLen` bytes would
+  desynchronise the parser.
 
 ### 6321 — C2S_MSG_TO_FRIEND
 - server name: `C2S_MSG_TO_FRIEND`
 - client name: `C2S_MSG_TO_FRIEND_REQ`
 - server handler: `Process_MsgToFriend (CProcessPacket.cpp)`
+- note: the client **sends** 6321 (whisper), but its reply comes back as
+  **5002 `S2C_CHAT { int iType(3), char sendID[15], int len, text }`**, not as
+  6321/6322 — `CCenterSvrProxy::Process_MsgAtFriend` (:156) leaves the
+  `S2C_MSG_AT_FRIEND` composer commented out (:169-174).  The exe has no
+  `case 0x18B1` reader (`FreeStyleU_DEVM.exe.c:427234`, `:533868` are members of
+  the "unhandled -> return" fall-through groups), which is consistent with the
+  reply never being 6321.
 - request payload:
 ```c
   char recvID[MAX_USERID_LENGTH+1];

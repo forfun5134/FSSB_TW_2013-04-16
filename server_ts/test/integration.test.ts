@@ -2290,3 +2290,51 @@ describe('club rename (10010..10014)', () => {
     c.close();
   }, 15000);
 });
+
+/**
+ * 6052 `C2S_GAME_START_FAIL_REQ`.
+ *
+ * A client whose load screen fails reports it here; the official room only
+ * honours it while `GetFSRoomStatus() == load` (`CRoomProcessPacket.cpp:1579`)
+ * and then broadcasts `6025` with `iSuccess = -1` (`CFSGameRoom.cpp:2208`)
+ * before dropping everybody back to the wait room.
+ */
+describe('game start failure (6052)', () => {
+  async function login(c: Client, gameid: string): Promise<void> {
+    const enc = new TextEncoder();
+    c.send(1003, new Uint8Array([
+      ...enc.encode(gameid.toLowerCase().padEnd(17, '\0')),
+      ...enc.encode(gameid.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(c, 1004, `${gameid}: 1003 -> 1004`);
+    c.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(c, 6007, `${gameid}: 6008 -> 6007`);
+    c.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6009, `${gameid}: 6010 -> 6009`);
+  }
+
+  test('6052 in load -> 6025 with iErrorCode = -1', async () => {
+    await start();
+    const c = await connect();
+    await login(c, 'FAILER');
+
+    // Walk into a room and reach the load screen: 6022 -> 6083 -> 6084 -> 6030.
+    c.send(6022, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6023, '6022 -> 6023');
+    await expectPacket(c, 6083, '6083 ready-req');
+    c.send(6084, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(c, 6030, '6084 -> 6030 (room is now in load)');
+
+    // The load failed.  Official room rolls back and broadcasts 6025(-1).
+    c.send(6052, new Uint8Array(0));
+    const body = await expectPacket(c, 6025, '6052 -> 6025');
+    expect(new DataView(body.buffer, body.byteOffset, body.byteLength).getInt32(0, true)).toBe(-1);
+    expect(body.length).toBe(26);
+
+    c.close();
+  }, 15000);
+});

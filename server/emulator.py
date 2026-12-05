@@ -323,6 +323,8 @@ class Conn(threading.Thread):
             self.send_packet(6047, struct.pack('<i', 0))
         elif pid == 6048:                                 # C2S_USER_IPADDRESS_RES
             self.on_user_ipaddress(payload)
+        elif pid == 6052:                                 # C2S_GAME_START_FAIL_REQ
+            self.on_game_start_fail()
         elif pid == 6053:                                 # C2S_CHANGE_ROOM_PASS_REQ
             self.on_change_room_pass(payload)
         elif pid == 6055:                                 # C2S_CHANGE_POSITION_REQ
@@ -446,10 +448,29 @@ class Conn(threading.Thread):
         elif pid == 6382:                                 # C2S_ANTICPSVR_ACK
             print(f"[{self.addr}] anitcp ack ({len(payload)}B)")
             self.send_packet(6383, struct.pack('<i', 0))
+        # Explicit "read but never answer" branches.  Keeping them as named
+        # cases instead of letting the chain fall through means the next person
+        # can tell an intentional silence from a missing handler.
+        elif pid == 6042:                                 # C2S_UDP_RESPONSE_RES
+            # int iType, iResTime, float fFrmCnt, char szGameID[17].
+            # `Process_FSRUDPCheckResponse` (CRoomProcessPacket.cpp:548) only
+            # accumulates ProcessUDPCheckCount and logs; nothing is sent back.
+            pass
+        elif pid == 6320:                                 # C2S_MSG_TO_ALLFRIEND
+            # short msgLen + char msg[128] (fixed 130 B frame) -> forwarded to
+            # the CentreServer, which answers 5002 from its own socket.
+            # A single-server emulator has no friend graph: stay silent.
+            pass
+        elif pid == 6321:                                 # C2S_MSG_TO_FRIEND
+            # char recvID[17], short msgLen, char msg[msgLen].  Same story:
+            # the reply is 5002 S2C_CHAT from the CentreServer.
+            pass
         elif pid == 6385:                                 # C2S_ANTICPGUID_REQ
             print(f"[{self.addr}] antiCp guid req ({len(payload)}B)")
             self.send_packet(6386, b'')
-        # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
+        # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016 ...: no response
+        # (6042/6052/6320/6321 used to sit in this list — they now have their
+        # own branches above so the silence is deliberate and documented.)
 
     # ---- lobby / club / ranking helpers (exe-exact layouts) ------------
     def on_lobby_user_list(self):
@@ -1070,6 +1091,25 @@ class Conn(threading.Thread):
             self.halftime_stage[team] = 2
             self.send_packet(6060, b'')
         # stage 2 -> silent, exactly like the official `else return;`
+
+    # 6052 -> 6025 (iSuccess = -1) ---------------------------------------
+    def on_game_start_fail(self):
+        """Client's load screen failed.  `CFSGameRoom::ProcessGameStartFail`
+        (`CFSGameRoom.cpp:2208`) only fires while the room is `load`, broadcasts
+        `6025 { int -1, szIP[16], u16 port, iNetworkOption }` and drops everybody
+        back to the wait room.  The emulator keeps the full 6025 shape so the
+        client's reader never sees a short record.
+        """
+        room = self._room()
+        # Official gate: only during load (`GetFSRoomStatus() == load`, i.e.
+        # after 6030 `MakeLoadData`, before the 6031 ack finished the start).
+        if room is None or not room.get('loaded') or room.get('game_started'):
+            return
+        body = struct.pack('<i', -1)
+        body += GAME_IP.encode().ljust(16, b'\0')[:16]
+        body += struct.pack('<H', GAME_PORT)
+        body += struct.pack('<i', 1)
+        self.send_packet(6025, body)
 
     # 6053 -> 6054 -------------------------------------------------------
     def on_change_room_pass(self, payload):

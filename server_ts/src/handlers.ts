@@ -150,7 +150,14 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     case 6316: // C2S_DEL_PAPER_REQ(op, cnt, …) -> 6317
       onDelPaper(conn, payload);
       break;
-    case 6321: // C2S_MSG_TO_FRIEND -> 6322
+    // 6320 `C2S_MSG_TO_ALLFRIEND` — `short msgLen` + fixed `char msg[128]`
+    // (130 B frame).  `Process_MsgToAllFriend` (CProcessPacket.cpp:1544) hands
+    // the pair to the CentreServer, which re-broadcasts 5002 from *its* socket;
+    // the game socket never answers, and a single-server emulator has no friend
+    // graph to broadcast to.
+    case 6320:
+      break;
+    case 6321: // C2S_MSG_TO_FRIEND -> 5002 S2C_CHAT (CentreServer, here: reused)
       onMsgToFriend(conn, payload);
       break;
     case 6330: // C2S_ADD_FRIEND_REQ -> 6331
@@ -349,11 +356,25 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     case 6040:
       onChangeCourt(conn, payload);
       break;
+    // 6042 `C2S_UDP_RESPONSE_RES` — read and dropped on purpose.
+    // `Process_FSRUDPCheckResponse` (CRoomProcessPacket.cpp:548) only feeds
+    // `ProcessUDPCheckCount` and logs; every branch returns without a reply, and
+    // the client never waits for one.
+    case 6042:
+      break;
     case 6044:
       onRoomMemberReq(conn, payload);
       break;
     case 6048:
       onUserIpAddressReport(conn, payload);
+      break;
+    // 6052 `C2S_GAME_START_FAIL_REQ` -> 6025 broadcast with iSuccess = -1.
+    // Official `CFSGameRoom::ProcessGameStartFail` (CFSGameRoom.cpp:2208) only
+    // fires while the room is in `load`, broadcasts `-1` to the *room*, and puts
+    // everybody back in the wait room; the client reads the same 6025 shape it
+    // uses for the success path (`iSuccess, szIP[16], u16 port, iNetworkOption`).
+    case 6052:
+      onGameStartFail(conn);
       break;
     case 6053:
       onChangeRoomPass(conn, payload);
@@ -558,7 +579,8 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     }
     case 10012: {
       // 10013: int iResult, and the value is 1 when the name is *free*.
-      const r = new Reader(payload);
+      // The C2S side is the bare 15-byte field (no length prefix), so read it
+      // with `clubNameField`, never with a `Reader.str()`.
       const name = clubNameField(payload);
       conn.sendPacket(
         10013,
@@ -1841,6 +1863,32 @@ function onInitialGame(conn: Conn, payload: Uint8Array): void {
     .i32(g.networkOption)
     .toBytes();
   for (const c of links) c.sendPacket(6025, body);
+}
+
+/**
+ * 6052 `C2S_GAME_START_FAIL_REQ` -> 6025 `S2C_GAMESTART_RES`.
+ *
+ * `CRoomProcessPacket::Process_FSGGameStartFail` (`:1579`) is gated on
+ * `GetFSRoomStatus() == load`; `CFSGameRoom::ProcessGameStartFail` (`:2208`)
+ * then broadcasts `int iSuccess = -1` to the whole room and resets
+ * `SetUserState(NEXUS_WAITROOM)` / `SetFSRoomStatus(wait)`.
+ *
+ * The 6025 body keeps the full shape even on failure — the client's
+ * `Process_StartGame` checks `iErrorCode` first, but a short packet would still
+ * leave its reader mid-record if a later field is ever read.
+ */
+function onGameStartFail(conn: Conn): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (g.status !== 'load') return; // official gate: only during load
+  g.status = 'wait';
+  const body = new Writer()
+    .i32(-1)
+    .str(GAME_ADDR.ip, 16)
+    .u16(GAME_ADDR.port)
+    .i32(g.networkOption)
+    .toBytes();
+  for (const c of connsIn(conn.world, room)) c.sendPacket(6025, body);
 }
 
 // ------------------------------------------------------------ match events
