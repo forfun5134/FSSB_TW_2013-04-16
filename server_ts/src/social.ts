@@ -11,11 +11,11 @@
  * Layouts reproduced here (`docs/packet_semantics.md` §friend / paper /
  * present):
  *
- *   6300 `S2C_FRIEND_LIST`   BYTE cnt ; cnt × { char id[15], BYTE status, BYTE pos }
+ *   6300 `S2C_FRIEND_LIST`   int cnt ; cnt × 28 B row (see `FriendEntry`)
  *   6301 `S2C_PAPER_LIST`    BYTE cnt ; cnt × { BYTE index, BYTE isCheck,
  *                                                char from[15], char title[21],
  *                                                DWORD date }
- *   6302 `S2C_PRESENT_LIST`  same shape as 6301
+ *   6302 `S2C_PRESENT_LIST`  int iType ; [iType == 1] BYTE cnt + 6301-style rows
  */
 import { Writer } from './protocol.ts';
 
@@ -54,12 +54,57 @@ export type MailEntry = {
   accepted?: boolean;
 };
 
+/**
+ * One entry of `6300` — a **28-byte** row, which is what the shipped exe
+ * actually parses (`sub_5FC870`, the base-class handler `sub_5ECE70` runs
+ * before any layer switch; opcode `0x189C`).
+ *
+ * The 2006 server source (`CFSGameUser::SendFriendList`, `CFSGameUser.cpp:2713`)
+ * and every client source drop in `/tmp/fssb/program/client` emit/read only
+ * `char id[15] + BYTE status + BYTE position` (17 B) with a `BYTE` count.  The
+ * 2013 exe disagrees on **both**, so the exe wins (same rule as 6162/6302).
+ *
+ * Verified instruction by instruction in `FreeStyleU_DEVM.exe`:
+ *
+ *   $5FC870  push $0x4      -> `int` count, *not* a byte
+ *   $5FC95A  push $0xf      -> name[15]
+ *   $5FC975..$5FC9EB        -> five separate 1-byte copies  (status, level?)
+ *   $5FC9FC  push $0x4      -> dword A
+ *   $5FCA17  push $0x4      -> dword B
+ *                           = 15 + 5 + 4 + 4 = 28 bytes per row
+ *
+ * and `sub_5B71C0` (`CInfoSys::AddFriend`) stores the record as
+ * `node+8 = name[15]`, `node+23..26 = byte 15..18`, `node+27 = byte 19`,
+ * `node+32 = dword at 20`, `node+48 = dword at 24`.
+ *
+ * **Open question (do not guess).**  What the client *shows* is known from the
+ * popup framer `sub_6B4000`: `strcpy(dst, row)` / `dst[15] = row[15]` then
+ * `row[16] … row[19]` and the two dwords are copied verbatim, and `sub_6B4000`
+ * **skips the row when `row[16] == 0`**.  Reading the two dwords as
+ * `int16`+`int16` (A) and `char`/`char`/`WORD` (B) also works, and gives
+ * self-consistent fields (level / level-emblem index / club mark / fame).  The
+ * emulator fills only `id`, `status` and `position`; the remaining 11 bytes stay
+ * zero, exactly like the official server's rows do when parsed with this layout.
+ */
 export type FriendEntry = {
   id: string;
-  /** 0 offline … 3 lobby, 99 playing (`Process_FriendUpdate` strings). */
+  /**
+   * Byte 15 of the row.  `FSCenterCommon.h:197` declares
+   * `OFFLINE=0, WAIT_RES=1, SHOULD_RES=2, ONLINE=3, PLAYING=4, SHOP=5,
+   * DIFFCHANNEL=99`; the exe's popup framer treats 3 and 99 as "connected"
+   * (`sub_71BAF0`) and every client source checks `status == 3 || status == 99`.
+   */
   status: number;
-  /** Avatar slot position, 0..? */
+  /** Byte 16 of the row (`btPosition`).  `0` hides the row in `sub_6B4000`. */
   position: number;
+  /** Bytes 17-19: `btChannel`, `btLevel`, `btSex` in the 2006 client. */
+  channel?: number;
+  level?: number;
+  sex?: number;
+  /** Bytes 20-23. */
+  dword20?: number;
+  /** Bytes 24-27. */
+  dword24?: number;
 };
 
 export type MailBox = {
@@ -81,9 +126,16 @@ export function mailDate(now = Date.now()): number {
   return Math.floor(now / 1000) & 0xffffffff;
 }
 
-export function listPayload(
-  rows: MailEntry[],
-): Uint8Array {
+/**
+ * 6301 `S2C_PAPER_LIST_RES` — `BYTE cnt ; cnt × { BYTE index, BYTE isCheck,
+ * char sendId[15], char title[21], DWORD date }`, 42 bytes per row.
+ *
+ * Consumer: `CInterfaceLayer_Lobby::Process_PaperList` (`:5389`), exe
+ * `sub_71D350`; composer `CFSGameUser::SendPaperList` (`CFSGameUser.cpp:2372`).
+ * There is **no** list-type prefix here (unlike 6302) — verified against both
+ * the source consumer and the exe.
+ */
+export function listPayload(rows: MailEntry[]): Uint8Array {
   const w = new Writer().u8(rows.length & 0xff);
   for (const r of rows) {
     w.u8(r.index & 0xff);
@@ -95,14 +147,82 @@ export function listPayload(
   return w.toBytes();
 }
 
+/** 6302 list type: `0` = clear the client's present list, `1` = fill it. */
+export const PRESENT_LIST_CLEAR = 0;
+export const PRESENT_LIST_FILL = 1;
+
+/**
+ * 6302 `S2C_PRESENT_LIST_RES` — **`int iType` first**, then the same rows as
+ * 6301.
+ *
+ *   int  iType             ; 0 = clear (`sub_5C43B0` deletes every entry),
+ *                          ; 1 = fill from the rows below
+ *   BYTE cnt
+ *   cnt × { BYTE index, BYTE isCheck, char sendId[15], char title[21],
+ *           DWORD date }   ; 42 bytes per row
+ *
+ * ⚠ The 2006 composer (`CFSGameUser::SendPresentList`, `CFSGameUser.cpp:2434`)
+ * writes only `cnt` + rows — it predates the shipped build.  The TW client's
+ * consumer `CInterfaceLayer_Lobby::Process_PresentList` (`:5411`) is the older
+ * text version of the function; the code that actually runs is the exe's
+ * `sub_71E030`, which reads `int iType` and only then the count.  Sending the
+ * source layout makes the client take our `BYTE cnt` as the high byte of
+ * `iType`, land in the "clear" branch with `iType != 1`, and leave the gift
+ * mailbox empty.  See `docs/gaps.md` §10.9.
+ */
+export function presentListPayload(
+  rows: MailEntry[],
+  type: number = PRESENT_LIST_FILL,
+): Uint8Array {
+  if (type === PRESENT_LIST_CLEAR) return new Writer().i32(PRESENT_LIST_CLEAR).toBytes();
+  const w = new Writer().i32(PRESENT_LIST_FILL).u8(rows.length & 0xff);
+  for (const r of rows) {
+    w.u8(r.index & 0xff);
+    w.u8(r.isCheck & 0xff);
+    w.str(r.sendId, USERID_FIELD);
+    w.str(r.title, TITLE_FIELD);
+    w.i32(r.date);
+  }
+  return w.toBytes();
+}
+
+/**
+ * 6300 `S2C_FRIEND_LIST` — `int cnt ; cnt × 28 B` (exe layout, see
+ * `FriendEntry`).  `CFSGameUser::SendFriendList` (`CFSGameUser.cpp:2713`)
+ * skips friends whose status is `USER_ST_SHOULD_RES` (pending incoming
+ * request), so those must be filtered by the caller.
+ */
 export function friendListPayload(friends: FriendEntry[]): Uint8Array {
-  const w = new Writer().u8(friends.length & 0xff);
+  const w = new Writer().i32(friends.length);
   for (const f of friends) {
     w.str(f.id, USERID_FIELD);
     w.u8(f.status & 0xff);
     w.u8(f.position & 0xff);
+    w.u8((f.channel ?? 0) & 0xff);
+    w.u8((f.level ?? 0) & 0xff);
+    w.u8((f.sex ?? 0) & 0xff);
+    w.i32(f.dword20 ?? 0);
+    w.i32(f.dword24 ?? 0);
   }
   return w.toBytes();
+}
+
+/** `6300` row size in bytes; asserted by the unit tests. */
+export const FRIEND_ROW_BYTES = 28;
+
+/**
+ * 6340 `S2C_USER_STATUS_UPDATE` — the official composer
+ * (`CCenterSvrProxy::Process_UserStatusUpdate`, `CenterSvrProxy.cpp:355`) writes
+ * `char friendID[15], BYTE status, BYTE position`, but the exe's
+ * `sub_63D2C0` is position-for-position identical to the `sub_5FC870` row
+ * reader: `$0F` copy, five `$1` copies, then `$4` and `$4`
+ * (`objdump` at `0x63D2FB … 0x63D350`).  So a status push must carry the same
+ * 28-byte record, **not** 17 bytes.
+ */
+export function friendUpdatePayload(f: FriendEntry): Uint8Array {
+  const out = new Writer();
+  out.bytes(friendListPayload([f]).slice(4));
+  return out.toBytes();
 }
 
 /**

@@ -153,6 +153,9 @@ class Conn(threading.Thread):
         self.channel = None
         self.room = None
         self.user_seq = 1
+        self.halftime_stage = {}   # team idx -> 0/1/2, mirrors m_iHalfTimeStatus
+        self.tcp_ready = False     # pUser->SetTCPCheck(TRUE)
+        self.loaded_room = None    # room id whose 6030 already went out
 
     # ---- low level -------------------------------------------------
     def recv_exact(self, n):
@@ -282,7 +285,7 @@ class Conn(threading.Thread):
         elif pid == 6020:                                 # C2S_TEAM_CHANGE_REQ
             self.on_team_change(payload)
         elif pid == 6022:                                 # C2S_READY_REQ
-            self.send_packet(6023, struct.pack('<i', 0))
+            self.on_ready(payload)
         elif pid == 6024:                                 # C2S_PLAY_READY_OK_REQ
             self.on_play_ready_ok(payload)
         elif pid == 6028:                                 # C2S_SCORE_ADD_REQ
@@ -306,8 +309,7 @@ class Conn(threading.Thread):
         elif pid == 6055:                                 # C2S_CHANGE_POSITION_REQ
             self.on_change_position(payload)
         elif pid == 6058:                                 # C2S_GAME_START_HALFTIME_REQ
-            self.send_packet(6059, struct.pack('<B', 0))
-            self.send_packet(6060, b'')
+            self.on_start_halftime()
         # ---- in-room item page (docs/room_layer.md §7) ----
         elif pid == 6063:                                 # C2S_EXIT_ITEMPAGE_REQ
             self.send_packet(6064, struct.pack('<i', 0))
@@ -342,6 +344,65 @@ class Conn(threading.Thread):
         elif pid == 6119:                                 # C2S_INSERT_TO_INVENTORY_REQ
             self.on_insert_inventory(payload)
         # ---- AntiCp (docs/protocol_overview.md §6) ----
+        elif pid == 5001:                                 # C2S_CHAT
+            self.on_chat(payload)
+        elif pid == 3003:                                 # C2S_REQ_L_USERLIST
+            self.on_lobby_user_list()
+        elif pid == 5201:                                 # C2S_NOTICE_REQ
+            self.send_packet(5202, struct.pack('<iii', 6, 3, 0))
+        elif pid == 6004:                                 # C2S_CHANGE_LOBBY_REQ
+            self.on_change_lobby(payload)
+        elif pid == 6078:                                 # C2S_CASH_INFO_REQ
+            self.send_packet(6077, self._money())
+        elif pid == 6079:                                 # C2S_SHOPITEM_SELECT_REQ
+            self.on_shopitem_select(payload)
+        elif pid == 7202:                                 # C2S_POSITION_SELECT_RES
+            self.on_select_position(payload)
+        elif pid == 7305:                                 # C2S_PING_CHECK_REQ
+            self.on_ping_check(payload)
+        elif pid == 7103:                                 # C2S_SET_OPTION_REQ
+            self.send_packet(7104, struct.pack('<iii',
+                struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 2,
+                struct.unpack_from('<i', payload, 4)[0] if len(payload) >= 8 else 1,
+                0))
+        elif pid == 6061:                                 # C2S_ENTER_ITEMPAGE_REQ
+            self.on_enter_itempage()
+        elif pid == 6101:                                 # C2S_ENTER_SKILLPAGE_REQ
+            self.on_enter_skillpage()
+        elif pid == 6305:                                 # C2S_PAPER_INFO_REQ
+            pass                                          # no mail in this prototype
+        elif pid == 6335:                                 # C2S_DEL_FRIEND_REQ
+            self.send_packet(6336, payload[0:15])
+        elif pid == 6330:                                 # C2S_ADD_FRIEND_REQ
+            self.on_add_friend(payload)
+        elif pid == 6310:                                 # C2S_SEND_PAPER
+            self.on_send_paper(payload)
+        elif pid == 6151:                                 # C2S_ENTER_RANKING_REQ
+            # `int iLeague, int iYear, int iMonth`; iYear is two digits because
+            # the client adds 2000 itself.
+            league = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+            now = time.localtime()
+            self.send_packet(6152, struct.pack('<iii', league, now.tm_year % 100, now.tm_mon))
+        elif pid == 6153:                                 # C2S_TOTAL_RANKING_REQ
+            self.on_total_ranking(payload)
+        elif pid == 6159:                                 # C2S_EXIT_RANKING_REQ
+            self.send_packet(6160, struct.pack('<i', 0))
+        elif pid == 6161:                                 # C2S_CLUB_RANK_LIST_REQ
+            self.on_club_rank_list(payload)
+        elif pid == 6163:                                 # C2S_CLUB_RANK_REQ
+            pass                                          # unknown club -> silent
+        elif pid == 6411:                                 # C2S_ENTER_CLUB_REQ
+            self.send_packet(6412, struct.pack('<i', 0))
+        elif pid == 6413:                                 # C2S_EXIT_CLUB_REQ
+            self.send_packet(6414, struct.pack('<i', 0))
+        elif pid == 6440:                                 # C2S_CLUB_LIST_REQ
+            self.on_club_list(payload)
+        elif pid == 6442:                                 # C2S_CLUB_PR_LIST_REQ
+            self.on_club_pr_list(payload)
+        elif pid == 6450:                                 # C2S_CLUB_CREATE_REQ
+            self.on_club_create(payload)
+        elif pid in (6445, 6452, 6454, 6456, 6460, 6480, 6490):
+            pass                                          # needs a club -> silent
         elif pid == 6382:                                 # C2S_ANTICPSVR_ACK
             print(f"[{self.addr}] anitcp ack ({len(payload)}B)")
             self.send_packet(6383, struct.pack('<i', 0))
@@ -349,6 +410,194 @@ class Conn(threading.Thread):
             print(f"[{self.addr}] antiCp guid req ({len(payload)}B)")
             self.send_packet(6386, b'')
         # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
+
+    # ---- lobby / club / ranking helpers (exe-exact layouts) ------------
+    def on_lobby_user_list(self):
+        """3004 `S2C_L_USER_INFO` OP stream (`CFSLobby::SendUserList`, `:106`).
+
+        `OP0_CLEAN + iType`, one `OP1_CREATE` per user, then `OP4_END`.
+        The OP1 record is the **2013** one — the exe's consumer
+        (`CInterfaceLayer_UserList::sub_8886F0`) is wider than the 2006
+        `CFSGameUser::GetUserInfoLobby` (`CFSGameUser.cpp:1281`, 28 B):
+        id[15], iPosition, iLevel, iLeague, BYTE bSex, iClubNum, iEmblem,
+        iCharacterType, BYTE bUnk, iFace, iUnk = 49 B.  Sending the 2006 record
+        here would desync every following entry.
+        """
+        self.send_packet(3004, struct.pack('<ii', 0, 0))     # OP0_CLEAN + iType
+        # The prototype has no lobby registry, so there is nobody to list and
+        # the stream goes straight to OP4_END.  The OP1_CREATE record that a
+        # populated lobby needs is the 49-byte 2013 one (`on_lobby_user_create`
+        # below); using the 2006 28-byte record would desync every entry.
+        self.send_packet(3004, struct.pack('<i', 4))         # OP4_END
+
+    _LOBBY_OP1_2013 = (
+        "int iOp, char szGameID[15], int iPosition, int iLevel, int iLeague, "
+        "BYTE bSex, int iClubNum, int iEmblem, int iCharacterType, BYTE bUnk, "
+        "int iFace, int iUnk  (= 49 B)"
+    )
+
+    def on_chat(self, payload):
+        """5001 `C2S_CHAT` -> 5002 `S2C_CHAT` (exe layout).
+
+        `int iType, char szUserID[15], int iLen, char szText[iLen]` + NUL.
+        iType 0 = lobby/room broadcast, 3 = whisper (recipient first), 2 = club
+        channel (silent without a club), 6 = macro (no text).  A whisper to an
+        offline id answers `iType 5, iResult -1, id, len, text`.
+        """
+        if len(payload) < 8:
+            return
+        iType = struct.unpack_from('<i', payload, 0)[0]
+        pos = 4
+        to = ''
+        if iType == 3:
+            to = payload[pos:pos + 15].split(b'\0')[0].decode('latin1', 'replace')
+            pos += 15
+        if len(payload) < pos + 4:
+            return
+        iLen = struct.unpack_from('<i', payload, pos)[0]
+        pos += 4
+        if iLen < 0:
+            return
+        iLen = min(iLen, 256)
+        text = payload[pos:pos + iLen]
+        line = struct.pack('<i', iType) + self.gameid.encode().ljust(15, b'\0')[:15]
+        line += struct.pack('<i', len(text)) + text + b'\0'
+        if iType == 0:
+            self.send_packet(5002, line)
+        elif iType == 3:
+            if not to or to == self.gameid:
+                return
+            fail = struct.pack('<ii', 5, -1) + to.encode().ljust(15, b'\0')[:15]
+            fail += struct.pack('<i', len(text)) + text + b'\0'
+            self.send_packet(5002, fail)
+        # iType 2 (club) / 4 (team) / 6 (macro): nothing to answer here
+
+    def on_change_lobby(self, payload):
+        iLobbyID = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] change lobby {iLobbyID}")
+        if iLobbyID != 0:                       # CHANNEL_LOBBY_ID
+            return                              # unknown lobby -> silence
+        self.send_packet(6003, struct.pack('<i', iLobbyID))
+
+    def on_shopitem_select(self, payload):
+        if len(payload) < 8:
+            return
+        iOp, iItemCode = struct.unpack_from('<ii', payload, 0)
+        if iOp not in (2, 3, 8):                # server-side ops: no reply
+            return
+        self.send_packet(6080, struct.pack('<iiii', iOp, iItemCode, 0, -1))
+
+    def on_select_position(self, payload):
+        iPos = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        # Level 1 with no position -> `SetNewPosition` rejects (iResult -1).
+        self.send_packet(7201, struct.pack('<iii', 1, -1, iPos))
+
+    def on_ping_check(self, payload):
+        if len(payload) < 4:
+            return
+        iMode = struct.unpack_from('<i', payload, 0)[0]
+        if iMode != 0 or len(payload) < 8:
+            return
+        iTick = struct.unpack_from('<i', payload, 4)[0]
+        self.send_packet(7306, struct.pack('<ii', iMode, iTick))
+
+    def _avatar_info(self):
+        """6011 `S2C_FS_AVATAR_SELECT_RES` (`CProcessPacket::SendAvatarInfo`)."""
+        b = bytearray()
+        b += struct.pack('<ii', 1, 0)           # iResult, iIsEmptySlot
+        b += struct.pack('<iii', 1, 0, 0)       # iSlotType, iCurSlotNum, iTotalSlotNum
+        b += self.gameid.encode().ljust(15, b'\0')[:15]
+        b += struct.pack('<iii', 1, 0, 1)       # iLv, iLeague, iGamePosition
+        b += struct.pack('<iii', 0, 0, 0)       # skillPoint, coin, IsClubMember
+        b += struct.pack('<ii', 1, 1)           # iCharacterType, iFace
+        b += struct.pack('<i', 0)               # iItemNum (no equipment model)
+        return bytes(b)
+
+    def _stat_change(self):
+        """6110 `S2C_STAT_CHANGE_REQ` (`SendUserStat`)."""
+        b = bytearray()
+        b += self.gameid.encode().ljust(15, b'\0')[:15]
+        b += struct.pack('<ii', 0, 0)           # iSkill0, iSkill1
+        b += struct.pack('<14i', *([0] * 14))   # iStat[MAX_STAT_NUM]
+        b += struct.pack('<14i', *([0] * 14))   # iAddStat[MAX_STAT_NUM]
+        return bytes(b)
+
+    def _money(self):
+        """6077 `S2C_MONEY_CHANGE_RES` (`SendUserGold(p, -1, coin, point)`)."""
+        return struct.pack('<iii', -1, 0, 0)
+
+    def on_enter_itempage(self):
+        self.send_packet(6062, struct.pack('<ii', 0, 0))
+        self.send_packet(6077, self._money())
+        self.send_packet(6011, self._avatar_info())
+
+    def on_enter_skillpage(self):
+        self.send_packet(6102, struct.pack('<i', 0))
+        self.send_packet(6011, self._avatar_info())
+        self.send_packet(6110, self._stat_change())
+        self.send_packet(6077, self._money())
+
+    def on_send_paper(self, payload):
+        """6310 -> 6311 `BYTE errCode, char recvID[15]` (errCode 1 = no such id)."""
+        recv = payload[0:15] if len(payload) >= 15 else b''
+        self.send_packet(6311, struct.pack('<B', 1) + recv.ljust(15, b'\0'))
+
+    def on_add_friend(self, payload):
+        """6330 -> 6331 `BYTE opcode, char friendID[15] [, res, position]`."""
+        if len(payload) < 17:
+            return
+        opcode = payload[0]
+        friendID = payload[1:16]
+        if opcode == 0:
+            self.send_packet(6331, struct.pack('<B', 0) + friendID)
+
+    def on_total_ranking(self, payload):
+        """6154 — exe 6-int header + 15-byte self row, grade -100 = "no record"."""
+        if len(payload) < 12:
+            return
+        iType, iCategory, iPage = struct.unpack_from('<iii', payload, 0)
+        if iPage < 0:
+            return
+        b = bytearray()
+        b += struct.pack('<7i', 0, iType, 0, iCategory, iPage, 0, 1)
+        b += struct.pack('<i', -100)
+        b += self.gameid.encode().ljust(15, b'\0')[:15]
+        self.send_packet(6154, bytes(b))
+
+    def on_club_rank_list(self, payload):
+        """6162 — exe layout: `int iType, iCategory, iNumRank` (no page)."""
+        if len(payload) < 8:
+            return
+        iType, iCategory = struct.unpack_from('<ii', payload, 0)
+        self.send_packet(6162, struct.pack('<iii', iType, iCategory, 0))
+
+    def on_club_list(self, payload):
+        """6441 `BYTE cnt, BYTE findLen, char find[findLen]` (no rows)."""
+        if len(payload) < 2:
+            return
+        length = payload[1]
+        word = payload[2:2 + length]
+        self.send_packet(6441, struct.pack('<BB', 0, length) + word)
+
+    def on_club_pr_list(self, payload):
+        """6443 `BYTE cnt` + the `strlen+1` echo."""
+        if len(payload) < 2:
+            return
+        length = payload[1]
+        word = payload[2:2 + length]
+        # `strlen(m_listPageInfo.str)+1` — the NUL is part of the payload, so
+        # "no search" is `01 00`, not `00` (`CFSGameUser.cpp:2885`).
+        self.send_packet(6443, struct.pack('<BB', 0, length + 1) + word + b'\0')
+
+    def on_club_create(self, payload):
+        """6451 `char szClubName[15], BYTE btResult` (2 = CheckID, 3 = points)."""
+        name = payload[0:15].ljust(15, b'\0')
+        shown = name.split(b'\0')[0].decode('latin1', 'replace')
+        if any(ch in shown for ch in ' \t'):
+            result = 2          # `CheckID` rejects spaces
+        else:
+            result = 3          # skill points 0 < CLUB_CREATE_PRICE
+        self.send_packet(6451, name + struct.pack('<B', result))
 
     # 1003 ----------------------------------------------------------------
     def on_usercert(self, payload):
@@ -454,6 +703,8 @@ class Conn(threading.Thread):
                         members=[dict(id=self.user_seq)])
             ROOMS[rid] = room
             self.room = room
+            self.tcp_ready = False
+            self.loaded_room = rid
         print(f"[{self.addr}] create room {rid} name={name!r} max={uMaxUser}")
         # exe reads 3 ints: iResult, iErrorCode, iUnk
         self.send_packet(3006, struct.pack('<iii', 1, 0, 0))
@@ -544,28 +795,70 @@ class Conn(threading.Thread):
         self.send_team_member()
 
     # 6024 -> 6025/6037 --------------------------------------------------
+    # 6022 -> 6023 (+ 6083 iType=0 when the room fills) ------------------
+    def on_ready(self, payload):
+        """`C2S_READY_REQ` — official `CFSGameRoom` (`CFSGameRoom.cpp:344`).
+
+        Once the chief readies and the room is full the official room starts
+        the network check by broadcasting
+        `6083 { int iType = 0 ; char szGameID[15] }` (the host's game id) to
+        everybody, *then* the host answers with `6084 iType=1`, which the
+        server turns into `6083 iType=1 + host IP` (`SendTCPReady`, `:419`).
+        """
+        iReady = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 1
+        print(f"[{self.addr}] ready flag={iReady}")
+        self.send_packet(6023, struct.pack('<i', 0))
+        if not iReady:
+            return
+        room = self.room
+        if room is None:
+            return
+        # One-seat rooms are "full" by definition, which is what the test
+        # client exercises.  Multi-seat rooms only start once everybody is in.
+        if len(room['members']) < min(room.get('max') or 8, 2):
+            return
+        b = struct.pack('<i', 0) + self.gameid.encode().ljust(15, b'\0')[:15]
+        self.send_packet(6083, b)
+
     def on_play_ready_ok(self, payload):
         room = self._room()
         print(f"[{self.addr}] play ready ok (room {room['id']})")
+        # 6025 is only due once, when 6031 (`GameStartReady`) fires; echoing it
+        # here as well would put a second copy in front of the 6029 the client
+        # is waiting for.
+        if room.get('game_started'):
+            return
         body = struct.pack('<i', 0)                         # iErrorCode
         body += GAME_IP.encode().ljust(16, b'\0')[:16]      # szIPAddress
         body += struct.pack('<H', GAME_PORT)                # usPort
         body += struct.pack('<i', 1)                        # iNetworkOption = TCP
         self.send_packet(6025, body)
 
-    # 6031 -> 6030 -------------------------------------------------------
+    # 6031 -> 6025 -------------------------------------------------------
     def on_initial_game(self, payload):
+        """`Process_FSGInitialGame` (`CRoomProcessPacket.cpp:917`).
+
+        6031 is the client's "load done" ack; the official handler never answers
+        it directly — it calls `GameStartReady`, and *that* broadcasts
+        `6025 { int iErrorCode = 0, char szIP[16], u16 usPort,
+        int iNetworkOption }` once `AllUsersCheck(USER_CHECK_READY)` holds
+        (`CFSGameRoom.cpp:1588-1612`).  6030 comes earlier, from `GameLoad()`.
+        """
         iSuccess = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
         room = self._room()
         members = self._room_members(room)
         print(f"[{self.addr}] initial game success={iSuccess} players={len(members)}")
-        b = bytearray()
-        b += struct.pack('<i', len(members))
-        for gid, _team in members:
-            b += _load_record(gid)
-        b += struct.pack('<i', 0)                           # iPairCount
-        b += struct.pack('<i', 0)                           # iUnk
-        self.send_packet(6030, bytes(b))
+        if iSuccess == 0:
+            return
+        if room is not None:
+            if room.get('game_started'):
+                return          # `if (load != GetFSRoomStatus()) return;`
+            room['game_started'] = True
+        body = struct.pack('<i', 0)                         # iErrorCode
+        body += GAME_IP.encode().ljust(16, b'\0')[:16]      # szIPAddress
+        body += struct.pack('<H', GAME_PORT)                # usPort
+        body += struct.pack('<i', 1)                        # iNetworkOption = TCP
+        self.send_packet(6025, body)
 
     # 6032 -> 6033 -------------------------------------------------------
     def on_change_game_mode(self, payload):
@@ -611,13 +904,51 @@ class Conn(threading.Thread):
             b += struct.pack('<i', 1)
         self.send_packet(6045, bytes(b))
 
-    # 6048 -> 6049 -------------------------------------------------------
+    # 6048 -> 6049 (+ 6050 once everybody reported) ----------------------
     def on_user_ipaddress(self, payload):
         print(f"[{self.addr}] user ip address reported ({len(payload)} bytes)")
         b = struct.pack('<i', 1)                            # iNetworkCode = UDP
         b += GAME_IP.encode().ljust(16, b'\0')[:16]
         b += struct.pack('<H', GAME_PORT)
         self.send_packet(6049, b)
+        # `CFSGameRoom::SendUserIPInfo` (`CFSGameRoom.cpp:3095`) only emits
+        # `6050 { int iNum ; N × ( szGameID[15] + 4 × (szIP[16] + u16) ) }`
+        # inside `if ( AllUsersCheck(USER_CHECK_IP) )` — i.e. after **every**
+        # member has reported.  A room where only one of two seats answered
+        # must stay silent here, exactly like the official server.
+        room = self.room
+        if room is None or len(room['members']) > 1:
+            return
+        rec = struct.pack('<i', 1)
+        rec += self.gameid.encode().ljust(15, b'\0')[:15]
+        for _i in range(4):
+            rec += GAME_IP.encode().ljust(16, b'\0')[:16]
+            rec += struct.pack('<H', GAME_PORT)
+        self.send_packet(6050, rec)
+
+    # 6058 -> 6059 / 6060 (per-team state machine) ------------------------
+    def on_start_halftime(self):
+        """`CFSGameRoom::SendStartHalfTime` -> `CFSGameTeam::SendStartHalfTime`
+        (`CFSGameTeam.cpp:2400`).
+
+        Each **team** keeps its own `m_iHalfTimeStatus`: the first request for a
+        team answers `6059 BYTE bStatus` (0 = home side asked, 1 = away side),
+        the second answers an empty `6060`, and every later one is ignored.
+        The official code only runs this for a team chief, and broadcasts to
+        the team, so with one player per team that is one packet each.
+        """
+        room = self.room
+        if room is None:
+            return
+        team = self.halftime_stage.setdefault('team', 0)
+        stage = self.halftime_stage.get(team, 0)
+        if stage == 0:
+            self.halftime_stage[team] = 1
+            self.send_packet(6059, struct.pack('<B', team & 0xFF))
+        elif stage == 1:
+            self.halftime_stage[team] = 2
+            self.send_packet(6060, b'')
+        # stage 2 -> silent, exactly like the official `else return;`
 
     # 6053 -> 6054 -------------------------------------------------------
     def on_change_room_pass(self, payload):
@@ -656,25 +987,73 @@ class Conn(threading.Thread):
         print(f"[{self.addr}] item select count={iItemNum} ({len(payload)}B)")
         self.send_packet(6070, struct.pack('<iiii', 0, 0, 0, 0))
 
-    # 6084 -> 6083 -------------------------------------------------------
+    # 6084 -> 6083 / 6030 ---------------------------------------------------
     def on_tcp_ready(self, payload):
+        """`Process_FSRRequestTCPReady` (`CRoomProcessPacket.cpp:642`).
+
+        `iType == 0` asks the host to announce itself -> `SendTCPReady`
+        (`CFSGameRoom.cpp:419`) broadcasts `6083 { int iType = 1 ; char IP[16] }`.
+        `iType == 1` only does `pUser->SetTCPCheck(TRUE)`; the room then moves on
+        when `AllUsersCheck(USER_CHECK_TCPREADY)` is true (`:1606`), which is what
+        `GameLoad()` waits for before sending `6030 S2C_INITIALGAME_REQ`.
+        A single-seat room satisfies that check immediately.
+        """
         iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
         print(f"[{self.addr}] tcp connect ready type={iType}")
-        b = struct.pack('<i', 1)                            # iType = 1
-        b += GAME_IP.encode().ljust(16, b'\0')[:16]        # host local IP
-        self.send_packet(6083, b)
+        if iType == 0:
+            b = struct.pack('<i', 1)                        # iType = 1
+            b += GAME_IP.encode().ljust(16, b'\0')[:16]    # host local IP
+            self.send_packet(6083, b)
+            return
+        if iType == 1:
+            self.tcp_ready = True
+            self._maybe_game_load()
+
+    def _maybe_game_load(self):
+        """`GameLoad()` (`CFSGameRoom.cpp:914`) — 6030 + the 6031 handshake."""
+        room = self.room
+        if room is None or not self.tcp_ready:
+            return
+        members = self._room_members(room)
+        if len(members) > 1:
+            return          # every seat must report USER_CHECK_TCPREADY
+        if room.get('loaded'):
+            return
+        room['loaded'] = True
+        b = bytearray()
+        b += struct.pack('<i', len(members))
+        for gid, _team in members:
+            b += _load_record(gid)
+        b += struct.pack('<i', 0)                           # iPairCount
+        b += struct.pack('<i', 0)                           # iUnk
+        self.send_packet(6030, bytes(b))
 
     # 6085 -> (game start) ------------------------------------------------
     def on_game_start_ok(self, payload):
+        """`CFSGameRoom::GameStartOK` (`CFSGameRoom.cpp:2010`).
+
+        It only rolls the bonus modes (`CheckGameBonusMode`, plus an event draw
+        that the official build gates behind `GetGameModePlayerNum() >= 6`);
+        6086 `S2C_GAME_BONUS_NOTICE_REQ` is not sent from here at all, so a
+        normal 1:1 room answers nothing.
+        """
         iShootSeed = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
         print(f"[{self.addr}] game start ok shootSeed={iShootSeed}")
-        self.send_packet(6086, struct.pack('<i', 0))
 
     # 6089 -> 6087 + 6090 ------------------------------------------------
     def on_select_uniform(self, payload):
+        """`CFSGameTeam::ProcessUniform` (`CFSGameTeam.cpp:1940`).
+
+        `iMode == 0` (room entry) is the only path that sends 6087 `iEnable`,
+        and it goes to the team chief alone.  `iType == 1` only answers 6090 when
+        the team actually owns a club uniform (`m_iClubUniformCode > 0`);
+        `iType == 0` (switch back to the normal kit) always answers.  The
+        emulator has no club uniform, so `iType == 1` is silent.
+        """
         iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
         print(f"[{self.addr}] select uniform type={iType}")
-        self.send_packet(6087, struct.pack('<i', 1))        # iEnable
+        if iType == 1:
+            return
         self.send_packet(6090, struct.pack('<i', iType))
 
     # 6105 -> 6106 -------------------------------------------------------

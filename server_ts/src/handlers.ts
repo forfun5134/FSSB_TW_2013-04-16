@@ -14,12 +14,15 @@ import {
   delFriendPayload,
   delPaperPayload,
   friendListPayload,
+  friendUpdatePayload,
   listPayload,
   mailDate,
   paperInfoPayload,
   presentInfoPayload,
+  presentListPayload,
   recvPaperPayload,
   sendPaperPayload,
+  type FriendEntry,
   type MailBox,
   type MailEntry,
 } from './social.ts';
@@ -804,7 +807,7 @@ function sendMailboxLists(conn: Conn): void {
   const box = conn.world.mailFor(conn.gameid);
   if (box.friends.length > 0) conn.sendPacket(6300, friendListPayload(box.friends));
   if (box.papers.length > 0) conn.sendPacket(6301, listPayload(box.papers));
-  if (box.presents.length > 0) conn.sendPacket(6302, listPayload(box.presents));
+  if (box.presents.length > 0) conn.sendPacket(6302, presentListPayload(box.presents));
 }
 
 // 6012 -> 6011 --------------------------------------------------------
@@ -2587,7 +2590,7 @@ function onAcceptPresent(conn: Conn, payload: Uint8Array): void {
   // `AcceptPresent` calls `SendPresentList()` after a successful claim, which is
   // how the client's `GetMailListPresent()` picks up `bIsCheck = 1`.
   if (err === 0) {
-    conn.sendPacket(6302, listPayload(boxOf(conn).presents));
+    conn.sendPacket(6302, presentListPayload(boxOf(conn).presents));
   }
 }
 
@@ -2715,16 +2718,40 @@ function onMsgToFriend(conn: Conn, payload: Uint8Array): void {
 }
 
 /**
- * 6330 `C2S_ADD_FRIEND_REQ` -> 6331.
+ * `FSCenterCommon.h:197` / `:244` — the two enums 6331/6340 speak.
+ *
+ * `USER_ST_*` is the *stored* state, `FR_RES_*` is what 6331 carries back.
+ * The 2006 client (`InterfaceLayer_Lobby.cpp:5270`) switches on the raw
+ * `FR_RES_*` numbers, and `CInterfaceLayer_Lobby::Process_AddFriend` only adds
+ * the row when `btRes == 0` **or** `btRes == 2`, so both are "accepted" codes
+ * as far as the UI is concerned; the official CenterServer sends `FR_RES_OK`
+ * (2) for a real accept, which is what we mirror.
+ */
+const USER_ST_OFFLINE = 0;
+const USER_ST_WAIT_RES = 1;
+const USER_ST_SHOULD_RES = 2;
+const USER_ST_ONLINE = 3;
+const FR_RES_NONE = 0;
+const FR_RES_REJECT = 1;
+const FR_RES_OK = 2;
+const FR_RES_MYLISTFULL = 3;
+const FR_RES_TARGETLISTFULL = 4;
+const FR_RES_NONE_ID = 5;
+/** `DEFAULT_FRIEND_CNT` / `MAX_FRIEND_CNT` in `FSCommon.h` — list capacity. */
+const MAX_FRIENDS = 50;
+
+/**
+ * 6330 `C2S_ADD_FRIEND_REQ` -> 6331 (+ 6340).
  *
  * C→S: `BYTE opcode, char friendID[15], BYTE res` (res: 0 cancel / 1 ok).
  * S→C: `BYTE opcode, char friendID[15], [opcode == 1] BYTE res, BYTE position`.
  *
- * `opcode == 0` asks the *other* player for permission — that path needs a
- * popup on their side and goes through the CenterServer, so it is only echoed
- * back to the requester (the official `CenterSvrProxy.cpp:239` does the same
- * when the target is busy).  `opcode == 1` is the answer to such a request;
- * `res` 0 adds the friend on both sides.
+ * `opcode == 0` asks the *other* player for permission and goes through the
+ * CenterServer (`CenterThread::Process_AddFriend`, `:335`), which records
+ * `USER_ST_WAIT_RES` on the requester and `USER_ST_SHOULD_RES` on the target,
+ * then pushes 6331 opcode 0 to the target.  `opcode == 1` is the answer:
+ * `res` 0 = cancel, 1 = accept.  The S2C `res` is a `FR_RES_*` code — sending
+ * `0` there means "nothing happened", so a real accept answers `FR_RES_OK` (2).
  */
 function onAddFriend(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
@@ -2738,36 +2765,85 @@ function onAddFriend(conn: Conn, payload: Uint8Array): void {
   const myBox = boxOf(conn);
 
   if (opcode === 0) {
-    // Permission request: echo it so the requester's dialog closes.
+    // Permission request.  `CenterThread::Process_AddFriend` (`:335`) rejects it
+    // when the friend is already known or our list is full, otherwise records
+    // `USER_ST_WAIT_RES` and asks the target (`USER_ST_SHOULD_RES`).
+    if (myBox.friends.some((f) => f.id === friendID)) return;
+    if (myBox.friends.length >= MAX_FRIENDS) {
+      conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_MYLISTFULL, 0));
+      return;
+    }
     conn.sendPacket(6331, addFriendPayload(0, friendID));
     if (target) {
       const theirs = conn.world.mailFor(friendID);
-      if (!theirs.friends.some((f) => f.id === conn.gameid)) {
-        // The other client only shows the popup; nothing is added yet.
-        target.sendPacket(6331, addFriendPayload(0, conn.gameid));
+      if (theirs.friends.some((f) => f.id === conn.gameid)) return;
+      if (theirs.friends.length >= MAX_FRIENDS) {
+        conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_TARGETLISTFULL, 0));
+        return;
       }
+      // Goes through the CenterServer, which stores the pending state on both
+      // sides (`USER_ST_WAIT_RES` here, `USER_ST_SHOULD_RES` there) and only
+      // then asks the target.  The answer itself arrives later as another 6330.
+      myBox.friends.push({ id: friendID, status: USER_ST_WAIT_RES, position: 0 });
+      theirs.friends.push({ id: conn.gameid, status: USER_ST_SHOULD_RES, position: 0 });
+      // The other client only shows the popup; nothing is added yet.
+      target.sendPacket(6331, addFriendPayload(0, conn.gameid));
     }
     return;
   }
 
-  // opcode 1 = answer.  res 0 accept, 1 refused, 2 list full, 3/4 not found,
-  // 5 unknown error (`Process_AddFriend` in InterfaceLayer_Lobby.cpp).
-  let out = res;
-  if (out === 0 && !target) out = 3;
-  if (out === 0) {
-    const position = 0;
-    if (!myBox.friends.some((f) => f.id === friendID)) {
-      myBox.friends.push({ id: friendID, status: 0, position });
-    }
+  // opcode 1 = answer to a pending request.  `res` is C2S-only: 0 = cancel,
+  // 1 = accept.  The **S2C** `res` is a `FR_RES_*` code
+  // (`FSCenterCommon.h:244`: `NONE=0, REJECT=1, OK=2, MYLISTFULL=3,
+  // TARGETLISTFULL=4, NONE_ID=5`) and the client switches on exactly those
+  // values, so `0` must never be sent as "success" (it means "nothing added").
+  if (res === 0) {
+    // Refused / cancelled: drop the pending entries on both sides and tell the
+    // requester, mirroring `CenterThread.cpp:424-443`.
+    myBox.friends = myBox.friends.filter(
+      (f) => f.id !== friendID || f.status !== USER_ST_SHOULD_RES,
+    );
     if (target) {
       const theirs = conn.world.mailFor(friendID);
-      if (!theirs.friends.some((f) => f.id === conn.gameid)) {
-        theirs.friends.push({ id: conn.gameid, status: 0, position });
-      }
-      target.sendPacket(6331, addFriendPayload(1, conn.gameid, 0, position));
+      theirs.friends = theirs.friends.filter(
+        (f) => f.id !== conn.gameid || f.status !== USER_ST_WAIT_RES,
+      );
     }
+    conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_REJECT, 0));
+    return;
   }
-  conn.sendPacket(6331, addFriendPayload(1, friendID, out, 0));
+
+  if (!target) {
+    conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_NONE_ID, 0));
+    return;
+  }
+  const theirs = conn.world.mailFor(friendID);
+  if (theirs.friends.length >= MAX_FRIENDS) {
+    conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_TARGETLISTFULL, 0));
+    return;
+  }
+  if (myBox.friends.length >= MAX_FRIENDS) {
+    conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_MYLISTFULL, 0));
+    return;
+  }
+
+  // Accepted.  Both sides become real friends; the requester's row goes back to
+  // `USER_ST_WAIT_RES` only if it was already there, hence the explicit status.
+  const mine: FriendEntry = { id: friendID, status: USER_ST_ONLINE, position: 0 };
+  const at = myBox.friends.findIndex((f) => f.id === friendID);
+  if (at >= 0) myBox.friends[at] = mine;
+  else myBox.friends.push(mine);
+  const back: FriendEntry = { id: conn.gameid, status: USER_ST_ONLINE, position: 0 };
+  const j = theirs.friends.findIndex((f) => f.id === conn.gameid);
+  if (j >= 0) theirs.friends[j] = back;
+  else theirs.friends.push(back);
+
+  conn.sendPacket(6331, addFriendPayload(1, friendID, FR_RES_OK, 0));
+  target.sendPacket(6331, addFriendPayload(1, conn.gameid, FR_RES_OK, 0));
+  // `SetAfterSendAcceptFriend` (`CenterSvr/User.cpp:108`) pushes 6340 to both
+  // sides so the other player's status line appears without a relog.
+  conn.sendPacket(6340, friendUpdatePayload(mine));
+  target.sendPacket(6340, friendUpdatePayload(back));
 }
 
 /**
@@ -2881,8 +2957,9 @@ function onExitRanking(conn: Conn): void {
  * 6161 `C2S_CLUB_RANK_LIST_REQ(int iType, iCategory, iPage)` -> 6162.
  *
  * Same story as 6154: `Process_FSClubRankList` (`CProcessPacket.cpp:1024`) needs
- * `CRankManager` and bails out silently.  The reply's shape is taken from the
- * exe (`sub_7DA800`), including the trailing `iIsMyClub = 0`.
+ * `CRankManager` and bails out silently when the page lookup fails.  The reply's
+ * shape is the exe's (`sub_7DA800`): `iType, iCategory, iNumRank` and 36-byte
+ * rows — **not** the source's `iPage`/`iIsMyClub` variant.  Known **B**.
  */
 function onClubRankList(conn: Conn, payload: Uint8Array): void {
   const r = new Reader(payload);
@@ -2891,7 +2968,7 @@ function onClubRankList(conn: Conn, payload: Uint8Array): void {
   const category = r.i32();
   const page = r.i32();
   if (page < 0) return;
-  conn.sendPacket(6162, clubRankListPayload(type, category, page, [], null));
+  conn.sendPacket(6162, clubRankListPayload(type, category, []));
 }
 
 /**

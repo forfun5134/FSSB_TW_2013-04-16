@@ -386,9 +386,9 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | 6310 → 6311 (+6314) | `Process_SendPaper`（`:1416`） | `Process_SendPaperRes`（`:5428`）/ `sub_4597E0`（6314） | 已實作 | **A** |
 | 6316 → 6317 | `Process_DelPaperOrPresent`（`:1502`） | `PopupMailBox::Command(2)` | 已實作 | **A** |
 | 6320/6321 → **5002** | `Process_MsgToFriend`（`:1561`）→ `CenterSvrProxy::Process_MsgAtFriend`（`:156`） | `Process_Chat`（5002） | 已實作（走 5002） | **A** |
-| 6330 → 6331 | `Process_AddFriend`（`:1581`）→ CenterServer | `Process_AddFriend`（`:5245`） | 已實作（opcode 0/1） | **B** |
+| 6330 → 6331 (+6340) | `Process_AddFriend`（`:1581`）→ `CenterThread::Process_AddFriend`（`:335`）→ `SendAddFriendRes`（`:729`） | `Process_AddFriend`（`:5245`）、exe `sub_A66810`；6340 → `sub_63D2C0` | 已實作（opcode 0/1 + `FR_RES_*` + 雙向 6340） | **B** |
 | 6335 → 6336 | `Process_DelFriend`（`:1610`）→ CenterServer | `Process_DelFriend`（`:5361`） | 已實作（雙向） | **A** |
-| 6300 / 6301 / 6302 | 登入時 `SendPaperList`/`SendPresentList`（`CLoginProcessPacket.cpp:800/807`）、`SendFriendList`（`CenterSvrProxy.cpp:150`） | `Process_PaperList`（`:5389`）/`Process_PresentList`（`:5464`）/`Process_FriendList`（`:5532`） | 已實作（僅在非空時推） | **B** |
+| 6300 / 6301 / 6302 | 登入時 `SendPaperList`/`SendPresentList`（`CLoginProcessPacket.cpp:800/807`）、`SendFriendList`（`CenterSvrProxy.cpp:150`） | 6300 走 base handler（exe `sub_5FC870`）；6301/6302 為 `Process_PaperList`（`:5389`）/`Process_PresentList`（`:5464`） | 已實作，**6300 為 exe 版面**（`int` 計數 + 28 B 列）；僅在非空時推 | **B** |
 
 四個**很容易寫錯**的地方（都已用測試釘住）：
 
@@ -411,9 +411,27 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
    模擬器只送一次（client popup 只需要一次）。
 
 **好友與「假 success」**：`6330 opcode 0` 在官方是「向對方請求授權」，
-真正的加好友要等對方回 `opcode 1`；模擬器沒有 CenterServer，
-所以 opcode 0 只回給請求者（官方在對方忙碌時也是這樣）並轉發一份給對方，
-`6335` 則雙向移除並各自回 6336（官方 `CenterSvrProxy` 的成功／失敗路徑都回）。
+真正的加好友要等對方回 `opcode 1`；模擬器沒有 CenterServer，所以自己扮演它
+（`CenterThread.cpp:335-470`）：opcode 0 時在兩邊各記一筆 pending
+（請求者 `USER_ST_WAIT_RES`、對方 `USER_ST_SHOULD_RES`）再轉發給對方；
+opcode 1 的 `res` 是 **C2S** 語意（0 cancel / 1 accept），
+但回包的 `btRes` 是 **`FR_RES_*`**（`FSCenterCommon.h:244`：`NONE=0, REJECT=1,
+OK=2, MYLISTFULL=3, TARGETLISTFULL=4, NONE_ID=5`），成功必須回 **2**——
+回 0（`FR_RES_NONE`）在 exe 的 `sub_A66810` 與 2006 client 都是「沒有任何變動」。
+接受後再各推一個 6340，對應 `CUser::SetAfterSendAcceptFriend`（`User.cpp:108`）。
+`6335` 則雙向移除並各自回 6336（官方成功／失敗路徑都回）。
+
+**6300 / 6340 的列是 28 B，不是 17 B**（本輪以 `objdump` 在指令層改判）：
+2006 server（`CFSGameUser::SendFriendList`，`CFSGameUser.cpp:2713`）與所有 client
+source drop（Current / Current_FreeSytle / Migration / Tournament / V1.1e_2）
+都是 `BYTE` 計數 + `id[15]+status+position`（17 B），但出貨 exe 的
+`sub_5FC870`（6300，base handler `sub_5ECE70` 的 `0x189C`）與 `sub_63D2C0`
+（6340）都是 `push $0x4` 讀計數、`$0xF` + 五個 `$1` + 兩個 `$4` 讀列，
+即 `int` 計數 + **28 B 列**。**尾巴 11 B 的語意仍未知**
+（讀成 `int16`+`int16` / `char`+`char`+`WORD` 時剛好對得上
+等級／等級徽章／俱樂部 mark／人氣，但沒有 2013 composer 可證），
+模擬器全填 0；`sub_6B4000` 會**跳過 byte16（position）為 0 的列**。
+註：6340 的 status 在 offset **16**，6300 在 offset **15**，兩者不同。
 
 ### 10.10 排行榜（6151–6164，本節新實作）
 
@@ -423,7 +441,7 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 | 6153 → 6154 | `CRankProcessPacket.cpp:80`（`iGameMode, iType, iCategory, iPage, iListNum` + 27 B 列） | `Process_RankList`（`:403`）；exe `sub_7D3550`（`case 0x180A`） | 已實作 **exe 版面** | **B** |
 | 6157 → 6158 | `CRankProcessPacket.cpp:255` | `Process_RankerInfo`（`:578`）；exe `sub_7D4820`（`case 0x180E`） | 已實作（全 `-1` 名次） | **C** |
 | 6159 → 6160 | `CProcessPacket.cpp:1286`（`int iSuccess`） | `Process_ExitRanking`（`:559`）；exe `sub_7D46F0`（`case 0x1810`） | 已實作 | **A** |
-| 6161 → 6162 | `CProcessPacket.cpp:1024` | `Process_ClubRankList`（`:1463`）；exe `sub_7DA800`（`case 0x1812`） | 已實作（空清單 + `iIsMyClub=0`） | **B** |
+| 6161 → 6162 | `CProcessPacket.cpp:1024` | `Process_ClubRankList`（`:1463`）；exe `sub_7DA800`（`case 0x1812`） | 已實作 **exe 版面**（3 int 標頭 + 37 B 列） | **B** |
 | 6163 → 6164 | `CProcessPacket.cpp:1130` | `Process_ClubRank`（`:1660`）；exe `sub_7DB450`（`case 0x1814`） | **靜默**（俱樂部不存在時官方就是 `return`） | **A** |
 | 6155 / 6156 | `CRankProcessPacket.cpp:52` 整段註解掉 | 無 | 不實作（死碼） | — |
 
@@ -437,9 +455,15 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
    另外 `page == 0` 時一定还会有 **一列「自己」**（`iGrade = -100` → client 顯示
    「無紀錄」字串；官方在查不到名次時送 `-1`）。少送這 23 bytes，client 會把
    `text_rank` 第 13 格留在上一頁的內容。
-3. **6162 的俱樂部名稱是 17 bytes。** 官方用 `MAX_CLUB_NAME_LENGTH+1`，
-   exe 是 `memcpy(..., 0x11)`；兩者都是 buffer，但列寬決定後面兩個 int 的位置，
-   寫錯了 `iGrade/iValue` 就會整排錯開。
+3. **6162 是「3 個 int 標頭 + 37 B 列」，而且沒有 `iIsMyClub`。**
+   exe `sub_7DA800` 讀 `a2[0]`（iType）、`a2[1]`（iCategory）、`a2[2]`（**列數**）
+   之後就進列迴圈（`for (Value = 0; Value < 15; ++Value)`），每列
+   `int iClubSN, int iClubMark, char name[17], int iGrade, int iValue, int iUnknown`
+   = 37 B；「自己是不是俱樂部成員」不是封包欄位，而是用
+   `strcmp(列名, 玩家俱樂部名)` 判斷（`:472592`），頁數則由
+   `(iType-1)/15+1` 推。官方 source 寫的是 `iType, iCategory, iPage, iListNum`
+   + 31 B 列 + 尾端 `iIsMyClub`，**五處都不同**；照抄會讓 client 把 `iPage`
+   當列數（0 → 一列都不畫），尾端的 `iIsMyClub` 也會被當成第 1 列的 `iClubSN`。
 
 **6163 故意不回包**：`Process_FSClubRank` 先 `FindClub(iClubSN)`，找不到就 `return`
 （連錯誤碼都沒有）。模擬器沒有俱樂部，所以任何名字都查不到 → 靜默是唯一正確行為；

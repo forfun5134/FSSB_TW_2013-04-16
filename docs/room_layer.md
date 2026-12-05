@@ -336,6 +336,32 @@ iCount × ( char szGameID[15], int iGamePosition )
 - 6050 `S2C_ROOM_IPADDRESS_RES`：`int iNum`，之後每員
   `char szGameID[15]` + 4 組 `char szIP[16] + u16 usPort`（官方
   `Process_NetworkCheck`）。
+- **6050 有前置條件**：官方 `CFSGameRoom::SendUserIPInfo`（`CFSGameRoom.cpp:3095`）
+  整段包在 `if ( AllUsersCheck(USER_CHECK_IP) )` 裡 —— 只有**全員**都回報過
+  位址才會送。單人回報的兩人房必須**靜默**，先送 6050 會讓 client 提前進入
+  network check 的下一階段。
+- **6059 / 6060 是 per-team 狀態機**：`CFSGameTeam::SendStartHalfTime`
+  （`CFSGameTeam.cpp:2400`）用 `m_iHalfTimeStatus` 0→1→2，
+  `0` 送 `6059 BYTE bStatus`、`1` 送空 `6060`、`2` 靜默；
+  `CFSGameRoom::SendStartHalfTime`（`:8213`）只讓隊chief 觸發，且
+  `bStatus` 是「哪一隊」的旗標（home=0 / away=1）。
+  每次都回 6059+6060 是錯的。
+- **6083 有三段**：`6022` 全員就緒 → 廣播 `6083 int iType=0 + hostID[15]`
+  （`CFSGameRoom.cpp:344`）→ host 回 `6084 iType=1` →
+  `SendTCPReady`（`:419`）再廣播 `6083 iType=1 + IP[16]`。
+  `6084 iType=1` 本身只做 `SetTCPCheck(TRUE)`（`CRoomProcessPacket.cpp:668`）。
+- **6030 來自 `GameLoad()`**：`AllUsersCheck(USER_CHECK_TCPREADY)` 成立後由
+  `CFSGameRoom::GameLoad`（`:914`）推 `6030`；`6031` 不是它的應答，
+  `6031` 走 `Process_FSGInitialGame`（`CRoomProcessPacket.cpp:917`）→
+  `GameStartReady` → **`6025`**。把 `6030` 當 `6031` 的回包會讓整條
+  `6025 → 6024` 鏈斷掉。
+- **6089 只有 `iType==0` 或「有俱樂部球衣」才回 6090**：
+  `CFSGameTeam::ProcessUniform`（`CFSGameTeam.cpp:1974`）在 `iType==1` 且
+  `m_iClubUniformCode <= 0` 時什麼都不送；`6087 iEnable` 是進房時
+  `iMode==0` 推給隊chief 的，不是 6089 的應答。
+- **6085 沒有應答**：`CFSGameRoom::GameStartOK`（`:2010`）只擲
+  `CheckGameBonusMode` 與活動抽籤，`6086 S2C_GAME_BONUS_NOTICE_REQ`
+  不是從這裡送的。
 
 ---
 

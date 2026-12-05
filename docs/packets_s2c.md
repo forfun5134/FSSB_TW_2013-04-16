@@ -45,8 +45,30 @@
 
 ### 3004 — S2C_L_USER_INFO
 - name: `S2C_L_USER_INFO`
-- client handler: `Process_UserList (InterfaceLayer_Lobby.cpp)`
-- payload: (none / not extracted)
+- client handler: `Process_UserList (InterfaceLayer_Lobby.cpp)`; exe
+  `CInterfaceLayer_UserList::sub_8886F0`
+- payload: an OP stream (`CFSLobby::SendUserList`, `CFSLobby.cpp:106`):
+```c
+  // OP0_CLEAN
+  int iOp;                 // 0
+  int iType;
+  // OP1_CREATE, one per user — **2013 record, 49 B**
+  int iOp;                 // 1
+  char szGameID[15];
+  int iPosition;  int iLevel;  int iLeague;
+  BYTE bSex;
+  int iClubNum;   int iEmblem;  int iCharacterType;
+  BYTE bUnk;
+  int iFace;      int iUnk;
+  // OP2_UPDATE : iOp, id[15], iPosition, iLevel, BYTE bSex, iFace, iUnk  (33 B)
+  // OP3_REMOVE : iOp, id[15]                                            (19 B)
+  // OP4_END
+  int iOp;                 // 4
+```
+- note: the 2006 `CFSGameUser::GetUserInfoLobby` (`CFSGameUser.cpp:1281`) writes
+  only `id[15], iGamePosition, iLv, BYTE bSex, int emblem` (28 B).  The TW 2013
+  exe's consumer reads the wider record above, so the narrow one leaves `Src`
+  mid-record and desyncs every following entry.
 
 ### 3006 — S2C_CREATE_ROOM_RESULT
 - name: `S2C_CREATE_ROOM_RESULT`
@@ -772,23 +794,30 @@
 ### 6162 — S2C_CLUB_RANK_LIST_RES
 - server name: `S2C_CLUB_RANK_LIST_RES`
 - client name: `S2C_CLUB_RANK_LIST_RES`
-- client handler: `Process_ClubRankList (InterfaceLayer_Rank.cpp)`
-- payload:
+- client handler: `Process_ClubRankList (InterfaceLayer_Rank.cpp:1463)`; the exe's
+  real consumer is `sub_7DA800` (`case 0x1812`)
+- payload (**exe layout**):
 ```c
-  int iType;
-  int iCategory;
-  int iPage;
-  int iNumRank;
-  struct { int iClubSN; int iClubMark; char szName[17]; int iGrade; int iValue; }
-    rows[iNumRank];                     // 33 bytes each
-  int iIsMyClub;                        // 0 = the account is in no club
-  // only when iIsMyClub == 1:
-  struct { int iClubSN; int iClubMark; char szName[17]; int iGrade; int iValue; } myClub;
+  int iType;              // a2[0] -> v20[47]
+  int iCategory;          // a2[1] -> v20[53]
+  int iNumRank;           // a2[2] — the row count, NOT iPage
+  struct {
+    int  iClubSN;
+    int  iClubMark;       // <= 9 selects sprite_clubmark_N
+    char szClubName[17];  // 0x11 in the exe; source MAX_CLUB_NAME_LENGTH+1 = 15
+    int  iGrade;          // printed via T_INFO_DATA_018
+    int  iValue;          // >0 up, 0 same, <0 down, 1000000 = new
+    int  iUnknown;        // v20[36*row+111]; only used as a member lookup key
+  } rows[iNumRank];       // 37 bytes each, at most 15 rendered
 ```
-- note: the name field is **17** bytes (`memcpy(..., 0x11)` in `sub_7DA800`); the
-  official composer uses `MAX_CLUB_NAME_LENGTH + 1`, which shifts every following
-  int if the two differ.
-- decompiled: dispatcher `0xa60cd0` handler `sub_7DA800`
+- note: there is **no `iPage` and no trailing `iIsMyClub`**. The consumer derives
+  the page count from `(iType-1)/15+1` (`:472685`) and decides "this row is my club"
+  by `strcmp(row.szClubName, own club name)` (`:472592`). The 2006 composer
+  (`CProcessPacket.cpp:1044`) writes `iType, iCategory, iPage, iListNum`, a 31-byte
+  row (15-byte name) and a trailing `iIsMyClub`; sending that makes the client read
+  `iPage` as the row count (0 → draws nothing) and eat the tail as row 0's `iClubSN`.
+- simulator: `clubRankListPayload(type, category, [])` → 12 bytes.
+- decompiled: `sub_7DA800` (row loop at `:472551`, row parse at `:472556`)
 
 ### 6164 — S2C_CLUB_RANK_RES
 - server name: `S2C_CLUB_RANK_RES`
@@ -833,44 +862,95 @@
 ### 6300 — S2C_FRIEND_LIST
 - server name: `S2C_FRIEND_LIST`
 - client name: `S2C_FRIEND_LIST_RES`
-- client handler: `Process_FriendList (InterfaceLayer_Lobby.cpp)`
-- payload:
+- client handler: `Process_FriendList (InterfaceLayer_Lobby.cpp:5532)` — **2006
+  source only**; the shipped 2013 exe parses it somewhere else (base handler)
+- payload (**exe layout, authoritative**):
 ```c
-  BYTE btNumFriend;
-  ? sGameFriendInfo;
-  ? sGameFriendInfo[];
+  int iNumFriend;          // a DWORD, not a BYTE
+  struct {
+    char szFriendID[15];   // MAX_LOGINID_LENGTH+1
+    BYTE btStatus;         // USER_ST_* (see below)
+    BYTE btPosition;       // avatar slot (0 hides the row in the popup framer)
+    BYTE btChannel;        // ? — trailing 11 bytes are carried verbatim
+    BYTE btLevel;          // ?
+    BYTE btSex;            // ?
+    int  iUnknown20;       // ?
+    int  iUnknown24;       // ?
+  } friends[iNumFriend];   // 28 bytes each
 ```
-- decompiled: dispatcher `0xa60cd0` handler `None` via `LABEL_133`
+- note (**layout conflict — exe wins**): the 2006 server composer
+  (`CFSGameUser::SendFriendList`, `CFSGameUser.cpp:2713`) writes `BYTE friendCnt`
+  followed by 17-byte rows (`char id[15], BYTE status, BYTE position`), and every
+  client source drop under `/tmp/fssb/program/client` (Current, Current_FreeSytle,
+  Migration, Tournament, V1.1e_2) reads exactly that.  The retail
+  `FreeStyleU_DEVM.exe` does **not**: `sub_5FC870`, reached from the base-class
+  handler `sub_5ECE70` for opcode `0x189C` (i.e. *every* layer runs it, not just
+  Lobby), copies the count with `push $0x4` (`$5FC8ED`) and each row as
+  `$0xF` name + five `$1` fields + two `$4` dwords (`$5FC95A … $5FCA17`),
+  i.e. **28 bytes**.  Cross-checked at the instruction level with
+  `objdump -D -b binary -m i386`; the IDA listing's `v18 = *a2` hides the width,
+  which is how the 17-byte reading survived until now.  `sub_5B71C0`
+  (`CInfoSys::AddFriend`) stores the record at `node+8 = name`, `node+23..26 =
+  byte 15..18`, `node+27 = byte 19`, `node+32 = dword@20`, `node+48 = dword@24`,
+  and the popup framer `sub_6B4000` copies `row[16..19]` and both dwords verbatim
+  while **skipping any row whose byte 16 is 0**.
+- **unknown**: what bytes 17-19 / 20-23 / 24-27 mean.  Read as `int16`+`int16`
+  (20-23) and `char`/`char`/`WORD` (24-27) they line up self-consistently as
+  level / level-emblem index / club mark / fame, but no 2013 composer exists in
+  the recovered sources to confirm it, so the emulator sends zeros there.
+- `btStatus` values are `USER_ST_OFFLINE=0, WAIT_RES=1, SHOULD_RES=2` (filtered
+  out by the server before sending), `ON_LINE=3, PLAYING=4, SHOP=5,
+  DIFFCHANNEL=99` (`FSCenterCommon.h:197`); the client's `< whisper >` notice
+  triggers on `3` and `99` (`InterfaceLayer_Lobby.cpp:5330`).
+- emulator: `friendListPayload` (`server_ts/src/social.ts`) writes the 28-byte
+  row with the trailing 11 bytes zeroed; empty list = 4 bytes (`int 0`).
 
 ### 6301 — S2C_PAPER_LIST
 - server name: `S2C_PAPER_LIST`
 - client name: `S2C_PAPER_LIST_RES`
-- client handler: `Process_PaperList (InterfaceLayer_Lobby.cpp)`
+- client handler: `Process_PaperList (InterfaceLayer_Lobby.cpp:5389)`;
+  exe `sub_71D350` (reached from `a2 == 6301` in `CInterfaceLayer_Lobby::sub_6F4690`)
 - payload:
 ```c
   BYTE btPaperNum;
-  BYTE btIndex;
-  BYTE btIsCheck;
-  DWORD dwDate;
-  char szSendID[];
-  char szMsgTitle[];
+  struct {
+    BYTE  btIndex;
+    BYTE  btIsCheck;
+    char  szSendID[15];    // MAX_LOGINID_LENGTH+1
+    char  szMsgTitle[21];  // MAX_MSGTITLE_LENGTH+1 = 20+1
+    DWORD dwDate;
+  } papers[btPaperNum];    // 42 bytes each
 ```
-- decompiled: dispatcher `0xa60cd0` handler `sub_A73C50` via `None`
+- note: **no list-type prefix** — the `BYTE` count comes first, and the exe's
+  `sub_71D350` agrees (`v16 = *a2` then the row loop).  The 2006 composer
+  (`CFSGameUser::SendPaperList`, `CFSGameUser.cpp:2372`) is identical.
+- decompiled: `sub_71D350`
 
 ### 6302 — S2C_PRESENT_LIST
 - server name: `S2C_PRESENT_LIST`
 - client name: `S2C_PRESENT_LIST_RES`
-- client handler: `Process_PresentList (InterfaceLayer_Lobby.cpp)`
-- payload:
+- client handler: `Process_PresentList (InterfaceLayer_Lobby.cpp:5411)`; the exe's
+  real consumer is `sub_71E030` (`case 0x189E`)
+- payload (**exe layout — one `int` in front of the count**):
 ```c
-  BYTE btPresentNum;
-  BYTE btIndex;
-  BYTE btIsCheck;
-  DWORD dwDate;
-  char szSendID[];
-  char szTitle[];
+  int  iType;              // 0 = clear the list, 1 = fill from the rows below
+  BYTE btPresentNum;       // only present when iType == 1
+  struct {
+    BYTE  btIndex;
+    BYTE  btIsCheck;
+    char  szSendID[15];
+    char  szTitle[21];
+    DWORD dwDate;
+  } presents[btPresentNum];// 42 bytes each
 ```
-- decompiled: dispatcher `0xa60cd0` handler `sub_A73E00` via `None`
+- note: `sub_71E030` reads `v16 = *a2` **before** the count; the `v16 == 0` branch
+  calls `sub_5C43B0`, which `operator delete`s every held entry.  The 2006 composer
+  (`CFSGameUser::SendPresentList`, `CFSGameUser.cpp:2434`) starts with the `BYTE`
+  count, so a server that copies it makes the client read the count byte as the low
+  byte of `iType`, take neither branch, and show an **empty gift mailbox**.
+- simulator: `presentListPayload(rows)` → `int 1` + count + rows;
+  `PRESENT_LIST_CLEAR` → `int 0` (4 bytes).
+- decompiled: `sub_71E030`
 
 ### 6306 — S2C_PAPER_INFO_RES
 - server name: `S2C_PAPER_INFO_RES`
@@ -973,17 +1053,31 @@
 ### 6331 — S2C_ADD_FRIEND_RES
 - server name: `S2C_ADD_FRIEND_RES`
 - client name: `S2C_ADD_FRIEND_RES`
-- client handler: `Process_AddFriend (InterfaceLayer_Lobby.cpp)`
+- client handler: `Process_AddFriend (InterfaceLayer_Lobby.cpp)`; exe `sub_A66810`
+  (dispatched from the shared switch at `:768158`, `case 6331`)
 - payload:
 ```c
   BYTE btOpcode;           // 0 = permission request, 1 = answer
   char szFriendID[15];
   // only when btOpcode == 1:
-  BYTE btRes;              // 0 ok, 1 refused, 2 list full, 3/4 not found, 5 error
+  BYTE btRes;              // FR_RES_* code, NOT 0/1
   BYTE btPosition;
 ```
-- note: 16 bytes for opcode 0, 18 for opcode 1.
-- decompiled: dispatcher `0xa60cd0` handler `sub_A66810` via `None`
+- note (**`btRes` is a `FR_RES_*` code**): `FSCenterCommon.h:244` declares
+  `FR_RES_NONE=0, FR_RES_REJECT=1, FR_RES_OK=2, FR_RES_MYLISTFULL=3,
+  FR_RES_TARGETLISTFULL=4, FR_RES_NONE_ID=5`, and the exe switches on those
+  numbers (`sub_A66810`: 0/1 → error popups, 2 → nothing to do, 3/4 →
+  "list full" popup via `T_MSG_FRIEND_002`, 5 → `T_MSG_FRIEND_024`, 6 →
+  `T_MSG_FRIEND_035`).  A *successful* accept is **2**, on both the answering
+  side (`CenterThread.cpp:455`) and the requester (`:456-470`); sending `0`
+  there means "no list changed".
+- note (**C2S `res` is a different enum**): `C2S_ADD_FRIEND_REQ` carries
+  `BYTE res` where `0 = cancel, 1 = accept` (`Process_AddFriend`, `:1581`
+  comment; client `Com_AddFriend_a`).  Do not reuse the C2S value as the S2C
+  answer.
+- note (opcode 0 has no tail): 16 bytes; opcode 1 is 18 bytes.
+- decompiled: `sub_A66810`; the same handler is entered for opcode 0 and 1 and
+  reads the tail only in the opcode-1 branch.
 
 ### 6336 — S2C_DEL_FRIEND_RES
 - server name: `S2C_DEL_FRIEND_RES`
@@ -999,13 +1093,36 @@
 - server name: `S2C_USER_STATUS_UPDATE`
 - client name: `S2C_USER_STATUS_UPDATE_RES`
 - client handler: `Process_FriendUpdate (InterfaceLayer_ClubList.cpp)`
-- payload:
+- payload (**exe layout, authoritative**):
 ```c
-  BYTE btStatus;
-  BYTE btPosition;
-  char szFindID[];
+  struct {                 // 28 bytes, identical to a 6300 row
+    char szFriendID[15];
+    BYTE btChannel;        // ?  (byte 15)
+    BYTE btStatus;         // USER_ST_*  (byte 16)
+    BYTE btLevel;          // ?  (byte 17)
+    BYTE btSex;            // ?  (byte 18)
+    BYTE btUnknown19;      // ?  (byte 19)
+    int  iUnknown20;
+    int  iUnknown24;
+  } friend;
 ```
-- decompiled: dispatcher `0xa60cd0` handler `sub_A665A0` via `None`
+- note (**layout conflict — exe wins**): the official composer
+  (`CCenterSvrProxy::Process_UserStatusUpdate`, `CenterSvrProxy.cpp:355`) writes
+  `char friendID[15], BYTE status, BYTE position` (17 B), and the 2006 client
+  `Process_FriendUpdate` reads the same three fields.  The retail exe's
+  `sub_63D2C0` (dispatched from `CInterfaceLayer_ClubList::sub_635580`,
+  `case 0x18C4`) is position-for-position identical to the 6300 row reader:
+  `push $0xF` (`$63D2FB`), five `push $0x1` (`$63D319 … $63D358`) and two
+  `push $0x4` (`$63D33A`… ), verified with
+  `objdump -D -b binary -m i386`, i.e. **28 bytes**.  Note the status byte is
+  the *second* one here (offset 16), not offset 15.
+- note (**direction of travel**): `sub_5B7530(sub_5B73xx)` is the "update an
+  existing node, or add it" path used by `CInfoSys::AddFriend`, not a remove —
+  the remove path is the separate `sub_5B7530` on the *pending* list (used by
+  6336).  A 6340 for an unknown id therefore appends a row.
+- emulator: `friendUpdatePayload` (`server_ts/src/social.ts`); pushed to both
+  sides after a successful 6330 accept, mirroring
+  `CUser::SetAfterSendAcceptFriend` (`CenterSvr/User.cpp:108`).
 
 ### 6341 — S2C_ACCEPT_PRESENT_RESULT
 - server name: `S2C_ACCEPT_PRESENT_RESULT`

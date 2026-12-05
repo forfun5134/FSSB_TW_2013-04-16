@@ -251,10 +251,11 @@ def main(host='127.0.0.1', port=10001):
                               + ipaddr + struct.pack('<H', 2)
                               + ipaddr + struct.pack('<H', 3)
                               + ipaddr + struct.pack('<H', 4)))
-    body = expect(s, coder, 6050, '6048 -> 6050 S2C_ROOM_IPADDRESS_RES')
-    num = struct.unpack_from('<i', body, 0)[0]
-    print(f"    iNum={num} len={len(body)}")
-    assert len(body) == 4 + num * (15 + 4 * 18), '6050 record size mismatch'
+    # 6050 is gated by `AllUsersCheck(USER_CHECK_IP)` (`CFSGameRoom.cpp:3095`),
+    # so a 2-seat room where only this client reported gets 6049 alone.
+    body = expect(s, coder, 6049, '6048 -> 6049 S2C_USER_IPADDRESS_REQ')
+    iNetworkCode = struct.unpack_from('<i', body, 0)[0]
+    print(f"    iNetworkCode={iNetworkCode} len={len(body)}")
 
     # --- 6053 -> 6054 ---------------------------------------------------
     s.sendall(coder.encode_cs(6053, b'pw1234'.ljust(17, b'\0')))
@@ -542,13 +543,17 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 6160, '6159 -> 6160 S2C_EXIT_RANKING_RES')
     print(f"    iSuccess={struct.unpack_from('<i', body, 0)[0]}")
 
-    # --- 6161 -> 6162 (club rank list; empty + iIsMyClub = 0) ------------
+    # --- 6161 -> 6162 (club rank list; exe layout = 3 ints, no iIsMyClub) --
+    # The shipped exe's `sub_7DA800` reads exactly
+    # `int iType, int iCategory, int iNumRank` and then `iNumRank` rows of
+    # 37 bytes; there is no `iPage` and no trailing `iIsMyClub` (that is the
+    # 2006 server composer, which would make the client read `iPage` as the
+    # row count and draw nothing).
     s.sendall(coder.encode_cs(6161, struct.pack('<iii', 1, 0, 0)))
     body = expect(s, coder, 6162, '6161 -> 6162 S2C_CLUB_RANK_LIST_RES')
-    t, cat, page, num = struct.unpack_from('<iiii', body, 0)
-    mine = struct.unpack_from('<i', body, 16)[0]
-    print(f"    iType={t} iCategory={cat} iPage={page} iNumRank={num} iIsMyClub={mine}")
-    assert mine == 0 and len(body) == 20
+    t, cat, num = struct.unpack_from('<iii', body, 0)
+    print(f"    iType={t} iCategory={cat} iNumRank={num} len={len(body)}")
+    assert num == 0 and len(body) == 12
 
     # === Club 6411-6493 (docs/packets_c2s.md §4.18 / gaps.md §10.11) =====
     # --- 6411 -> 6412 / 6413 -> 6414 (enter / leave the club page) -------

@@ -1514,6 +1514,24 @@ describe('mail / gift / friend (63xx)', () => {
     // 6302 list before anything else (official `CLoginProcessPacket:807`).
     const lists = await login(c, 'GIFTER');
     expect(lists.map((p) => p.pid)).toEqual([6302]);
+    // 6302 is `int iType, BYTE cnt, rows` — the exe's consumer
+    // (`sub_71E030`) takes `iType` *first*; without it the client reads our
+    // count as part of the type and never fills the gift mailbox.
+    {
+      const list = lists[0]!.body;
+      const dv = new DataView(list.buffer, list.byteOffset, list.byteLength);
+      expect(dv.getInt32(0, true)).toBe(1); // iType = 1 (fill)
+      expect(list[4]).toBe(1); // cnt
+      expect(list[5]).toBe(0); // index
+      expect(list[6]).toBe(0); // isCheck
+      expect(list.length).toBe(4 + 1 + 42); // 47 bytes for one row
+      expect(
+        new TextDecoder().decode(list.subarray(4 + 1 + 2, 4 + 1 + 2 + 15)).replace(/\0+$/, ''),
+      ).toBe('SYSTEM');
+      expect(
+        new TextDecoder().decode(list.subarray(4 + 1 + 17, 4 + 1 + 17 + 21)).replace(/\0+$/, ''),
+      ).toBe('gift');
+    }
 
     // 6307(0) -> 6308.  textLen counts the NUL, then item code / level /
     // property kind (-1 = none, which is the only tail the emulator emits).
@@ -1545,9 +1563,11 @@ describe('mail / gift / friend (63xx)', () => {
     // `AcceptPresent` then re-sends the list with bIsCheck = 1 (6302).
     {
       const body = await expectPacket(c, 6302, '6309 -> 6302');
-      expect(body[0]).toBe(1); // one present
-      expect(body[1]).toBe(0); // index
-      expect(body[2]).toBe(1); // isCheck
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(1); // iType = 1 (fill)
+      expect(body[4]).toBe(1); // one present
+      expect(body[5]).toBe(0); // index
+      expect(body[6]).toBe(1); // isCheck
     }
     c.send(6309, new Uint8Array([0]));
     {
@@ -1557,6 +1577,68 @@ describe('mail / gift / friend (63xx)', () => {
     }
 
     c.close();
+  }, 20000);
+
+  /**
+   * 6300 row layout — **28 bytes**, `int` count, pinned with `objdump` on the
+   * shipped exe (`sub_5FC870`, reached from the base handler `sub_5ECE70` for
+   * opcode `0x189C`):
+   *
+   *   $5FC8ED  push $0x4   -> the count is a dword, not the `BYTE` the 2006
+   *                          `CFSGameUser::SendFriendList` writes
+   *   $5FC95A  push $0xF   -> name[15]
+   *   $5FC975 .. $5FC9EB   -> five 1-byte fields
+   *   $5FC9FC / $5FCA17    -> two dwords      (15 + 5 + 4 + 4 = 28)
+   *
+   * The 2006 client source (`Process_FriendList`, `InterfaceLayer_Lobby.cpp`)
+   * reads `BYTE cnt` + 17-byte rows, which is simply not what ships.
+   */
+  test('6300 friend list: int count + 28-byte rows (exe layout)', async () => {
+    await start();
+    const enc = new TextEncoder();
+    const a = await connect();
+    const b = await connect();
+    await login(a, 'ALICE');
+    await login(b, 'BOB');
+
+    a.send(6330, new Uint8Array([0, ...enc.encode('BOB'.padEnd(15, '\0')), 0]));
+    await expectPacket(a, 6331, 'a:6331 (request)');
+    await expectPacket(b, 6331, 'b:6331 (incoming)');
+    b.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 1]));
+    await expectPacket(b, 6331, 'b:6331');
+    await expectPacket(b, 6340, 'b:6340');
+    await expectPacket(a, 6331, 'a:6331');
+    await expectPacket(a, 6340, 'a:6340');
+
+    // Re-login a: the account kept the friend, so 6009 replays 6300.
+    a.close();
+    const a2 = await connect();
+    a2.send(1003, new Uint8Array([
+      ...enc.encode('alice'.padEnd(17, '\0')),
+      ...enc.encode('ALICE'.padEnd(17, '\0')),
+      ...enc.encode('0123456789abcdef'.padEnd(17, '\0')),
+      ...enc.encode('A187FC0631150D53'),
+      ...enc.encode('127.0.0.1'.padEnd(17, '\0')),
+      0, 0, 0, 0, 0,
+    ]));
+    await expectPacket(a2, 1004, 'a2:1004');
+    a2.send(6008, new Uint8Array([0, 0, 0, 0]));
+    await expectPacket(a2, 6007, 'a2:6007');
+    a2.send(6010, new Uint8Array([1, 0, 0, 0]));
+    await expectPacket(a2, 6009, 'a2:6009');
+
+    const body = await expectPacket(a2, 6300, 'a2:6300');
+    const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+    expect(dv.getInt32(0, true)).toBe(1); // int count, not u8
+    expect(body.length).toBe(4 + 28);
+    expect(new TextDecoder().decode(body.subarray(4, 19)).replace(/\0+$/, '')).toBe('BOB');
+    expect(body[19]).toBe(3); // status: USER_ST_ONLINE
+    expect(body[20]).toBe(0); // position
+    // The 11 trailing bytes are carried verbatim; the emulator leaves them 0.
+    expect(Array.from(body.subarray(21, 32))).toEqual(new Array(11).fill(0));
+
+    a2.close();
+    b.close();
   }, 20000);
 
   test('friends: 6330 / 6335 round trip and 6321 whisper answers with 5002', async () => {
@@ -1581,24 +1663,39 @@ describe('mail / gift / friend (63xx)', () => {
       expect(new TextDecoder().decode(body.subarray(1, 16)).replace(/\0+$/, '')).toBe('ALICE');
     }
 
-    // opcode 1 + res 0 = accept: both sides get the row, the target's carries
-    // res + position (18 bytes), the requester's is the same shape.
-    b.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 0]));
+    // opcode 1 + res 1 = accept.  The S2C `res` is a `FR_RES_*` code
+    // (`FSCenterCommon.h:244`), so a real accept answers `FR_RES_OK` = 2, never
+    // 0 (`FR_RES_NONE` means "nothing happened").
+    b.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 1]));
     {
       const body = await expectPacket(b, 6331, 'b:6331 (accepted)');
       expect(body.length).toBe(18);
       expect(body[0]).toBe(1);
-      expect(body[16]).toBe(0); // res
+      expect(body[16]).toBe(2); // FR_RES_OK
       expect(body[17]).toBe(0); // position
+    }
+    {
+      const body = await expectPacket(b, 6340, 'b:6340 (peer online)');
+      // exe layout: 28-byte friend record, not the 17-byte 2006 one.
+      expect(body.length).toBe(28);
+      expect(new TextDecoder().decode(body.subarray(0, 15)).replace(/\0+$/, '')).toBe('ALICE');
+      expect(body[15]).toBe(3); // USER_ST_ONLINE
     }
     {
       const body = await expectPacket(a, 6331, 'a:6331 (peer accepted)');
       expect(body.length).toBe(18);
+      expect(body[16]).toBe(2);
       expect(new TextDecoder().decode(body.subarray(1, 16)).replace(/\0+$/, '')).toBe('BOB');
+    }
+    {
+      const body = await expectPacket(a, 6340, 'a:6340 (peer online)');
+      expect(body.length).toBe(28);
+      expect(new TextDecoder().decode(body.subarray(0, 15)).replace(/\0+$/, '')).toBe('BOB');
+      expect(body[15]).toBe(3);
     }
 
     // Adding yourself is rejected outright (official `strcmp` guard): silence.
-    a.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 0]));
+    a.send(6330, new Uint8Array([1, ...enc.encode('ALICE'.padEnd(15, '\0')), 1]));
     // 6321 C2S_MSG_TO_FRIEND -> **5002**, iType 3, not 6322.
     const msg = 'yo';
     a.send(
@@ -1772,12 +1869,34 @@ describe('ranking (6151..6164)', () => {
     {
       const body = await expectPacket(c, 6162, '6161 -> 6162');
       const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      // exe `sub_7DA800`: iType, iCategory, iNumRank — there is no iPage and no
+      // trailing iIsMyClub on the wire (the consumer strcmp's the club name).
       expect(dv.getInt32(0, true)).toBe(1); // iType
       expect(dv.getInt32(4, true)).toBe(0); // iCategory
-      expect(dv.getInt32(8, true)).toBe(0); // iPage
-      expect(dv.getInt32(12, true)).toBe(0); // iNumRank
-      expect(dv.getInt32(16, true)).toBe(0); // iIsMyClub = 0 (no club)
-      expect(body.length).toBe(20);
+      expect(dv.getInt32(8, true)).toBe(0); // iNumRank
+      expect(body.length).toBe(12);
+    }
+
+    // Row layout: 36 bytes (iClubSN, iClubMark, name[17], iGrade, iValue,
+    // iUnknown) — a 33-byte row would misalign every following row.
+    {
+      const { clubRankListPayload } = await import('../src/ranking.ts');
+      const payload = clubRankListPayload(1, 2, [
+        { clubSN: 9, mark: 0x0a0b0c0d, name: 'CLUBX', grade: 3, value: -2 },
+      ]);
+      const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+      expect(payload.length).toBe(12 + 37); // 4+4+17+4+4+4 = 37 B per row
+      expect(dv.getInt32(0, true)).toBe(1);
+      expect(dv.getInt32(4, true)).toBe(2);
+      expect(dv.getInt32(8, true)).toBe(1); // iNumRank
+      expect(dv.getInt32(12, true)).toBe(9); // iClubSN
+      expect(dv.getInt32(16, true)).toBe(0x0a0b0c0d); // iClubMark
+      expect(
+        new TextDecoder().decode(payload.subarray(20, 37)).replace(/\0+$/, ''),
+      ).toBe('CLUBX');
+      expect(dv.getInt32(37, true)).toBe(3); // iGrade
+      expect(dv.getInt32(41, true)).toBe(-2); // iValue
+      expect(dv.getInt32(45, true)).toBe(0); // iUnknown
     }
 
     // 6163 for an unknown club -> the official handler returns without a reply.

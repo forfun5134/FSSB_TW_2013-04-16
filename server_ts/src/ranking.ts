@@ -169,34 +169,63 @@ export function exitRankingPayload(success: number): Uint8Array {
   return new Writer().i32(success).toBytes();
 }
 
-/** One 6162 row: `{iClubSN, iClubMark, name[17], iGrade, iValue}` = 33 B. */
-export type ClubRankRow = { clubSN: number; mark: number; name: string; grade: number; value: number };
+/**
+ * One 6162 row, exactly as the client consumes it (`sub_7DA800`):
+ *
+ *   int  iClubSN
+ *   int  iClubMark
+ *   char szClubName[17]
+ *   int  iGrade      ; what the client prints as "T_INFO_DATA_018"
+ *   int  iValue      ; >0 = up, 0 = same, <0 = down, 1000000 = new entry
+ *   int  iUnknown    ; read into `v20[36*row + 111]` and immediately used as a
+ *                    ; member id lookup — never rendered.  Kept in the layout so
+ *                    ; the 36-byte stride stays aligned.
+ *
+ * = **36 bytes per row**, not 33: the name field is 17 bytes and there are four
+ * ints around it.
+ */
+export type ClubRankRow = {
+  clubSN: number;
+  mark: number;
+  name: string;
+  grade: number;
+  value: number;
+  /** `0` in the emulator; the client only uses it as a lookup key. */
+  unknown?: number;
+};
+
+/** The exe renders at most 15 rows (`for (Value = 0; Value < 15; ++Value)`). */
+export const CLUB_RANK_ROWS = 15;
 
 /**
- * 6162 `S2C_CLUB_RANK_LIST_RES`, exe layout (`sub_7DA800`):
+ * 6162 `S2C_CLUB_RANK_LIST_RES`, **exe layout** (`sub_7DA800`, `case 0x1812`):
  *
- *   int iType, iCategory, iPage
- *   int iNumRank
- *   rows[15] { int iClubSN, int iClubMark, char name[17], int iGrade, int iValue }
- *   int iIsMyClub        (0 = the account is in no club)
- *   [iIsMyClub == 1]     { iClubSN, iClubMark, name[17], iGrade, iValue }
+ *   int iType        ; v20[47], the type the request asked for
+ *   int iCategory    ; v20[53]
+ *   int iNumRank     ; the row count — read *third*, `a2[2]`
+ *   rows[iNumRank]   ; 36 bytes each, at most 15 rendered
+ *
+ * There is **no** `iPage` and **no** trailing `iIsMyClub` on the wire: the
+ * consumer derives "this is my club" by `strcmp(row.name, own club name)`
+ * (`:472592`) and derives the page count from `(iType-1)/15+1`.  The 2006 source
+ * (`CProcessPacket.cpp:1044`) writes `iType, iCategory, iPage, iListNum` + a
+ * 31-byte row + `iIsMyClub` — five field-level disagreements with the shipped
+ * client.  See `docs/gaps.md` §10.10.
  */
 export function clubRankListPayload(
   type: number,
   category: number,
-  page: number,
   rows: ClubRankRow[],
-  myClub: ClubRankRow | null,
 ): Uint8Array {
-  const w = new Writer().i32(type).i32(category).i32(page).i32(rows.length);
-  for (const r of rows.slice(0, 15)) {
-    w.i32(r.clubSN).i32(r.mark).str(r.name, CLUB_NAME_FIELD).i32(r.grade).i32(r.value);
-  }
-  if (myClub) {
-    w.i32(1);
-    w.i32(myClub.clubSN).i32(myClub.mark).str(myClub.name, CLUB_NAME_FIELD).i32(myClub.grade).i32(myClub.value);
-  } else {
-    w.i32(0);
+  const page = rows.slice(0, CLUB_RANK_ROWS);
+  const w = new Writer().i32(type).i32(category).i32(page.length);
+  for (const r of page) {
+    w.i32(r.clubSN);
+    w.i32(r.mark);
+    w.str(r.name, CLUB_NAME_FIELD);
+    w.i32(r.grade);
+    w.i32(r.value);
+    w.i32(r.unknown ?? 0);
   }
   return w.toBytes();
 }
