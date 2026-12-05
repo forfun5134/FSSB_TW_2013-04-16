@@ -202,6 +202,39 @@ int   iUnkF, iUnkG, iUnkH, iUnkI   // m[230],m[231],m[248],m[249]
 （官方固定部 53 bytes）。因此 **exe 與官方 server 的 6017 不相容**，
 模擬器必須照 exe 版面實作（見 `server/emulator.py::send_team_member`）。
 
+逐 offset（OP1，payload 起始＝OP 之後）：
+
+| off | 型別 | 欄位 |
+|---|---|---|
+| 0 | char[15] | szGameID |
+| 15 | int | iChief |
+| 19 | int | iUnkA |
+| 23 | short | sUnkB |
+| 25 | short | sUnkC |
+| 27 | byte | btUserSex |
+| 28 | byte | btInPCRoom |
+| 29 | int | iLevel |
+| 33 | int | iUnkD |
+| 37 | int | iPosition |
+| 41 | int | iUnkE |
+| 45 | int | iCharacterType |
+| 49 | int | iFace |
+| 53 | int | iHeight |
+| 57 | int | iFeatureNum |
+| 61 | int[] | iFeature[iFeatureNum] |
+| 61+4n | int | iClubNum |
+| +4 | int | iEmblemNum |
+| +4 | int | iClubGrade |
+| +4 | int | iUniformNum |
+| +4 | char[17] | szClubName |
+| +21 | int[6] | iMission |
+| +45 | int | iClubLogo |
+| +49 | int | iSlotNum |
+| +53 | int | iUnkF |
+| +57 | int | iUnkG |
+| +61 | int | iUnkH |
+| +65 | int | iUnkI |
+
 OP 由 `int` 決定；OP0/OP4 只帶 `iTeamIdx`，OP1 帶上述 record。
 
 ### 4.2 6030 S2C_INITIALGAME_REQ（讀取角色）
@@ -222,8 +255,18 @@ int   iPairCount
 iPairCount × ( int iKey, int iValue )
 int   iUnk
 ```
-記錄固定長 = 15+1+1+4×5+4×14+4×5 = **142 bytes**（與 6017 相同，
-推測為同一 `SGameIDInfo_Room` 結構）。
+記錄固定長 = 15+1+1+4×5+4×14+4×5 = **113 bytes**。逐 offset：
+
+| off | 型別 | 欄位 |
+|---|---|---|
+| 0 | char[15] | szGameID |
+| 15 | byte | bUnk1 |
+| 16 | byte | bUnk2 |
+| 17 | int[5] | iA, iB, iC, iD, iE |
+| 37 | int[14] | iStat（Run/Jump/Str/Pass/Dribble/Rebound/Block/Steal/2P/3P/Drive/Close/Stam/Rec） |
+| 93 | int[5] | iF, iG, iH, iI, iJ |
+
+整包 = `int iCount` + N×113B + `int iPairCount` + pairs(`int iKey,int iValue`) + `int iUnk`。
 
 > 俱乐部大廳的 6030（`sub_64CA30`，Process_LoadGame）版面又不同：
 > `int iPlayerNum, 16-byte 區塊, u16, int iCount, N×(szGameID[15]+2 byte+4 int+14 int+5 int),
@@ -284,7 +327,10 @@ iCount × ( char szGameID[15], int iGamePosition )
 4. **6034** exe 送空 payload，官方 client 送 `int iCode`；server 不讀，無害。
 5. **6018** exe 送空，官方 client 送 `int iCode=0`；server 不讀。
 6. **6056/6057** 由基底表 `sub_5EB290`/`sub_5ECE70` 處理，不在房間層表。
-7. **ID 對應以官方 `FSGameCommon.h` 為準**；`master_table.json` 中
+7. **6015/6016**（S2C_FS_AVATAR_INFO_RES / C2S_FS_AVATAR_INFO_REQ）在官方
+   `LoginServer/FSLoginCommon.h` 是 **註解掉的死碼**，exe 端 6016 有 compose
+   （`sub_711D60`）但 6015 無 handler；兩者皆無實際流量。
+8. **ID 對應以官方 `FSGameCommon.h` 為準**；`master_table.json` 中
    6025 的 `cli_handler` 標為 `Process_StartGame`、6026 標為
    `Process_FSLStartTraining`，但 server 端 6026 在 `NEXUS_GAMEROOM`
    狀態是 `Process_FSGHostReady`，分派依 `m_iRoomState` 而定。
