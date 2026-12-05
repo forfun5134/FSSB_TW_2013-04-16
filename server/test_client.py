@@ -366,6 +366,17 @@ def main(host='127.0.0.1', port=10001):
           f"iKind={struct.unpack_from('<i', body, 4)[0]} "
           f"iOp={struct.unpack_from('<i', body, 8)[0]}")
 
+    # === AntiCp 6381-6386 (docs/protocol_overview.md §6) ===============
+    # --- 6382 -> 6383 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6382, b'\0' * 40))
+    body = expect(s, coder, 6383, '6382 -> 6383 S2C_ANTICPSVR_RES')
+    print(f"    dwRet={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6385 -> 6386 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6385, b''))
+    body = expect(s, coder, 6386, '6385 -> 6386 S2C_ANTICPGUID_ACK')
+    print(f"    len={len(body)}")
+
     s.close()
     print("OK")
 

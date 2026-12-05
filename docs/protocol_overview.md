@@ -261,3 +261,33 @@ cmd   = (H[6] | H[0]<<8) ^ s2_key;
 - 10000–20103：系統/其他
 
 詳細個別封包 payload 見 `packets_c2s.md` / `packets_s2c.md` / `packets_other.md`。
+
+---
+
+## 6. AntiCp（HackShield）6381–6386
+
+登入/選頻道後主程式會與 AntiCp 服務器交互；主程式內由
+`sub_5F8090` / `sub_5F8190`（基底 `sub_5ECE70`）與遊戲層
+`sub_A28430` / `sub_A2F3D0` / `sub_A2F4D0` 處理。
+
+| id | 官方名 | 方向 | payload |
+|---|---|---|---|
+| 6381 | S2C_ANTICPSVR_REQ | S→C | req message（可變長度，官方 `SIZEOF_REQMSG`，client 端另一處用 164 bytes） |
+| 6382 | C2S_ANTICPSVR_ACK | C→S | ack message（官方 `SIZEOF_ACKMSG` = 40 bytes） |
+| 6383 | S2C_ANTICPSVR_RES | S→C | `int dwRet` |
+| 6385 | C2S_ANTICPGUID_REQ | C→S | 空（官方 client 在 6386 之後才帶 `szUserID/szGameID/szUKey/szGameKey`） |
+| 6386 | S2C_ANTICPGUID_ACK | S→C | guid ack（`SIZEOF_GUIDACKMSG`）；exe handler `unknown_libname_244` |
+
+流程：server 送 6381 → client 回 6382 → server 回 6383（`dwRet`）；
+另一路 6385 → 6386。
+
+exe 端：
+- 6381 → `sub_5F8090`（複製 req、記下 GameID、`SetEvent` 交給 AntiCp 執行緒）
+- 6383 → `sub_5F8190`（讀 `int dwRet`，非 0 時顯示 `T_MSG_HS_0xx` 並設
+  `byte_11B13CC=1`）
+- 6385 compose：`sub_C6E600(6385, 0, v1)`（空）
+- 6386 → `unknown_libname_244`
+
+> 模擬器若只需原型，可視 client 是否在Login 階段送出 6382 來判斷要不要實作；
+> 官方 server 端用 `_AntiCpSvr_AnalyzeAckMsg` 驗證，_proto 建議直接回
+> `dwRet=0`。

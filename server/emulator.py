@@ -341,6 +341,13 @@ class Conn(threading.Thread):
             self.on_insert_slot(payload)
         elif pid == 6119:                                 # C2S_INSERT_TO_INVENTORY_REQ
             self.on_insert_inventory(payload)
+        # ---- AntiCp (docs/protocol_overview.md §6) ----
+        elif pid == 6382:                                 # C2S_ANTICPSVR_ACK
+            print(f"[{self.addr}] anitcp ack ({len(payload)}B)")
+            self.send_packet(6383, struct.pack('<i', 0))
+        elif pid == 6385:                                 # C2S_ANTICPGUID_REQ
+            print(f"[{self.addr}] antiCp guid req ({len(payload)}B)")
+            self.send_packet(6386, b'')
         # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
 
     # 1003 ----------------------------------------------------------------
