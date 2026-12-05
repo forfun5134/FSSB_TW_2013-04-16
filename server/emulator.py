@@ -317,6 +317,15 @@ class Conn(threading.Thread):
             self.on_shopitem_list(payload)
         elif pid == 6069:                                 # C2S_ITEM_SELECT_REQ
             self.on_item_select(payload)
+        # ---- pre-game (docs/room_layer.md §7) ----
+        elif pid == 6083:                                 # C2S_CHECK_ALIVE_REQ
+            self.send_packet(6083, b'')
+        elif pid == 6084:                                 # C2S_TCP_CONNECT_READY_RES
+            self.on_tcp_ready(payload)
+        elif pid == 6085:                                 # C2S_GAME_START_OK_REQ
+            self.on_game_start_ok(payload)
+        elif pid == 6089:                                 # C2S_SELECT_UNIFORM_REQ
+            self.on_select_uniform(payload)
         # 3004/3006/3008/3012/3451/3461/3502/5002/5202/6016/6042/6052 ...: no response
 
     # 1003 ----------------------------------------------------------------
@@ -624,6 +633,27 @@ class Conn(threading.Thread):
         iItemNum = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
         print(f"[{self.addr}] item select count={iItemNum} ({len(payload)}B)")
         self.send_packet(6070, struct.pack('<iiii', 0, 0, 0, 0))
+
+    # 6084 -> 6083 -------------------------------------------------------
+    def on_tcp_ready(self, payload):
+        iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] tcp connect ready type={iType}")
+        b = struct.pack('<i', 1)                            # iType = 1
+        b += GAME_IP.encode().ljust(16, b'\0')[:16]        # host local IP
+        self.send_packet(6083, b)
+
+    # 6085 -> (game start) ------------------------------------------------
+    def on_game_start_ok(self, payload):
+        iShootSeed = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] game start ok shootSeed={iShootSeed}")
+        self.send_packet(6086, struct.pack('<i', 0))
+
+    # 6089 -> 6087 + 6090 ------------------------------------------------
+    def on_select_uniform(self, payload):
+        iType = struct.unpack_from('<i', payload, 0)[0] if len(payload) >= 4 else 0
+        print(f"[{self.addr}] select uniform type={iType}")
+        self.send_packet(6087, struct.pack('<i', 1))        # iEnable
+        self.send_packet(6090, struct.pack('<i', iType))
 
 
 def main():

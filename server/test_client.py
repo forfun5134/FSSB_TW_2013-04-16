@@ -308,6 +308,30 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iOpCode={struct.unpack_from('<i', body, 0)[0]} "
           f"iSuccess={struct.unpack_from('<i', body, 4)[0]}")
 
+    # === pre-game 6083-6090 (docs/room_layer.md §7) ===================
+    # --- 6083 -> 6083 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6083, b''))
+    body = expect(s, coder, 6083, '6083 -> 6083 S2C_CHECK_ALIVE_RES')
+    print(f"    len={len(body)}")
+
+    # --- 6084 -> 6083 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6084, struct.pack('<i', 0)))
+    body = expect(s, coder, 6083, '6084 -> 6083 S2C_TCP_CONNECT_READY_REQ')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]} "
+          f"ip={body[4:20].split(chr(0).encode())[0].decode()!r}")
+
+    # --- 6089 -> 6087 + 6090 -------------------------------------------
+    s.sendall(coder.encode_cs(6089, struct.pack('<i', 1)))
+    body = expect(s, coder, 6087, '6089 -> 6087 S2C_UNIFORM_ENABLE')
+    print(f"    iEnable={struct.unpack_from('<i', body, 0)[0]}")
+    body = expect(s, coder, 6090, '6089 -> 6090 S2C_SELECT_UNIFORM_RES')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]}")
+
+    # --- 6085 -> 6086 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6085, struct.pack('<i', 1234)))
+    body = expect(s, coder, 6086, '6085 -> 6086 S2C_GAME_BONUS_NOTICE_REQ')
+    print(f"    len={len(body)}")
+
     s.close()
     print("OK")
 

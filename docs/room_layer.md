@@ -359,7 +359,37 @@ client                          server
 
 ---
 
-## 7. 房內道具頁（6061–6070）
+## 7. 房內前置流程（6083–6090）
+
+開始遊戲前的 TCP/UDP 協商與球衣（uniform）流程。官方
+`CRoomProcessPacket` 的 `NEXUS_WAITROOM` / `NEXUS_GAMEROOM` 兩個 switch
+都涵蓋這批 ID。
+
+| id | 官方名 | 方向 | payload | exe |
+|---|---|---|---|---|
+| 6083 | S2C_TCP_CONNECT_READY_REQ / C2S_CHECK_ALIVE_REQ | 雙向 | S→C：`int iType, char szIP[16]`（`SendTCPReady`）；C→S：空（`Process_FSCheckAlive` 回空 6083） | **exe 無 6083 literal**（不實作） |
+| 6084 | C2S_TCP_CONNECT_READY_RES | C→S | `int iType`（0=請求 host 發言, 1=準備好） | 遊戲層 `sub_A28430` case 6084 → `LABEL_133`；送出經 `sub_A3D320(v22, 6084, Src, len)` |
+| 6085 | C2S_GAME_START_OK_REQ | C→S | `int iShootSeed` | compose `sub_A48800` |
+| 6086 | S2C_GAME_BONUS_NOTICE_REQ | S→C | 花式進球提示（client `LogicLayer_Game`） | 無 |
+| 6087 | S2C_UNIFORM_ENABLE | S→C | `int iEnable`（官方）；exe `sub_823BA0` 讀 1 byte | `sub_823BA0` |
+| 6089 | C2S_SELECT_UNIFORM_REQ | C→S | `int iType` | compose `sub_83B7C0` |
+| 6090 | S2C_SELECT_UNIFORM_RES | S→C | `int iType`（官方）；exe `sub_823C00` 讀 1 byte | `sub_823C00` |
+
+時序：
+
+```
+6084(iType=0) -> 6083(iType=1, hostIP) 廣播
+6084(iType=1) -> 雙方就緒
+6089(iType)   -> 6087(iEnable) + 6090(iType)
+6085(iShootSeed) -> 遊戲開始（服務端 GameStartOK）
+```
+
+> 6083 在 exe 中完全沒有 literal（既不送也不收），但 6084/6085/6089 有；
+> 代表此版 client 以 6084 取代 6083 的 check-alive 用途。
+
+---
+
+## 8. 房內道具頁（6061–6070）
 
 item 頁在多層之間跳轉（大廳 `CInterfaceLayer_Lobby` → `CInterfaceLayer_Item`），
 exe 分派見 `CInterfaceLayer_Item::sub_AF4640`（行 838269）：
@@ -387,9 +417,10 @@ server 端處理在 `CItemshopProcessPacket.cpp`（`Process_FSIExitItemPage`/
 
 ---
 
-## 8. 模擬器實作
+## 9. 模擬器實作
 
 `server/emulator.py` 已實作：6018→6017、6020→6017、6022→6023、6032→6033、
-6034→6034+6041、6040→6041、6044→6045、6046→6047、6053→6054、6055→6056、
-6058→6059/6060、6031→6030、6028→6029（stub）。
-`server/test_client.py` 有對應的往返測試。
+6034→4010+6041、6040→6041、6044→6045、6046→6047、6048→6049、6053→6054、
+6055→6056、6058→6059/6060、6024→6025、6031→6030、6028→6029（stub）、
+6063→6064、6065→6066、6067→6068、6069→6070、6083→6083、6084→6083、
+6089→6087+6090。`server/test_client.py` 有對應的往返測試。
