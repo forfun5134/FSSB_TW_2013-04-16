@@ -8,6 +8,7 @@
 import { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { Game } from './game.ts';
 
 export const GAME_PORT = 10002;
 export const GAME_IP = '127.0.0.1';
@@ -53,18 +54,23 @@ export interface Room {
   type: number;
   status: number; // 1 = wait, 2 = playing
   members: RoomMember[];
+  /** Game mode (6033).  0/1 = half court, 2 = full court (docs/game_layer.md). */
+  mode?: number;
 }
 
 /** Minimal connection surface the world needs (avoids a circular import). */
 export interface ClientConn {
   id: number;
   roomId: number | null;
+  seq: number;
   sendPacket(pid: number, payload: Uint8Array): void;
 }
 
 export class World {
   private db: Database;
   rooms = new Map<number, Room>();
+  /** Per-room match state (docs/game_layer.md); created on demand. */
+  games = new Map<number, Game>();
   conns = new Set<ClientConn>();
   private nextRoom = 1000;
   private nextSeq = 1;
@@ -207,6 +213,7 @@ export class World {
       type,
       status: 1,
       members: [],
+      mode: 0,
     };
     this.rooms.set(id, room);
     this.db
@@ -303,6 +310,14 @@ export class World {
 
   leave(conn: ClientConn): void {
     this.conns.delete(conn);
+  }
+
+  /** The connection behind a room seat, if it is still attached. */
+  connOf(roomId: number, seq: number): ClientConn | undefined {
+    for (const c of this.conns) {
+      if (c.roomId === roomId && c.seq === seq) return c;
+    }
+    return undefined;
   }
 
   /** Send a packet to every connection currently in a room (optionally skipping one). */

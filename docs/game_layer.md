@@ -314,6 +314,16 @@
 
 ## 5. S->C 遊戲封包（7001–7110）
 
+> **7007 / 7041 的送出點是死的。** `tools/server_sends.py` 的
+> `strip_comments(preserve_len=True)` 檢查發現這兩個 ID 在官方 server 只有
+> **被註解掉的 `CPacketComposer`**：
+> - `7007 S2C_TURN_START_EVENT_REQ` — `CFSGameRoom.cpp:4083`
+> - `7041 S2C_QUARTER_END_EVENT_REQ` — `CFSGameRoom.cpp:6068`
+>
+> 但 `//CPacketComposer PacketComposer(...)` 之後的 `.Add(...)` 仍是活碼，所以
+> 「有 compose 卻沒送出」——不要把它們算進實送清單，模擬器也不送。
+> 同理 7041 的 `int iWin, int iLose` 是那個死物件的欄位，不是真的 wire 格式。
+
 ### 7001 — S2C_QUARTER_START
 - client handler: (無；官方 source 未實作)
 
@@ -331,12 +341,19 @@
 
 ### 7013 — S2C_GAME_END
 - client 端名稱: `S2C_END_GAME`
-- client handler: `ProcessTCPPacket_GameEnd (LogicLayer_Game.cpp)`
+- client handler: `ProcessTCPPacket_GameEnd (LogicLayer_Game.cpp:6401)`
 - payload:
 ```c
-  BYTE byGroup;
-  int iTeam;
+  BYTE byGroup;   // 「對方的」伺服器群組 GetSvrGroup()
+  int  iTeam;     // 自己的能力值索引：0 = home、1 = away
 ```
+- 送出點：`CFSGameRoom::GameEnd`（`CFSGameRoom.cpp:2293`）**逐隊送**
+  - `m_aTeam[0]` → `(bAwayGroup, 0)`
+  - `m_aTeam[1]` → `(bHomeGroup, 1)`
+- 語意勘誤：`byGroup` **不是勝負旗標**，是 `CFSGameUser::GetSvrGroup()`
+  （多站台時選擇 club/rank ODBC 用的群組代號）。client 把它與自己的
+  `GetSiteCode()` 比較（2→0、3→1），不同才換背景貼圖；同站台時完全沒作用。
+  單站台模擬器一律送 `0`，`iTeam` 仍照隊別送 0/1。
 
 ### 7017 — S2C_TURN_START
 - client handler: (無；官方 source 未實作)
@@ -459,6 +476,26 @@
 > **官方 client 的 `B_COM_GET_*` 表格與 server send 順序在此處並不一致**（client 讀
 > `szHomeTeamName[33]` 時 server 送的是 memberNum + 隊員記錄）→ 與 6017 相同，
 > 屬官方 source 與 TW client 版本差；實作時以 **exe client 實際解析**為準。
+
+#### 7052 三條容易寫錯的規則（已定案）
+
+1. **隊名區塊由「全場模式」決定，不是 `sMode`**。client 走
+   `Command_GameResult`（`InterfaceLayer_Game.cpp:2573`）→
+   `if (GetGameModeInfo()->bFullCourt) Com_FullCourtInit else Com_HalfCourtInit`，
+   server 走 `CFSGameServer::GetGameMode() == 0 ? HalfCourt : FullCourt`
+   （`CFSGameRoom.cpp:6228`）。`sMode` 只決定尾段 `GetGameResultInfo` 要不要送。
+2. **半場的最終成績只放「自己的記錄」**。`SendGameResultHalfCourt`
+   （`CFSGameRoom.cpp:6332`）對每位玩家都是 `TeamMemberNum = 1` + **他自己的**
+   record + 另一格 `0`——即使他是 team 1。client 的 `Com_HalfCourtInit` 只對
+   home 清單跑 `SetGameRecord`，所以自己的成績必須在 slot 0。中場成績
+   （`SendHalfTimeRecord`，`:6897`）才是「兩隊全員」都送。
+3. **`sMode` 的 0/1 與 7052 開頭那個 `short` 是同一顆值**：`SendHalfTimeRecord`
+   送 `0`（`:6982`），半場/全場最終成績送 `1`（`:6422/6612/6874`）。玩家自己的
+   戰績（record + 尾段 EXP/POG）是 **unicast**，因為尾段是「這個人」的
+   win/EXP/POG，不可能廣播。
+
+`server_ts/src/game.ts: gameResult()` 就是照這三條實作（`selfSeq` 參數決定
+半場最終成績要塞誰）。
 
 ### 7054 — S2C_GAME_POG_RES
 - client handler: (無；官方 source 未實作)
@@ -1321,3 +1358,17 @@
 - exe 的 `sub_A28430` 只涵蓋部分 7001–7110（7013/7019/7043/7052/7063/7071/7073/7075/7102/7112），
   其餘 game `S2C_*` 可能在未辨識的 vtable 路徑。
 - 7019/7071/7073/7075/7112 不在官方 `FSGameCommon.h`/`PacketDef.h`，屬 exe 版特有 ID。
+- **開局握手順序**已勘誤（見 `room_layer.md` §6.1）：`6083 → 6084 → 6030 →
+  6031 → 6025 → 6024`，也就是 **6030 在 6025 之前**，且 6025 的
+  `iNetworkOption` 是 server 的 `GetNetWorkType()`（0 = TCP、1 = UDP），
+  不是 client 端的 1/2 編號。
+- **7052 已實作**於 `server_ts/src/game.ts`（`gameResult`），並有端對端測試
+  （`server_ts/test/integration.test.ts` 的 `match flow` 測 7052 半場/最終、
+  7013 per-team、7063）。仍未實作：observer（`m_pObserver`）路徑的 7052、
+  `SendGameResultToObserver`、以及 EXP/skill point 的實際數值
+  （`CFGCODE_EXP_POINT_*` 不在 repo 內，模擬器一律送 0）。
+- **EstPoint**（7052 每人的 `swEFF`）：`ProcessGameResult` 先算
+  `EFF = Σ(iEFF_* × 次數)`，再用同隊排名查 `iESTIMATE_EFF[team][rank]`
+  （`CFGCODE_ESTIMATE_EFF`，依人數 2/4/6/8/10 分成不同 iParam）加
+  `iWinPlus/iLosePlus`，`SetEstPoint` 夾在 0..6（AAA..F）。模擬器用
+  「排名 = 等級、無勝負加成、權重全 1」，形狀一致但數值不是官方值。

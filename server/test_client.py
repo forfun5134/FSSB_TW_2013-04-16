@@ -199,10 +199,15 @@ def main(host='127.0.0.1', port=10001):
             break
     print(f"  6020 -> 6017 OP sequence: {ops} OK")
 
-    # --- 6022 -> 6023 ---------------------------------------------------
+    # --- 6022 -> 6023 (+ 6083) ------------------------------------------
+    # The chief readying up in a room where everyone is present is exactly what
+    # starts the match handshake, so 6083 follows here and the rest of the
+    # chain continues at the "match start" block below.
     s.sendall(coder.encode_cs(6022, struct.pack('<i', 1)))
     body = expect(s, coder, 6023, '6022 -> 6023 S2C_READY_RES')
     print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]}")
+    body = expect(s, coder, 6083, '6022 -> 6083 S2C_TCP_CONNECT_READY_REQ')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]}")
 
     # --- 6032 -> 6033 ---------------------------------------------------
     s.sendall(coder.encode_cs(6032, struct.pack('<iiii', 1, 0, 2, 30)))
@@ -262,19 +267,53 @@ def main(host='127.0.0.1', port=10001):
     body = expect(s, coder, 6060, '6058 -> 6060 HALFTIME_NOW_RES')
     print(f"    len={len(body)}")
 
-    # --- 6024 -> 6025 ---------------------------------------------------
-    s.sendall(coder.encode_cs(6024, b''))
-    body = expect(s, coder, 6025, '6024 -> 6025 S2C_GAMESTART_RES')
+    # === match start (docs/game_layer.md §6) ============================
+    # official chain: chief SetReady -> 6083 -> client 6084 iType 0 -> 6083
+    #   iType 1 -> client 6084 iType 1 -> ReadyHost -> 6030 -> 6031 ->
+    #   GameStartReady -> 6025 -> 6024 -> GameStart
+    #
+    # `SetReady` also needs a full room (`AllUsersCheck(USER_CHECK_START)`).
+    # The 8-slot room above has one seat, so switch to a 1:1 room first; the
+    # chief (this connection) then readies up and the chain starts.
+    # --- create a 1:1 room and join it ----------------------------------
+    room = b''.join([
+        struct.pack('<i', 0),                              # iRoomType
+        b'Match'.ljust(33, b'\0'),                         # szName
+        b''.ljust(17, b'\0'),                              # szPass
+        struct.pack('<i', 2),                              # uMaxUser = 1v1
+        struct.pack('<i', 1),                              # iRoomLv
+    ])
+    s.sendall(coder.encode_cs(3005, room))
+    body = expect(s, coder, 3006, '3005 -> 3006 S2C_CREATE_ROOM_RESULT')
+    print(f"    iResult={struct.unpack_from('<i', body, 0)[0]} "
+          f"(1:1 room)")
+
+    # The 6022 above already drove the room into `netcheck`, so the rest of the
+    # chain (6084 -> 6030 -> 6031 -> 6025 -> 6024) follows directly.
+    # --- 6084 iType 0 -> 6083 iType 1 -----------------------------------
+    s.sendall(coder.encode_cs(6084, struct.pack('<i', 0)))
+    body = expect(s, coder, 6083, '6084 -> 6083 S2C_TCP_CONNECT_READY_REQ')
+    print(f"    iType={struct.unpack_from('<i', body, 0)[0]} "
+          f"ip={body[4:20].split(chr(0).encode())[0].decode()!r}")
+
+    # --- 6084 iType 1 (socket up) -> 6030 -------------------------------
+    s.sendall(coder.encode_cs(6084, struct.pack('<i', 1)))
+    body = expect(s, coder, 6030, '6084 -> 6030 S2C_INITIALGAME_REQ')
+    iCount = struct.unpack_from('<i', body, 0)[0]
+    print(f"    iCount={iCount} record={113}B total={len(body)}")
+    print(f"    iID={struct.unpack_from('<i', body, 4 + 17)[0]} "
+          f"iTeamIdx={struct.unpack_from('<i', body, 4 + 21)[0]}")
+
+    # --- 6031 -> 6025 ---------------------------------------------------
+    s.sendall(coder.encode_cs(6031, struct.pack('<i', 1)))
+    body = expect(s, coder, 6025, '6031 -> 6025 S2C_GAMESTART_RES')
     print(f"    iErrorCode={struct.unpack_from('<i', body, 0)[0]} "
           f"ip={body[4:20].split(chr(0).encode())[0].decode()!r} "
           f"port={struct.unpack_from('<H', body, 20)[0]} "
           f"opt={struct.unpack_from('<i', body, 22)[0]}")
 
-    # --- 6031 -> 6030 ---------------------------------------------------
-    s.sendall(coder.encode_cs(6031, struct.pack('<i', 1)))
-    body = expect(s, coder, 6030, '6031 -> 6030 S2C_INITIALGAME_REQ')
-    iCount = struct.unpack_from('<i', body, 0)[0]
-    print(f"    iCount={iCount} record={113}B total={len(body)}")
+    # --- 6024 (playground loaded) ---------------------------------------
+    s.sendall(coder.encode_cs(6024, b''))
 
     # --- 6028 -> 6029 ---------------------------------------------------
     s.sendall(coder.encode_cs(6028, struct.pack('<iii', 1, 2, 3)))
@@ -309,16 +348,9 @@ def main(host='127.0.0.1', port=10001):
           f"iSuccess={struct.unpack_from('<i', body, 4)[0]}")
 
     # === pre-game 6083-6090 (docs/room_layer.md §7) ===================
-    # --- 6083 -> 6083 ---------------------------------------------------
-    s.sendall(coder.encode_cs(6083, b''))
-    body = expect(s, coder, 6083, '6083 -> 6083 S2C_CHECK_ALIVE_RES')
-    print(f"    len={len(body)}")
-
-    # --- 6084 -> 6083 ---------------------------------------------------
-    s.sendall(coder.encode_cs(6084, struct.pack('<i', 0)))
-    body = expect(s, coder, 6083, '6084 -> 6083 S2C_TCP_CONNECT_READY_REQ')
-    print(f"    iType={struct.unpack_from('<i', body, 0)[0]} "
-          f"ip={body[4:20].split(chr(0).encode())[0].decode()!r}")
+    # 6083 is S->C only (`S2C_TCP_CONNECT_READY_REQ`), and it is part of the
+    # match-start handshake exercised above: C2S_CHECK_ALIVE_REQ is 6084's
+    # sibling 6083 on the server side, but the TW client never sends 6083.
 
     # --- 6089 -> 6087 + 6090 -------------------------------------------
     s.sendall(coder.encode_cs(6089, struct.pack('<i', 1)))

@@ -7,7 +7,20 @@
  */
 import { Reader, Writer, MAX_ROOM_NAME_LENGTH } from './protocol.ts';
 import type { Conn } from './conn.ts';
-import { GAME_IP, GAME_PORT, type Room } from './world.ts';
+import { GAME_IP, GAME_PORT, type Room, type World } from './world.ts';
+import type { Game } from './game.ts';
+import {
+  computeEstimates,
+  connsIn,
+  displayCounter,
+  gameEnd,
+  gameOf,
+  gameResult,
+  gameTerminated,
+  recordOf,
+  resetGame,
+  splitTeams,
+} from './game.ts';
 
 const TEXT = new TextDecoder('latin1');
 
@@ -64,8 +77,11 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
     case 6024:
       onPlayReadyOk(conn, payload);
       break;
+    case 6026:
+      onHostReady(conn, payload);
+      break;
     case 6028:
-      conn.sendPacket(6029, new Writer().i32(0).toBytes());
+      onScoreAdd(conn, payload);
       break;
     case 6031:
       onInitialGame(conn, payload);
@@ -81,9 +97,6 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       break;
     case 6044:
       onRoomMemberReq(conn, payload);
-      break;
-    case 6046:
-      conn.sendPacket(6047, new Writer().i32(0).toBytes());
       break;
     case 6048:
       onUserIpAddress(conn, payload);
@@ -118,7 +131,7 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       conn.sendPacket(6083, new Uint8Array(0));
       break;
     case 6084:
-      onTcpReady(conn, payload);
+      onTcpConnectReady(conn, payload);
       break;
     case 6085:
       onGameStartOk(conn, payload);
@@ -156,6 +169,69 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       const r = new Reader(payload);
       const swMode = payload.length >= 2 ? r.i16() : 0;
       conn.sendPacket(6206, new Writer().i16(swMode).i16(1).toBytes());
+      break;
+    }
+
+    // ---- game layer: match flow (docs/game_layer.md §6) ----
+    case 6046:
+      // C2S_GAMESTART_PAUSE_REQ(int iTeam) -> S2C_GAMESTART_PAUSE_RES(int iTeam)
+      conn.sendPacket(6047, new Writer().i32(new Reader(payload).i32()).toBytes());
+      break;
+    case 7003:
+      // C2S_EXTRA_QUARTER_START -> GS_EXTRA (no reply)
+      onExtraQuarter(conn);
+      break;
+    case 7012:
+      // C2S_QUARTER_END_ACK(int iQuarterNo): the last quarter ends the match
+      onQuarterEndAck(conn, payload);
+      break;
+    case 7014:
+      // C2S_SHOOT(int type, float prob, int seed, int trialTime)
+      onShoot(conn, payload);
+      break;
+    case 7028:
+      // C2S_REBOUND
+      onStat(conn, 'rebound');
+      break;
+    case 7030:
+      // C2S_ASIST(int iUserID) — credited to `iUserID`, not to the sender
+      onAssist(conn, payload);
+      break;
+    case 7032:
+      // C2S_STEAL
+      onStat(conn, 'steal');
+      break;
+    case 7034:
+      // C2S_BLOCK
+      onStat(conn, 'block');
+      break;
+    case 7051: {
+      // C2S_GAME_RESULT_REQ(short sMode): 0 = half time, 1 = final result
+      const r = new Reader(payload);
+      onGameResultReq(conn, payload.length >= 2 ? r.i16() : 0);
+      break;
+    }
+    case 7064:
+      // C2S_GAME_TERMINATED_RES -> force the result, then S2C_GAME_END (7013)
+      onTerminateGame(conn);
+      break;
+    case 7065:
+      // C2S_PEER_DISCONNECTED_REQ -> 7063 broadcast + save the record
+      onPeerDisconnected(conn);
+      break;
+    case 7067: {
+      // C2S_GAME_TIME_RES(int iPlayTime)
+      const r = new Reader(payload);
+      onSetGameTime(conn, payload.length >= 4 ? r.i32() : 0);
+      break;
+    }
+    case 7069:
+      // C2S_CHECK_GAME_PLAY_REQ — liveness only, no reply
+      break;
+    case 7303: {
+      // C2S_LOADING_PROGRESS_SND(int iProgress) -> 7304 broadcast
+      const r = new Reader(payload);
+      onLoadingProgress(conn, payload.length >= 4 ? r.i32() : 0);
       break;
     }
 
@@ -363,6 +439,17 @@ function onJoinRoom(conn: Conn, payload: Uint8Array): void {
     conn.seq = seq;
     conn.roomId = room.id;
     ok = 1;
+    // A seat created by this same connection (create-then-join) is still the
+    // room's chief, and a room whose only live connection is us has nobody
+    // else to run `SetReady`; promote so the match can start.
+    const others = connsIn(conn.world, room).filter((c) => c.id !== conn.id);
+    const hasChief = room.members.some(
+      (x) => x.chief === 1 && others.some((c) => c.seq === x.seq),
+    );
+    if (!hasChief) {
+      const me = room.members.find((x) => x.seq === seq);
+      if (me) me.chief = 1;
+    }
   }
   conn.sendPacket(
     3008,
@@ -494,38 +581,416 @@ function onReady(conn: Conn, payload: Uint8Array): void {
     const w = new Writer();
     w.i32(2).i32(m.team).str(m.gameid, 15).i32(ready ? 1 : 0);
     conn.world.broadcastRoom(room.id, 6017, w.toBytes(), conn.id);
+    // `CFSGameRoom::SetReady` only runs for the chief, and only when the whole
+    // room is checked in (`AllUsersCheck(USER_CHECK_WAIT|START)`).
+    // `CFSGameRoom::SetReady` is the chief's job and needs
+    // `AllUsersCheck(USER_CHECK_WAIT|USER_CHECK_START)` — every *present* user
+    // ready.  Note it also rewrites `GMODE_NORMAL_PLAYER` from the current user
+    // count, so a lone player in a public room legitimately starts a practice
+    // match; "full" is measured against the people actually in the room.
+    if (m.chief === 1 && allSeatedReady(conn.world, room)) {
+      startNetworkCheck(conn, room);
+    }
   }
 }
 
-function onPlayReadyOk(conn: Conn, _payload: Uint8Array): void {
-  const w = new Writer();
-  w.i32(0); // iErrorCode
-  w.str(GAME_IP, 16);
-  w.u16(GAME_PORT);
-  w.i32(1); // iNetworkOption = TCP
-  conn.sendPacket(6025, w.toBytes());
+/**
+ * The start handshake (official server, all in `CFSGameRoom.cpp`):
+ *
+ *   chief 6022 ready      SetReady   (:299) -> 6083 S2C_TCP_CONNECT_READY_REQ
+ *                                              (iType 0 + host szGameID[15])
+ *   client 6084 iType=0            -> 6083 iType=1 + host local IP
+ *   client 6084 iType=1   ReadyHost (:473) -> 6030 S2C_INITIALGAME_REQ
+ *   client 6031           GameStartReady (:1579) -> 6025 S2C_GAMESTART_RES
+ *   client 6024           GameStart  (:1900) — game clock starts
+ *
+ * 6030 therefore comes **before** 6025.  `iNetworkOption` is the server's
+ * `GetNetWorkType()` (0 = TCP, 1 = UDP); the TW client stores it as
+ * `iNetworkOption + 1` and compares against 1 (TCP) / 2 (UDP) in
+ * `Process_StartGame` (`InterfaceLayer_Room.cpp:2741`).
+ */
+
+/**
+ * `CFSGameRoom::SetReady` -> the first packet of the chain (chief only).
+ *
+ * The official server prefers the **TCP** path when one of the players has a
+ * real IP (`IsRealIPAddressUser()`, `__CHIEF_HOST_MODE__` not defined), and so
+ * does the emulator: 6083 carries `int iType=0` + the host's `szGameID[15]`,
+ * and the chosen host then binds port 10001 (`Process_TCPConnectReady`,
+ * `InterfaceLayer_Room.cpp:2531`).  The `else` branch (no real IP) is the UDP
+ * path: 6049 `S2C_USER_IPADDRESS_REQ` (`GetNetWorkType()`=1 + relay address),
+ * then 6027 `S2C_READYHOST_REQ`, then 6026 `C2S_READY_HOST_RES`.
+ */
+function startNetworkCheck(conn: Conn, room: Room): void {
+  const g = gameOf(conn.world, room);
+  if (g.status !== 'wait' && g.status !== 'netcheck') return;
+  const host = pickHost(room);
+  g.hostSeq = host ? host.seq : conn.seq;
+  g.networkOption = 0; // TCP
+  g.status = 'netcheck';
+  const w = new Writer().i32(0).str(host ? host.gameid : conn.gameid, 15);
+  for (const c of connsIn(conn.world, room)) c.sendPacket(6083, w.toBytes());
 }
 
-function onInitialGame(conn: Conn, payload: Uint8Array): void {
+/**
+ * 6024 `C2S_PLAY_READY_OK_REQ` — `Process_FSGPlayReadyOk` -> `GameStart`, which
+ * only sets the user state and starts the game clock.  No reply; the result
+ * packets come later (7012/7051).
+ */
+function onPlayReadyOk(conn: Conn, _payload: Uint8Array): void {
+  const g = gameOf(conn.world, roomOf(conn));
+  if (g.status === 'game') return; // already running
+}
+
+/**
+ * 6084 `C2S_TCP_CONNECT_READY_RES(int iType)`.
+ *
+ * `Process_FSRRequestTCPReady` (`CRoomProcessPacket.cpp:642`) answers iType 0
+ * with `SendTCPReady` (6083 iType=1 + the host's local IP) and treats iType 1
+ * as "my socket is up".  Once every seat reports 1, `ReadyHost` sends 6030.
+ */
+function onTcpConnectReady(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const iType = payload.length >= 4 ? r.i32() : 0;
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (iType === 0) {
+    // The host asks for the go-ahead: answer with the address to bind.
+    const w = new Writer().i32(1).str(GAME_IP, 16);
+    conn.sendPacket(6083, w.toBytes());
+    return;
+  }
+  g.tcpReady.add(conn.id);
+  const links = connsIn(conn.world, room);
+  const up = links.filter((c) => g.tcpReady.has(c.id)).length;
+  if (up < links.length) return;
+  g.status = 'load';
+  g.fullCourt = fullCourtFor(room);
+  // `ReadyHost` -> `GameLoad()`, which broadcasts 6030 to the whole room.
+  for (const c of links) sendLoadGame(c);
+}
+
+/** 6026 `C2S_READY_HOST_RES(int iSuccess)`: UDP path only (`_RakNet_` off: no-op). */
+function onHostReady(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const iSuccess = payload.length >= 4 ? r.i32() : 0;
+  if (!iSuccess) return;
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  g.hostSeq = conn.seq;
+  for (const c of connsIn(conn.world, room)) sendLoadGame(c);
+}
+
+/** Every live connection in the room is seated and has pressed ready. */
+function allSeatedReady(world: World, room: Room): boolean {
+  const links = connsIn(world, room);
+  if (links.length === 0) return false;
+  return links.every((c) => room.members.some((m) => m.seq === c.seq && m.ready === 1));
+}
+
+/** The seat that will host the match (official `IsRealIPAddressUser`). */
+function pickHost(room: Room): { seq: number; gameid: string } | null {
+  const chief = room.members.find((m) => m.chief === 1);
+  const m = chief ?? room.members[0];
+  return m ? { seq: m.seq, gameid: m.gameid } : null;
+}
+
+/** `S2C_INITIALGAME_REQ` (6030) — `GameLoad` / `MakeLoadData` order. */
+function sendLoadGame(conn: Conn): void {
   const room = roomOf(conn);
   const w = new Writer();
   w.i32(room.members.length);
-  for (const m of room.members) {
-    w.bytes(loadRecord(m.gameid));
-  }
-  w.i32(0); // iPairCount
-  w.i32(0); // iUnk
+  room.members.forEach((m, i) => w.bytes(loadRecord(m.gameid, i + 1, m.team)));
+  w.i32(0); // iPairCount, then `iPairCount` (int,int) pairs
+  w.i32(0); // trailing mode int (`*(sub_549CA0()+84)`)
   conn.sendPacket(6030, w.toBytes());
 }
 
-/** 6030 per-player load record, exe layout (docs/room_layer.md §4.2). */
-function loadRecord(gameid: string): Uint8Array {
+/**
+ * 6031 `C2S_INITIALGAME_RES(int iSuccess)`.
+ *
+ * `Process_FSGInitialGame` -> `GameStartReady` (`CFSGameRoom.cpp:1579`): the
+ * 26-byte 6025 goes out only when `AllUsersCheck(USER_CHECK_TCPREADY)` and
+ * `GetGameModePlayerNum() == GetUserCount()`, i.e. after **every** seat acked.
+ * The payload is
+ *   int iSuccess(0) + char szIPAddress[16] + USHORT usPort + int iNetworkOption
+ * where `GetNetWorkType()` is 0 for TCP and the port is the host's (10001).
+ */
+function onInitialGame(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const iSuccess = payload.length >= 4 ? r.i32() : 0;
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (!iSuccess || g.status !== 'load') return;
+  g.initialAck.add(conn.id);
+  const links = connsIn(conn.world, room);
+  const acked = links.filter((c) => g.initialAck.has(c.id)).length;
+  if (acked < links.length) return;
+  g.status = 'game';
+  const body = new Writer()
+    .i32(0)
+    .str(GAME_IP, 16)
+    .u16(GAME_PORT)
+    .i32(g.networkOption)
+    .toBytes();
+  for (const c of links) c.sendPacket(6025, body);
+}
+
+// ------------------------------------------------------------ match events
+
+/**
+ * 6028 `C2S_SCORE_ADD_REQ(DWORD userID, DWORD delta, int shootTime)`.
+ *
+ * `CFSGameRoom::ChangeScore` (CFSGameRoom.cpp:4820) only accepts 2 and 3 point
+ * baskets; free throws are not recorded per player, and `GetGameResultRecord`
+ * reports `POINT2 + POINT3`, which is why 1 point never shows up in 7052.
+ * Anything else is still added to the team score.
+ */
+function onScoreAdd(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  let userID = 0;
+  let delta = 0;
+  if (payload.length >= 8) {
+    userID = r.u32();
+    delta = r.u32();
+  }
+  if (g.status === 'game') {
+    const seat = seatOf(room, userID);
+    if (seat !== null) {
+      const team = teamOfSeat(g, room, seat);
+      // `m_aTeam[iDestTeamIdx]->AddScore(iDeltaScore)` — the team score takes
+      // the reported delta (2 or 3), but only 2/3 also touch the player's
+      // POINT2/POINT3 counters.  A free throw is therefore added to the team
+      // total and never shows up in 7052.
+      g.score[team] += delta;
+      if (delta === 2 || delta === 3) {
+        // `SetGameRecord(GAME_RECORD_POINT2, 2)` / `(..., POINT3, 3)` — the
+        // counters hold *points*, not basket counts, so `GetGameResultRecord`
+        // can report `POINT2 + POINT3` as the player's total.
+        const rec = recordOf(g, seat);
+        if (delta === 2) rec.point2 += 2;
+        else rec.point3 += 3;
+      }
+    }
+  }
+  conn.sendPacket(6029, new Writer().i32(0).toBytes());
+}
+
+/**
+ * 7014 `C2S_SHOOT(int type, float prob, int seed, int trialTime)`.
+ *
+ * The official server only stores the trial counters (`POINT2TRIAL` /
+ * `POINT3TRIAL`); there is no reply and the result is not echoed.
+ */
+function onShoot(conn: Conn, payload: Uint8Array): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (g.status !== 'game' || payload.length < 4) return;
+  const rec = recordOf(g, conn.seq);
+  const type = new Reader(payload).i32();
+  if (type === 2) rec.trial2 += 1;
+  else if (type === 3) rec.trial3 += 1;
+}
+
+function onStat(conn: Conn, key: 'rebound' | 'steal' | 'block'): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (g.status !== 'game') return;
+  recordOf(g, conn.seq)[key] += 1;
+}
+
+/** 7030 `C2S_ASIST(int iUserID)` — the assist goes to another seat. */
+function onAssist(conn: Conn, payload: Uint8Array): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (g.status !== 'game' || payload.length < 4) return;
+  const seat = seatOf(room, new Reader(payload).u32());
+  if (seat === null) return;
+  recordOf(g, seat).assist += 1;
+}
+
+/** 7003 `C2S_EXTRA_QUARTER_START` -> `GS_EXTRA` (extra quarter, no reply). */
+function onExtraQuarter(conn: Conn): void {
+  const g = gameOf(conn.world, roomOf(conn));
+  if (g.status === 'game') g.extra = true;
+}
+
+/** 7067 `C2S_GAME_TIME_RES(int iPlayTime)` — only tracked while in game. */
+function onSetGameTime(conn: Conn, playTime: number): void {
+  const g = gameOf(conn.world, roomOf(conn));
+  if (g.status !== 'game') return;
+  g.playTime = playTime;
+}
+
+/** 7303 -> 7304 `S2C_LOADING_PROGRESS_RES(char userID[15], int iProgress)`. */
+function onLoadingProgress(conn: Conn, progress: number): void {
+  const room = roomOf(conn);
+  const body = new Writer().str(conn.gameid, 15).i32(progress).toBytes();
+  for (const c of connsIn(conn.world, room)) c.sendPacket(7304, body);
+}
+
+/**
+ * 7012 `C2S_QUARTER_END_ACK(int iQuarterNo)`.
+ *
+ * `Process_FSGQuarterEndAck` calls `GameEnd` unconditionally, but `GameEnd`
+ * itself only does anything in `game_end`, so the useful reading is: the ack
+ * closes the quarter, and the *last* quarter closes the match.  We move the
+ * match to `game_end`, which makes 7051`s final-result path legal.
+ */
+function onQuarterEndAck(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (payload.length >= 4) g.quarter = r.i32();
+  if (g.status === 'game' || g.status === 'game_end') g.status = 'game_end';
+}
+
+/**
+ * 7051 `C2S_GAME_RESULT_REQ(short sMode)`.
+ *
+ * sMode 0 -> `SendHalfTimeRecord` (7052 with sMode=0), sMode 1 ->
+ * `SendGameResult` which requires `game`/`game_error` and then goes to
+ * `game_end`.  Each player gets a personalised 7052 (own record block first
+ * on the half-court form, own win/EXP tail).
+ */
+function onGameResultReq(conn: Conn, sMode: number): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (sMode === 1 && g.status !== 'game' && g.status !== 'game_end') return;
+  const teams = splitTeams(room);
+  computeEstimates(g, teams);
+  const win = g.score[0] > g.score[1];
+  for (const c of connsIn(conn.world, room)) {
+    const team = teamOfSeat(g, room, c.seq);
+    const mine = team === 1 ? !win : win;
+    const body = gameResult(g, teams, sMode === 0 ? 0 : 1, {
+      win: mine,
+      gameid: c.gameid,
+      selfSeq: c.seq,
+    });
+    c.sendPacket(7052, body);
+  }
+  if (sMode !== 0) finishGame(conn.world, room);
+}
+
+/**
+ * 7064 `C2S_GAME_TERMINATED_RES` -> force the result.
+ *
+ * `Process_FSGTerminateGame` calls `SendGameResult(..., iType=1)` which bypasses
+ * the play-time check (`if (iType == 0) iResult = 0` in
+ * `CFSGameRoom::SendGameResult`), i.e. the match ends even if it just started.
+ */
+function onTerminateGame(conn: Conn): void {
+  const room = roomOf(conn);
+  const g = gameOf(conn.world, room);
+  if (g.status !== 'game' && g.status !== 'game_end') return;
+  onGameResultReq(conn, 1);
+}
+
+/**
+ * 7065 `C2S_PEER_DISCONNECTED_REQ`.
+ *
+ * `Process_FSGDisconnectedGame` sets `game_error`, broadcasts
+ * 7063 `S2C_GAME_TERMINATED_REQ(int -1, char szUserID[15])` and saves the
+ * record.  It does **not** send 7052; that happens on the next 7051.
+ */
+function onPeerDisconnected(conn: Conn): void {
+  const room = roomOf(conn);
+  const body = gameTerminated(-1, conn.gameid);
+  for (const c of connsIn(conn.world, room)) c.sendPacket(7063, body);
+  const g = gameOf(conn.world, room);
+  if (g.status === 'game') g.status = 'game_end';
+}
+
+/** `CFSGameRoom::GameEnd` — 7013 per team, then back to `wait`. */
+function finishGame(world: World, room: Room): void {
+  const g = gameOf(world, room);
+  const teams = splitTeams(room);
+  // team0 -> (other team's server group, 0), team1 -> (home group, 1); every
+  // server group is 0 in a single-site emulator.
+  for (const m of teams.home) {
+    world.connOf(room.id, m.seq)?.sendPacket(7013, gameEnd(0, 0));
+  }
+  for (const m of teams.away) {
+    world.connOf(room.id, m.seq)?.sendPacket(7013, gameEnd(0, 1));
+  }
+  resetGame(g);
+  g.status = 'wait';
+  for (const m of room.members) m.ready = 0;
+}
+
+/**
+ * A seat's team, refreshing the cached `Game.teamOf` from the live room first:
+ * players may still switch sides in the wait room, and 6030/7052 must agree
+ * with the room roster rather than with whatever was cached at `load`.
+ */
+function teamOfSeat(g: Game, room: Room, seq: number): number {
+  const m = room.members.find((x) => x.seq === seq);
+  if (m) g.teamOf.set(seq, m.team);
+  return g.teamOf.get(seq) ?? 0;
+}
+
+/** Which seat a `DWORD userID` from 6028/7030 refers to. */
+function seatOf(room: Room, userID: number): number | null {
+  // The client sends its own `dwCharacterID`, which is the seat number the
+  // server handed out in 6030 (`MakeLoadData`'s `iID`, 1-based).  0 is not a
+  // valid seat, so anything out of range is unknown.
+  const direct = room.members.find((m) => m.seq === userID);
+  if (direct) return direct.seq;
+  if (userID > 0 && userID <= room.members.length) {
+    return room.members[userID - 1]!.seq;
+  }
+  return null;
+}
+
+/**
+ * Half court vs full court.
+ *
+ * The client picks `Com_HalfCourtInit` / `Com_FullCourtInit` from
+ * `SGameModeInfo::bFullCourt`, and the server picks its builder from
+ * `CFSGameServer::GetGameMode()`; a public room is always the half-court
+ * 3-on-3 form until 6032 selects a full-court mode.
+ */
+function fullCourtFor(room: Room): boolean {
+  return room.mode === 2;
+}
+
+/**
+ * One 6030 per-player record — exactly 113 bytes.
+ *
+ * Measured from the TW exe, which parses it twice:
+ *   `CInterfaceLayer_Room::sub_70FC30` (`dispatch 0x6f4690`, case `0x178E`)
+ *   `CInterfaceLayer_ClubLobby::Process_LoadGame` (source line 3210)
+ * Both read: `szGameID[15]`, 2 bytes, 5 ints, `aStat[14]`, 5 ints ->
+ * 15 + 2 + 20 + 56 + 20 = 113.
+ *
+ * The official `MakeLoadData` (CFSGameRoom.cpp:1159) is close but not the
+ * same: it writes `szGameID[MAX_USERID_LENGTH+1]` (16, not 15), an optional
+ * observer byte, only 4 ints (`iID`/`iTeamIdx`/`iHeight`/`iWeight`), 14 stats,
+ * then 4 skill/freestyle ints, and finally the season/total-rank arrays with
+ * the `szAlias[21]` bonus.  The TW build drops the rank tail, keeps 15-byte
+ * ids, and carries 5+5 ints — the same kind of client/server drift as 7052.
+ *
+ * The 5 leading ints are `iID`, `iTeamIdx`, `iHeight`, `iWeight`, unknown; the
+ * trailing 5 are the skill/freestyle bitmaps.  `sub_5B9560` applies them with
+ * indices 0,1,2 to a 0x54-byte skill block and 3,4 to a 0x40-byte freestyle
+ * block, i.e. this build has three 32-bit skill words and two freestyle words
+ * (the official server only has two of each).
+ */
+function loadRecord(gameid: string, iID: number, team: number): Uint8Array {
   const w = new Writer();
   w.str(gameid, 15);
-  w.u8(0).u8(0);
-  w.zeros(20); // 5 ints
-  w.zeros(56); // 14 ints
-  w.zeros(20); // 5 ints
+  w.u8(0).u8(0); // not present in the official MakeLoadData
+  w.i32(iID); // iID, 1-based seat
+  w.i32(team); // iTeamIdx (home/away)
+  w.i32(170); // iHeight
+  w.i32(70); // iWeight
+  w.i32(0); // unknown
+  for (let i = 0; i < 14; i++) w.i32(40); // aStat[14]
+  w.i32(0).i32(0).i32(0); // iSkill[3]
+  w.i32(0).i32(0); // iFreestyle[2]
   return w.toBytes();
 }
 
@@ -545,6 +1010,9 @@ function onChangeGameMode(conn: Conn, payload: Uint8Array): void {
   } else {
     w.i32(0).i32(iGameMode).i32(0);
   }
+  // `iGameMode` 2 = full court (CFGCODE_GMODE_1ON1 is 1, 0 is the default
+  // 3-on-3 half court); 7052's team-name block depends on it.
+  roomOf(conn).mode = iGameMode;
   conn.sendPacket(6033, w.toBytes());
 }
 
@@ -661,14 +1129,8 @@ function onItemSelect(conn: Conn, payload: Uint8Array): void {
 }
 
 // ---- pre-game -------------------------------------------------------
-function onTcpReady(conn: Conn, payload: Uint8Array): void {
-  const r = new Reader(payload);
-  const iType = payload.length >= 4 ? r.i32() : 0;
-  const w = new Writer();
-  w.i32(1); // iType
-  w.str(GAME_IP, 16);
-  conn.sendPacket(6083, w.toBytes());
-}
+// 6084 is handled by `onTcpConnectReady` above (it is the second half of the
+// 6083/6084 TCP handshake, not a standalone probe).
 
 function onGameStartOk(conn: Conn, payload: Uint8Array): void {
   conn.sendPacket(6086, new Writer().i32(0).toBytes());

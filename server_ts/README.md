@@ -15,6 +15,7 @@ server_ts/
 │   ├── world.ts          # 頻道/房間/道具/技能 + SQLite 持久化
 │   ├── conn.ts           # 每連線狀態、握手、封包分派
 │   ├── handlers.ts       # 各 ID 的 payload 組拆（對應 docs/room_layer.md）
+│   ├── game.ts           # 對局狀態機、每人記錄、6025/6030/7052/7013 建構器
 │   ├── listen.ts         # TCP listener（server 與測試共用）
 │   └── server.ts         # 進入點（--port/--bind/--db/--reset）
 └── test/
@@ -44,7 +45,7 @@ bun run src/server.ts --port 10001 --reset
 ## 驗證
 
 ```bash
-bun test                    # 11 個測試：coder 向量 + 端對端
+bun test                    # 14 個測試：coder 向量 + 端對端（含整場對局）
 cd ../server && python3 test_client.py 127.0.0.1 10001
 ```
 
@@ -56,9 +57,18 @@ Python 的 `server/test_client.py` 可直接對 TS server 跑（同一協定）�
   房間、房內層 6018–6058（含**跨連線廣播**：換隊/準備）、道具頁 6063–6069、
   前置 6083–6089、技能商店 6103–6119、6205 模式選擇、遊戲層控制
   7101/7103/7107、AntiCp 6382/6385。
+- **開局握手**（`docs/room_layer.md` §6.1）：`6022 → 6083 → 6084 → 6030 →
+  6031 → 6025 → 6024`，狀態機 `wait → netcheck → load → game → game_end → wait`
+  （`src/game.ts`）。6030 的記錄是 exe 版 113 B 版面；6025 的 `iNetworkOption`
+  送 server 的 `GetNetWorkType()`（0 = TCP）。
+- **遊戲層（7xxx）**：6028 得分（只認 2/3 分寫入個人 POINT2/POINT3）、7014 出手、
+  7028/7030/7032/7034 個人記錄、7003 延長賽、7067 剩餘時間、7303→7304 載入進度；
+  7051 中場（sMode 0）/最終（sMode 1）→ 7052，7052 半場只放自己的記錄、
+  全場才兩隊全員、尾段 EXP/POG 為 0（缺官方設定表）；7012/7064 收尾 →
+  per-team 7013；7065 → 7063 廣播。
 - 持久化：accounts / rooms / room_members / items / skills（SQLite，`--reset` 清空）。
-- 尚未實作：遊戲層 7xxx 的實際遊戲邏輯（7052 結果、7063/7070 等僅文件）、
-  LoginServer-only 的重複 GameID 檢查（8100–8105）與公告 5201、
+- 尚未實作：observer 路徑的 7052/7070、EXP/skill point 實值、球場內物理
+  （client 端權威，host 中繼）、LoginServer-only 的重複 GameID 檢查（8100–8105）與公告 5201、
   **Nexus UDP/P2P（32xxx）**、排行/俱乐部/好友信的商業邏輯。
   - 32xxx 的 payload 佈局已從 exe 反向整理在
     `docs/packet_semantics.md` §15（含 §15.1 解析端、§15.2 host/遊戲層組框），

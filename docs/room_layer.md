@@ -239,9 +239,26 @@ OP 由 `int` 決定；OP0/OP4 只帶 `iTeamIdx`，OP1 帶上述 record。
 
 ### 4.2 6030 S2C_INITIALGAME_REQ（讀取角色）
 
-官方 `CFSGameRoom` 送的序列：`iPlayerNum(int), szIP[16], usPort(u16)`，
-之後每員 `MakeLoadData`（`szGameID[15], iObserver(byte, 全聯賽伺服器),
-iID, iTeamIdx, iHeight, iWeight, 14 個能力值, 5 個值`）。
+官方 `CFSGameRoom::GameLoad`（`CFSGameRoom.cpp:914`）+ `MakeLoadData`
+（`:1159`）送的序列是 **`iPlayerNum(int)` 之後直接逐員 `MakeLoadData`**——沒有
+`szIP[16]`/`usPort`，那兩個欄位包在 `#ifdef _RakNet_` 裡，TW 非 RakNet build 不送：
+
+```
+int iPlayerNum
+iPlayerNum × MakeLoadData:
+    char szGameID[MAX_USERID_LENGTH+1]      // 15（不是 16）
+    [BYTE iObserver]                        // 只有 IsTotalLeagueServer()
+    int  iID                                // 1-based，跨隊遞增
+    int  iTeamIdx                           // GetHomeAwayIdx()
+    int  iHeight, int iWeight
+    int  iaStat[14]
+    int  iSkill0, iSkill1, iFreestyle0, iFreestyle1
+    int  iSeasonRank[17]
+    for (j < 10) { int iTotalRank[j]; 若 == 1 再 char szAlias[21]; }
+```
+
+`MakeLoadData` 裡那段起始座標（`fStartX/Y/Z`、`fFStartX/Y/Z`）整段在 `/* */`
+內（`CFSGameRoom.cpp:1466` 附近），所以 **起始座標不進 6030**。
 
 exe `sub_816B00` 的讀法（**與官方不同**）：
 ```
@@ -267,6 +284,13 @@ int   iUnk
 | 93 | int[5] | iF, iG, iH, iI, iJ |
 
 整包 = `int iCount` + N×113B + `int iPairCount` + pairs(`int iKey,int iValue`) + `int iUnk`。
+
+**兩版的對應**（`server_ts/src/handlers.ts: loadRecord` 依此實作）：exe 的
+`iA` = 官方 `iID`、`iB` = `iTeamIdx`、`iC` = `iHeight`、`iD` = `iWeight`、`iE` 官方無
+對應（恆 0）；`iF..iJ` 對應官方 4 個 skill/freestyle 位元 + 1 個保留（exe 的
+`sub_5B9560` 用索引 0/1/2 寫 0x54-byte 技能區、3/4 寫 0x40-byte freestyle 區，
+即此版是 3+2 個 32-bit 字，官方只有 2+2）。exe **不讀** 官方尾段的
+`iSeasonRank[17]`/`iTotalRank[10]`/`szAlias[21]`，所以模擬器也不送。
 
 > 俱乐部大廳的 6030（`sub_64CA30`，Process_LoadGame）版面又不同：
 > `int iPlayerNum, 16-byte 區塊, u16, int iCount, N×(szGameID[15]+2 byte+4 int+14 int+5 int),
@@ -367,19 +391,49 @@ iCount × ( char szGameID[15], int iGamePosition )
 client                          server
   |--- 6018 TEAM_MEMBER_REQ --->|  SendTeamMember: 6017(OP0) + 6017(OP1)×N + 6017(OP4)
   |--- 6020 TEAM_CHANGE_REQ --->|  ChangeTeam → 6017 全體
-  |--- 6022 READY_REQ --------->|  SetReady → 6023(iErrorCode) 廣播
+  |--- 6022 READY_REQ --------->|  6023(iErrorCode)；房長且全員到齊 → SetReady（見下）
   |--- 6032 CHANGE_GAME_MODE -->|  BroadcastChangeGameMode → 6033
   |--- 6034 ROOM_INFO_IN_ROOM ->|  4010(ROOM_INFO) + 6041(court)
   |--- 6040 CHANGE_COURT ----->|  SendGameCourt → 6041
   |--- 6044 ROOM_MEMBER_REQ --->|  SendRoomMemberList → 6045
   |--- 6046 GAMESTART_PAUSE --->|  SetPause → 6047
-  |--- 6048 USER_IPADDRESS ---->|  6049 → client 回 6050
+  |--- 6048 USER_IPADDRESS ---->|  6049 → client 回 6048(6050?)
   |--- 6053 CHANGE_ROOM_PASS -->|  6054 + BroadCastUpdatedRoom(3002)
   |--- 6055 CHANGE_POSITION ---->|  6056
-  |--- 6031 INITIALGAME_RES ---->|  GameStartReady → 6030
-  |--- 6024 PLAY_READY_OK ----->|  GameStart → 6025 / 6037
   |--- 6058 GAME_START_HALFTIME >|  SendStartHalfTime → 6059 → 6060
 ```
+
+### 6.1 開局握手（6022 → … → 6024，**順序已勘誤**）
+
+舊版本此處寫成「6031 → 6030」與「6024 → 6025」，那是把回覆方向讀反。
+官方 server 的實際鏈路（`CRoomProcessPacket.cpp` 的 `NEXUS_WAITROOM` /
+`NEXUS_GAMEROOM` 兩個 switch）是：
+
+```
+client                                  server
+  |--- 6022 READY_REQ (房長) ---------->|  SetReady(CFSGameRoom.cpp:299)
+  |                                     |    AllUsersCheck(WAIT|START) 才繼續
+  |<-- 6083 S2C_TCP_CONNECT_READY_REQ --|  int iType=0 + 房長 szGameID[15]
+  |                                     |  (無 real IP → 6049 + 6027 UDP 路徑)
+  |--- 6084 C2S_TCP_CONNECT_READY_RES ->|  iType=0：要求 ip
+  |<-- 6083 (iType=1) + host ip --------|  SendTCPReady(CFSGameRoom.cpp:419)
+  |--- 6084 (iType=1) ----------------->|  SetTCPCheck(TRUE)
+  |                                     |  全員 TCPREADY → ReadyHost(:473)
+  |<-- 6030 S2C_INITIALGAME_REQ --------|  GameLoad(:914) / MakeLoadData
+  |--- 6031 C2S_INITIALGAME_RES ------->|  GameStartReady(:1579)
+  |<-- 6025 S2C_GAMESTART_RES ----------|  int0 + ip[16] + u16 port + iNetworkOption
+  |--- 6024 C2S_PLAY_READY_OK_REQ ----->|  GameStart(:1900)，開始計時
+```
+
+要點：
+
+- **6030 在 6025 之前**（`ReadyHost` → `GameLoad`，`GameStartReady` 才發 6025）。
+- `6025` 的 `iNetworkOption` 是 server 的 `GetNetWorkType()`：**0 = TCP、1 = UDP**。
+  client 端存成 `iNetworkOption + 1` 再與 1/2 比較（`InterfaceLayer_Room.cpp:2741`），
+  所以 TCP 房長送 `0`。舊文件寫「1 = TCP, 2 = UDP」是 client 端編號，不是 wire 值。
+- 6024 沒有任何回覆；它只是「playground 載入完成」，`GameStart` 只設狀態與計時器。
+- exe 端 6083/6084 都走 `sub_A28430` 的 `LABEL_133`（收到就丟），實機上這條鏈
+  只有在 **VS 大廳**（`sub_A879E0`）才會被處理。
 
 ---
 
@@ -480,8 +534,9 @@ server 端處理在 `CItemshopProcessPacket.cpp`（`Process_FSIExitItemPage`/
 
 ## 10. 模擬器實作
 
-`server/emulator.py` 已實作：6018→6017、6020→6017、6022→6023、6032→6033、
-6034→4010+6041、6040→6041、6044→6045、6046→6047、6048→6049、6053→6054、
-6055→6056、6058→6059/6060、6024→6025、6031→6030、6028→6029（stub）、
-6063→6064、6065→6066、6067→6068、6069→6070、6083→6083、6084→6083、
-6089→6087+6090。`server/test_client.py` 有對應的往返測試。
+`server_ts/`（TypeScript 版，權威實作）已實作：6018→6017、6020→6017、
+6022→6023(+6083)、6032→6033、6034→4010+6041、6040→6041、6044→6045、
+6046→6047、6048→6049、6053→6054、6055→6056、6058→6059/6060、
+**6083/6084→6030→6031→6025→6024**（§6.1）、6028→6029、
+6063→6064、6065→6066、6067→6068、6069→6070、6089→6087+6090。
+`server/test_client.py` 與 `server_ts/test/integration.test.ts` 都有對應的往返測試。

@@ -169,10 +169,41 @@ regex 掃到，曾讓 ID 總數虛胖到 710。現在全部排除：
 
 ---
 
+## 9.1 開局握手順序（已勘誤，**A**）
+
+舊版 `room_layer.md` §6 寫「6031 → 6030」「6024 → 6025」，方向是反的。官方
+server 的順序（`CRoomProcessPacket.cpp`，`NEXUS_WAITROOM` / `NEXUS_GAMEROOM`
+兩個 switch）是：
+
+```
+chief 6022 → SetReady(:299) → 6083(iType 0 + 房長 gid)
+            → client 6084 iType 0 → 6083 iType 1 + host ip
+            → client 6084 iType 1 → ReadyHost(:473) → 6030 (GameLoad)
+            → client 6031 → GameStartReady(:1579) → 6025
+            → client 6024 → GameStart(:1900)
+```
+
+兩個實作要點：
+
+- `6025` 的 `int iNetworkOption` 是 server 的 `GetNetWorkType()`：**0 = TCP、
+  1 = UDP**。client 會 `+1` 後再與 1/2 比較（`InterfaceLayer_Room.cpp:2741`），
+  所以 wire 上送 `1` 代表 UDP，不是 TCP。
+- `SetReady` 有前置條件 `AllUsersCheck(USER_CHECK_WAIT)` +
+  `AllUsersCheck(USER_CHECK_START)`，也就是「房間裡現有的人全部 ready」；
+  它同時會用目前人數改寫 `GMODE_NORMAL_PLAYER`。模擬器照這個語意判定
+  （`allSeatedReady`），所以單人練習房也能開局。
+
+60xx 的 6083 有兩個身份（client `S2C_TCP_CONNECT_READY_REQ` / server
+`C2S_CHECK_ALIVE_REQ`），但 TW client **不會主動送 6083**——它只送 6084。
+因此模擬器把 6083 當純 S→C，C→S 6083 走既有的 alive 回覆。
+
 ## 10. 建議的下一步（依價值排序）
 
-1. **實作層**：`server_ts/` 目前只覆蓋到大廳/房間/道具/技能/排名（見
-   `server_ts/README.md`）。遊戲層 7xxx 的實際對局邏輯、32xxx P2P 中繼尚未實作。
+1. **實作層**：`server_ts/` 已涵蓋大廳/房間/道具/技能、**開局握手（6083/6084 →
+   6030 → 6031 → 6025 → 6024）**與**遊戲層對局記錄**（6028/7014/7012/7028/
+   7030/7032/7034/7003/7067/7303 進、7052/7013/7063/7304/6029 出），見
+   `server_ts/README.md`。仍未實作：32xxx P2P 中繼（含 32100–32117）、
+   observer 路徑的 7052、EXP/skill point 的實際數值（缺 `CFGCODE_EXP_POINT_*` 設定）。
 2. **驗證層**：271 個「有名字但 exe 不處理」的 ID，值得逐一確認 client 端是否有
    對應 `case`（現有 `packet_reference.md` 已列，但沒有標「client 會不會處理」）。
 3. **逆向層**：`1038–1047` 等 TW 特有 host 中繼封包的欄位格式仍只有 exe 證據（**C**），
