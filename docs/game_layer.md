@@ -395,7 +395,7 @@
 
   if (swType) {                 // 觀戰/全場成績區
       short swWin;              // 1:勝, 0:敗
-      int   iPointInc;          // 獲得點數
+      int   iSkillPoint;        // 獲得技能點 (GAME_RECORD_SKILLPOINT)
       short sWinContinuePoint;
       short sTeamPowerPoint;
       short iItemBonusPoint;
@@ -421,6 +421,31 @@
   }
 ```
 - 註：`CFSGameRecord::SendGameResult` 另有精簡版只送 `int iWin, int iHomeScore, int iAwayScore`（POG/observer 路徑），完整結果走 `GetGameResultInfo`。exe 端由 `sub_A28430` 的 `case 33`（7052）→ vtbl+272 收。
+
+- **官方 server 端實際 send 順序**（`CFSGameRoom.cpp:6419/6610`）：
+```c
+  short sMode;                  // 固定 1（全場結果）
+  UserGameResult (iSize bytes)  // 見下
+  GetGameResultInfo(...)        // = 上表 swType 之後那段
+```
+`UserGameResult`（`CFSGameRoom.cpp:6350-6415`、`CFSGameRecord::GetGameResultRecord`）：
+```c
+  short sHomeScore;
+  short sAwayScore;
+  short sHomeMemberNum;         // = 1
+  // 每隊員：
+  char  szGameID[15];           // MAX_USERID_LENGTH+1
+  short sPoint;                 // POINT2 + POINT3
+  short sRebound;
+  short sAssist;
+  short sSteal;
+  short sBlock;
+  short sEFF;                   // GetEstPoint()
+  short sHomeMemberNum2;        // = 0（另一隊）
+```
+> **官方 client 的 `B_COM_GET_*` 表格與 server send 順序在此處並不一致**（client 讀
+> `szHomeTeamName[33]` 時 server 送的是 memberNum + 隊員記錄）→ 與 6017 相同，
+> 屬官方 source 與 TW client 版本差；實作時以 **exe client 實際解析**為準。
 
 ### 7054 — S2C_GAME_POG_RES
 - client handler: (無；官方 source 未實作)
