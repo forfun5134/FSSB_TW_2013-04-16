@@ -236,18 +236,25 @@ def main(host='127.0.0.1', port=10001):
     print(f"    iMode={iMode} iRoomID={iRoomID} iCount={iCount}")
 
     # --- 6046 -> 6047 ---------------------------------------------------
-    s.sendall(coder.encode_cs(6046, struct.pack('<i', 0)))
+    # 6046 has no payload; 6047 carries the requester's team index and is
+    # broadcast, and `SetPause` only acts while the room is in the countdown.
+    s.sendall(coder.encode_cs(6046, b''))
     body = expect(s, coder, 6047, '6046 -> 6047 S2C_GAMESTART_PAUSE_RES')
     print(f"    iTeam={struct.unpack_from('<i', body, 0)[0]}")
 
-    # --- 6048 -> 6049 ---------------------------------------------------
+    # --- 6048 -> 6050 ---------------------------------------------------
+    # 6049 is the server's *request* for the four address pairs; once every
+    # seated player has answered, 6050 goes out with one record per player
+    # (gid + 4 × (IP[16], port)).
     ipaddr = b'\0' * 16
     s.sendall(coder.encode_cs(6048, ipaddr + struct.pack('<H', 1)
                               + ipaddr + struct.pack('<H', 2)
                               + ipaddr + struct.pack('<H', 3)
                               + ipaddr + struct.pack('<H', 4)))
-    body = expect(s, coder, 6049, '6048 -> 6049 S2C_USER_IPADDRESS_REQ')
-    print(f"    iNetworkCode={struct.unpack_from('<i', body, 0)[0]}")
+    body = expect(s, coder, 6050, '6048 -> 6050 S2C_ROOM_IPADDRESS_RES')
+    num = struct.unpack_from('<i', body, 0)[0]
+    print(f"    iNum={num} len={len(body)}")
+    assert len(body) == 4 + num * (15 + 4 * 18), '6050 record size mismatch'
 
     # --- 6053 -> 6054 ---------------------------------------------------
     s.sendall(coder.encode_cs(6053, b'pw1234'.ljust(17, b'\0')))

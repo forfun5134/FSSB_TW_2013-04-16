@@ -105,6 +105,19 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       conn.sendPacket(6110, statChangePayload(conn)); // SendUserStat
       conn.sendPacket(6077, new Writer().i32(-1).i32(0).i32(0).toBytes());
       break;
+    // 6081 `C2S_LOGOUT_REQ` -> 6082 `S2C_GOBACK_CHANNEL_PAGE_RES`
+    case 6081:
+      // `Process_FSLDeleteUserLocation`: drop the location row, `SetLogout()`,
+      // and answer `S2C_LOGOUT_RES(6082)` with iSuccess (0 ok / -1 failed).
+      conn.sendPacket(6082, new Writer().i32(0).toBytes());
+      break;
+    // 6121 `C2S_UNIFORM_LIST_REQ(int iPage)` -> 6122, 6123 -> 6124
+    case 6121:
+      onUniformList(conn, payload);
+      break;
+    case 6123:
+      onSetUniform(conn, payload);
+      break;
     // 6004 `C2S_CHANGE_LOBBY_REQ` -> 6003 `S2C_CHANGE_LOBBY_RES`
     case 6004:
       onChangeLobby(conn, payload);
@@ -156,7 +169,7 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onRoomMemberReq(conn, payload);
       break;
     case 6048:
-      onUserIpAddress(conn, payload);
+      onUserIpAddressReport(conn, payload);
       break;
     case 6053:
       onChangeRoomPass(conn, payload);
@@ -232,8 +245,7 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
 
     // ---- game layer: match flow (docs/game_layer.md §6) ----
     case 6046:
-      // C2S_GAMESTART_PAUSE_REQ(int iTeam) -> S2C_GAMESTART_PAUSE_RES(int iTeam)
-      conn.sendPacket(6047, new Writer().i32(new Reader(payload).i32()).toBytes());
+      onGameStartPause(conn);
       break;
     case 7003:
       // C2S_EXTRA_QUARTER_START -> GS_EXTRA (no reply)
@@ -295,8 +307,11 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
 
     // ---- game layer (docs/game_layer.md §4) ----
     case 7101:
-      // C2S_EXIT_TRAINING_REQ -> 7102 S2C_EXIT_TRAINING_RES
-      conn.sendPacket(7102, new Writer().i32(1).toBytes());
+      // `Process_FSLExitTraining` (`:908`): back to the lobby (iSuccess 0),
+      // then — when the server runs in game mode 1 — 6251 S2C_CHANNEL_TYPE
+      // (short channelType, short gameMode), and finally 7102 with iSuccess.
+      conn.sendPacket(6251, new Writer().i16(1).i16(1).toBytes());
+      conn.sendPacket(7102, new Writer().i32(0).toBytes());
       break;
     case 7103: {
       // C2S_SET_OPTION_REQ -> 7104 S2C_SET_OPTION_RES
@@ -354,7 +369,29 @@ function onUserCert(conn: Conn, payload: Uint8Array): void {
   conn.userid = userid;
   conn.gameid = gameid;
   if (gameid) conn.world.saveAccount(gameid, userid, ukey, gamekey);
-  conn.sendPacket(1004, new Writer().i32(0).toBytes());
+  // `CFSLoginThread::SendLoginResult` (`:1225`): on success 1004 carries three
+  // fixed strings after the error code —
+  //   szUKey[MAX_USERKEY_LENGTH+1]   (32+1 = 33)
+  //   szLoginTime[MAX_LOGINTIME_LENGTH+1] (20+1 = 21)
+  //   szBillingID[130+1]             (131)
+  // The client reads exactly that in
+  // `CInterfaceLayer_Login::Process_UserCertResult` (`InterfaceLayer_Login.cpp:727`)
+  // and copies `szUKey` into `GetUserIDInfo()->szUKey`; a 4-byte reply left it
+  // reading past the end of the frame.
+  conn.sendPacket(
+    1004,
+    new Writer().i32(0).str(ukey, 33).str(loginTimeNow(), 21).str('', 131).toBytes(),
+  );
+}
+
+/** `szLoginTime` as the login server formats it (YYYYMMDDHHMMSS). */
+function loginTimeNow(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}` +
+    `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+  );
 }
 
 // 6008 -> 6007 --------------------------------------------------------
@@ -406,26 +443,53 @@ function onSelectChannel(conn: Conn, payload: Uint8Array): void {
  */
 function avatarInfoPayload(conn: Conn): Uint8Array {
   const w = new Writer();
-  w.i32(1); // iCode (= iResult)
-  w.i32(1); // iIsChar
-  w.i32(0); // iSlotType
-  w.i32(1); // iCurSlotNum
-  w.i32(1); // iTotalSlotNum
-  w.str(conn.gameid, 15);
   const ch = conn.world.character(conn.gameid);
-  w.i32(ch.level); // Lv
-  w.i32(0); // League
-  w.i32(ch.position); // iGamePosition
-  w.i32(0); // Point
-  w.i32(0); // Coin
-  w.i32(0); // iUnkA
+  // `AvatarInfo.FeatureInfo[MAX_ITEMCHANNEL_NUM]` with `-1` = empty slot; the
+  // count is derived, never stored.
+  const features = equippedFeatures(conn.world, conn.gameid);
+  w.i32(1); // iResult
+  w.i32(0); // iIsEmptySlot
+  w.i32(1); // iSlotType       (AvatarInfo.iType 0/1 -> as is)
+  w.i32(0); // iCurSlotNum     (never set by the official composer)
+  w.i32(0); // iTotalSlotNum   (never set by the official composer)
+  w.str(conn.gameid, 15); // MAX_USERID_LENGTH+1
+  w.i32(ch.level); // iLv
+  w.i32(0); // iLeague
+  w.i32(ch.position); // Status.iGamePosition
+  w.i32(skillPointOf(conn.world, conn.gameid)); // GetUserSkillPoint()
+  w.i32(coinOf(conn.world, conn.gameid)); // GetUserCoin()
+  w.i32(0); // IsClubMember()
   w.i32(1); // iCharacterType
   w.i32(1); // iFace
-  w.i32(0); // iUnkB
-  w.i16(0).i16(0); // sUnkC, sUnkD
-  w.i32(0); // iItemNum
-  w.i32(0).i32(0); // iUnkE, iUnkF
+  w.i32(features.length); // iItemNum
+  for (const code of features) w.i32(code);
   return w.toBytes();
+}
+
+/**
+ * The 12 `SAvatarInfo.FeatureInfo` slots as the wire carries them
+ * (`CProcessPacket::SendAvatarInfo`): one int per equipped item channel, and
+ * slots holding no item are **skipped** (`if (-1 != iTempFeature[i])`), with
+ * `iItemNum` counting exactly the surviving ones.
+ *
+ * The emulator has no equipment model yet, so an empty wardrobe yields 0
+ * items — but the layout, the count and the trailing ints are now correct
+ * instead of a fixed bogus tail.
+ */
+function equippedFeatures(world: World, gameid: string): number[] {
+  return world
+    .items(gameid)
+    .filter((it) => it.status === 0) // 0 = 使用中
+    .slice(0, 12)
+    .map((it) => it.item);
+}
+
+function coinOf(_world: World, _gameid: string): number {
+  return 0;
+}
+
+function skillPointOf(_world: World, _gameid: string): number {
+  return 0;
 }
 
 function onSelectAvatar(conn: Conn, payload: Uint8Array): void {
@@ -633,19 +697,45 @@ function onUserInfoReq(conn: Conn, payload: Uint8Array): void {
   w.u8(1); // btOk
   w.i16(sType);
   w.str(conn.gameid, 15);
-  w.i32(0); // iGroup
-  w.i16(0); // sIsFriend
-  w.zeros(21); // szClubName
-  w.i16(1).i16(1); // iCharacterType, iFace
-  w.i16(0); // iItemNum
-  w.i16(0); // iSex
-  w.i32(0).i32(0); // SeasonRecord
-  w.i32(0).i32(0); // TotalRecord
-  w.i32(0).i32(0); // SeasonRecordFullCrt
-  w.i32(0).i32(0); // TotalRecordFullCrt
-  w.i32(0); // iDisconnectPoint
-  w.i32(0); // iExp
+  // `PacketComposer.Add(pMyUser->GetSvrGroup())` — SvrGroup is a BYTE, and the
+  // client reads it with `B_COM_GET_VALUE(m_byGroup)` (1 byte, not 4).
+  w.u8(0); // bGroup
+  if (sType === 0) {
+    const ch = conn.world.character(conn.gameid);
+    const features = equippedFeatures(conn.world, conn.gameid);
+    w.i16(0); // sIsFriend
+    w.str('', 21); // szClubName[MAX_CLUBNAME_LENGTH+1]
+    w.i16(1).i16(1); // iCharacterType, iFace (shorts)
+    w.i16(features.length); // iItemNum (short)
+    for (const code of features) w.i32(code);
+    w.i16(0); // iSex
+    w.i32(0).i32(0); // SeasonRecord win/lose
+    w.i32(0).i32(0); // TotalRecord win/lose
+    w.i32(0).i32(0); // SeasonRecordFullCrt win/lose
+    w.i32(0).i32(0); // TotalRecordFullCrt win/lose
+    w.i32(0); // iDisconnectPoint
+    w.i32(0); // iExp
+    // `g_GetLvUpExp(iLv)` / `g_GetLvUpExp(iLv + 1)`
+    w.i32(levelUpExp(ch.level));
+    w.i32(levelUpExp(ch.level + 1));
+    w.i16(ch.position); // iGamePosition (short)
+    w.i16(ch.level); // iLv (short)
+    w.i16(0); // iLeague (short)
+  }
   conn.sendPacket(6039, w.toBytes());
+}
+
+/**
+ * `g_GetLvUpExp(iLv)` — the experience needed to reach `iLv`.
+ *
+ * The official table lives in a config row the repo does not have, so this is
+ * a documented stand-in with the right shape (monotone, ~1.25x per level from
+ * a 100-point level 1).  It only feeds the "exp bar" in the user-info page;
+ * `docs/gaps.md` flags it as level C.
+ */
+function levelUpExp(level: number): number {
+  if (level <= 1) return 0;
+  return Math.round(100 * Math.pow(1.25, level - 2));
 }
 
 /**
@@ -742,6 +832,84 @@ function onChangeLobby(conn: Conn, payload: Uint8Array): void {
   if (iLobbyID !== CHANNEL_LOBBY_ID) return; // unknown lobby -> silence
   conn.channelLobby = iLobbyID;
   conn.sendPacket(6003, new Writer().i32(iLobbyID).toBytes());
+}
+
+/**
+ * 6046 `C2S_GAMESTART_PAUSE_REQ` -> 6047 `S2C_GAMESTART_PAUSE_RES`.
+ *
+ * The request has **no payload**: `CRoomProcessPacket::Process_FSRRequestGameStartPause`
+ * (`:499`) just calls `CFSGameRoom::SetPause(pUser)`.  `SetPause` (`:377`)
+ *
+ *   * only acts while `ready == GetFSRoomStatus()`,
+ *   * cancels the countdown (`SetPause(TRUE)`, `ResetReadyCount()`),
+ *   * drops the room back to `wait`,
+ *   * and **broadcasts** 6047 carrying `pUser->GetHomeAwayIdx()` (the
+ *     requester's team index), not the request's contents.
+ *
+ * So the old echo of the request's first int was doubly wrong: the packet has
+ * no int to echo, and 6047 goes to the whole room.  `GetHomeAwayIdx()` is
+ * `m_iTeamIdx`, which is our `RoomMember.team`.
+ */
+function onGameStartPause(conn: Conn): void {
+  const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+  if (!room) return;
+  const g = gameOf(conn.world, room);
+  // `if (ready == GetFSRoomStatus())` — the countdown has to be running.
+  if (g.status !== 'netcheck' && g.status !== 'load') return;
+  const me = room.members.find((m) => m.seq === conn.seq);
+  if (!me) return;
+  g.status = 'wait';
+  g.tcpReady.clear();
+  g.ipReported.clear();
+  for (const m of room.members) m.ready = 0;
+  const body = new Writer().i32(me.team).toBytes();
+  for (const c of connsIn(conn.world, room)) c.sendPacket(6047, body);
+}
+
+/**
+ * 6121 `C2S_UNIFORM_LIST_REQ(int iPage)` -> 6122 `S2C_UNIFORM_LIST_RES`.
+ *
+ * `CItemshopProcessPacket::Process_UniformList` (`:1347`):
+ *
+ *   if (iPage < 0) return;
+ *   if (GetMode() == 0) { SetMode(1); SendAvatarInfo(1); }   // -> 6011
+ *   ...
+ *   if (iPage > 0 && iItemNum == 0) return;                 // no page reply
+ *   6122: iPage, iItemNum, then per uniform
+ *         iItemIdx, iItemCode0, iStatus(4 -> 1), iSellPrice
+ *   then SendAvatarInfo(3) (the "wearing" snapshot)          // -> 6011
+ *
+ * The emulator has no uniform wardrobe, so the list is empty; that also means
+ * page > 0 is answered with silence, exactly like the official server.
+ */
+function onUniformList(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  const iPage = payload.length >= 4 ? r.i32() : 0;
+  if (iPage < 0) return;
+  if (iPage > 0) return; // `if (iPage > 0 && 0 == iItemNum) return;`
+  conn.sendPacket(6122, new Writer().i32(iPage).i32(0).toBytes());
+  conn.sendPacket(6011, avatarInfoPayload(conn)); // SendAvatarInfo(3)
+}
+
+/**
+ * 6123 `C2S_SET_USE_UNIFORM_REQ(int iOp, int iItemIdx)` -> 6124.
+ *
+ * `Process_SetUniform` (`:1449`): `iOp == 0` wears the uniform, `iOp == 1`
+ * only remembers the code; the reply is always `iOp, iSuccess, iItemIdx`, and
+ * `iSuccess == 0` is followed by `SendAvatarInfo(3)` -> 6011.
+ *
+ * With no uniform wardrobe there is nothing to equip, so `iOp 0` legitimately
+ * fails (`-1`); `iOp 1` is a pure client-side selection and succeeds.
+ */
+function onSetUniform(conn: Conn, payload: Uint8Array): void {
+  const r = new Reader(payload);
+  if (payload.length < 8) return;
+  const iOp = r.i32();
+  const iItemIdx = r.i32();
+  if (iItemIdx < 0) return;
+  const iSuccess = iOp === 1 ? 0 : -1;
+  conn.sendPacket(6124, new Writer().i32(iOp).i32(iSuccess).i32(iItemIdx).toBytes());
+  if (iSuccess === 0) conn.sendPacket(6011, avatarInfoPayload(conn));
 }
 
 /**
@@ -1494,6 +1662,50 @@ function onUserIpAddress(conn: Conn, _payload: Uint8Array): void {
   w.str(GAME_ADDR.ip, 16);
   w.u16(GAME_ADDR.port);
   conn.sendPacket(6049, w.toBytes());
+}
+
+/**
+ * 6048 `C2S_USER_IPADDRESS_RES` -> 6050 `S2C_ROOM_IPADDRESS_RES`.
+ *
+ * `CRoomProcessPacket::Process_FSRUserIPAddress` (`:584`) reads four
+ * `(szIP[MAX_IPADDRESS_LENGTH+1], USHORT port)` pairs — from-address host and
+ * client, local-address host and client — stores them and calls
+ * `CFSGameRoom::SendUserIPInfo()` (`:3091`).  That only fires while the room
+ * sits in `network_check_start|_end|_udp`, and only once **every** user has
+ * reported (`AllUsersCheck(USER_CHECK_IP)`); it then broadcasts 6050:
+ *
+ *   int iUserCount                                   (users + observers)
+ *   per user: int iTeamIdx? szGameID[MAX_USERID_LENGTH+1] … (see below)
+ *
+ * The 6050 body is `int iNum` followed by, per player,
+ * `szGameID[MAX_LOGINID_LENGTH+1]` and **four** `SAddrInfo`
+ * (`szIPAddress[MAX_IPADDRESS_LENGTH+1]`, `USHORT usPort`) pairs — public
+ * host/client, then private host/client.  The client's
+ * `CInterfaceLayer_Room::Process_NetworkCheck` (`:3357`) walks exactly that
+ * and stores each pair in `SGameIDInfo_Room`.
+ *
+ * The emulator has no NAT view, so every pair carries the same server
+ * address; what matters is that the packet arrives once, with one record per
+ * seated player, or the lobby never leaves the network-check screen.
+ */
+function onUserIpAddressReport(conn: Conn, payload: Uint8Array): void {
+  const room = conn.roomId != null ? conn.world.rooms.get(conn.roomId) : undefined;
+  if (!room) return;
+  // 4 × (MAX_IPADDRESS_LENGTH+1 + USHORT) = 4 × 18 = 72 bytes
+  if (payload.length < 72) return;
+  const g = gameOf(conn.world, room);
+  g.ipReported.add(conn.id);
+  const links = connsIn(conn.world, room);
+  if (links.some((c) => !g.ipReported.has(c.id))) return;
+  const w = new Writer().i32(room.members.length);
+  for (const m of room.members) {
+    w.str(m.gameid, 15);
+    for (let i = 0; i < 4; i++) {
+      w.str(GAME_ADDR.ip, 16);
+      w.u16(GAME_ADDR.port);
+    }
+  }
+  for (const c of links) c.sendPacket(6050, w.toBytes());
 }
 
 function onChangeRoomPass(conn: Conn, payload: Uint8Array): void {

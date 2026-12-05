@@ -58,6 +58,8 @@ export interface Game {
   records: Map<number, PlayerRecord>;
   /** connections that answered 6084 with iType=1 (keyed by `Conn.id`). */
   tcpReady: Set<number>;
+  /** Connections that reported their 4 address pairs (6048). */
+  ipReported: Set<number>;
   /** connections that acked 6031 (keyed by `Conn.id`). */
   initialAck: Set<number>;
   /** the seat the server told everyone is the P2P host. */
@@ -113,6 +115,7 @@ export function newGame(roomId: number): Game {
     score: [0, 0],
     records: new Map(),
     tcpReady: new Set(),
+    ipReported: new Set(),
     initialAck: new Set(),
     hostSeq: null,
     networkOption: 0,
@@ -189,6 +192,7 @@ export function resetGame(g: Game): void {
   g.score = [0, 0];
   g.records.clear();
   g.tcpReady.clear();
+  g.ipReported.clear();
   g.initialAck.clear();
   g.hostSeq = null;
   g.networkOption = 0;

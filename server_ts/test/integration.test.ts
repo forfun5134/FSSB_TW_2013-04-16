@@ -173,7 +173,16 @@ describe('server integration', () => {
     ]);
     c.send(1003, cert);
     let body = await expectPacket(c, 1004, '1003 -> 1004');
-    expect(new DataView(body.buffer).getInt32(0, true)).toBe(0);
+    // `CFSLoginThread::SendLoginResult`: iErrorCode + szUKey[33] +
+    // szLoginTime[21] + szBillingID[131].  The client's
+    // `Process_UserCertResult` reads all three; a 4-byte reply underruns.
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getInt32(0, true)).toBe(0);
+      expect(body.length).toBe(4 + 33 + 21 + 131);
+      const stamp = new TextDecoder().decode(body.subarray(4 + 33, 4 + 33 + 14));
+      expect(/^\d{14}$/.test(stamp)).toBe(true);
+    }
 
     // 6008 -> 6007
     c.send(6008, new Uint8Array([0, 0, 0, 0]));
@@ -185,10 +194,53 @@ describe('server integration', () => {
     body = await expectPacket(c, 6009, '6010 -> 6009');
     expect(body.length).toBe(39);
 
+    // 6038 -> 6039 (user info).  The group byte is 1 byte, not 4, and the
+    // level/exp block is a *short* tail after iExp.
+    c.send(6038, new Uint8Array([0, 0, ...enc.encode('TESTER'.padEnd(15, '\0'))]));
+    body = await expectPacket(c, 6039, '6038 -> 6039');
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(dv.getUint8(0)).toBe(1); // btOk
+      expect(dv.getInt16(1, true)).toBe(0); // sType
+      // szGameID[15] at 3..17, then the 1-byte bGroup at 18
+      expect(dv.getUint8(18)).toBe(0); // bGroup (BYTE)
+      expect(dv.getInt16(19, true)).toBe(0); // sIsFriend
+      // szClubName[21] at 21..41
+      expect(dv.getInt16(42, true)).toBe(1); // iCharacterType
+      expect(dv.getInt16(44, true)).toBe(1); // iFace
+      expect(dv.getInt16(46, true)).toBe(0); // iItemNum
+      expect(dv.getInt16(48, true)).toBe(0); // iSex
+      // tail: iExp, iExpMin, iExpMax (3 ints) then 3 shorts
+      const tailStart = body.length - 12 - 6;
+      expect(dv.getInt32(tailStart, true)).toBe(0); // iExp
+      expect(dv.getInt32(tailStart + 4, true)).toBe(0); // iExpMin  (Lv 1)
+      expect(dv.getInt32(tailStart + 8, true)).toBe(100); // iExpMax (Lv 2)
+      expect(dv.getInt16(tailStart + 12, true)).toBe(0); // iGamePosition
+      expect(dv.getInt16(tailStart + 14, true)).toBe(1); // iLv
+      expect(dv.getInt16(tailStart + 16, true)).toBe(0); // iLeague
+      expect(tailStart + 18).toBe(body.length); // nothing left over
+    }
+
     // 6012 -> 6011
     c.send(6012, new Uint8Array([1, 0, 0, 0]));
     body = await expectPacket(c, 6011, '6012 -> 6011');
-    expect(body.length).toBe(87);
+    // 15 ints (iResult, iIsEmptySlot, iSlotType, iCurSlotNum, iTotalSlotNum,
+    // szGameID+3 ints, Lv..iItemNum) + szGameID[15] + iItemNum feature ints.
+    // An empty wardrobe therefore still produces a 71-byte packet that ends
+    // exactly where the client's `B_PACKET_GET_ARRAY` loop stops.
+    {
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(71);
+      expect(dv.getInt32(0, true)).toBe(1); // iResult
+      // szGameID sits at 5*4 = 20, MAX_USERID_LENGTH+1 = 15 bytes
+      expect(
+        new TextDecoder().decode(body.subarray(20, 35)).replace(/\0.*/, ''),
+      ).toBe('TESTER');
+      expect(dv.getInt32(35, true)).toBe(1); // iLv
+      expect(dv.getInt32(43, true)).toBe(0); // iGamePosition
+      expect(dv.getInt32(55, true)).toBe(0); // iClubNum
+      expect(dv.getInt32(67, true)).toBe(0); // iItemNum
+    }
 
     // 3001 -> 3002 (OP0/OP4)
     c.send(3001, new Uint8Array(16));
@@ -451,9 +503,14 @@ describe('server integration', () => {
     body = await expectPacket(c, 7108, '7107 -> 7108');
     expect(body.length).toBe(4 + 4 + 128);
 
+    // `Process_FSLExitTraining`: 6251 (short channelType, short gameMode)
+    // first, then 7102 with iSuccess = 0 (the old code sent 1 and no 6251).
     c.send(7101, new Uint8Array(0));
+    body = await expectPacket(c, 6251, '7101 -> 6251');
+    expect(body.length).toBe(4);
     body = await expectPacket(c, 7102, '7101 -> 7102');
     expect(body.length).toBe(4);
+    expect(new DataView(body.buffer).getInt32(0, true)).toBe(0);
 
     c.close();
   }, 15000);
@@ -996,7 +1053,8 @@ describe('server integration', () => {
     a.send(6073, new Uint8Array([0, 0, 0, 0]));
     let body = await expectPacket(a, 6011, 'a:6011 (6073)');
     const plain6012 = body.length;
-    expect(plain6012).toBe(4 * 5 + 15 + 4 * 4 + 4 + 4 + 4 + 4 + 4 + 2 + 2 + 4 + 8);
+    // 14 ints + szGameID[15] + iItemNum feature ints (0 for an empty wardrobe)
+    expect(plain6012).toBe(4 * 14 + 15);
     a.send(6012, new Uint8Array([1, 0, 0, 0]));
     body = await expectPacket(a, 6011, 'a:6011 (6012)');
     expect(body.length).toBe(plain6012); // same builder, same length
@@ -1009,6 +1067,59 @@ describe('server integration', () => {
       expect(dv.getInt32(0, true)).toBe(-1); // iOp
       expect(dv.getInt32(4, true)).toBe(0); // iCoin
       expect(dv.getInt32(8, true)).toBe(0); // iPoint
+    }
+
+    // ---- 6121 -> 6122 (+6011) / 6123 -> 6124 ------------------------------
+    a.send(6121, new Uint8Array([0, 0, 0, 0]));
+    {
+      const body = await expectPacket(a, 6122, 'a:6122');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(8);
+      expect(dv.getInt32(0, true)).toBe(0); // iPage
+      expect(dv.getInt32(4, true)).toBe(0); // iItemNum
+    }
+    await expectPacket(a, 6011, 'a:6011 (uniform list)');
+    // page > 0 with an empty wardrobe is silent
+    a.send(6121, new Uint8Array([1, 0, 0, 0]));
+
+    a.send(6123, new Uint8Array([1, 0, 0, 0, 5, 0, 0, 0])); // iOp 1 = select
+    {
+      const body = await expectPacket(a, 6124, 'a:6124 (op 1)');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      expect(body.length).toBe(12);
+      expect(dv.getInt32(0, true)).toBe(1); // iOp
+      expect(dv.getInt32(4, true)).toBe(0); // iSuccess
+      expect(dv.getInt32(8, true)).toBe(5); // iItemIdx
+    }
+    await expectPacket(a, 6011, 'a:6011 (uniform select)');
+    // iOp 0 = actually wear it: nothing in the wardrobe, so -1 and no 6011
+    a.send(6123, new Uint8Array([0, 0, 0, 0, 5, 0, 0, 0]));
+    {
+      const body = await expectPacket(a, 6124, 'a:6124 (op 0)');
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(4, true)).toBe(-1);
+    }
+
+    // ---- 6048 -> 6050 (network check): one record per *seated* player -----
+    // `Process_NetworkCheck` reads iNum, then per player szGameID[15] and four
+    // (IP[16], port) pairs = 15 + 4*18 = 87 bytes each.
+    a.send(6048, new Uint8Array(72));
+    {
+      const body = await expectPacket(a, 6050, 'a:6050');
+      const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      // after B left via 4001 only A is still seated
+      expect(dv.getInt32(0, true)).toBe(1);
+      expect(body.length).toBe(4 + 87);
+      expect(
+        dec.decode(body.subarray(4, 19)).replace(/\0.*/, ''),
+      ).toBe('CHATTER_A');
+    }
+
+    // ---- 6081 -> 6082 (logout) -------------------------------------------
+    a.send(6081, new Uint8Array(0));
+    {
+      const body = await expectPacket(a, 6082, 'a:6082');
+      expect(body.length).toBe(4);
+      expect(new DataView(body.buffer, body.byteOffset).getInt32(0, true)).toBe(0);
     }
 
     // ---- 6091 is accepted and answers nothing ----------------------------

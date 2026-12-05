@@ -335,7 +335,47 @@ if (iPos != position*2+1 && iPos != position*2+2)        return FALSE;
 對應官方 `SAvatarInfo` 的最小集合。6011 的 `Lv` / `iGamePosition`、
 6110 的 12 個 `iStat` 現在都由此讀出（先前固定寫 1 / 0）。
 
-### 10.7 其餘已知差異（摘要）
+### 10.7 三方交叉稽核：這輪修掉的實質錯誤
+
+用「官方 server 的 `PacketComposer.Add` 序列 × client 的 `B_PACKET_GET_*` 序列 × 模擬器
+`Writer` 序列」三欄對齊，逐位元組比對。以下都是**真的會讓 client 讀錯**的錯誤，不是風格問題。
+
+| 封包 | 症狀 | 正解 |
+|---|---|---|
+| **6011** | 送 87 bytes，其中 `iUnkA/iUnkB/sUnkC/sUnkD/iUnkE/iUnkF` 六個欄位**在 client 完全不存在**；`iItemNum` 硬寫 0 但 client 會依它迴圈讀 int | `iResult, iIsEmptySlot, iSlotType, iCurSlotNum, iTotalSlotNum, szGameID[15], Lv, League, Position, Point, Coin, IsClubMember, CharacterType, Face, iItemNum, iItemNum×int`（空衣櫃 = 71 bytes） |
+| **6039** | `iGroup` 當成 int(4B)，client 讀 1 byte → **後面全部錯位**；且缺 `iExpMin/iExpMax/Position/Level/League` 共 12+6 bytes | `SvrGroup` 是 `BYTE`；尾巴是 `iExp,iExpMin,iExpMax` 三個 int + `Position,Level,League` 三個 **short** |
+| **1004** | 只回 `ErrorCode` 4 bytes；client `Process_UserCertResult` 會再讀 `szUKey[33]`、`szLoginTime[21]`、`szSubstitutionID[131]` | 成功時＝`4+33+21+131 = 189` bytes |
+| **6046/6047** | 把請求的 `iTeam` echo 回去、只送給請求者 | 請求**無 payload**；6047 帶 `GetHomeAwayIdx()` 並**全房廣播**；且只在 `ready` 狀態下動作，會 `ResetReadyCount()` |
+| **6048/6050** | 6048 被當成「伺服器送 6049」（方向反了），且從不送 6050 | 6049 是**伺服器主動**要求四個位址對；集滿後廣播 6050＝`iNum` + 每人 `gid[15]` + **4 組** `(IP[16], port)` |
+| **7101** | 回 `iSuccess=1`（＝失敗）且不送 6251 | `iSuccess=0`，且先送 6251 `S2C_CHANNEL_TYPE(short, short)` |
+
+### 10.8 尚未解決的硬編碼 / 缺口清冊
+
+依「會不會讓 client 顯示錯誤」分級：
+
+| 項目 | 位置 | 現況 | 級別 |
+|---|---|---|---|
+| 大廳使用者名單 3003→3004 | `handlers.ts` 無 case | client 有 `Process_UserList`，eve 收 3004 三次；模擬器完全沒實作 | **B** |
+| 邀請使用者 3011→3012 | 無 case | `Process_InviteUser`，exe 收 3012 三次 | **B** |
+| 踢人 4005→4006 | 無 case | `Process_BanUser`，exe 收 4006 兩次 | **B** |
+| 邀請結果 4013→4014 | 無 case | `Process_InviteResult` | **C** |
+| 系統公告 5201→5202 | 無 case | `Process_Notice`，exe 收 7 次 | **B** |
+| 商品購買 6079→6080 | 無 case（只有 6069 道具操作） | `Process_ShopItemSelect`，exe 收 5 次；官方版面已查清 | **B** |
+| 制服清單 6121→6122 | 已實作 | 衣櫃空 → 只回空清單；無資料來源 | **C** |
+| `iExpMin/iExpMax` | `levelUpExp()` | 官方表在 cfg，repo 沒有 → 用 `100×1.25^(lv-2)` 近似 | **C** |
+| `GetUserCoin/SkillPoint` | `coinOf()/skillPointOf()` | 硬回 0；DB 無欄位 | **C** |
+| `IsClubMember` | 6011/6039 | 硬回 0；無俱樂部模型 | **C** |
+| `iLeague` | 6011/6039 | 硬回 0；無聯賽/升降級 | **C** |
+| `iCharacterType/iFace` | 6011/6039 | 硬回 1/1；無創角流程（`C2S_FS_AVATAR_CREATE_REQ` 未實作） | **C** |
+| 6057 / 7301 / 7308 | 無 case | client 有 consumer，但屬於隊戰房間（模擬器未建模） | **C** |
+| `world.leave()` | `world.ts:480` | 仍只 `conns.delete`；斷線不會清 seat（4001 才會） | **B** |
+| `catalog` / 商店目錄 | 6068 | 6068 只回 4-int 表頭 + 空列表 | **C** |
+
+**「假 success」檢查**：目前回 `0`/`1` 但不代表真的做了事的地方只剩
+`6063→6064`、`6103→6104`（頁面離開，官方也只回 iSuccess）與
+`6078→6077`（餘額 0 是真的）。其餘已改為依實際狀態回值。
+
+### 10.9 其餘已知差異（摘要）
 
 | 項目 | 差異 | 級別 |
 |---|---|---|
