@@ -335,6 +335,27 @@ iCount × ( char szGameID[15], int iGamePosition )
    `Process_FSLStartTraining`，但 server 端 6026 在 `NEXUS_GAMEROOM`
    狀態是 `Process_FSGHostReady`，分派依 `m_iRoomState` 而定。
 
+### 5.1 官方 client `Read` ↔ exe 版面（60xx S2C）
+
+以下是**官方 client** 端解析（`InterfaceLayer_*`）與 **exe/TW** 版模擬器
+（見 `server_ts/src/handlers.ts`）的差異彙整；未列出的 ID 兩者一致。
+
+| ID | 官方 client `Read` | exe / 模擬器版面 | 影響 |
+|---|---|---|---|
+| 6049 | `iNetworkCode, m_addrUDPRelayServer` | `int + szIP[16] + usPort`（22B） | 相同 |
+| 6060 | （`adds bOnOff`） | 空 | 官方 client 會補 `bOnOff`；exe 不讀 |
+| 6062 | `iCode, iCategory`（`adds bPPLNike, bPPLAgain2006`） | `iCode, iCategory`（8B） | 相同 |
+| 6066 | `m_iItemKind, m_iPage, iItemNum, MyItem` | `iItemKind, iPage, iItemNum`（12B） | 等價（無item時） |
+| 6068 | `m_iSex, m_iItemKind, m_iPage, iItemNum, [14 欄]` | 4 欄精簡 | **不同**；模擬器仍需補 `iSlotNo` 等 |
+| 6083 | `iCode, szGameID[], szIPAddress[]` | `int iType + szIP[16]`（20B） | **不同**；以 exe 為準 |
+| 6086 | （`adds byAckMsg[]`） | `int`（4B） | 不同；exe 只讀 4B |
+| 6090 | `iUniformType` | `int iType` | 等價 |
+| 6106 | `m_iCategory, m_iPage, iSkillNum, SkillSlot, iStatNum, …` | 3 欄（12B） | **不同**；exe 版 |
+| 6110 | `iSkillParam1, iSkillParam2, pGameIDInfo[]` | （未送） | server 主動推送 |
+
+> 模擬器目前對 6068/6106 回精簡版面（與 Python 原型相同）。若未來要對真實
+> client 驗證，需照 **exe decomposer** 補齊（見 `docs/host_layer.md` §8）。
+
 ---
 
 ## 6. 時序（房內）
