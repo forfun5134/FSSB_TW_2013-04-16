@@ -30,7 +30,7 @@
 |---|---|---|
 | `Nexus/NexusCommon.h`、`Nexus_New/NexusCommon.h` | 1xxx、2xxx、3xxx、4xxx、5xxx、**32xxx** | Nexus（center/login 轉送）。**32xxx 例外，已併入**（見 [packet_semantics.md](packet_semantics.md) §15） |
 | `client/Tournament/Source/GameEx/PacketDef.h` | 11000–11039 | 聯賽（Tournament）專用 client，非 TW 主用戶端 |
-| `LoginServer/FSLoginCommon.h` | 5201、6020、6021、6202–6204、8036/8037、8040/8041、8100–8105 | 登入伺服器命名；8036/8040 為 client 版同名異名（見 §3） |
+| `LoginServer/FSLoginCommon.h` | 5201、6020、6021、6202–6204、8036/8037、8040/8041、8100–8105 | 登入伺服器命名。**只有主表沒用到的 ID（5201、6021、6202–6204、8100–8105）併入聯集**，見 §3.4；8036/8040 為 client 版同名異名（見 §3.3） |
 | `CommonLib/FSCommon.h` | 6084（`S2C_CHECK_ALIVE_RES`） | 與 client 版 6084 衝突（見 §3） |
 
 ### 2.1 Nexus 與 exe 的 1xxx–5xxx 衝突範例
@@ -87,6 +87,41 @@ TW exe 兩個 ID 都沒有字面常數（`grep 6071/6075` 無命中），無法�
 見 `LoginServer/CFSLoginThread.cpp`）。host_layer.md 已透過
 ID→handler 反查把兩者對齊。
 
+### 3.4 `FSLoginCommon.h` 的併入規則（只補空號，不改名）
+
+`tools/packet_ids.py` 會載入 `LoginServer/FSLoginCommon.h`，但**只用兩件事**：
+
+1. **解析 handler 名 → ID**（`resolve()`）。沒有這一步，
+   `official_handlers.json` 裡 16 個 LoginServer 名（`C2S_FS_AVATAR_CREATE_REQ`、
+   `C2S_CHECK_EMPTY_SLOT_REQ`、`C2S_GET_DUPLICATION_GAMEID_REQ`…）無法對到 ID，
+   8036/8040 的 server handler 就會整欄空白。
+2. **補進主表沒用到的 ID**（`login_only`）。規則很簡單：**該 ID 若已被
+   `PacketDef.h` / `FSGameCommon.h` 命名，就跳過**；只有完全沒人用的號才併入。
+
+結果（11 個 ID、`LoginServer` 獨有名稱）：
+
+| ID | 名稱 | exe 端 | 官方 handler |
+|---:|---|---|---|
+| 5201 | `C2S_NOTICE_REQ` | 送出（`sub_C6E600(5201,…)` @ `006245F0`） | `Process_FSNoticeReq` |
+| 6021 | `S2C_FS_CLUBMEMBER_CNT` | 分派 `0x80d250:sub_80E3B0` | —（LoginServer 送出） |
+| 6202 | `S2C_CHARACTER_SLOT_INFO_RES` | — | — |
+| 6203 | `C2S_BUY_CHARACTER_SLOT_REQ` | — | — |
+| 6204 | `S2C_BUY_CHARACTER_SLOT_RES` | — | — |
+| 8100 | `C2S_GET_DUPLICATION_GAMEID_REQ` | 送出（3 處） | `Process_FSGetDuplicationGameID` |
+| 8101 | `S2C_GET_DUPLICATION_GAMEID_RES` | — | — |
+| 8102 | `C2S_CHECK_DUPLICATION_GAMEID_REQ` | 送出 | `Process_FSCheckDuplicationGameID` |
+| 8103 | `S2C_CHECK_DUPLICATION_GAMEID_RES` | — | — |
+| 8104 | `C2S_SET_DUPLICATION_GAMEID_REQ` | 送出 | `Process_FSSetDuplicationGameID` |
+| 8105 | `S2C_SET_DUPLICATION_GAMEID_RES` | — | — |
+
+被跳過（因為主表已有該號名稱）：6011/6012、6020、6081/6082、6201、
+8036/8037、8040/8041。其中 6020 是 `C2S_TEAM_CHANGE_REQ`（主表）vs
+`C2S_FS_CLUBMEMBER_CNT`（LoginServer）——同名不同義，**不可**讓它覆寫主表。
+
+> 8100–8105 是 TW 版早期的「重複 GameID 檢查」流程：client 只送出
+> 8100/8102/8104（`sub_C6E600` 有字面值），三個 `_RES` 從未在 exe 出現，
+> 因為回包由 LoginServer 產生、client 以 32118 UI 事件轉發。
+
 ---
 
 ## 4. 再生成時注意事項
@@ -94,5 +129,14 @@ ID→handler 反查把兩者對齊。
 - `tools/extract_official_handlers.py` 只從 **`case <NAME>:` → `Process*(`**
   擷取，且以 name 為 key；跨 header 同名異義它無法分辨，因此
   `official_handlers.json` 必須搭配 §1 的權威 defs 使用。
+- 該工具現在會**先移除註解**再比對：官方原始碼裡有 23 個 server、31 個 client
+  的 `case` 是**被 `//` 註解掉的**（例：`CRoomProcessPacket.cpp:131`
+  `// case C2S_PICKUP_BALL:`、`LogicLayer_Host.cpp:1922`
+  `// case C2H_CHARACTER_PUTBALL:`）。併入的話會變成幽靈 handler、
+  也讓 payload 欄位錯誤地填滿。這些另存
+  `tools/official_handlers_dead.json`，文件只在沒有 live handler 時
+  以「(停用)」標示，**不**參與 ID→handler 對應。
 - 若要把 Nexus 1xxx–5xxx 或 Tournament 11xxx 納入，必須先決定的版本基準，
   否則會產生同號不同義的錯誤表格。
+- `tools/gen_docs.py` 只產生 `packets_{c2s,s2c,other}.md`；`docs/README.md`
+  是**手寫**的（它要索引全部文件，不只這三張表），不要再讓它覆寫。

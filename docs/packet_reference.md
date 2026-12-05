@@ -4,7 +4,7 @@
 所有 ID 都由以下來源交叉確認：
 
 - 官方 server `GameServer/FSGameCommon.h`、client `GameEx/PacketDef.h` 的 `#define`
-- 官方 handler：`official_handlers.json`（server/client）
+- 官方 handler：`official_handlers.json`（server/client，只含**生效**的 `case`；被官方註解掉的另存 `official_handlers_dead.json`，在本表標為「(停用)」）
 - exe 分派器：`dispatch_map_full.json`（全部 11 個已驗證分派器，含 `v -= base` 偏移還原）
 - payload：`structs2.json`（官方 handler 的 `Read`/`Add` 欄位）
 
@@ -14,12 +14,13 @@
 
 | 項目 | 數量 |
 |---|---|
-| 所有 ID（聯集） | 693 |
-| 有官方名稱 | 414 |
-| 有官方 server handler | 149 |
-| 有官方 client handler | 198 |
-| 有 exe 分派 | 430 |
-| 有 payload 表 | 210 |
+| 所有 ID（聯集） | 704 |
+| 有官方名稱 | 425 |
+| 有官方 server handler | 144 |
+| 有官方 client handler | 196 |
+| 僅有「停用」的 handler（官方註解掉 case） | server 11 / client 2 |
+| 有 exe 分派 | 431 |
+| 有 payload 表 | 260 |
 
 ## 2. 完整 ID 表
 
@@ -28,45 +29,49 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 （迴圈/條件展開；型別由 `structs2.json` 的 `types` 推斷。）
 `exe compose` 是 exe 端 `sub_C6E600(<id>, len, buf)` 的呼叫點。
 
+「(停用)」= 官方原始碼裡該 `case` 被 `//` 註解掉，handler 函式本體仍在。
+TW exe 有可能仍送出該封包（例如 7010/7020 遊戲層事件），但官方伺服器版本不處理，
+因此欄位只作參考、不算進上面的 handler 統計。
+
 | ID | 官方名稱 | 方向 | server handler | client handler | exe 分派 | payload | exe compose |
 |---:|---|---|---|---|---|---|---|
 | 0 | H2C_HOST_CONNECT | Host->C |  | `ProcessPacket_HostConnect` |  |  |  |
-| 1000 | C2H_CHARACTER_INFO | C->Host |  | `Process_CharInfo` | `0xa4be60:sub_A4E430` |  |  |
-| 1001 | C2H_CHARACTER_MOVE | C->Host |  | `ProcessPacket_CharacterMove` | `0xa4be60:sub_A4E620`<br>`0xa25300:sub_A1B370,sub_57B2B0,sub_581290,sub_549600,sub_B35720` |  |  |
+| 1000 | C2H_CHARACTER_INFO | C->Host |  | `Process_CharInfo` | `0xa4be60:sub_A4E430` | dword dwUserID, int nWithBall, SVector svStartPos |  |
+| 1001 | C2H_CHARACTER_MOVE | C->Host |  | `ProcessPacket_CharacterMove` | `0xa4be60:sub_A4E620`<br>`0xa25300:sub_A1B370,sub_57B2B0,sub_581290,sub_549600,sub_B35720` | dword dwUserID, int nDir, float fRotate, SVector vecPos, dword dwBallHaveID |  |
 | 1002 | C2H_CHARACTER_STOP | C->Host |  |  |  |  |  |
 | 1003 | C2H_CHARACTER_PASSOUT, C2S_REQ_USERCERT | C->S | `Process_FSLogin` | `ProcessPacket_PassOut` | `0xa4be60:sub_A4ECB0`<br>`0xa25300:sub_A245B0,sub_A17310,sub_581290,goto:LABEL_198` | char szUserID, char szGameID, char szUKey, char szGameKey, char szLocalIPAddress, int iPCStation, BYTE bGroup, BYTE pbyGuidAckMsg | `005F5330` ((_BYTE *)v9 - v13)<br>`00623490` ((_BYTE *)v9 - v13)<br>`00636F30` ((_BYTE *)v10 - v14) |
-| 1004 | C2H_CHARACTER_PASSIN, S2C_USERCERT_RESULT | S->C |  | `ProcessPacket_PassIn` | `0xa4be60:sub_A4F3E0`<br>`0xa60cd0:goto:LABEL_133`<br>`0x6f4690:sub_707910`<br>`0x642ec0:sub_649250`<br>`0xa28430:sub_A37FD0`<br>`0xa25300:sub_A24A60,sub_581290,goto:LABEL_198`<br>`0x5ece70:sub_5F0CD0` | dword dwUserID, SVector vecPos |  |
-| 1005 | C2H_CHARACTER_PUTBALL | C->Host |  | `Process_PutBall` |  |  |  |
-| 1006 | C2H_CHARACTER_GETBALL | C->Host |  | `Process_GetBall` |  |  |  |
-| 1007 | C2H_CHARACTER_SHOOT | C->Host |  | `ProcessPacket_Shoot` | `0xa4be60:sub_A4F950`<br>`0xa25300:sub_A1C150,sub_581290,goto:LABEL_198` |  |  |
-| 1008 | C2H_CHARACTER_BLOCK | C->Host |  | `ProcessPacket_Block` | `0xa4be60:sub_A50180`<br>`0xa25300:sub_A1D820,sub_A17310,goto:LABEL_198` |  |  |
-| 1009 | C2H_CHARACTER_STEALIN | C->Host |  | `ProcessPacket_StealIn` | `0xa4be60:sub_A50C40`<br>`0xa25300:sub_A24DB0,sub_A17310,goto:LABEL_198` |  |  |
-| 1010 | C2H_CHARACTER_STEALOUT | C->Host |  | `Process_StealOut` |  |  |  |
-| 1011 | C2H_CHARACTER_REBOUND | C->Host |  | `ProcessPacket_Rebound` | `0xa4be60:sub_A512D0`<br>`0xa25300:sub_A1E4E0,sub_A17310,goto:LABEL_198` |  |  |
-| 1012 | C2H_CHARACTER_DRIVEIN | C->Host |  | `ProcessPacket_DriveIn` | `0xa4be60:sub_A52810`<br>`0xa25300:sub_A20270,sub_581290,goto:LABEL_198` |  |  |
-| 1013 | C2H_CHARACTER_CATCH, C2S_REQ_USERLOGIN | C->S |  | `ProcessPacket_Catch` | `0xa4be60:sub_A56980`<br>`0xa25300:sub_A1B970,sub_A17310,sub_549600` |  |  |
+| 1004 | C2H_CHARACTER_PASSIN, S2C_USERCERT_RESULT | S->C |  | `Process_UserCertResult` | `0xa4be60:sub_A4F3E0`<br>`0xa60cd0:goto:LABEL_133`<br>`0x6f4690:sub_707910`<br>`0x642ec0:sub_649250`<br>`0xa28430:sub_A37FD0`<br>`0xa25300:sub_A24A60,sub_581290,goto:LABEL_198`<br>`0x5ece70:sub_5F0CD0` | int iErrorCode, int iBeginner |  |
+| 1005 | C2H_CHARACTER_PUTBALL | C->Host |  | `Process_PutBall` (停用) |  |  |  |
+| 1006 | C2H_CHARACTER_GETBALL | C->Host |  | `Process_GetBall` (停用) |  |  |  |
+| 1007 | C2H_CHARACTER_SHOOT | C->Host |  | `ProcessPacket_Shoot` | `0xa4be60:sub_A4F950`<br>`0xa25300:sub_A1C150,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPosition, float fRotateTime, float fAniTime, int nIsGoal, int nSectorNum, int nCurveType, int nGoalPoint, int nNicePass |  |
+| 1008 | C2H_CHARACTER_BLOCK | C->Host |  | `ProcessPacket_Block` | `0xa4be60:sub_A50180`<br>`0xa25300:sub_A1D820,sub_A17310,goto:LABEL_198` | dword dwUserID, dword dwDestUserID, int nSucess, SVector vecPosition, SVector vecBallPos, SVector vecBallVelocity, int nAfterAction |  |
+| 1009 | C2H_CHARACTER_STEALIN | C->Host |  | `ProcessPacket_StealIn` | `0xa4be60:sub_A50C40`<br>`0xa25300:sub_A24DB0,sub_A17310,goto:LABEL_198` | dword dwUserID, dword dwDestUserID, int nSucess, SVector vecPos |  |
+| 1010 | C2H_CHARACTER_STEALOUT | C->Host |  | `Process_StealOut` |  | dword dwUserID |  |
+| 1011 | C2H_CHARACTER_REBOUND | C->Host |  | `ProcessPacket_Rebound` | `0xa4be60:sub_A512D0`<br>`0xa25300:sub_A1E4E0,sub_A17310,goto:LABEL_198` | dword dwUserID, int nSucess, SVector vecPos, SVector vecBallPos |  |
+| 1012 | C2H_CHARACTER_DRIVEIN | C->Host |  | `ProcessPacket_DriveIn` | `0xa4be60:sub_A52810`<br>`0xa25300:sub_A20270,sub_581290,goto:LABEL_198` | dword dwUserID, dword dwDestUserID, SVector vecPos, int nHandIndex |  |
+| 1013 | C2H_CHARACTER_CATCH, C2S_REQ_USERLOGIN | C->S |  | `ProcessPacket_Catch` | `0xa4be60:sub_A56980`<br>`0xa25300:sub_A1B970,sub_A17310,sub_549600` | dword dwUserID, int nSucess, SVector vecPos |  |
 | 1014 | C2H_CHARACTER_SHOOTOUT, S2C_USERLOGIN_RESULT | S->C |  | `Process_UserLoginResult` |  | int iErrorCode, int iBeginner |  |
-| 1015 | C2H_CHARACTER_HANDCHANGE | C->Host |  | `ProcessPacket_HandChange` | `0xa4be60:sub_A57590`<br>`0xa25300:sub_A25100,sub_581290,goto:LABEL_198` |  |  |
-| 1016 | C2H_CHARACTER_TIPIN | C->Host |  | `ProcessPacket_TipIn` | `0xa4be60:sub_A55C20`<br>`0xa25300:sub_A1F000,sub_549600` |  |  |
-| 1017 | C2H_CHARACTER_TIPOUT | C->Host |  | `ProcessPacket_TipOut` | `0xa4be60:sub_A56210`<br>`0xa25300:sub_A1EA60,sub_A17310,goto:LABEL_198` |  |  |
-| 1018 | C2H_CHARACTER_ALLYOOP | C->Host |  | `ProcessPacket_Allyoop` | `0xa4be60:sub_A51AC0`<br>`0xa25300:sub_A1FA00,sub_581290,goto:LABEL_198` |  |  |
-| 1019 | C2H_CHARACTER_CROSSOVER | C->Host |  | `ProcessPacket_CrossOver` | `0xa4be60:sub_A52CC0`<br>`0xa25300:sub_A1FEE0,sub_581290,goto:LABEL_198` |  |  |
-| 1020 | C2H_CHARACTER_CHECK | C->Host |  | `ProcessPacket_Check` | `0xa4be60:sub_A52FA0`<br>`0xa25300:sub_A20610,sub_A17310,sub_581290,goto:LABEL_198` |  |  |
-| 1021 | C2H_CHARACTER_COLLISION | C->Host |  | `ProcessPacket_Collsion` | `0xa4be60:sub_A556D0`<br>`0xa25300:sub_A20AF0,sub_581290,goto:LABEL_198` |  |  |
-| 1022 | C2H_CHARACTER_SCREEN | C->Host |  | `ProcessPacket_Screen` | `0xa4be60:sub_A53220`<br>`0xa25300:sub_A20EE0,sub_581290,goto:LABEL_198` |  |  |
+| 1015 | C2H_CHARACTER_HANDCHANGE | C->Host |  | `ProcessPacket_HandChange` | `0xa4be60:sub_A57590`<br>`0xa25300:sub_A25100,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos |  |
+| 1016 | C2H_CHARACTER_TIPIN | C->Host |  | `ProcessPacket_TipIn` | `0xa4be60:sub_A55C20`<br>`0xa25300:sub_A1F000,sub_549600` | dword dwUserID, int nSucess, SVector vecPos, float fAniTime, int nIsGoal, int nSectorNum, int nCurveType |  |
+| 1017 | C2H_CHARACTER_TIPOUT | C->Host |  | `ProcessPacket_TipOut` | `0xa4be60:sub_A56210`<br>`0xa25300:sub_A1EA60,sub_A17310,goto:LABEL_198` | dword dwUserID, int nSucess, SVector vecPos, SVector vecBallVelocity, SVector vecBallPos, dword dwDestUserID |  |
+| 1018 | C2H_CHARACTER_ALLYOOP | C->Host |  | `ProcessPacket_Allyoop` | `0xa4be60:sub_A51AC0`<br>`0xa25300:sub_A1FA00,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos, float fAniTime, int nIsGoal, int nSectorNum, int nCurveType |  |
+| 1019 | C2H_CHARACTER_CROSSOVER | C->Host |  | `ProcessPacket_CrossOver` | `0xa4be60:sub_A52CC0`<br>`0xa25300:sub_A1FEE0,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos, dword dwDestUserID, int nHandIndex |  |
+| 1020 | C2H_CHARACTER_CHECK | C->Host |  | `ProcessPacket_Check` | `0xa4be60:sub_A52FA0`<br>`0xa25300:sub_A20610,sub_A17310,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos, float fRotate, int nDriveInIndex |  |
+| 1021 | C2H_CHARACTER_COLLISION | C->Host |  | `ProcessPacket_Collsion` | `0xa4be60:sub_A556D0`<br>`0xa25300:sub_A20AF0,sub_581290,goto:LABEL_198` | dword dwUserID, dword dwDestUserID, SVector vecPos, SVector vecDestPos |  |
+| 1022 | C2H_CHARACTER_SCREEN | C->Host |  | `ProcessPacket_Screen` | `0xa4be60:sub_A53220`<br>`0xa25300:sub_A20EE0,sub_581290,goto:LABEL_198` | dword dwUserID, dword dwDestUserID, SVector vecPos, float fRotate |  |
 | 1023 | C2H_CHARACTER_FACEUP, C2S_REQ_USERCERT2 | C->S | `Process_FSLogin2` | `ProcessPacket_FaceUp` | `0xa4be60:sub_A534A0`<br>`0xa25300:sub_A21270,sub_581290,goto:LABEL_198` | char szUserID, char szGameID, char szUKey, char szGameKey, int iPCStation, char szLoginTime, short sGameMode | `005F5330` ((_BYTE *)v9 + 21 - v13)<br>`00623490` ((_BYTE *)v9 + 21 - v13)<br>`00636F30` ((_BYTE *)v10 + 2 - v14) |
-| 1024 | C2H_CHARACTER_BOXOUT, S2C_USERCERT_RESULT2 | S->C |  | `ProcessPacket_BoxOut` | `0xa4be60:sub_A536E0`<br>`0xa60cd0:sub_A71AC0`<br>`0xa28430:sub_A2A170`<br>`0xa25300:sub_A215E0,sub_581290,goto:LABEL_198`<br>`0x5eb290:sub_5F5E00,sub_5F2F70` | dword dwUserID, SVector vecPos, float fRotate |  |
-| 1025 | C2H_CHARACTER_BACKDOWN | C->Host |  | `ProcessPacket_BackDown` | `0xa4be60:sub_A53B60`<br>`0xa25300:sub_A21CB0,sub_581290,goto:LABEL_198` |  |  |
-| 1026 | C2H_CHARACTER_PASSREQ | C->Host |  | `ProcessPacket_PassReq` | `0xa4be60:sub_A54090`<br>`0xa25300:sub_A22300,sub_581290,goto:LABEL_198` |  |  |
-| 1027 | C2H_CHARACTER_PIVOT | C->Host |  | `ProcessPacket_Pivot` | `0xa4be60:sub_A542D0`<br>`0xa25300:sub_A22860,sub_581290,goto:LABEL_198` |  |  |
-| 1028 | C2H_CHARACTER_DOWN | C->Host |  | `ProcessPacket_Down` | `0xa4be60:sub_A4E9A0`<br>`0xa25300:sub_A1B640,sub_581290,goto:LABEL_198` |  |  |
-| 1029 | C2H_CHARACTER_BLOCK2 | C->Host |  | `ProcessPacket_Block2` | `0xa25300:sub_A1D3A0,sub_581290,goto:LABEL_198` |  |  |
-| 1030 | C2H_CHARACTER_BLOCKRESULT | C->Host |  | `ProcessPacket_BlockResult` | `0xa25300:sub_A1C4F0,sub_581290,goto:LABEL_198` |  |  |
-| 1031 | C2H_CHARACTER_GOALINAFTER | C->Host |  | `ProcessPacket_GoalInAfter` | `0xa4be60:sub_A54CB0`<br>`0xa25300:sub_A23BE0,sub_581290,sub_549600` |  | `005FC500` ((char *)&v9 - (char *)v8)<br>`00620B10` ((char *)&v9 - (char *)v8)<br>`00A71F70` ((char *)&v9 - (char *)v8) |
-| 1032 | C2H_CHARACTER_BALLCLEAR | C->Host |  | `ProcessPacket_BallClear` | `0xa4be60:sub_A54FB0`<br>`0xa60cd0:sub_A71E80`<br>`0xa25300:sub_A23EA0,sub_581290,sub_5499F0`<br>`0x5eb290:sub_5F5D50,sub_5FC3C0` |  |  |
-| 1033 | C2H_CHARACTER_POSINFO | C->Host |  | `ProcessPacket_PosInfo` | `0xa4be60:sub_A55090`<br>`0xa25300:sub_A240E0,sub_581290,sub_57B2B0,sub_541DC0` |  |  |
-| 1034 | C2H_CHARACTER_SETSTATE | C->Host |  | `ProcessPacket_SetCharacterState` | `0xa4be60:sub_A55450`<br>`0xa25300:sub_A1C7D0,sub_57B2B0,sub_51FB60` |  |  |
-| 1035 | C2H_BROADCAST_SOUND | C->Host |  | `ProcessPacket_BroadcastSound` | `0xa4be60:sub_A55250`<br>`0xa25300:sub_A1AFB0,sub_57B2B0,sub_51FA70` |  |  |
+| 1024 | C2H_CHARACTER_BOXOUT, S2C_USERCERT_RESULT2 | S->C |  | `Process_UserCertResult2` | `0xa4be60:sub_A536E0`<br>`0xa60cd0:sub_A71AC0`<br>`0xa28430:sub_A2A170`<br>`0xa25300:sub_A215E0,sub_581290,goto:LABEL_198`<br>`0x5eb290:sub_5F5E00,sub_5F2F70` | int iErrorCode |  |
+| 1025 | C2H_CHARACTER_BACKDOWN | C->Host |  | `ProcessPacket_BackDown` | `0xa4be60:sub_A53B60`<br>`0xa25300:sub_A21CB0,sub_581290,goto:LABEL_198` | dword dwUserID, dword dwDestUserID, SVector vecPos |  |
+| 1026 | C2H_CHARACTER_PASSREQ | C->Host |  | `ProcessPacket_PassReq` | `0xa4be60:sub_A54090`<br>`0xa25300:sub_A22300,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos, float fRotate |  |
+| 1027 | C2H_CHARACTER_PIVOT | C->Host |  | `ProcessPacket_Pivot` | `0xa4be60:sub_A542D0`<br>`0xa25300:sub_A22860,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos, float fAniRatio |  |
+| 1028 | C2H_CHARACTER_DOWN | C->Host |  | `ProcessPacket_Down` | `0xa4be60:sub_A4E9A0`<br>`0xa25300:sub_A1B640,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos |  |
+| 1029 | C2H_CHARACTER_BLOCK2 | C->Host |  | `ProcessPacket_Block2` | `0xa25300:sub_A1D3A0,sub_581290,goto:LABEL_198` | dword dwUserID, SVector vecPos |  |
+| 1030 | C2H_CHARACTER_BLOCKRESULT | C->Host |  | `ProcessPacket_BlockResult` | `0xa25300:sub_A1C4F0,sub_581290,goto:LABEL_198` | dword dwUserID, int nSuccess, SVector vecBallPos, SVector vecBallVelocity |  |
+| 1031 | C2H_CHARACTER_GOALINAFTER | C->Host |  | `ProcessPacket_GoalInAfter` | `0xa4be60:sub_A54CB0`<br>`0xa25300:sub_A23BE0,sub_581290,sub_549600` | dword dwUserID, SVector vecPos, int nAfterNum, int nAfterNumAdd | `005FC500` ((char *)&v9 - (char *)v8)<br>`00620B10` ((char *)&v9 - (char *)v8)<br>`00A71F70` ((char *)&v9 - (char *)v8) |
+| 1032 | C2H_CHARACTER_BALLCLEAR | C->Host |  | `ProcessPacket_BallClear` | `0xa4be60:sub_A54FB0`<br>`0xa60cd0:sub_A71E80`<br>`0xa25300:sub_A23EA0,sub_581290,sub_5499F0`<br>`0x5eb290:sub_5F5D50,sub_5FC3C0` | dword dwUserID, int nTrue |  |
+| 1033 | C2H_CHARACTER_POSINFO | C->Host |  | `ProcessPacket_PosInfo` | `0xa4be60:sub_A55090`<br>`0xa25300:sub_A240E0,sub_581290,sub_57B2B0,sub_541DC0` | dword dwUserID, SVector vecPos, float fRotate |  |
+| 1034 | C2H_CHARACTER_SETSTATE | C->Host |  | `ProcessPacket_SetCharacterState` | `0xa4be60:sub_A55450`<br>`0xa25300:sub_A1C7D0,sub_57B2B0,sub_51FB60` | dword dwUserID, SVector vecPos, float fRotate, dword dwDestUserID |  |
+| 1035 | C2H_BROADCAST_SOUND | C->Host |  | `ProcessPacket_BroadcastSound` | `0xa4be60:sub_A55250`<br>`0xa25300:sub_A1AFB0,sub_57B2B0,sub_51FA70` | dword dwUserID, int nSoundIndex |  |
 | 1038 | — | ? |  |  | `0xa4be60:sub_A4CB90`<br>`0xa25300:sub_A1D1A0,sub_581290,goto:LABEL_198` |  |  |
 | 1039 | — | ? |  |  | `0xa4be60:sub_A4C790`<br>`0xa25300:sub_A22560,sub_581290,goto:LABEL_198` |  |  |
 | 1040 | — | ? |  |  | `0xa4be60:sub_A53920`<br>`0xa25300:sub_A21950,sub_581290,goto:LABEL_198` |  |  |
@@ -78,15 +83,15 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 1046 | — | ? |  |  | `0xa4be60:sub_A54900`<br>`0xa25300:sub_A38F80` |  |  |
 | 1047 | — | ? |  |  | `0xa4be60:sub_A59970`<br>`0xa25300:sub_A41090` |  |  |
 | 1050 | C2H_INPUT_SIGNAL | C->Host |  |  |  |  |  |
-| 1060 | C2H_DASHDRIBBLE_INFO | C->Host |  | `ProcessPacket_DashDribble` | `0xa4be60:sub_A55330`<br>`0xa25300:sub_A1D010,sub_581290,sub_57B2B0,sub_47DAC0,sub_554580` |  |  |
+| 1060 | C2H_DASHDRIBBLE_INFO | C->Host |  | `ProcessPacket_DashDribble` | `0xa4be60:sub_A55330`<br>`0xa25300:sub_A1D010,sub_581290,sub_57B2B0,sub_47DAC0,sub_554580` | dword dwCharID, int nEventID, int nSuccess, float fRotate |  |
 | 1100 | C2H_CHARACTER_CHARSTATE | C->Host |  |  |  |  |  |
-| 1101 | C2H_USER_LOGIN | C->Host |  | `ProcessPacket_UserLogin` | `0xa4be60:sub_A4DA90`<br>`0xa25300:sub_A30320` |  |  |
-| 1102 | C2H_USER_LOGOUT | C->Host |  | `ProcessPacket_UserLogout` | `0xa4be60:sub_A4E2A0`<br>`0xa25300:sub_A30B50` |  |  |
-| 1103 | C2H_USER_REQUEST | C->Host |  | `ProcessPacket_UserRequest` | `0xa4be60:sub_A4DEE0`<br>`0xa25300:sub_A30BF0` |  |  |
+| 1101 | C2H_USER_LOGIN | C->Host |  | `ProcessPacket_UserLogin` | `0xa4be60:sub_A4DA90`<br>`0xa25300:sub_A30320` | dword dwUserID, dword dwTeamID, int nSize, unsigned char Buffer, int nIsHost, int nCharID, int nCharType, float fScale, int nItemCnt, int nItemNameSize, unsigned char Buffer2, int nWithBall, SVector vecStartPos |  |
+| 1102 | C2H_USER_LOGOUT | C->Host |  | `ProcessPacket_UserLogout` | `0xa4be60:sub_A4E2A0`<br>`0xa25300:sub_A30B50` | dword dwUserID |  |
+| 1103 | C2H_USER_REQUEST | C->Host |  | `ProcessPacket_UserRequest` | `0xa4be60:sub_A4DEE0`<br>`0xa25300:sub_A30BF0` | int nCount, dword dwUserID, dword dwTeamID, int nSize, unsigned char Buffer, int nIsHost, int nCharID, int nCharType, float fScale, int nItemCnt, int nItemNameSize, unsigned char Buffer2, int nWithBall, SVector vecStartPos |  |
 | 1104 | C2H_WITHBALL_REQUEST | C->Host |  |  |  |  |  |
 | 1105 | C2H_NETWORK_CHECK | C->Host |  |  |  |  |  |
 | 1106 | H2C_NETWORK_CHECK_RES | Host->C |  |  |  |  |  |
-| 1200 | C2H_BALL_BLOCK | C->Host |  | `Process_BallBlock` | `0xa4be60:sub_A572F0` |  |  |
+| 1200 | C2H_BALL_BLOCK | C->Host |  | `Process_BallBlock` | `0xa4be60:sub_A572F0` | dword dwUserID, dword dwDestUserID, SVector vecStartPosition, SVector vecStartVelocity |  |
 | 1201 | C2H_BALL_STEAL | C->Host |  |  |  |  |  |
 | 1230 | — | ? |  |  | `0xa4be60:sub_A4CEE0` |  |  |
 | 1240 | — | ? |  |  | `0xa4be60:sub_A4D080` |  |  |
@@ -159,6 +164,7 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 5042 | — | ? |  |  | `0xa28430:sub_A2ACC0` |  |  |
 | 5046 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0xa28430:sub_A2AD80`<br>`0x5ece70:sub_5F0990` |  |  |
 | 5051 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x5ece70:sub_5F0610` |  |  |
+| 5201 | C2S_NOTICE_REQ | C->S | `Process_FSNoticeReq` |  |  |  | `006245F0` (0) |
 | 5202 | S2C_NOTICE | S->C |  | `Process_Notice` | `0x6f4690:sub_70D1A0`<br>`0x642ec0:sub_64C070`<br>`0xa28430:vtbl+71`<br>`0x80d250:sub_813C60`<br>`0x5ece70:sub_5F1330` | int iCode, int iType, int iPC |  |
 | 5314 | — | ? |  |  | `0xa60cd0:goto:LABEL_133` |  |  |
 | 5317 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x6f4690:sub_70D1A0` |  |  |
@@ -173,13 +179,14 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6009 | S2C_FS_GAMESVR_SELECT_RES | S->C |  | `Process_GameServerSelect` | `0xa60cd0:sub_A72440` | short sPort, char szGameID[], char szIPAddress[] |  |
 | 6010 | C2S_FS_GAMESVR_SELECT_REQ | C->S | `Process_FSChooseGameSvr` |  |  | int iProcessID | `00623930` (v3 - (_BYTE *)v2)<br>`00623A30` (v4 - (_BYTE *)v3)<br>`00631E60` (v4 - (_BYTE *)v3) |
 | 6011 | S2C_FS_AVATAR_SELECT_RES | S->C |  | `Process_CharacterList` | `0x6f4690:sub_70D5E0`<br>`0x642ec0:sub_64C070`<br>`0x856660:sub_859070`<br>`0x75c0f0:sub_75D610` | int iCode, int m_iIsChar, int m_iSlotType, int m_iCurSlotNum, int m_iTotalSlotNum, ? pGameIDInfo, int iItemNum, int iItem, ? pGameIDInfo[] |  |
-| 6012 | C2S_FS_AVATAR_SELECT_REQ | C->S | `Process_FSIAvatarSelectInItem` |  |  | int iDir | `006DB7A0` ((char *)&v3 - (char *)&v2)<br>`00714EF0` ((char *)&v3 - (char *)&v2)<br>`0074C180` ((char *)&v3 - (char *)&v2) |
+| 6012 | C2S_FS_AVATAR_SELECT_REQ | C->S | `Process_FSChooseAvatarInfo` |  |  | int iDir | `006DB7A0` ((char *)&v3 - (char *)&v2)<br>`00714EF0` ((char *)&v3 - (char *)&v2)<br>`0074C180` ((char *)&v3 - (char *)&v2) |
 | 6013 | S2C_FS_LOGINSVR_ERROR | S->C |  | `Process_LoginServerError` |  | int iCode |  |
 | 6015 | S2C_FS_AVATAR_INFO_RES | S->C |  |  |  |  |  |
 | 6016 | C2S_FS_AVATAR_INFO_REQ | C->S |  |  |  |  | `00711D60` ((char *)&v2 - (char *)&v1) |
 | 6017 | S2C_TEAM_MEMBER_RES | S->C |  | `Process_RoomUserList` | `0xa60cd0:goto:LABEL_133`<br>`0x6f4690:sub_68E9F0,sub_B0BE80`<br>`0xa28430:sub_A2FC10,vtbl+82`<br>`0x80d250:sub_813C60` | int iCode, int iTeamID, ? pGameIDInfo, int iItemNum, int iItem, BYTE btObserver, int iChief, ? GameIDInfo[], char szGameID[] |  |
 | 6018 | C2S_TEAM_MEMBER_REQ | C->S | `Process_FSRRequestTeamMemberList` |  |  |  | `00811900` ((char *)&v2 - (char *)&v1)<br>`00AAE060` ((char *)&v2 - (char *)&v1) |
 | 6020 | C2S_TEAM_CHANGE_REQ | C->S | `Process_FSRRequestTeamChange` |  |  | int iDestTeamIdx | `008120C0` ((char *)&v3 - (char *)&v2) |
+| 6021 | S2C_FS_CLUBMEMBER_CNT | S->C |  |  | `0x80d250:sub_80E3B0` |  |  |
 | 6022 | C2S_READY_REQ | C->S | `Process_FSRRequestReady` |  |  |  | `00812240` ((char *)&v8 - (char *)&v7)<br>`008BC4A0` ((char *)&v3 - (char *)&v2)<br>`008CC5E0` ((char *)&v3 - (char *)&v2) |
 | 6023 | S2C_READY_RES | S->C |  | `Process_ReadyResult` |  | int iErrorCode |  |
 | 6024 | C2S_GAME_READY_OK_REQ, C2S_PLAY_READY_OK_REQ | C->S | `Process_FSGPlayReadyOk` |  |  |  | `00A2AF90` (0) |
@@ -229,10 +236,10 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6070 | S2C_ITEM_SELECT_RES | S->C |  | `Process_ItemSelect` |  | int iOPCode, int iSuccess, int iItem, int iPointBonus, int iOPCodeNext |  |
 | 6071 | S2C_AVATAR_FEATURE_RES | S->C |  |  |  |  |  |
 | 6073 | C2S_RESET_FEATURE_REQ | C->S | `Process_FSIResetFeature` |  |  |  | `00456890` ((char *)&v22 - (char *)&v21)<br>`00462BE0` ((char *)&v29 - (char *)&v28)<br>`006D0820` ((char *)&v125 - (char *)&v124) |
-| 6075 | C2S_AVATAR_SELECT_INITEM_REQ | C->S | `Process_FSIAvatarSelectInItem` |  |  | int iDir |  |
+| 6075 | C2S_AVATAR_SELECT_INITEM_REQ | C->S | `Process_FSIAvatarSelectInItem` (停用) |  |  |  |  |
 | 6076 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_817690` |  |  |
 | 6077 | S2C_MONEY_CHANGE_RES | S->C |  | `Process_MoneyChange` | `0xa60cd0:sub_A65CA0`<br>`0x6f4690:sub_71A0B0`<br>`0x642ec0:sub_64E670`<br>`0x5ece70:sub_5F5110`<br>`0x856660:sub_858CE0`<br>`0x75c0f0:sub_75D540` | int iCode, int iCoin, int iPoint |  |
-| 6078 | C2S_CASH_INFO_REQ | C->S | `Process_FSCashInfo2` |  |  |  | `005F5210` ((char *)&v5 - (char *)&v4) |
+| 6078 | C2S_CASH_INFO_REQ | C->S | `Process_FSCashInfo` |  |  |  | `005F5210` ((char *)&v5 - (char *)&v4) |
 | 6079 | C2S_SHOPITEM_SELECT_REQ | C->S | `Process_FSIShopItemSelect` |  |  | int iOp, int iItemCode | `006CA430` ((char *)&v107 - (char *)v106)<br>`006DCC60` (v48 - (_BYTE *)v47)<br>`00AF27B0` ((char *)&v71 - (char *)v70) |
 | 6080 | S2C_SHOPITEM_SELECT_RES | S->C |  | `Process_ShopItemSelect` |  | int iOpCode |  |
 | 6081 | C2S_GOBACK_CHANNEL_PAGE_REQ, C2S_LOGOUT_REQ | C->S | `Process_FSLDeleteUserLocation` |  |  |  | `005E9510` ((char *)&v5 - (char *)&v4) |
@@ -279,7 +286,7 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6152 | S2C_ENTER_RANKING_RES | S->C |  | `Process_EnterRanking` | `0x6f4690:sub_70B6E0`<br>`0x642ec0:sub_64ADC0`<br>`0x856660:sub_85A080`<br>`0x75c0f0:sub_75FEE0` | int iLeague, int iYear, int iMonth |  |
 | 6153 | C2S_TOTAL_RANKING_REQ | C->S | `Process_FSRTotalRankingList` |  |  | int iGameMode, int iType, int iCategory, int iPage | `007DEBA0` ((char *)&v4 - (char *)v3)<br>`007E0390` ((char *)&v4 - (char *)v3)<br>`007E2000` ((char *)&v4 - (char *)v3) |
 | 6154 | S2C_TOTAL_RANKING_RES | S->C |  | `Process_RankList` |  | int iRankType, int m_iRankCategory, int m_iRankPage, int iNumRank, int iGrade, int iValue, char szGameID[] |  |
-| 6155 | C2S_CHANGE_RANK_COMMENT_REQ | C->S | `Process_FSRChangeComment` |  |  | int iType, int iCategory, char szGameID, char szComment |  |
+| 6155 | C2S_CHANGE_RANK_COMMENT_REQ | C->S | `Process_FSRChangeComment` (停用) |  |  |  |  |
 | 6156 | S2C_CHANGE_RANK_COMMENT_RES | S->C |  |  |  |  |  |
 | 6157 | C2S_USER_RANKING_REQ | C->S | `Process_FSRUserRaking` |  |  | int iGameMode, int iGameIDIndex, char szGameID | `007D4F70` (&v3 - (char *)v2)<br>`007DED10` (&v4 - (char *)v3)<br>`007E0500` (&v4 - (char *)v3) |
 | 6158 | S2C_USER_RANKING_RES | S->C |  | `Process_RankerInfo` |  | int iCode, int iCharacterType, int iFaceID, int iItemNum, int iItem, int m_aSeasonRecord, int m_aTotalRecord, char m_RankerID[], char szAlias[] |  |
@@ -294,6 +301,9 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6186 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_81AA60` |  |  |
 | 6199 | — | ? |  |  | `0xa28430:sub_A3DFC0`<br>`0x80d250:sub_842490` |  |  |
 | 6201 | C2S_CHARACTER_SLOT_INFO_REQ | C->S | `Process_FSCharacterSlotInfo` |  |  | int iType | `00663280` ((char *)&v60 - (char *)v59)<br>`00671560` ((char *)&v15 - (char *)v14)<br>`00672A00` ((char *)&v69 - (char *)v68) |
+| 6202 | S2C_CHARACTER_SLOT_INFO_RES | S->C |  |  |  |  |  |
+| 6203 | C2S_BUY_CHARACTER_SLOT_REQ | C->S |  |  |  |  |  |
+| 6204 | S2C_BUY_CHARACTER_SLOT_RES | S->C |  |  |  |  |  |
 | 6205 | C2S_SELECT_GAMEMODE_REQ | C->S | `Process_FSSelectGameMode` |  |  | short sMode | `00623E10` ((char *)&v3 - (char *)&v2)<br>`0079DD80` ((char *)&v6 - (char *)&v5)<br>`0079DD80` (v14 - (_BYTE *)&v13) |
 | 6206 | S2C_SELECT_GAMEMODE_RES | S->C |  | `Process_SelectGameMode` |  | short swMode, short swSuccess |  |
 | 6220 | — | ? |  |  | `0x6f4690:sub_6F7560`<br>`0x642ec0:sub_64E710`<br>`0xa28430:sub_A3D3C0`<br>`0x5eb290:sub_5ECC80`<br>`0x856660:sub_858FF0` |  |  |
@@ -384,28 +394,28 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6492 | C2S_CLUB_ADD_MARK_COMPLEAT, C2S_CLUB_ADD_MARK_COMPLETE | C->S | `Process_FSClubAddMarkCompleat` |  |  | BYTE OPCode | `0078EA10` (v20 - &v19)<br>`0078EA10` (v13 - &v12) |
 | 6493 | S2C_CLUB_MARK_UPDATE | S->C |  | `Process_ClubMarkUpdate` |  | BYTE btCode, DWORD dwClubMark |  |
 | 6494 | S2C_CHANGE_CLUB_NEMBER_USERID | S->C |  |  |  |  |  |
-| 6500 | H2C_AI_CHARACTER | Host->C |  | `ProcessPacket_AI_Character` | `0xa25300:sub_A25270,sub_A089D0,sub_549600` |  |  |
-| 6501 | H2C_AI_STATEFIX | Host->C |  | `ProcessPacket_AI_StateFix` | `0xa25300:sub_A25200,sub_549600` |  | `0065E530` (0) |
-| 6600 | H2C_PG_PLAYSCENE_FULL | Host->C |  | `ProcessPGPacket_PlayScene_Full` | `0xa25300:vtbl+368` |  |  |
-| 6601 | H2C_PG_PLAYSCENE | Host->C |  | `ProcessPGPacket_PlayScene` | `0xa25300:vtbl+372` |  |  |
-| 6602 | H2C_PG_STARTGAME | Host->C |  | `ProcessPGPacket_StartGame` | `0xa25300:vtbl+376` |  |  |
-| 6603 | H2C_PG_SCORE | Host->C |  | `ProcessPGPakcet_Score` | `0xa25300:vtbl+384` |  |  |
-| 6604 | H2C_PG_QUARTERTIME | Host->C |  | `ProcessPGPakcet_QuarterTime` | `0xa25300:vtbl+388` |  |  |
-| 6605 | H2C_PG_COUNTER | Host->C |  | `ProcessPGPakcet_Counter` | `0xa25300:vtbl+392` |  |  |
+| 6500 | H2C_AI_CHARACTER | Host->C |  | `ProcessPacket_AI_Character` | `0xa25300:sub_A25270,sub_A089D0,sub_549600` | dword dwUserID, int nEventNum, SVector vecPos, float fRotate, SVector vecDestPos |  |
+| 6501 | H2C_AI_STATEFIX | Host->C |  | `ProcessPacket_AI_StateFix` | `0xa25300:sub_A25200,sub_549600` | dword dwUserID, int nEventNum, SVector vecPos | `0065E530` (0) |
+| 6600 | H2C_PG_PLAYSCENE_FULL | Host->C |  | `ProcessPGPacket_PlayScene_Full` | `0xa25300:vtbl+368` | int nSceneNum, int nQuarterTime, int nAttackTeam, int nWinInfo |  |
+| 6601 | H2C_PG_PLAYSCENE | Host->C |  | `ProcessPGPacket_PlayScene` | `0xa25300:vtbl+372` | int nSceneNum, int nQuarterTime, int nCharCnt, dword dwCharID, int nBallHave, int nPosIndex1, int nPosIndex2, int nWinInfo |  |
+| 6602 | H2C_PG_STARTGAME | Host->C |  | `ProcessPGPacket_StartGame` | `0xa25300:vtbl+376` | int nQuarterTime, int nShootConfirmValue, int nDecideValue, int nShootTryCnt |  |
+| 6603 | H2C_PG_SCORE | Host->C |  | `ProcessPGPakcet_Score` | `0xa25300:vtbl+384` | int nTeamID1, int nScore1, int nTeamID2, int nScore2 |  |
+| 6604 | H2C_PG_QUARTERTIME | Host->C |  | `ProcessPGPakcet_QuarterTime` | `0xa25300:vtbl+388` | int nQuarterTime, dword dwBallHaveID |  |
+| 6605 | H2C_PG_COUNTER | Host->C |  | `ProcessPGPakcet_Counter` | `0xa25300:vtbl+392` | int nTime |  |
 | 6606 | H2C_PG_VIOLATION | Host->C |  | `ProcessPGPakcet_Viloation` | `0xa25300:vtbl+408` |  |  |
-| 6607 | H2C_PG_QUARTEREND | Host->C |  | `ProcessPGPakcet_QuarterEnd` | `0xa25300:vtbl+420` |  |  |
+| 6607 | H2C_PG_QUARTEREND | Host->C |  | `ProcessPGPakcet_QuarterEnd` | `0xa25300:vtbl+420` | int nQuarterNum |  |
 | 6608 | H2C_PG_GAMEEND | Host->C |  | `ProcessPGPakcet_GameEnd` | `0xa25300:sub_A371B0` |  |  |
 | 6609 | H2C_PG_GAMEDRAW | Host->C |  | `ProcessPGPakcet_GameDraw` | `0xa25300:sub_A37510` |  |  |
-| 6610 | H2C_PG_SCENECNT | Host->C |  | `ProcessPGPakcet_SceneCnt` | `0xa25300:sub_A360C0` |  |  |
-| 6611 | C2H_PG_BACKCOURTVIOLATION, H2C_PG_NEXTQUARTERREADY | C->Host |  | `ProcessPGPacket_BackCourtViolation` | `0xa25300:vtbl+380` |  |  |
+| 6610 | H2C_PG_SCENECNT | Host->C |  | `ProcessPGPakcet_SceneCnt` | `0xa25300:sub_A360C0` | int nTime |  |
+| 6611 | C2H_PG_BACKCOURTVIOLATION, H2C_PG_NEXTQUARTERREADY | C->Host |  | `ProcessPGPacket_QuarterReady` | `0xa25300:vtbl+380` | int nQuarterInfo |  |
 | 6612 | C2H_PG_8SECVIOLATION_CANCEL | C->Host |  | `ProcessPGPacket_8SecViolation_Cancel` | `0xa4be60:sub_A48700`<br>`0xa25300:vtbl+428` |  |  |
 | 6613 | C2H_PG_5SECVIOLATION_CANCEL | C->Host |  | `ProcessPGPacket_5SecViolation_Cancel` | `0xa4be60:sub_A487A0` |  |  |
 | 6614 | H2C_PG_VIOLATION_8SEC | Host->C |  | `ProcessPGPakcet_Viloation_8Sec` | `0xa25300:vtbl+416` |  |  |
 | 6615 | H2C_PG_VIOLATION_5SEC | Host->C |  | `ProcessPGPakcet_Viloation_5Sec` | `0xa25300:vtbl+412` |  |  |
-| 6616 | H2C_PG_8SECTIME | Host->C |  | `ProcessPGPacket_8SecTime` | `0xa25300:vtbl+400` |  |  |
-| 6617 | H2C_PG_5SECTIME | Host->C |  | `ProcessPGPacket_5SecTime` | `0xa25300:vtbl+396` |  |  |
+| 6616 | H2C_PG_8SECTIME | Host->C |  | `ProcessPGPacket_8SecTime` | `0xa25300:vtbl+400` | int nTime, int nState |  |
+| 6617 | H2C_PG_5SECTIME | Host->C |  | `ProcessPGPacket_5SecTime` | `0xa25300:vtbl+396` | int nTime, int nState |  |
 | 6618 | H2C_PG_BACKCOURT_VIOLATION | Host->C |  | `ProcessPGPacket_Violation_BackCourt` | `0xa25300:sub_A36E80` |  |  |
-| 6619 | H2C_PG_PLAYWAITING_FULL | Host->C |  | `ProcessPGPacket_Playwaiting_Full` | `0xa4be60:sub_A485D0`<br>`0xa25300:sub_A31C90` |  |  |
+| 6619 | H2C_PG_PLAYWAITING_FULL | Host->C |  | `ProcessPGPacket_Playwaiting_Full` | `0xa4be60:sub_A485D0`<br>`0xa25300:sub_A31C90` | dword dwCharID |  |
 | 6620 | C2H_PG_8SECVIOLATION_START | C->Host |  | `ProcessPGPacket_8SecViolation_Start` | `0xa4be60:sub_A57FF0` |  |  |
 | 6621 | — | ? |  |  | `0xa4be60:sub_A58460` |  |  |
 | 6622 | — | ? |  |  | `0xa4be60:sub_A58580` |  |  |
@@ -416,11 +426,11 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6633 | — | ? |  |  | `0xa4be60:sub_A580D0` |  |  |
 | 6660 | — | ? |  |  | `0xa4be60:sub_A4C9B0` |  |  |
 | 6701 | C2H_PG_SCENEEND | C->Host |  |  |  |  | `00865950` (v3 - v4) |
-| 6702 | C2H_PG_GOALIN | C->Host |  | `ProcessPGPacket_GoalIn` | `0xa4be60:sub_A481F0` |  |  |
-| 6703 | C2H_PG_GOALREQ | C->Host |  | `ProcessPGPacket_GoalReq` | `0xa4be60:sub_A47FA0` |  | `00865AD0` ((char *)&v3 - (char *)&v2) |
-| 6704 | C2H_PG_GAMEREADY | C->Host |  | `ProcessPGPacket_GameReady` | `0xa4be60:sub_A480B0` |  |  |
-| 6705 | C2H_PG_CONNECTION_CERT | C->Host |  | `ProcessPGPacket_ConnectCert` | `0xa4be60:sub_A48180` |  | `00868BF0` ((char *)&v16 - v15) |
-| 6706 | H2C_PG_CHARINFO | Host->C |  | `ProcessPGPacket_GetCharInfo_Full` | `0xa25300:sub_C6F260` |  |  |
+| 6702 | C2H_PG_GOALIN | C->Host |  | `ProcessPGPacket_GoalIn` | `0xa4be60:sub_A481F0` | dword dwCharID, int nGoalPoint, int nShootConfirmValue |  |
+| 6703 | C2H_PG_GOALREQ | C->Host |  | `ProcessPGPacket_GoalReq` | `0xa4be60:sub_A47FA0` | dword dwCharID, int nGoalPoint | `00865AD0` ((char *)&v3 - (char *)&v2) |
+| 6704 | C2H_PG_GAMEREADY | C->Host |  | `ProcessPGPacket_GameReady` | `0xa4be60:sub_A480B0` | dword dwCharID |  |
+| 6705 | C2H_PG_CONNECTION_CERT | C->Host |  | `ProcessPGPacket_ConnectCert` | `0xa4be60:sub_A48180` | dword dwCharID | `00868BF0` ((char *)&v16 - v15) |
+| 6706 | H2C_PG_CHARINFO | Host->C |  | `ProcessPGPacket_GetCharInfo_Full` | `0xa25300:sub_C6F260` | int nCharCnt, dword dwCharID, int nStartCharacter |  |
 | 6753 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x5ece70:sub_5FD970` |  |  |
 | 6757 | — | ? |  |  | `0xa60cd0:goto:LABEL_133` |  |  |
 | 6758 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0xa28430:UI(LABEL_53)`<br>`0x5ece70:sub_5EDC50` |  |  |
@@ -433,22 +443,22 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 6828 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x5eb290:sub_600670` |  |  |
 | 7001 | S2C_QUARTER_START | S->C |  |  |  |  |  |
 | 7003 | C2S_EXTRA_QUARTER_START, C2S_START_GAMEDARW | C->S | `Process_FSGChangeGameStatus` |  |  |  | `00A488F0` (0) |
-| 7004 | C2S_PLAY_SCENE_REQ | C->S | `Process_FSGPlaySceneRequest` |  |  | int iSceneType, int iSceneIdx | `00A2B570` ((char *)&v4 - (char *)v3) |
+| 7004 | C2S_PLAY_SCENE_REQ | C->S | `Process_FSGPlaySceneRequest` (停用) |  |  |  | `00A2B570` ((char *)&v4 - (char *)v3) |
 | 7005 | S2C_PLAY_SCENE_START | S->C |  |  |  |  |  |
-| 7006 | C2S_PLAY_SCENE_END | C->S | `Process_FSGPlaySceneEnd` |  |  |  | `00A2B150` ((char *)&v3 - (char *)&v2) |
+| 7006 | C2S_PLAY_SCENE_END | C->S | `Process_FSGPlaySceneEnd` (停用) |  |  |  | `00A2B150` ((char *)&v3 - (char *)&v2) |
 | 7007 | S2C_TURN_START_EVENT_REQ | S->C |  |  |  |  |  |
-| 7008 | C2S_TURN_START_EVENT | C->S | `Process_FSGTurnStartEvent` |  |  |  | `00A2B250` (0) |
+| 7008 | C2S_TURN_START_EVENT | C->S | `Process_FSGTurnStartEvent` (停用) |  |  |  | `00A2B250` (0) |
 | 7009 | S2C_TURN_END_EVENT_REQ | S->C |  |  |  |  |  |
-| 7010 | C2S_TURN_END_EVENT | C->S | `Process_FSGTurnEndEvent` |  |  | int iType | `00A2B300` ((char *)&v4 - (char *)v3) |
+| 7010 | C2S_TURN_END_EVENT | C->S | `Process_FSGTurnEndEvent` (停用) |  |  |  | `00A2B300` ((char *)&v4 - (char *)v3) |
 | 7011 | S2C_QUARTER_END | S->C |  |  |  |  |  |
 | 7012 | C2S_QUARTER_END_ACK | C->S | `Process_FSGQuarterEndAck` |  |  | int iQuarterNo | `005EC500` ((char *)&v2 - (char *)&v1)<br>`00A2B3F0` ((char *)&v3 - (char *)&v2)<br>`00A48B00` ((char *)&v3 - (char *)&v2) |
 | 7013 | S2C_END_GAME, S2C_GAME_END | S->C |  | `ProcessTCPPacket_GameEnd` | `0xa28430:sub_A2C910` | BYTE byGroup, int iTeam |  |
 | 7014 | C2S_SHOOT | C->S | `Process_FSGShoot` |  |  | int iShootType, float fShootProb, int iShootSeed, int iShootTrialTime | `009A77B0` ((char *)&v5 - (char *)&v4)<br>`00A2BED0` ((char *)&v5 - (char *)&v4) |
-| 7016 | C2S_COUNTER_START | C->S | `Process_FSGCounterStart` |  |  |  |  |
+| 7016 | C2S_COUNTER_START | C->S | `Process_FSGCounterStart` (停用) |  |  |  |  |
 | 7017 | S2C_TURN_START | S->C |  |  |  |  |  |
 | 7018 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_817470` |  |  |
 | 7019 | — | ? |  |  | `0xa28430:sub_A2DBC0` |  |  |
-| 7020 | C2S_TIME_REQ | C->S | `Process_FSGTimeRequest` |  |  | int iTeamIdx, BOOL bOffense |  |
+| 7020 | C2S_TIME_REQ | C->S | `Process_FSGTimeRequest` (停用) |  |  |  |  |
 | 7021 | S2C_TIME_START | S->C |  |  |  |  |  |
 | 7023 | S2C_TIME_END | S->C |  |  |  |  |  |
 | 7025 | S2C_DISPLAY_COUNTER | S->C |  | `Process_DisplayCounter` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_817990` | int iType, int iCounter |  |
@@ -456,7 +466,7 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 7030 | C2S_ASIST, C2S_ASSIST | C->S | `Process_FSGAsist` |  |  | int iUserID | `009A7A10` ((char *)&v4 - (char *)&v3)<br>`00A2C380` ((char *)&v5 - (char *)&v4) |
 | 7032 | C2S_STEAL | C->S | `Process_FSGSteal` |  |  |  | `009A7C40` (0)<br>`00A2C6F0` (0) |
 | 7034 | C2S_BLOCK | C->S | `Process_FSGBlock` |  |  |  | `009A7B40` (0)<br>`00A2C4B0` ((char *)&v6 - (char *)&v5) |
-| 7036 | C2S_PICKUP_BALL | C->S | `Process_FSGPickupBall` |  |  |  | `00A2C5F0` (0) |
+| 7036 | C2S_PICKUP_BALL | C->S | `Process_FSGPickupBall` (停用) |  |  |  | `00A2C5F0` (0) |
 | 7037 | S2C_PLAY_READY_REQ, S2C_SET_PLAY_READY | S->C |  |  |  |  |  |
 | 7039 | S2C_TURN_END | S->C |  |  |  |  |  |
 | 7041 | S2C_QUARTER_END_EVENT_REQ | S->C |  |  |  |  |  |
@@ -513,13 +523,13 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 8006 | S2C_ENTER_WAIT_TEAM_RES | S->C |  | `Process_TeamJoinResult` | `0xa60cd0:goto:LABEL_133`<br>`0x6f4690:sub_708AE0`<br>`0x642ec0:sub_64A7E0`<br>`0xa28430:sub_A2D860` | int iMode, int iResult |  |
 | 8007 | C2S_EXIT_WAIT_TEAM_REQ | C->S | `Process_FSTExitWaitTeam` |  |  |  | `005E10A0` ((char *)&v2 - (char *)&v1)<br>`008043B0` ((char *)&v2[1] - (char *)v2)<br>`008124F0` ((char *)&v2 - (char *)&v1) |
 | 8008 | S2C_EXIT_WAIT_TEAM_RES | S->C |  | `Process_RoomExit` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_81AE40` | int iCode |  |
-| 8009 | C2S_ENTER_READY_TEAM_REQ | C->S | `Process_FSTEnterTeamRoom` |  |  |  | `00823C60` ((char *)&v143 - (char *)&v142) |
+| 8009 | C2S_ENTER_READY_TEAM_REQ | C->S | `Process_FSTEnterTeamRoom` (停用) |  |  |  | `00823C60` ((char *)&v143 - (char *)&v142) |
 | 8010 | S2C_ENTER_READY_TEAM_RES | S->C |  | `Process_EnterTeamGame` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_8350E0` | int iCode, BYTE byGroup, int iTeam, int iResult |  |
 | 8011 | C2S_CANCEL_TEAM_MATCH_REQ | C->S | `Process_FSTRCancelTeamMatch` |  |  |  | `00823C60` ((char *)&v129 - (char *)&v128)<br>`0082DBC0` ((char *)&v99 - (char *)&v98)<br>`00A80D40` (v158 - (_BYTE *)&v157) |
 | 8012 | S2C_CANCEL_TEAM_MATCH_RES | S->C |  | `Process_CancelTeamGame` | `0x80d250:sub_836890` | int iSuccess, char szTeamName[] |  |
 | 8013 | C2S_REG_TEAM_REQ | C->S | `Process_FSTRegisterTeam` |  |  | int iMode | `008119E0` ((char *)&v3 - (char *)&v2) |
 | 8014 | S2C_REG_TEAM_RES | S->C |  | `Process_TeamRegister` | `0xa60cd0:goto:LABEL_133`<br>`0xa28430:sub_A3DF30`<br>`0x80d250:sub_834A90` | int iCode, int iResult |  |
-| 8015 | C2S_CANCEL_REG_TEAM_REQ | C->S | `Process_FSTRExitTeamRoom` |  |  |  |  |
+| 8015 | C2S_CANCEL_REG_TEAM_REQ | C->S | `Process_FSTRExitTeamRoom` (停用) |  |  |  |  |
 | 8016 | S2C_CANCEL_REG_TEAM_RES | S->C |  |  |  |  |  |
 | 8017 | S2C_GOTO_TEAM_MODE_REQ | S->C |  | `Process_TeamReady` | `0xa60cd0:goto:LABEL_133`<br>`0xa28430:sub_A3DEF0`<br>`0x80d250:sub_835400` |  |  |
 | 8018 | C2S_GOTO_TEAM_MODE_RES | C->S |  |  |  |  |  |
@@ -533,16 +543,22 @@ C→S 取 server handler（server 解析請求）、S→C 取 client handler（c
 | 8027 | C2S_REQUEST_TEAM_MATCH_REQ | C->S | `Process_FSTRequestTeamMatch` |  |  | int iMode, BYTE bSvrGroup, int iTeamIdx, int iResult | `00781AF0` ((char *)&v6 - (char *)v5)<br>`00781EA0` ((char *)&v7 - (char *)v6)<br>`0081BD40` (v190 - (_BYTE *)v189) |
 | 8028 | S2C_REQUEST_TEAM_MATCH_RES | S->C |  | `Process_TeamMatchRes` | `0xa60cd0:goto:LABEL_133`<br>`0x80d250:sub_81ECC0` | int iOPCode, BYTE byGroup, int iTeamID, int iLevelAvg, int iSuccess, char szBuffer[] |  |
 | 8029 | C2S_CLUB_TEAM_LIST_REQ | C->S | `Process_FSLClubTeamList` |  |  |  | `00647F20` ((char *)&v6 - (char *)v5)<br>`007146F0` ((char *)&v7 - (char *)v6) |
-| 8036 | C2S_CREATE_AVATAR_REQ | C->S |  |  |  |  | `00664590` ((char *)&v8 - (char *)v7)<br>`00664730` (v10 - v9)<br>`00664CC0` ((char *)&v8 - (char *)&v7) |
+| 8036 | C2S_CREATE_AVATAR_REQ | C->S | `Process_FSCreateAvatar` |  |  | int iOPCode, int iGamePosition, int iCharType, int iFace, int iHeight, int iHair, int iUpWear, int iLowerWear, char szGameID | `00664590` ((char *)&v8 - (char *)v7)<br>`00664730` (v10 - v9)<br>`00664CC0` ((char *)&v8 - (char *)&v7) |
 | 8037 | S2C_CREATE_AVATAR_RES | S->C |  | `Process_CreateCharRes` |  | int iCode, int m_iPosition, int m_iCharacterType, int m_iFace, int m_iHeightMin, int m_iHeightMax, int m_iHeight, int m_iWeight, SCharStat m_aCharStat, int m_iItemHair, int m_iItemUpper, int m_iItemLower, int iItemNum, int iItem, int iResult, short m_stSlotType, short m_stCharTypeNum, short m_stSelectFaceNum |  |
 | 8038 | C2S_FS_AVATAR_DELETE_REQ | C->S | `Process_FSDeleteAvatar` |  |  | char szGameID, char szSSN2 | `00623B20` (&v3 - v2) |
 | 8039 | S2C_FS_AVATAR_DELETE_RES | S->C |  | `Process_CharacterDelete` |  | int iError, char szID[] |  |
-| 8040 | C2S_CHECK_EMPTYSLOT_REQ | C->S |  |  |  |  | `00623BF0` (0) |
+| 8040 | C2S_CHECK_EMPTYSLOT_REQ | C->S | `Process_FSCheckEmptySlot` |  |  |  | `00623BF0` (0) |
 | 8041 | S2C_CHECK_EMPTYSLOT_RES | S->C |  | `Process_IsEmptySlot` |  | int m_iIsEmptyCharSlot, short stSlotType, short stSelectCharTypeNum, short stSelectFaceNum |  |
 | 8058 | — | ? |  |  | `0xa28430:sub_A2AE10` |  |  |
 | 8064 | — | ? |  |  | `0xa28430:sub_A2C910` |  |  |
 | 8066 | — | ? |  |  | `0xa60cd0:goto:LABEL_133`<br>`0x6f4690:sub_709670`<br>`0x5eb290:sub_5EB9C0,goto:LABEL_89` |  |  |
 | 8072 | — | ? |  |  | `0xa60cd0:sub_A74120`<br>`0x80d250:sub_83CFA0` |  |  |
+| 8100 | C2S_GET_DUPLICATION_GAMEID_REQ | C->S | `Process_FSGetDuplicationGameID` |  |  |  | `006AD420` (0)<br>`006AD7E0` (0)<br>`007C4670` (0) |
+| 8101 | S2C_GET_DUPLICATION_GAMEID_RES | S->C |  |  |  |  |  |
+| 8102 | C2S_CHECK_DUPLICATION_GAMEID_REQ | C->S | `Process_FSCheckDuplicationGameID` |  |  | int iGameIDIndex, char szGameID_After | `007C2B00` (v60 - (_BYTE *)v59) |
+| 8103 | S2C_CHECK_DUPLICATION_GAMEID_RES | S->C |  |  |  |  |  |
+| 8104 | C2S_SET_DUPLICATION_GAMEID_REQ | C->S | `Process_FSSetDuplicationGameID` |  |  | int iGameIDIndex, char szGameID_After | `007C4670` (v36 - (_BYTE *)v35) |
+| 8105 | S2C_SET_DUPLICATION_GAMEID_RES | S->C |  |  |  |  |  |
 | 8107 | — | ? |  |  | `0xa28430:sub_A2C910` |  |  |
 | 8202 | — | ? |  |  | `0xa28430:sub_A2C910,vtbl+76` |  |  |
 | 8204 | — | ? |  |  | `0xa28430:sub_A2C910,vtbl+78` |  |  |

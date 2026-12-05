@@ -208,38 +208,13 @@ def table(ids):
         lines.append("")
     return lines
 
-out = []
-out.append("# FreeStyle 街頭籃球 (TW 2013-04-16) — 封包協議參考\n")
-out.append("由 `FreeStyleU_DEVM.exe` (Hex-Rays 反編譯) 逆向，並以 JCE 官方 FSSB 原始碼")
-out.append("(`iurymds/FreeStyleBasketball`) 的 `FSGameCommon.h` / `PacketDef.h` 交叉核對。\n")
-out.append(f"- 封包 ID 總數: {len(master)}")
-out.append(f"- C->S: {len(c2s)}  S->C: {len(s2c)}  其他: {len(other)}\n")
-out.append("## 目錄\n")
-out.append("1. [協定總覽](protocol_overview.md) — 連線握手、封包框架、加密、分派器")
-out.append("2. [C->S 封包](packets_c2s.md) — 158 個")
-out.append("3. [S->C 封包](packets_s2c.md) — 171 個")
-out.append("4. [其他方向](packets_other.md) — 78 個")
-out.append("5. [遊戲層封包](game_layer.md) — 7001–7110、C2H/H2C 主機權威封包")
-out.append("6. [登入/大廳/房間流程](login_flow.md) — 封包時序與版本差異\n")
-out.append("## 產生方式\n")
-out.append("```")
-out.append("python3 tools/extract_structs2.py   # 官方 source -> tools/structs2.json")
-out.append("python3 tools/build_master.py       # 交鋒比對 -> tools/master_table.json")
-out.append("python3 tools/gen_docs.py           # 產生本目錄 md")
-out.append("python3 tools/parse_game_dispatch.py # 0xA28430 -> tools/game_dispatch.json")
-out.append("python3 tools/gen_game_doc.py       # 產生 game_layer.md")
-out.append("```\n")
-out.append("## 主要工具\n")
-out.append("- `tools/parse_packets.py` — 切分 59,141 個函式、統計封包活動")
-out.append("- `tools/extract_all.py` / `tools/augment_dec.py` — 分派器 case→handler")
-out.append("- `tools/build_master.py` — 官方↔反編譯 ID/handler 主表")
-out.append("- `tools/extract_structs2.py` — handler 的 payload 讀寫序列與型別")
-out.append("- `tools/parse_game_dispatch.py` — 遊戲層 0xA28430 分派器 ID→handler")
-out.append("")
-open('docs/README.md', 'w').write('\n'.join(out))
-
+# docs/README.md is hand-maintained (it indexes every document, not just the
+# three generated packet lists) -- do NOT generate it here.  Rewriting it from
+# this script silently drops packet_semantics/host_layer/room_layer/... from
+# the table of contents.
 open('docs/packets_c2s.md', 'w').write("# C->S 封包（Client → Server）\n\n" + '\n'.join(table(c2s)))
 open('docs/packets_s2c.md', 'w').write("# S->C 封包（Server → Client）\n\n" + '\n'.join(table(s2c)))
 open('docs/packets_other.md', 'w').write("# 其他方向封包\n\n" + '\n'.join(table(other)))
-print("wrote docs/README.md, packets_c2s.md, packets_s2c.md, packets_other.md")
+print("wrote docs/packets_c2s.md, packets_s2c.md, packets_other.md"
+      " (docs/README.md is hand-maintained, left alone)")
 print("c2s", len(c2s), "s2c", len(s2c), "other", len(other))

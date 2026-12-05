@@ -84,6 +84,11 @@ def load():
     defs.update(load_defs(f'{FSSB}/program/server/FSServer_Ver_0_8/GameServer/FSGameCommon.h'))
     defs = {n: i for n, i in defs.items() if is_pkt(n)}
 
+    # Snapshot of the authoritative naming before the Nexus/LoginServer
+    # additions: `nexus_defs` and `login_only` below index into this, so a
+    # consumer can rebuild "what the main headers say" without guessing.
+    core_defs = dict(defs)
+
     name_of = {}
     for n, i in defs.items():
         name_of.setdefault(i, []).append(n)
@@ -97,14 +102,58 @@ def load():
             name_of.setdefault(i, []).append(n)
             defs[n] = i
 
+    # LoginServer registers the *same* IDs under its own names (8036/8040,
+    # 6011/6012, 6201, 8100-8105, ...).  gen_host_doc.py already loads this
+    # header for the same reason.  It is used ONLY to resolve handler names to
+    # IDs -- never for naming -- because it does collide with the main headers
+    # (6020 is C2S_TEAM_CHANGE_REQ in FSGameCommon.h but
+    # C2S_FS_CLUBMEMBER_CNT here).  See docs/id_conflicts.md §3.3.
+    extra_defs = {n: i for n, i in
+                  load_defs(f'{FSSB}/program/server/FSServer_Ver_0_8/LoginServer/FSLoginCommon.h').items()
+                  if is_pkt(n)}
+
+    # Names in FSLoginCommon.h whose ID is not claimed by the main headers are
+    # genuine packets of the TW build that only the LoginServer side names
+    # (5201, 6021, 6202-6204, 8100-8105).  They join the union under their own
+    # names; the colliding ones (8036/8040/6011/6012/6201/6020/6081/6082) do
+    # not, so the main naming stays authoritative.
+    login_only = {}
+    for n, i in extra_defs.items():
+        if i in name_of:
+            continue
+        name_of.setdefault(i, []).append(n)
+        defs[n] = i
+        login_only[i] = n
+
+    def resolve(name):
+        if name in defs:
+            return defs[name]
+        return extra_defs.get(name)
+
     id2srv = {}       # id -> (handler, file)
     id2cli = {}
     for name, (fname, func) in official.get('server', {}).items():
-        if name in defs:
-            id2srv[defs[name]] = (func, fname)
+        i = resolve(name)
+        if i is not None:
+            id2srv.setdefault(i, (func, fname))
     for name, (fname, func) in official.get('client', {}).items():
-        if name in defs:
-            id2cli[defs[name]] = (func, fname)
+        i = resolve(name)
+        if i is not None:
+            id2cli.setdefault(i, (func, fname))
+
+    # Commented-out `case` labels: the handler function still exists, it is
+    # just not wired into the official dispatcher (the TW exe may still send
+    # the packet).  Shown as a fallback in the docs, never used for linking.
+    dead = _read_json('official_handlers_dead.json', {'client': {}, 'server': {}})
+    id2srv_dead, id2cli_dead = {}, {}
+    for name, (fname, func) in dead.get('server', {}).items():
+        i = resolve(name)
+        if i is not None:
+            id2srv_dead.setdefault(i, (func, fname))
+    for name, (fname, func) in dead.get('client', {}).items():
+        i = resolve(name)
+        if i is not None:
+            id2cli_dead.setdefault(i, (func, fname))
 
     id2dec = _dec_index(dispatch)
     for k, v in game_disp.items():
@@ -135,10 +184,15 @@ def load():
     return {
         'ids': ids,
         'defs': defs,
+        'core_defs': core_defs,
         'nexus_defs': nexus,
+        'extra_defs': extra_defs,
+        'login_only': login_only,
         'name_of': name_of,
         'id2srv': id2srv,
         'id2cli': id2cli,
+        'id2srv_dead': id2srv_dead,
+        'id2cli_dead': id2cli_dead,
         'id2dec': id2dec,
         'id2dec_full': id2dec_full,
         'master': master,

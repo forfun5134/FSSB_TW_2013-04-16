@@ -5,7 +5,8 @@
 [packet_reference.md](packet_reference.md)，語意說明在
 [packet_semantics.md](packet_semantics.md)。
 
-- `官方 handler`：官方 client（或 server）端的解析函式。
+- `官方 handler`：官方 client（或 server）端的解析函式；`(停用)` = 該 `case` 被官方
+  原始碼 `//` 註解掉，函式本體仍在。payload 欄位仍取自該函式，但只作參考。
 - `payload`：該函式 `Read`/`Add` 的欄位序列（廻圈以 `[]` 表示）。
 - `exe 分派`：`FreeStyleU_DEVM.exe` 對該 ID 的處理位址（`LABEL_133` = 丟棄）。
   涵蓋所有已驗證的 exe 封包分派器（`dispatch_map_full.json`：`0xa4be60`、
@@ -239,9 +240,9 @@ Host 權威的角色動作。官方 client handler 的 `Read` 序列即 payload�
 | 1001 | C2H_CHARACTER_MOVE | `ProcessPacket_CharacterMove` (LogicLayer_Game.cpp) | dwUserID, nDir, fRotate, vecPos, dwBallHaveID | `0xa4be60:sub_A4E620`; `0xa25300:sub_A1B370,sub_57B2B0,sub_581290,sub_549600,sub_B35720` |
 | 1002 | C2H_CHARACTER_STOP |  |  |  |
 | 1003 | C2H_CHARACTER_PASSOUT, C2S_REQ_USERCERT | `ProcessPacket_PassOut` (LogicLayer_Game.cpp) | dwUserID, dwDestUserID, nSuccess, vecPos, fRotateTime, fPassTime, fBallFlyTime, vecBallVelocity, nPassType | `0xa4be60:sub_A4ECB0`; `0xa25300:sub_A245B0,sub_A17310,sub_581290,goto:LABEL_198` |
-| 1004 | C2H_CHARACTER_PASSIN, S2C_USERCERT_RESULT | `ProcessPacket_PassIn` (LogicLayer_Game.cpp) | dwUserID, vecPos | `0xa4be60:sub_A4F3E0`; `0xa60cd0:goto:LABEL_133`; `0x6f4690:sub_707910`; `0x642ec0:sub_649250`; `0xa28430:sub_A37FD0`; `0xa25300:sub_A24A60,sub_581290,goto:LABEL_198`; `0x5ece70:sub_5F0CD0` |
-| 1005 | C2H_CHARACTER_PUTBALL | `Process_PutBall` (LogicLayer_Host.cpp) | dwUserID, dwDestUserID, fPassTime |  |
-| 1006 | C2H_CHARACTER_GETBALL | `Process_GetBall` (LogicLayer_Host.cpp) | dwUserID |  |
+| 1004 | C2H_CHARACTER_PASSIN, S2C_USERCERT_RESULT | `Process_UserCertResult` (InterfaceLayer_Channel.cpp) | iErrorCode, iBeginner | `0xa4be60:sub_A4F3E0`; `0xa60cd0:goto:LABEL_133`; `0x6f4690:sub_707910`; `0x642ec0:sub_649250`; `0xa28430:sub_A37FD0`; `0xa25300:sub_A24A60,sub_581290,goto:LABEL_198`; `0x5ece70:sub_5F0CD0` |
+| 1005 | C2H_CHARACTER_PUTBALL | `Process_PutBall` (LogicLayer_Host.cpp) (停用) | dwUserID, dwDestUserID, fPassTime |  |
+| 1006 | C2H_CHARACTER_GETBALL | `Process_GetBall` (LogicLayer_Host.cpp) (停用) | dwUserID |  |
 | 1007 | C2H_CHARACTER_SHOOT | `ProcessPacket_Shoot` (LogicLayer_Game.cpp) | dwUserID, vecPosition, fRotateTime, fAniTime, nIsGoal, nSectorNum, nCurveType, nGoalPoint, nNicePass | `0xa4be60:sub_A4F950`; `0xa25300:sub_A1C150,sub_581290,goto:LABEL_198` |
 | 1008 | C2H_CHARACTER_BLOCK | `ProcessPacket_Block` (LogicLayer_Game.cpp) | dwUserID, dwDestUserID, nSucess, vecPosition, vecBallPos, vecBallVelocity, nAfterAction | `0xa4be60:sub_A50180`; `0xa25300:sub_A1D820,sub_A17310,goto:LABEL_198` |
 | 1009 | C2H_CHARACTER_STEALIN | `ProcessPacket_StealIn` (LogicLayer_Game.cpp) | dwUserID, dwDestUserID, nSucess, vecPos | `0xa4be60:sub_A50C40`; `0xa25300:sub_A24DB0,sub_A17310,goto:LABEL_198` |
@@ -259,7 +260,7 @@ Host 權威的角色動作。官方 client handler 的 `Read` 序列即 payload�
 | 1021 | C2H_CHARACTER_COLLISION | `ProcessPacket_Collsion` (LogicLayer_Game.cpp) | dwUserID, dwDestUserID, vecPos, vecDestPos | `0xa4be60:sub_A556D0`; `0xa25300:sub_A20AF0,sub_581290,goto:LABEL_198` |
 | 1022 | C2H_CHARACTER_SCREEN | `ProcessPacket_Screen` (LogicLayer_Game.cpp) | dwUserID, dwDestUserID, vecPos, fRotate | `0xa4be60:sub_A53220`; `0xa25300:sub_A20EE0,sub_581290,goto:LABEL_198` |
 | 1023 | C2H_CHARACTER_FACEUP, C2S_REQ_USERCERT2 | `ProcessPacket_FaceUp` (LogicLayer_Game.cpp) | dwUserID, vecPos, fRotate | `0xa4be60:sub_A534A0`; `0xa25300:sub_A21270,sub_581290,goto:LABEL_198` |
-| 1024 | C2H_CHARACTER_BOXOUT, S2C_USERCERT_RESULT2 | `ProcessPacket_BoxOut` (LogicLayer_Game.cpp) | dwUserID, vecPos, fRotate | `0xa4be60:sub_A536E0`; `0xa60cd0:sub_A71AC0`; `0xa28430:sub_A2A170`; `0xa25300:sub_A215E0,sub_581290,goto:LABEL_198`; `0x5eb290:sub_5F5E00,sub_5F2F70` |
+| 1024 | C2H_CHARACTER_BOXOUT, S2C_USERCERT_RESULT2 | `Process_UserCertResult2` (InterfaceLayer_Lobby.cpp) | iErrorCode | `0xa4be60:sub_A536E0`; `0xa60cd0:sub_A71AC0`; `0xa28430:sub_A2A170`; `0xa25300:sub_A215E0,sub_581290,goto:LABEL_198`; `0x5eb290:sub_5F5E00,sub_5F2F70` |
 | 1025 | C2H_CHARACTER_BACKDOWN | `ProcessPacket_BackDown` (LogicLayer_Game.cpp) | dwUserID, dwDestUserID, vecPos | `0xa4be60:sub_A53B60`; `0xa25300:sub_A21CB0,sub_581290,goto:LABEL_198` |
 | 1026 | C2H_CHARACTER_PASSREQ | `ProcessPacket_PassReq` (LogicLayer_Game.cpp) | dwUserID, vecPos, fRotate | `0xa4be60:sub_A54090`; `0xa25300:sub_A22300,sub_581290,goto:LABEL_198` |
 | 1027 | C2H_CHARACTER_PIVOT | `ProcessPacket_Pivot` (LogicLayer_Game.cpp) | dwUserID, vecPos, fAniRatio | `0xa4be60:sub_A542D0`; `0xa25300:sub_A22860,sub_581290,goto:LABEL_198` |
@@ -314,7 +315,7 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6608 | H2C_PG_GAMEEND | `ProcessPGPakcet_GameEnd` (LogicLayer_Game.cpp) |  | `0xa25300:sub_A371B0` |
 | 6609 | H2C_PG_GAMEDRAW | `ProcessPGPakcet_GameDraw` (LogicLayer_Game.cpp) |  | `0xa25300:sub_A37510` |
 | 6610 | H2C_PG_SCENECNT | `ProcessPGPakcet_SceneCnt` (LogicLayer_Game.cpp) | nTime | `0xa25300:sub_A360C0` |
-| 6611 | C2H_PG_BACKCOURTVIOLATION, H2C_PG_NEXTQUARTERREADY | `ProcessPGPacket_BackCourtViolation` (LogicLayer_Host.cpp) |  | `0xa25300:vtbl+380` |
+| 6611 | C2H_PG_BACKCOURTVIOLATION, H2C_PG_NEXTQUARTERREADY | `ProcessPGPacket_QuarterReady` (LogicLayer_Game.cpp) | nQuarterInfo | `0xa25300:vtbl+380` |
 | 6612 | C2H_PG_8SECVIOLATION_CANCEL | `ProcessPGPacket_8SecViolation_Cancel` (LogicLayer_Game.cpp) | nTime, nState | `0xa4be60:sub_A48700`; `0xa25300:vtbl+428` |
 | 6613 | C2H_PG_5SECVIOLATION_CANCEL | `ProcessPGPacket_5SecViolation_Cancel` (LogicLayer_Host.cpp) |  | `0xa4be60:sub_A487A0` |
 | 6614 | H2C_PG_VIOLATION_8SEC | `ProcessPGPakcet_Viloation_8Sec` (LogicLayer_Game.cpp) | nTime, nState | `0xa25300:vtbl+416` |
@@ -427,20 +428,20 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 |---:|---|---|---|---|
 | 7001 | S2C_QUARTER_START |  |  |  |
 | 7003 | C2S_EXTRA_QUARTER_START, C2S_START_GAMEDARW | `Process_FSGChangeGameStatus` (CRoomProcessPacket.cpp) [server] |  |  |
-| 7004 | C2S_PLAY_SCENE_REQ | `Process_FSGPlaySceneRequest` (CRoomProcessPacket.cpp) [server] | iSceneType, iSceneIdx |  |
+| 7004 | C2S_PLAY_SCENE_REQ | `Process_FSGPlaySceneRequest` (CRoomProcessPacket.cpp) (停用) | iSceneType, iSceneIdx |  |
 | 7005 | S2C_PLAY_SCENE_START |  |  |  |
-| 7006 | C2S_PLAY_SCENE_END | `Process_FSGPlaySceneEnd` (CRoomProcessPacket.cpp) [server] |  |  |
+| 7006 | C2S_PLAY_SCENE_END | `Process_FSGPlaySceneEnd` (CRoomProcessPacket.cpp) (停用) |  |  |
 | 7007 | S2C_TURN_START_EVENT_REQ |  |  |  |
-| 7008 | C2S_TURN_START_EVENT | `Process_FSGTurnStartEvent` (CRoomProcessPacket.cpp) [server] |  |  |
+| 7008 | C2S_TURN_START_EVENT | `Process_FSGTurnStartEvent` (CRoomProcessPacket.cpp) (停用) |  |  |
 | 7009 | S2C_TURN_END_EVENT_REQ |  |  |  |
-| 7010 | C2S_TURN_END_EVENT | `Process_FSGTurnEndEvent` (CRoomProcessPacket.cpp) [server] | iType |  |
+| 7010 | C2S_TURN_END_EVENT | `Process_FSGTurnEndEvent` (CRoomProcessPacket.cpp) (停用) | iType |  |
 | 7011 | S2C_QUARTER_END |  |  |  |
 | 7012 | C2S_QUARTER_END_ACK | `Process_FSGQuarterEndAck` (CRoomProcessPacket.cpp) [server] | iQuarterNo |  |
 | 7013 | S2C_END_GAME, S2C_GAME_END | `ProcessTCPPacket_GameEnd` (LogicLayer_Game.cpp) | byGroup, iTeam | `0xa28430:sub_A2C910` |
 | 7014 | C2S_SHOOT | `Process_FSGShoot` (CRoomProcessPacket.cpp) [server] | iShootType, fShootProb, iShootSeed, iShootTrialTime |  |
-| 7016 | C2S_COUNTER_START | `Process_FSGCounterStart` (CRoomProcessPacket.cpp) [server] |  |  |
+| 7016 | C2S_COUNTER_START | `Process_FSGCounterStart` (CRoomProcessPacket.cpp) (停用) |  |  |
 | 7017 | S2C_TURN_START |  |  |  |
-| 7020 | C2S_TIME_REQ | `Process_FSGTimeRequest` (CRoomProcessPacket.cpp) [server] | iTeamIdx, bOffense |  |
+| 7020 | C2S_TIME_REQ | `Process_FSGTimeRequest` (CRoomProcessPacket.cpp) (停用) | iTeamIdx, bOffense |  |
 | 7021 | S2C_TIME_START |  |  |  |
 | 7023 | S2C_TIME_END |  |  |  |
 | 7025 | S2C_DISPLAY_COUNTER | `Process_DisplayCounter` (InterfaceLayer_Room.cpp) | iType, iCounter | `0xa60cd0:goto:LABEL_133`; `0x80d250:sub_817990` |
@@ -448,7 +449,7 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 7030 | C2S_ASIST, C2S_ASSIST | `Process_FSGAsist` (CRoomProcessPacket.cpp) [server] | iUserID |  |
 | 7032 | C2S_STEAL | `Process_FSGSteal` (CRoomProcessPacket.cpp) [server] |  |  |
 | 7034 | C2S_BLOCK | `Process_FSGBlock` (CRoomProcessPacket.cpp) [server] |  |  |
-| 7036 | C2S_PICKUP_BALL | `Process_FSGPickupBall` (CRoomProcessPacket.cpp) [server] |  |  |
+| 7036 | C2S_PICKUP_BALL | `Process_FSGPickupBall` (CRoomProcessPacket.cpp) (停用) |  |  |
 | 7037 | S2C_PLAY_READY_REQ, S2C_SET_PLAY_READY |  |  |  |
 | 7039 | S2C_TURN_END |  |  |  |
 | 7041 | S2C_QUARTER_END_EVENT_REQ |  |  |  |
@@ -491,13 +492,13 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6009 | S2C_FS_GAMESVR_SELECT_RES | `Process_GameServerSelect` (InterfaceLayer_Channel.cpp) | sPort, szGameID[], szIPAddress[] | `0xa60cd0:sub_A72440` |
 | 6010 | C2S_FS_GAMESVR_SELECT_REQ | `Process_FSChooseGameSvr` (CFSLoginThread.cpp) [server] | iProcessID |  |
 | 6011 | S2C_FS_AVATAR_SELECT_RES | `Process_CharacterList` (InterfaceLayer_Channel.cpp) | iCode, m_iIsChar, m_iSlotType, m_iCurSlotNum, m_iTotalSlotNum, pGameIDInfo, iItemNum, iItem, pGameIDInfo[] | `0x6f4690:sub_70D5E0`; `0x642ec0:sub_64C070`; `0x856660:sub_859070`; `0x75c0f0:sub_75D610` |
-| 6012 | C2S_FS_AVATAR_SELECT_REQ | `Process_FSIAvatarSelectInItem` (CItemshopProcessPacket.cpp) [server] | iDir |  |
+| 6012 | C2S_FS_AVATAR_SELECT_REQ | `Process_FSChooseAvatarInfo` (CLobbyProcessPacket.cpp) [server] | iDir |  |
 | 6013 | S2C_FS_LOGINSVR_ERROR | `Process_LoginServerError` (InterfaceLayer_Channel.cpp) | iCode |  |
 | 6015 | S2C_FS_AVATAR_INFO_RES |  |  |  |
 | 6016 | C2S_FS_AVATAR_INFO_REQ |  |  |  |
 | 6017 | S2C_TEAM_MEMBER_RES | `Process_RoomUserList` (InterfaceLayer_Room.cpp) | iCode, iTeamID, pGameIDInfo, iItemNum, iItem, btObserver, iChief, GameIDInfo[], szGameID[] | `0xa60cd0:goto:LABEL_133`; `0x6f4690:sub_68E9F0,sub_B0BE80`; `0xa28430:sub_A2FC10,vtbl+82`; `0x80d250:sub_813C60` |
 | 6018 | C2S_TEAM_MEMBER_REQ | `Process_FSRRequestTeamMemberList` (CRoomProcessPacket.cpp) [server] |  |  |
-| 6020 | C2S_FS_CLUBMEMBER_CNT, C2S_TEAM_CHANGE_REQ | `Process_FSClubMemberCnt` (CFSLoginThread.cpp) [server] | processID |  |
+| 6020 | C2S_FS_CLUBMEMBER_CNT, C2S_TEAM_CHANGE_REQ | `Process_FSRRequestTeamChange` (CRoomProcessPacket.cpp) [server] | iDestTeamIdx |  |
 | 6021 | S2C_FS_CLUBMEMBER_CNT |  |  | `0x80d250:sub_80E3B0` |
 | 6022 | C2S_READY_REQ | `Process_FSRRequestReady` (CRoomProcessPacket.cpp) [server] |  |  |
 | 6023 | S2C_READY_RES | `Process_ReadyResult` (InterfaceLayer_Room.cpp) | iErrorCode |  |
@@ -548,9 +549,9 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6070 | S2C_ITEM_SELECT_RES | `Process_ItemSelect` (InterfaceLayer_Channel.cpp) | iOPCode, iSuccess, iItem, iPointBonus, iOPCodeNext |  |
 | 6071 | S2C_AVATAR_FEATURE_RES |  |  |  |
 | 6073 | C2S_RESET_FEATURE_REQ | `Process_FSIResetFeature` (CItemshopProcessPacket.cpp) [server] |  |  |
-| 6075 | C2S_AVATAR_SELECT_INITEM_REQ | `Process_FSIAvatarSelectInItem` (CItemshopProcessPacket.cpp) [server] | iDir |  |
+| 6075 | C2S_AVATAR_SELECT_INITEM_REQ | `Process_FSIAvatarSelectInItem` (CItemshopProcessPacket.cpp) (停用) | iDir |  |
 | 6077 | S2C_MONEY_CHANGE_RES | `Process_MoneyChange` (InterfaceLayer_Channel.cpp) | iCode, iCoin, iPoint | `0xa60cd0:sub_A65CA0`; `0x6f4690:sub_71A0B0`; `0x642ec0:sub_64E670`; `0x5ece70:sub_5F5110`; `0x856660:sub_858CE0`; `0x75c0f0:sub_75D540` |
-| 6078 | C2S_CASH_INFO_REQ | `Process_FSCashInfo2` (CLoginProcessPacket.cpp) [server] |  |  |
+| 6078 | C2S_CASH_INFO_REQ | `Process_FSCashInfo` (CProcessPacket.cpp) [server] |  |  |
 | 6079 | C2S_SHOPITEM_SELECT_REQ | `Process_FSIShopItemSelect` (CItemshopProcessPacket.cpp) [server] | iOp, iItemCode |  |
 | 6080 | S2C_SHOPITEM_SELECT_RES | `Process_ShopItemSelect` (InterfaceLayer_Channel.cpp) |  |  |
 | 6081 | C2S_GOBACK_CHANNEL_PAGE_REQ, C2S_LOGOUT_REQ | `Process_FSLDeleteUserLocation` (CLobbyProcessPacket.cpp) [server] |  |  |
@@ -592,7 +593,7 @@ PlayGround（PG）場景流程：開始、得分、違例、角色資訊。
 | 6152 | S2C_ENTER_RANKING_RES | `Process_EnterRanking` (InterfaceLayer_ClubList.cpp) | iLeague, iYear, iMonth | `0x6f4690:sub_70B6E0`; `0x642ec0:sub_64ADC0`; `0x856660:sub_85A080`; `0x75c0f0:sub_75FEE0` |
 | 6153 | C2S_TOTAL_RANKING_REQ | `Process_FSRTotalRankingList` (CRankProcessPacket.cpp) [server] | iGameMode, iType, iCategory, iPage |  |
 | 6154 | S2C_TOTAL_RANKING_RES | `Process_RankList` (InterfaceLayer_Rank.cpp) | iRankType, m_iRankCategory, m_iRankPage, iNumRank, iGrade, iValue, szGameID[] |  |
-| 6155 | C2S_CHANGE_RANK_COMMENT_REQ | `Process_FSRChangeComment` (CRankProcessPacket.cpp) [server] | iType, iCategory, szGameID, szComment |  |
+| 6155 | C2S_CHANGE_RANK_COMMENT_REQ | `Process_FSRChangeComment` (CRankProcessPacket.cpp) (停用) | iType, iCategory, szGameID, szComment |  |
 | 6156 | S2C_CHANGE_RANK_COMMENT_RES |  |  |  |
 | 6157 | C2S_USER_RANKING_REQ | `Process_FSRUserRaking` (CRankProcessPacket.cpp) [server] | iGameMode, iGameIDIndex, szGameID |  |
 | 6158 | S2C_USER_RANKING_RES | `Process_RankerInfo` (InterfaceLayer_Rank.cpp) | iCode, iCharacterType, iFaceID, iItemNum, iItem, m_aSeasonRecord, m_aTotalRecord, m_RankerID[], szAlias[] |  |

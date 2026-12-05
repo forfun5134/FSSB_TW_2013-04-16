@@ -788,14 +788,6 @@
    "LogicLayer_Host.cpp",
    "ProcessPGPacket_5SecViolation_Cancel"
   ],
-  "C2H_CHARACTER_PUTBALL": [
-   "LogicLayer_Host.cpp",
-   "Process_PutBall"
-  ],
-  "C2H_CHARACTER_GETBALL": [
-   "LogicLayer_Host.cpp",
-   "Process_GetBall"
-  ],
   "C2H_CHARACTER_STEALOUT": [
    "LogicLayer_Host.cpp",
    "Process_StealOut"
@@ -942,14 +934,6 @@
    "CItemshopProcessPacket.cpp",
    "Process_FSIResetFeature"
   ],
-  "C2S_AVATAR_SELECT_INITEM_REQ": [
-   "CItemshopProcessPacket.cpp",
-   "Process_FSIAvatarSelectInItem"
-  ],
-  "C2S_FS_AVATAR_SELECT_REQ": [
-   "CItemshopProcessPacket.cpp",
-   "Process_FSIAvatarSelectInItem"
-  ],
   "C2S_SHOPITEM_SELECT_REQ": [
    "CItemshopProcessPacket.cpp",
    "Process_FSIShopItemSelect"
@@ -989,6 +973,10 @@
   "C2S_REQ_JOIN_ROOM": [
    "CLobbyProcessPacket.cpp",
    "Process_FSLJoinRoom"
+  ],
+  "C2S_FS_AVATAR_SELECT_REQ": [
+   "CLobbyProcessPacket.cpp",
+   "Process_FSChooseAvatarInfo"
   ],
   "C2S_QUICK_ROOM_INFO_REQ": [
    "CLobbyProcessPacket.cpp",
@@ -1058,10 +1046,6 @@
    "CLoginProcessPacket.cpp",
    "Process_FSLogin"
   ],
-  "C2S_CASH_INFO_REQ": [
-   "CLoginProcessPacket.cpp",
-   "Process_FSCashInfo2"
-  ],
   "C2S_ANTICPSVR_ACK": [
    "CProcessPacket.cpp",
    "Process_AntiCPSvrAck"
@@ -1114,29 +1098,17 @@
    "CProcessPacket.cpp",
    "Process_FSLRequestUserInfo"
   ],
+  "C2S_CASH_INFO_REQ": [
+   "CProcessPacket.cpp",
+   "Process_FSCashInfo"
+  ],
   "C2S_TOTAL_RANKING_REQ": [
    "CRankProcessPacket.cpp",
    "Process_FSRTotalRankingList"
   ],
-  "C2S_CHANGE_RANK_COMMENT_REQ": [
-   "CRankProcessPacket.cpp",
-   "Process_FSRChangeComment"
-  ],
   "C2S_USER_RANKING_REQ": [
    "CRankProcessPacket.cpp",
    "Process_FSRUserRaking"
-  ],
-  "R2G_USER_SEASONRANK_RES": [
-   "CRankProcessPacket.cpp",
-   "Process_UserAllRankRequest"
-  ],
-  "R2G_USER_TOTALRANK_RES": [
-   "CRankProcessPacket.cpp",
-   "Process_UserAllRankRequest"
-  ],
-  "R2G_USER_RANK_RES": [
-   "CRankProcessPacket.cpp",
-   "Process_UserAllRankRequest"
   ],
   "C2S_REQ_EXIT_ROOM": [
    "CRoomProcessPacket.cpp",
@@ -1198,10 +1170,6 @@
    "CRoomProcessPacket.cpp",
    "Process_FSTRCancelTeamMatch"
   ],
-  "C2S_CANCEL_REG_TEAM_REQ": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSTRExitTeamRoom"
-  ],
   "C2S_REG_TEAM_REQ": [
    "CRoomProcessPacket.cpp",
    "Process_FSTRegisterTeam"
@@ -1238,33 +1206,9 @@
    "CRoomProcessPacket.cpp",
    "Process_FSGPlayStartOK"
   ],
-  "C2S_PLAY_SCENE_REQ": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGPlaySceneRequest"
-  ],
-  "C2S_PLAY_SCENE_END": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGPlaySceneEnd"
-  ],
-  "C2S_TURN_START_EVENT": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGTurnStartEvent"
-  ],
-  "C2S_TURN_END_EVENT": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGTurnEndEvent"
-  ],
   "C2S_QUARTER_END_ACK": [
    "CRoomProcessPacket.cpp",
    "Process_FSGQuarterEndAck"
-  ],
-  "C2S_COUNTER_START": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGCounterStart"
-  ],
-  "C2S_TIME_REQ": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGTimeRequest"
   ],
   "C2S_SHOOT": [
    "CRoomProcessPacket.cpp",
@@ -1285,10 +1229,6 @@
   "C2S_BLOCK": [
    "CRoomProcessPacket.cpp",
    "Process_FSGBlock"
-  ],
-  "C2S_PICKUP_BALL": [
-   "CRoomProcessPacket.cpp",
-   "Process_FSGPickupBall"
   ],
   "C2S_GAMEEXIT_REQ": [
    "CRoomProcessPacket.cpp",
@@ -1366,10 +1306,6 @@
    "CTeamProcessPacket.cpp",
    "Process_FSTRequsetTeamInfo"
   ],
-  "C2S_ENTER_READY_TEAM_REQ": [
-   "CTeamProcessPacket.cpp",
-   "Process_FSTEnterTeamRoom"
-  ],
   "C2S_REQUEST_TEAM_MATCH_REQ": [
    "CTeamProcessPacket.cpp",
    "Process_FSTRequestTeamMatch"
@@ -1426,26 +1362,6 @@
    "CFSLoginThread.cpp",
    "Process_FSDeleteAvatar"
   ],
-  "C2S_FS_ENTER_SHOP_REQ": [
-   "CFSLoginThread.cpp",
-   "Process_FSEnterShop"
-  ],
-  "C2S_FS_EXIT_SHOP_REQ": [
-   "CFSLoginThread.cpp",
-   "Process_FSExitShop"
-  ],
-  "C2S_FS_SHOP_LIST_REQ": [
-   "CFSLoginThread.cpp",
-   "Process_FSShopList"
-  ],
-  "C2S_FS_ITEM_LIST_REQ": [
-   "CFSLoginThread.cpp",
-   "Process_FSSelectShop"
-  ],
-  "C2S_FS_ITEM_SELECT_REQ": [
-   "CFSLoginThread.cpp",
-   "Process_FSSelectItem"
-  ],
   "C2S_CHECK_EMPTY_SLOT_REQ": [
    "CFSLoginThread.cpp",
    "Process_FSCheckEmptySlot"
@@ -1457,10 +1373,6 @@
   "C2S_SELECT_GAMEMODE_REQ": [
    "CFSLoginThread.cpp",
    "Process_FSSelectGameMode"
-  ],
-  "C2S_FS_CLUBMEMBER_CNT": [
-   "CFSLoginThread.cpp",
-   "Process_FSClubMemberCnt"
   ],
   "S2L_CLUB_MEMBERS_LOCATION": [
    "ClubSvrProxy.cpp",

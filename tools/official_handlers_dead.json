@@ -1,0 +1,222 @@
+{
+ "client": {
+  "S2C_QUICK_ROOM_INFO_RES": [
+   "InterfaceLayer_Room.cpp",
+   "Process_QuickRoomJoin"
+  ],
+  "C2H_CHARACTER_ALLYOOP": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Allyoop"
+  ],
+  "C2H_CHARACTER_SHOOT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Shoot"
+  ],
+  "C2H_CHARACTER_BLOCK": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Block"
+  ],
+  "C2H_CHARACTER_BLOCK2": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Block2"
+  ],
+  "C2H_CHARACTER_BLOCKRESULT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_BlockResult"
+  ],
+  "C2H_CHARACTER_PASSOUT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_PassOut"
+  ],
+  "C2H_CHARACTER_PASSIN": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_PassIn"
+  ],
+  "C2H_CHARACTER_STEALIN": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_StealIn"
+  ],
+  "C2H_CHARACTER_HANDCHANGE": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_HandChange"
+  ],
+  "C2H_CHARACTER_DRIVEIN": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_DriveIn"
+  ],
+  "C2H_CHARACTER_CHECK": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Check"
+  ],
+  "C2H_CHARACTER_SCREEN": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Screen"
+  ],
+  "C2H_CHARACTER_FACEUP": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_FaceUp"
+  ],
+  "C2H_CHARACTER_BOXOUT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_BoxOut"
+  ],
+  "C2H_CHARACTER_BACKDOWN": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_BackDown"
+  ],
+  "C2H_CHARACTER_PASSREQ": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_PassReq"
+  ],
+  "C2H_CHARACTER_COLLISION": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Collsion"
+  ],
+  "C2H_CHARACTER_CROSSOVER": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_CrossOver"
+  ],
+  "C2H_CHARACTER_PIVOT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_Pivot"
+  ],
+  "C2H_CHARACTER_GOALINAFTER": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_GoalInAfter"
+  ],
+  "C2H_CHARACTER_BALLCLEAR": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_BallClear"
+  ],
+  "C2H_CHARACTER_POSINFO": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_PosInfo"
+  ],
+  "C2H_USER_REQUEST": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_UserRequest"
+  ],
+  "C2H_USER_LOGIN": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_UserLogin"
+  ],
+  "C2H_USER_LOGOUT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_UserLogout"
+  ],
+  "H2C_AI_CHARACTER": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_AI_Character"
+  ],
+  "H2C_AI_STATEFIX": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_AI_StateFix"
+  ],
+  "H2C_HOST_CONNECT": [
+   "LogicLayer_Game.cpp",
+   "ProcessPacket_HostConnect"
+  ],
+  "C2H_CHARACTER_PUTBALL": [
+   "LogicLayer_Host.cpp",
+   "Process_PutBall"
+  ],
+  "C2H_CHARACTER_GETBALL": [
+   "LogicLayer_Host.cpp",
+   "Process_GetBall"
+  ]
+ },
+ "server": {
+  "C2S_AVATAR_SELECT_INITEM_REQ": [
+   "CItemshopProcessPacket.cpp",
+   "Process_FSIAvatarSelectInItem"
+  ],
+  "C2S_FS_AVATAR_SELECT_REQ": [
+   "CItemshopProcessPacket.cpp",
+   "Process_FSIAvatarSelectInItem"
+  ],
+  "C2S_CASH_INFO_REQ": [
+   "CLoginProcessPacket.cpp",
+   "Process_FSCashInfo2"
+  ],
+  "C2S_CHANGE_RANK_COMMENT_REQ": [
+   "CRankProcessPacket.cpp",
+   "Process_FSRChangeComment"
+  ],
+  "R2G_USER_SEASONRANK_RES": [
+   "CRankProcessPacket.cpp",
+   "Process_UserAllRankRequest"
+  ],
+  "R2G_USER_TOTALRANK_RES": [
+   "CRankProcessPacket.cpp",
+   "Process_UserAllRankRequest"
+  ],
+  "R2G_USER_RANK_RES": [
+   "CRankProcessPacket.cpp",
+   "Process_UserAllRankRequest"
+  ],
+  "C2S_CANCEL_REG_TEAM_REQ": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSTRExitTeamRoom"
+  ],
+  "C2S_PLAY_SCENE_REQ": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGPlaySceneRequest"
+  ],
+  "C2S_PLAY_SCENE_END": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGPlaySceneEnd"
+  ],
+  "C2S_TURN_START_EVENT": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGTurnStartEvent"
+  ],
+  "C2S_TURN_END_EVENT": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGTurnEndEvent"
+  ],
+  "C2S_COUNTER_START": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGCounterStart"
+  ],
+  "C2S_TIME_REQ": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGTimeRequest"
+  ],
+  "C2S_PICKUP_BALL": [
+   "CRoomProcessPacket.cpp",
+   "Process_FSGPickupBall"
+  ],
+  "C2S_ENTER_READY_TEAM_REQ": [
+   "CTeamProcessPacket.cpp",
+   "Process_FSTEnterTeamRoom"
+  ],
+  "C2S_FS_ENTER_SHOP_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSEnterShop"
+  ],
+  "C2S_FS_EXIT_SHOP_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSExitShop"
+  ],
+  "C2S_FS_SHOP_LIST_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSShopList"
+  ],
+  "C2S_FS_ITEM_LIST_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSelectShop"
+  ],
+  "C2S_FS_ITEM_SELECT_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSelectItem"
+  ],
+  "C2S_SET_OPTION_REQ": [
+   "CFSLoginThread.cpp",
+   "Process_FSSetOption"
+  ],
+  "C2S_FS_CLUBMEMBER_CNT": [
+   "CFSLoginThread.cpp",
+   "Process_FSClubMemberCnt"
+  ]
+ }
+}

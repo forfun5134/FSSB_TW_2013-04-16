@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Build master packet table: ID -> names -> official handler -> decompiled handler."""
+"""Build master packet table: ID -> names -> official handler -> decompiled handler.
+
+NOTE: the handler / dispatch columns here are recomputed with their own inline
+`case <NAME>:` regexes and are NOT comment-aware, so a commented-out case still
+shows up as a handler.  `tools/packet_ids.py` + `tools/gen_reference.py` /
+`gen_host_doc.py` / `gen_ts_ids.py` are the authoritative consumers and use
+`official_handlers.json` instead.  This table is kept for `master_table.json`
+(ID -> name -> direction) and for `tools/gen_docs.py`.
+"""
 import re, json, os, glob
 
 ROOT = "/tmp/fssb"
