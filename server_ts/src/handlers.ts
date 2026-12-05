@@ -150,6 +150,15 @@ export function handle(conn: Conn, pid: number, payload: Uint8Array): void {
       onInsertInventory(conn, payload);
       break;
 
+    // ---- lobby / mode ----
+    case 6205: {
+      // C2S_SELECT_GAMEMODE_REQ -> 6206 S2C_SELECT_GAMEMODE_RES
+      const r = new Reader(payload);
+      const swMode = payload.length >= 2 ? r.i16() : 0;
+      conn.sendPacket(6206, new Writer().i16(swMode).i16(1).toBytes());
+      break;
+    }
+
     // ---- game layer (docs/game_layer.md §4) ----
     case 7101:
       // C2S_EXIT_TRAINING_REQ -> 7102 S2C_EXIT_TRAINING_RES
