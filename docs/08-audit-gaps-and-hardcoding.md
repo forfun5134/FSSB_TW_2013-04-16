@@ -19,7 +19,8 @@
 第四輪關閉 **M-03（`6011(@0==1)` 完整角色外觀／BP／SP 同步，9 層共用 `87+4n` B `Process_CharFeature`）** 與 **D-02（`mgr+4056..4268` 覆寫；並實掃 811 個 `.pak` 發現舊預設 `face=2` 與韓服舊基本裝缺模，改為 0-missing 的 `face=0`/`c0.bml`＋男女初始四件裝）**；同時修復 `tools/re/unpack_pgfn.py` 誤從 `@24` 讀 entry header（正確為 `count@24`、entry 自 `@28` 起 16B header）及 13 個被 Latin-1→UTF-8 轉碼污染的 `tools/re/extracted/` 原始檔。
 第五輪關閉 **M-01（前半：Stage 4 開局交握）**：逐指令核對 `FSGameStartProcessMgr` 全部 8 個 state（`AEC030/AEC6B0/AED470/AEDDB0/AEDBA0`），修正舊文件把 VSLobby 42B/54B 誤當一般對戰 Room 長度（正確為 `32102/32114` **22B**、`32112` **44B**、`32106` **`8+51k`**）、新增 `server/p2p_enet.py`（ENet 1.1 變體 UDP STUN／RTT 端點，預設 `TCP port + 1`）與 `server/start_handshake.py`（`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→Host 32112(@4=0)/32113→Client 32114(state 6)/32115→6025{0}`，含最終 Host 評選、hairpin 位址挑選、逾時／錯誤／中途離房原子回房），並新增第 13 個煙霧測試（3 人 2v1、含真實 UDP ENet STUN client＋`0x0A '1'/'2'` 打洞＋`'a'` 測速＋Host 5B 預打洞＋Client state 6 真實 ENet `CONNECT`→`VERIFY_CONNECT` 連上玩家 Host bot）。
 第六輪關閉 **M-01（後半：Stage 4 進場後續伺服器端）**：(1) 查明 `sub_A48EB0` state 2→13→14 與 `CInterfaceLayer_Result::sub_7F7B80` 的結束鏈，實作 `7051→7052`、`7012`/`6200` 全員完成表決（＋Host 完成後 `--p2p-result-timeout` 保底）→ `8107{0}` 回房，並補齊 `8063`/`6085`/`6028`/`6029`/`4131→4132`/`8213→8214`/`8263(13B)→8264`/`8802→8803` 共 11 個 handler（第 14 個測試）；(2) 新增 `server/p2p_relay.py` 對稱 NAT 透明 UDP relay（雙向 `recv_cnt==0` 時重送 `32106→32107`，修正 `_host_endpoint_for` 優先採用 `recv_cnt>0` 實測打通位址以避免 CGNAT 同公網 IP 誤走區網；第 15 個測試以真實 UDP 驗證 relay 打洞、Host 預打洞、Client ENet 握手、遊戲中 `0xD1` Composer `1101` 轉發與 `8107` 釋放）。
-最新基線：`python3 -W error::ResourceWarning -m unittest server.test_smoke -v` **15/15 通過（零警告）**、`py_compile` 通過、附錄由 `gen_docs_tables.py` 重新生成。**球局內 P2P（`1101`/`6602`/`6601`）由被選為 Host 的玩家客戶端權威模擬；伺服器端控制鏈（交握、對稱 NAT relay、比賽收尾回房與教學／AI TCP 封包）皆已完成，仍待真實 Windows 客戶端實測整場進場與回房（M-15，沙箱無 Wine）與可選 RakNet `net_type=0` STUN。**
+第七輪關閉 **M-14（P1 持久化與密碼驗證）＋ H-01／H-03**：新增 `server/storage.py`（SQLite WAL＋PBKDF2-HMAC-SHA256 120k iters，`asyncio.to_thread` 卸載避免阻塞事件迴圈），預設 CLI 落盤 `server/data/fs_server.db`；`register` 首次登入綁密碼、錯誤回 `1004(-3)`（`T_MSG_NET_008`）、停權回 `1004(-50)` 132B 自訂原因；`strict` 拒絕未知帳號；例行存檔不覆寫外部 CLI 的 ACL 修改且登入／GM 檢查即時 `load_acl`；`char_id` 改全服唯一遞增；`1031` 檢查離線撞名；新增 `server.storage` CLI 與 `/passwd`（廣播前攔截防洩漏）／`/setgm`／`/ban`／`/unban`，並以 `--client-version` 統一版本檢查。新增第 16、17 個測試（兩次完整重啟持久化、並發外部寫入、錯密碼/停權/strict、KDF 邊界與自訂版本）。
+最新基線：`python3 -W error::ResourceWarning -m unittest server.test_smoke -v` **17/17 通過（零警告）**、`py_compile` 通過、附錄由 `gen_docs_tables.py` 重新生成。**所有 P0 與可在沙箱完成的 P1（除需真實客戶端的 M-15 外）皆已結案；剩餘主要項目為 M-15 真實 Windows 客戶端實測、M-11 商城／背包／技能交易（P2）、M-10 好友／社團（P2）與可選 RakNet `net_type=0` STUN。**
 
 | ID | 嚴重度 | 問題 | 客戶端證據 | 真實客戶端影響（修復前） | 狀態 |
 |---|---|---|---|---|---|
@@ -64,7 +65,7 @@
 
 | ID | 嚴重度 | 缺失內容 | 客戶端證據（VA / 行號） | 影響與建議 | 狀態 |
 |---|---|---|---|---|---|
-| M-04 | **P1** | **`1031` 創角只讀取 `@70 char[15] name`，完全忽略外觀／職業／身高欄位** | `sub_61FB00` 前段／創角 UI `button_create_character`（L279366）；新角色一律 `CharSummary(char_type=1, face=0, height=180, position=0)` | 玩家在創角畫面選 C/PF/SF/PG/SG、性別、臉型、身高都會被忽略，進大廳永遠是同一個預設模型（`char_type=1`）。二輪 RE 複核 `sub_620B10`（L2816xx, 172B）：**`1031` 本身只含帳號/角色名/密碼/ticket/版本，沒有外觀或職業欄位**（外觀在客戶端本地 `mgr+4056`）；**`1031` 具雙語境**：Channel 層 `button_create_character`（L279367）已登入時為創角→`1032`；新連線未綁帳號且 `m_Hsserverinterlock!=0` 時，Slot C `sub_6208C0`（L281366）會呼叫 `sub_620B10` 送 `1031`（`@4 acct[41]`、`@70 name[15]`、`@118 ticket[37]`、`@155 ver[16]`）作**換服認證**，需回 **`1024{0}`** 而非 `1032`（Slot B `sub_620760` L281338 則送 `1003`）；`m_Hsserverinterlock=0`（預設）Slot B/C 皆送 `6385`（0B）。`on_1031` 已實作此分流與版本檢查。伺服器可改的預設外觀仍限於 `CharSummary` 預設值 | ✅（RE 結案：非 `1031` 欄位缺失；`1031` 創角／Slot C 換服雙語境已實作；外觀持久化待 M-03/M-14） |
+| M-04 | **P1** | **`1031` 創角只讀取 `@70 char[15] name`，完全忽略外觀／職業／身高欄位** | `sub_61FB00` 前段／創角 UI `button_create_character`（L279366）；新角色一律 `CharSummary(char_type=1, face=0, height=180, position=0)` | 玩家在創角畫面選 C/PF/SF/PG/SG、性別、臉型、身高都會被忽略，進大廳永遠是同一個預設模型（`char_type=1`）。二輪 RE 複核 `sub_620B10`（L2816xx, 172B）：**`1031` 本身只含帳號/角色名/密碼/ticket/版本，沒有外觀或職業欄位**（外觀在客戶端本地 `mgr+4056`）；**`1031` 具雙語境**：Channel 層 `button_create_character`（L279367）已登入時為創角→`1032`；新連線未綁帳號且 `m_Hsserverinterlock!=0` 時，Slot C `sub_6208C0`（L281366）會呼叫 `sub_620B10` 送 `1031`（`@4 acct[41]`、`@70 name[15]`、`@118 ticket[37]`、`@155 ver[16]`）作**換服認證**，需回 **`1024{0}`** 而非 `1032`（Slot B `sub_620760` L281338 則送 `1003`）；`m_Hsserverinterlock=0`（預設）Slot B/C 皆送 `6385`（0B）。`on_1031` 已實作此分流與版本檢查。伺服器可改的預設外觀仍限於 `CharSummary` 預設值 | ✅（RE 結案：非 `1031` 欄位缺失；`1031` 創角／Slot C 換服雙語境已實作；外觀同步與持久化已由 M-03/M-14 完成） |
 | M-05 | ~~P1~~ → 結案 | **大廳走動假設已翻案**：2013 台版大廳**沒有走動 C->S 封包**，3D 人物為 `CObserverSystem` 場邊固定觀眾 | 全掃 Lobby `sub_C6E600`（L368718–387523）；`sub_B0BE80` `case 2`（L848232）為 47B 屬性更新 | 不需實作走動轉發；已補 `build_6017_update_lobby_user`（47B）供大廳屬性更新（見 F-16） | ✅（見 F-16） |
 | M-06 | **P2** | **`/invite` (`4003`)、`/kick` (`5503`)、`/find` (`6038`) 只是 `LOG.info` 空殼** | `sub_825E40`：L506046 (`6038` 21B)、L506129 (`4003` 16B)、L506192 (`5503` 15B)；**客戶端沒有 S->C `6038/4003/5503` handler**！Lobby 的 `/find` 結果走 **S->C `6039`**（`sub_6F4690` L372584 → `sub_7188B0` L388582：`{u8 0}` 1B 彈 `T_MSG_FRIEND_007`，`{u8 1, ...}` 轉交視窗 32 `sub_86DE20`） | 三個斜線指令完全無效果。**特別陷阱**：Room 層的 `6039` 是設定地圖（`sub_81BAC0`），**絕不能在 Room 層回 `6039` 當作 `/find` 回覆**；Room 內應改用 `5002` 系統訊息回報 | ✅ 已實作：`/find`（Lobby 回 193B `6039` 資訊卡＋`5002 type=0` 位置；Room 回 `5002 type=9`）、`/invite`（同頻道大廳玩家收 `5002 type=3` 悄悄話帶房號）、`/kick`（房長廣播 `4006` 30B，被踢者自動送 `8007` 後回單一 `8008{0}`）。好友彈窗邀請 `3505/3506`、GM 強踢 `5504{-10}` 仍未實作 |
 | M-07 | **P2** | **房間內修改房名／地圖／模式／人數、密碼驗證、踢人按鈕未實作** | 房名廣播 S->C `6174`（41B, `sub_83B980` L513932）/`6176`（33B, `sub_83BB30` L513988）；地圖 `6039/6041`；對應 C->S 於 Room 未處理清單：`8009`（4B）、`8011`（4B）、`8013`（4B）、`6173/6175`（33B 房名請求）、`6040`（4B）、`6031/6032`（模式變更）等 | `GameRoom.password` 欄位存在但 `8005{0, room_no}`（8B）根本不含密碼（密碼輸入走另一組封包，尚未對齊）；房名、地圖只能由 CLI 固定；`--room-size` 開房後不能在房內改 1v1/2v2/3v3 | ✅ 房長專屬 `6040`（±1 換圖→`6041`）、`6031/6032`（2/4/6 人＋重排槽位→`6033`+`8024`+`6017 op=2`）、`6173`（→`6176`）、`6175`（→`6174`）已實作並更新 `8002(2)`；非房長或開局後拒絕。密碼進房驗證仍未實作（`8005` 不帶密碼） |
@@ -79,7 +80,7 @@
 | M-11 | P2 | **道具／服裝／技能／卡片／商城購買交易** | `6011(@0==1)` 同步（含 BP/SP 顯示與已穿裝備）已由 M-03 完成；**商城下單／背包分頁／技能裝卸交易** `6004/6005`、`6061→6062`、`6101→6102`、`6151→6152`、`3001/3005/3007` 等仍未實作 | ⚠️ |
 | M-12 | P2 | **非一般對戰模式**：自由球場（`mgr+4740=16`）、練習模式（`128`）、VSLobby／聯賽／錦標賽、觀戰（`8061`）、錄影（`m_Replay`） | `sub_818590` L499055–499081 依 `mgr+4740` 分流；`sub_806050` 觀戰；`sub_AAB260`/`sub_AAB840` VSLobby | ⚠️ |
 | M-13 | P2 | **排行榜、信箱、任務、活動、HackShield 主動連動** | `6735/6739/6766/6812/6895`、`5041/5315/5316`、`m_Hsserverinterlock` (`0x11B6844`) | ⚠️ |
-| M-14 | P1 | **持久化儲存（帳號／密碼雜湊／角色／背包／戰績）** | `fs_server.py` 全部存於記憶體 `dict[str, AccountState]`，任何帳號＋任意密碼皆可登入（`on_1003` 不檢查密碼）；重啟即清空 | ⚠️ |
+| M-14 | P1 | ~~**持久化儲存（帳號／密碼雜湊／角色／數值）**~~ | `server/storage.py` SQLite WAL schema v1；`sub_72AF20` L396534 錯誤碼 `-3`（`T_MSG_NET_008` 認證失敗）／`-50`（132B 自訂停權訊息） | ✅ 第七輪完成：PBKDF2-HMAC-SHA256（120k iters，`asyncio.to_thread` 不卡事件迴圈）、`register/open/strict` 三模式、帳號／多角色／已穿裝備／BP/SP/獎盃/冠軍/GM/停權跨重啟保留、全服唯一 `char_id`（H-03）、離線角色撞名攔截、外部 CLI 寫入不被舊記憶體覆寫、`server.storage` 管理 CLI＋遊戲內 `/passwd`、`/setgm`、`/ban`、`/unban`。好友/社團/戰績明細仍屬 M-10 |
 | M-15 | P1 | **真實客戶端（Windows / Wine）端到端實測與封包錄製** | 目前驗證全為靜態二進位分析 + `test_smoke.py` Python 模擬客戶端 | ⚠️ |
 
 ---
@@ -140,9 +141,9 @@
 
 | ID | 類別 | 位置 | 硬編碼值 | 影響／參數化建議 | 狀態 |
 |---|---|---|---|---|---|
-| H-01 | 版本字串 | `server/protocol.py` `CLIENT_VERSION` | `b"A187FC0631150D53"`（16B） | 與 `sub_5F5330`（L261502）完全一致；換客戶端版本需同步修改，建議開放 CLI/env 覆寫 | ⚠️ |
+| H-01 | 版本字串 | `ServerConfig.client_version` / `--client-version` | 預設 `b"A187FC0631150D53"`（16B） | 與 `sub_5F5330`（L261502）一致；第七輪已開放 `--client-version`（16B ASCII 或 `0x`+32hex），統一套用 `1003`/`1023`/`1031`/`15001` | ✅ |
 | H-02 | 頻道清單 | `server/fs_server.py` `DEFAULT_CHANNELS` | `1: Free 1`、`2: Free 2`、`3: Rookie 1 (Lv 1..15)`；`max_load = 100` | **二輪已修復**：`rooms`、`lobby_peers(channel_id)`、`channel_population(channel_id)`、`live_channels()` 皆按 `channel_id` 分桶；`6007` 與 `1004` 回傳各頻道即時人數，`6010` 依該頻道人數與等級檢查。頻道清單本身仍為常數（可再參數化） | ✅（隔離與人數已修；頻道表常數保留） |
-| H-03 | 新角色預設屬性 | `protocol.py:CharSummary` / `fs_server.py:get_or_create_account` | `char_id=1`（每個帳號都從 1 開始）、`level=1`、`char_type=1`、`face=0`、`height=180`、`position=0`、`items=()`、BP/SP/trophies=0 | `char_id` 未全服唯一（Lobby `6017 @4 owner_uid` 用的是 `acct.uid`，房間用名字比對，暫未衝突，但資料庫化前需改全服唯一） | ⚠️ |
+| H-03 | 新角色預設屬性 | `allocate_char_id()` / `meta.next_char_id` | ~~`char_id=1` 每帳號重複~~ → **全服單調遞增唯一**；`level=1`、`char_type=1`、`face=0`、`height=180`、`position=0`、初始四件裝、BP/SP=10000 | 第七輪隨 M-14 改為交易式全服唯一 `char_id`（純記憶體模式亦單調遞增）；新角色預設值仍為固定常數 | ✅（`char_id` 已修；預設數值保留） |
 | H-04 | UID 與房號計數器 | `fs_server.py` `_next_uid=1001`、`_next_room_no` 遞增 | 帳號從 `1001` 起；房號只增不減（不回收已刪除房號） | 長時間運行房號會無限增長（`i32` 不會溢位，但與官方重用空房號行為不同）；`list_mode=1` 下游標翻頁不受房號不連續影響 | ⚠️ |
 | H-05 | 轉址快取 TTL | `ServerConfig.redirect_ttl` / `--redirect-ttl` | 預設 `60.0` 秒 | 二輪已開放 CLI `--redirect-ttl SEC` 調整；慢速網路或 HackShield 初始化較慢時可調大 | ✅ |
 | H-06 | GM 權限 | `ServerConfig.gm_accounts` / `--gm-account ACCOUNT` | **預設空集合（無人有 GM 權限）** | 二輪已加閘門：僅 `--gm-account`（可重複指定，需與登入帳號大小寫完全一致）允許 `40001`；其他人回 `40000(op, 0, 0)` 且不修改數值 | ✅ |
@@ -172,7 +173,7 @@
 ### 3.3 RE 工具與文件層面的硬編碼
 
 - **`tools/re/pe.py`（已修 F-11）**：原本假設所有 VA 滿足 `file_offset = VA - 0x400000`。這只對 `.text`、`.rdata` 與 `.data` 前段（`< 0x11A9000`）成立；現改為解析 PE section headers，BSS（`0x11A9000..0x1209000`）正確回傳 `\x00`，`.export/.import` 亦按 `PointerToRawData` 對映。
-- **`docs/appendix-tcp-{c2s,s2c}.md`**：由 `tools/re/gen_docs_tables.py` 產生，其中 `NOTE_OVERRIDES` 為人工維護的中文註記字典（硬編碼在腳本內）。**任何 layout 修正都必須同步更新 `gen_docs_tables.py` 並重新生成**，不可只手改 markdown，否則下次生成會覆蓋回舊錯誤（第一輪同步 `6011/6012/6024/6046/6167/6168/8002/8024`；第二輪同步 `1003/1004/1023/4006/5503/6017/6022/6025/6026/6031/6032/6038/6039/6040/6099/6100/6173..6176/8009/8011/8013/32100..32112`；第三輪同步 `4015/4016/6024/6197/8029/8064/8080/8082/8107/8710/8711/32117`；第四輪同步 `6011/6012`；第五輪同步 `32100..32118`；第六輪同步 `32106/32107/7013` 與 `4131/4132/6028/6029/6085/6200/7012/7051/7052/8063/8213/8214/8263/8802`）。**另注意**：舊版 `unpack_pgfn.py` 曾把 entry header 起點誤寫為 `@24`（20B header），正確格式為 `count@24`、自 `@28` 起 `16B {nlen,data_off,data_len,next_off} + name[nlen] + data`（EOF-16 footer `'ICUS',1,0,0`），已修復並驗證全 811 個 `.pak` 共 46,369 entries；`tools/re/extracted/` 中 13 個曾被 Latin-1→UTF-8 轉碼污染的原始 `.txt`/`.bml` 已還原為 `.pak` 原始 bytes（`.bml` 需 `XOR 0xFF` 解碼，`.txt` 為 CP950）。
+- **`docs/appendix-tcp-{c2s,s2c}.md`**：由 `tools/re/gen_docs_tables.py` 產生，其中 `NOTE_OVERRIDES` 為人工維護的中文註記字典（硬編碼在腳本內）。**任何 layout 修正都必須同步更新 `gen_docs_tables.py` 並重新生成**，不可只手改 markdown，否則下次生成會覆蓋回舊錯誤（第一輪同步 `6011/6012/6024/6046/6167/6168/8002/8024`；第二輪同步 `1003/1004/1023/4006/5503/6017/6022/6025/6026/6031/6032/6038/6039/6040/6099/6100/6173..6176/8009/8011/8013/32100..32112`；第三輪同步 `4015/4016/6024/6197/8029/8064/8080/8082/8107/8710/8711/32117`；第四輪同步 `6011/6012`；第五輪同步 `32100..32118`；第六輪同步 `32106/32107/7013` 與 `4131/4132/6028/6029/6085/6200/7012/7051/7052/8063/8213/8214/8263/8802`；第七輪同步 `1003/1004/1031/1032`）。**另注意**：舊版 `unpack_pgfn.py` 曾把 entry header 起點誤寫為 `@24`（20B header），正確格式為 `count@24`、自 `@28` 起 `16B {nlen,data_off,data_len,next_off} + name[nlen] + data`（EOF-16 footer `'ICUS',1,0,0`），已修復並驗證全 811 個 `.pak` 共 46,369 entries；`tools/re/extracted/` 中 13 個曾被 Latin-1→UTF-8 轉碼污染的原始 `.txt`/`.bml` 已還原為 `.pak` 原始 bytes（`.bml` 需 `XOR 0xFF` 解碼，`.txt` 為 CP950）。
 
 ---
 
@@ -185,7 +186,8 @@
    - ✅ `1023`/`1003` session token＋ticket 驗證、per-IP FIFO redirect（D-03、D-04、F-13）、GM 權限控管（H-06）；
    - ✅ `6100 @4` 回聲與多角色槽位修正、`1023 @70` 選角同步（F-12、F-13）；
    - ✅ `6011(@0==1)` 完整角色同步與 0-missing 初始外觀（M-03、D-02）；
-   - ⚠️ 仍待補：商城／背包／技能交易封包（M-11）、資料庫持久化（M-14）。
+   - ✅ 資料庫持久化、PBKDF2 密碼驗證與全服唯一 `char_id`（M-14、H-03，第七輪）；
+   - ⚠️ 仍待補：商城／背包／技能交易封包（M-11）。
 3. **房間完整度與斜線指令（原第三優先，已完成主體）**：
    - ✅ 房內改地圖方向／人數模式／房名／隊名（`6040`、`6031/6032`、`6173`、`6175`，F-15）；
    - ✅ `/find`（17B `6038` → Lobby 193B `6039` 資訊卡／Room `5002 type=9`）、`/invite`、`/kick`（`4006`→自動 `8007`→單一 `8008`）（M-06、F-14）；
@@ -197,8 +199,9 @@
 5. **第四輪已完成**：M-03（`6011(@0==1)` `87+4n` B 同步、BP/SP、UI 解鎖旗標歸零、未知道具過濾）＋ D-02（`face=0`/`c0.bml` 與男女 0-missing 初始四件裝）＋ PGFN v2 解包器與 `extracted/` 原始檔修復。
 6. **第五輪已完成（M-01 前半）**：Stage 4 開局交握（`32100..32115` ENet `net_type=2` 控制鏈＋UDP ENet STUN／RTT＋最終 Host 評選＋原子中止回房），13/13 測試通過（見 §2.1）。
 7. **第六輪已完成（M-01 後半）**：比賽自然收尾回房（`7051→7052`、`7012`/`6200` 全員表決＋`--p2p-result-timeout` 保底 → `8107{0}`）、11 個 Game／教學尾端 TCP handler、對稱 NAT 透明 UDP relay（`server/p2p_relay.py`），15/15 測試通過。
-8. **下一步（依序）**：
+8. **第七輪已完成（M-14＋H-01＋H-03）**：`server/storage.py` SQLite WAL 持久化＋PBKDF2-HMAC-SHA256 密碼驗證（`register`/`open`/`strict`）、全服唯一 `char_id`、離線角色撞名檢查、`server.storage` 管理 CLI 與遊戲內 `/passwd`/`/setgm`/`/ban`/`/unban`、`--client-version` 覆寫，17/17 測試通過。
+9. **下一步（依序）**：
    - **真實客戶端開局驗證（M-15）**：以 Windows 客戶端對本機／雙機跑 `python3 -m server.fs_server -v --p2p-advertise-ip <LAN或公網IP>`，確認客戶端完整走完 `32100..32115` 並收到 `6025{0}`（特別是 Host `sub_AEDBA0` 5B 預打洞時序、`32114` state 6 ENet connect 與 `6025` 後首個 Composer `1101` 登入）；
    - **可選 Stage 4 擴充**：依真實客戶端實測的 `UNHANDLED` log 微調邊界封包；若需支援官方 RakNet 模式可補 `net_type=0` STUN（預設維持 ENet `net_type=2`）；
    - **真實客戶端 smoke test（M-15、D-09）**：在 Windows / Wine 以 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 搭配 `python3 -m server.fs_server -v --gm-account <acct>` 實跑，驗證大廳 3D 本人預覽（`6011`）、`6039` 角色資訊卡渲染、`6173/6032/6040` UI 更新與 `/kick` 後回大廳時序；
-   - **持久化（M-14）**：帳號密碼雜湊與角色／背包資料儲存（現仍為記憶體狀態）。
+   - **商城／背包與技能交易（M-11）**：`6011` 已同步 BP/SP 與已穿裝備並由 M-14 落盤；尚待 RE＋實作商城下單、背包列表、換裝與技能裝卸（`6004/6005`、`6061→6062`、`6101→6102`、`6151→6152` 等），並擴充 `characters`／`accounts` 的持有道具與技能欄位。

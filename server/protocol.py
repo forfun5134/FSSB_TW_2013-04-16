@@ -996,8 +996,13 @@ def build_9185(res: int = 0, ip: str = "127.0.0.1", port: int = 10001) -> bytes:
 # ---------------------------------------------------------------------------
 
 
-def parse_login_request(pid: int, payload: bytes) -> LoginRequest:
-    """Parse C->S 1003 (246B) or 1023 (230B) — sub_7117B0 L386118..386155 / docs/02 §3."""
+def parse_login_request(
+    pid: int, payload: bytes, expected_version: bytes = CLIENT_VERSION
+) -> LoginRequest:
+    """Parse C->S 1003 (246B) or 1023 (230B) — sub_7117B0 L386118..386155 / docs/02 §3.
+
+    expected_version defaults to CLIENT_VERSION and can be overridden via --client-version (H-01).
+    """
     if pid not in (1003, 1023):
         raise ValueError(f"not a 1003/1023 packet: {pid}")
     if len(payload) < 205:
@@ -1008,7 +1013,7 @@ def parse_login_request(pid: int, payload: bytes) -> LoginRequest:
     tail = payload[225:] if has_ip else payload[209:]
     return LoginRequest(
         pid=pid,
-        version_ok=(version_raw == CLIENT_VERSION),
+        version_ok=(version_raw == expected_version),
         version_raw=version_raw,
         account_input=read_cstr(payload[0:41]),
         sub_field=read_cstr(payload[45:66]),

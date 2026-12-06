@@ -7,3 +7,11 @@ __pycache__/
 
 # Local server / client runtime logs
 *.log
+
+# M-14 SQLite runtime databases (WAL/SHM sidecars)
+server/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3

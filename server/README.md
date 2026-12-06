@@ -1,4 +1,4 @@
-# FreeStyle TW 2013-04-16 — 伺服器（Stage 1–3：登入／大廳／房間 ＋ Stage 4 前半：開局 P2P 交握）
+# FreeStyle TW 2013-04-16 — 伺服器（Stage 1–3：登入／大廳／房間 ＋ Stage 4：P2P 交握／Relay／收尾 ＋ M-14 SQLite 持久化）
 
 本目錄提供純 Python 3 標準函式庫（`asyncio`，無第三方依賴）實作的 TCP 伺服器與 ENet 1.1 變體 UDP STUN 端點，
 TCP 協定編解碼直接重用已經 `objdump` 驗證的 [`tools/re/tcp_codec.py`](../tools/re/tcp_codec.py)。
@@ -8,6 +8,7 @@ TCP 協定編解碼直接重用已經 `objdump` 驗證的 [`tools/re/tcp_codec.p
 > 2. 換服重連握手（**per-IP FIFO redirect＋`1004` session token/ticket 驗證**）→ **按 `channel_id` 隔離的大廳**（`6385→1024`／`1003→1024`）→ 大廳場邊 3D 玩家名單、聊天／密語、`/find` 角色資訊卡、GM 數值指令（`--gm-account` 白名單）
 > 3. **房間生命週期**：房間列表（`8001/8029→8002`，`8080` 排序）、開房／進房（`8005→8006`）、房間初始化（`6018/8023 → 8024 + 6041 + 6033 + 6017`）、房間聊天／隊聊、`/invite`、`/kick`（`4006`）、GM `/announce` 跨層公告、換隊（`6020→6021`）、準備（`15301→6017 op=2`）、**房長房內設定（換圖 `6040→6041`、1v1/2v2/3v3 `6031/6032→6033+8024`、房名 `6173→6176`、隊名 `6175→6174`）**、離房與房主移交（`8007/4001→8008/4002`）
 > 4. **Stage 4 開局 P2P 交握（預設開啟，ENet `net_type=2`）**：`6022` → `32100→32101`（後端設定）→ `32102→32103`（對內建 UDP ENet STUN 端點測公網位址與 RTT）→ `32110`（初選 Host 公告）→ `32106→32107`（peer 打洞）→ `32108→32109`（多人上傳測速）→ 最終 Host 評選 → **[雙向打洞皆失敗時自動配置透明 UDP relay 重打洞 `32106→32107`]** → Host `32112(@4=0)→32113`（Host 先對各 peer 送 5B 零值預打洞）→ 各 Client **`32114(22B)→state 6 ENet CONNECT→32115(8B)`** → **全員就緒才廣播 `6025{0}`** 切入 `CLogicLayer_GamePlayGround`。任一玩家回非 0 錯誤、逾時或中途離房／斷線，整局原子中止回 Room（房內 `5002 type=9` 提示、大廳 `8002(2)` 恢復等待中）。**比賽自然收尾回房（Host `7051→7052`、state 14 與結算畫面 `6200`/`7012` 全員送達 → `8107{0}` → 客戶端自動重送 `8023/8710/6018` 重同步，可再次開局；含 Host 完成後 `--p2p-result-timeout` 保底）**、**比賽中／結算離房（`8007`/`4001`/`8063` → `8064{0}` 回大廳＋殘局自動拉回房間）** 與 **教學／AI 封包（`8213→8214`、`8263→8264`、`8802→8803`、`4131→4132`）** 皆已實作。
+> 5. **M-14 持久化**：CLI 預設將帳號（PBKDF2-HMAC-SHA256 密碼雜湊）、全服唯一 `char_id` 的多角色外觀／已穿裝備、BP/SP/獎盃/冠軍、GM 與停權旗標存入 `server/data/fs_server.db`（`--no-db` 關閉），並提供 `python3 -m server.storage` 管理工具與遊戲內 `/passwd`、`/setgm`、`/ban`、`/unban`（見 [`docs/06`](../docs/06-launch-channel-lobby.md) §8）。
 >
 > **尚未實作／待驗證（真實客戶端實測與可選擴充）**：開局交握選出的 **Host 是其中一位玩家的客戶端**（在自己機器上執行 `FSP2PNetEnetServer` 與籃球權威模擬），進場後 `1101` 登入、`1000/6501` 移動、`6602` 開球、`6601` 結算由玩家之間經 modified ENet 直連交換（見 [`docs/05`](../docs/05-p2p-game-protocol.md)）。伺服器端的開局交握、對稱 NAT UDP relay、比賽收尾回房與教學／AI TCP 回覆皆已完成；尚待：(1) **真實 Windows 客戶端實測（M-15）**驗證 `32114` state 6（直連與 relay）連上玩家 Host 的完整進場、首個 Composer `1101` 與整場打完回房；(2) 可選的 `net_type=0`（RakNet）STUN 離線握手（故預設 `net_type=2` ENet）。測試自動回房可用 `--game-duration SEC` 在送 `6025{0}` 後 SEC 秒送 `8107{0}`；僅做無 P2P TCP 測試時可加 `--no-p2p-handshake` 讓 `6022` 直接回 `6025{0}`。詳見 [`docs/03`](../docs/03-p2p-transport.md) §1、[`docs/08`](../docs/08-audit-gaps-and-hardcoding.md) §2.1、[`docs/07`](../docs/07-room.md) §9。
 
@@ -20,7 +21,8 @@ TCP 協定編解碼直接重用已經 `objdump` 驗證的 [`tools/re/tcp_codec.p
 | `p2p_relay.py` | `P2PRelayManager`／`RelayPair` 對稱 NAT 透明 UDP 中繼：每配對雙 ephemeral socket 雙向轉發、僅收玩家已知 IP 且雙端就緒才轉發（防反射放大）、idle 回收與配對上限 |
 | `start_handshake.py` | `GameStartHandshake` 非同步狀態機：`32100..32115` 分階段收齊與 `seq` 校驗、最終 Host 評選（全員可達＞Open NAT＞可達數＞RTT＞上傳速率＞房長＞入房序）、打洞失敗 relay 重打洞、實測打通位址優先（避免 CGNAT 同公網 IP 誤判區網）、逾時／錯誤／取消處理 |
 | `fs_server.py` | `asyncio` TCP 伺服器：握手 `10/11/12`、滾動 XOR 收發、帳號／角色記憶體狀態、Slot A/B/C 轉址與換服、大廳多人同步、`GameRoom`／`RoomMember` 房間狀態機與聊天、開局交握生命週期、結算回房表決（`6200`/`7012`→`8107`）與教學／AI TCP 回覆 |
-| `test_smoke.py` | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**15 個案例**，以真實 TCP/UDP socket + `TCPPacketCoder` 客戶端視角走完整流程） |
+| `storage.py` | M-14 SQLite WAL 持久化（`meta`/`accounts`/`characters` schema v1、全服唯一 `uid`/`char_id` 交易配置、PBKDF2-HMAC-SHA256 密碼雜湊、`load_acl` 即時同步外部管理變更）與帳號管理 CLI（`list`/`passwd`/`ban`/`unban`/`gm`） |
+| `test_smoke.py` | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**17 個案例**，以真實 TCP/UDP socket + SQLite temp DB 從 `TCPPacketCoder` 客戶端視角走完整流程） |
 
 ## 快速啟動
 
@@ -149,8 +151,30 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 | `--no-p2p-relay` | 關閉對稱 NAT／雙向打洞失敗時的伺服器端透明 UDP relay（預設**開啟**；relay 使用與 `--p2p-advertise-ip` 相同的公告 IP 與 OS ephemeral UDP port，部署時須允許伺服器高位 UDP 出站／入站或設定防火牆） |
 | `--p2p-relay-max-pairs <N>` | 全服同時存在的 UDP relay 配對上限（每對佔 2 個 UDP socket，預設 `256`） |
 | `--p2p-relay-idle-timeout <SEC>` | 無轉發流量達 SEC 秒即回收該 relay 配對（預設 `180`，下限 `10`） |
+| `--db-path <PATH>` | SQLite 資料庫路徑（預設 `server/data/fs_server.db`；`:memory:` 為記憶體 SQLite） |
+| `--no-db` | 關閉持久化，回到純記憶體模式（重啟清空） |
+| `--auth-mode <MODE>` | `register`（預設：首次 `1003` 綁定 `@85` 密碼，之後錯誤回 `1004(-3)`）、`open`（不驗密碼，僅供開發）、`strict`（拒絕未預建帳號） |
+| `--pbkdf2-iters <N>` | 新密碼 PBKDF2-HMAC-SHA256 迭代次數（預設 `120000`，下限 `1000`；以 `asyncio.to_thread` 計算不阻塞遊戲迴圈） |
+| `--save-interval <SEC>` | dirty 帳號週期 flush 間隔（預設 `5.0`；創帳/創角/GM/改密碼/斷線/關閉皆立即寫入） |
+| `--client-version <VER16>` | 覆寫預期客戶端 16B 版本字串（16B ASCII 或 `0x`+32hex，預設 `A187FC0631150D53`；套用 `1003`/`1023`/`1031`/`15001`） |
 | `--allow-insecure-reauth` | 允許非 loopback 連線在 `1023`/`6385` 無有效 `1004` token 時以帳號名 fallback（**預設關閉**；loopback 永遠允許本機 fallback 方便開發） |
 | `--redirect-ttl <秒>` | 轉址暫存 entry 的有效秒數（預設 `60.0`；HackShield 初始化較慢時可調大） |
+
+### 帳號管理與遊戲內指令（M-14）
+
+```bash
+# 列出帳號（uid、BP/SP、GM/BANNED/NO_PW 旗標、角色與 char_id）
+python3 -m server.storage list
+# 預建帳號並設定密碼（省略 --password 會以 getpass 隱藏輸入並二次確認）
+python3 -m server.storage passwd myaccount --create
+# 變更密碼 / 授予或移除永久 GM / 停權與解封（伺服器運行中執行亦於下次登入或 GM 檢查即時生效）
+python3 -m server.storage passwd myaccount
+python3 -m server.storage gm myaccount            # 加 --revoke 移除
+python3 -m server.storage ban myaccount --reason "違規停權"
+python3 -m server.storage unban myaccount
+```
+
+遊戲內聊天視窗指令：`/passwd <新密碼>`（任何玩家改自己的密碼；即使在密語頁輸入也會在廣播前攔截，不會外洩）；GM 另可用 `/setgm <帳號> <0|1>`、`/ban <帳號> [原因]`（線上目標立即斷線）、`/unban <帳號>`。
 
 > **注意（角色名稱編碼）**：大廳／房間 `6017` 與密語 `5002` 的 `char[15] sender/name` 欄位只有 **15 bytes（含 NUL 結尾，最多 14 bytes）**，中文 Big5 最多 7 個字；`CharSummary.__post_init__` 會統一以 `cstr(name, 15)` 規範化（不截半個 Big5 雙位元組字元），確保 `6100`（15B）、`6009`（15B）與 `6017`（15B）送出的名稱位元組完全一致，客戶端 `sub_5A8980` 比對 `mgr+4057` 不會因長度截斷不一致而失敗。同一頻道內角色名稱重複時會自動加後綴（如 `TestPlayer2`）。
 
@@ -160,11 +184,11 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 # 加解密單元自測（含 tamper / replay / 邊界長度）
 python3 tools/re/tcp_codec.py
 
-# 伺服器 TCP/UDP loopback 端到端測試（約 2.1 秒，不需啟動外部服務）
+# 伺服器 TCP/UDP loopback 端到端測試（約 3.5 秒，不需啟動外部服務）
 python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 ```
 
-涵蓋 **15 個案例**（第六輪 M-01 後半更新；案例 1–12、14 以 `p2p_handshake=False` 測純 TCP 流程，案例 13、15 啟用真實 UDP ENet STUN／relay 與完整 `32100..32115` 交握）：
+涵蓋 **17 個案例**（第七輪 M-14 更新；案例 1–12、14、16、17 以 `p2p_handshake=False` 測 TCP／SQLite 流程，案例 13、15 啟用真實 UDP ENet STUN／relay 與完整 `32100..32115` 交握）：
 1. `test_full_login_char_channel_lobby_flow`：握手 → `20000/20001` → `1003/1004`（**101B**：3 頻道負載，`@4` 為隨機 `session_token` 非帳號名）→ `6134/6135` → `6099⇄6100`（驗證 `@4` 回聲 `req_slot`、`char_type∈1..5`、`height!=0`）→ `8740` → `6008/6007` → `15401/15402` → `6010/6009` → 換服 → `6385/1024` → `8001/8002` → `6017` → 連續 25 次心跳確認滾動金鑰同步 → `6016/6017`。
 2. `test_channel_9184_slot_c_and_back_to_slot_a`：`9184/9185`（24B Slot C）→ 換服進大廳 → 再換服回 Slot A → 以真實 `1004` token/ticket 送 `1023` → `1004`（20B 相容格式）。
 3. `test_version_and_char_errors`：錯誤版本回 `1004(-11)`；未知／關閉頻道回 `6009(-1)`、等級不符回 `6009(-23)`；`1031` 建立第二角色與重名 `-3`；**回歸測試：`6099{-1}`、`6099{0}` 分別取回 `chars[0]`、`chars[1]` 且 `@4` 原樣回聲，不可覆寫 `selected_char`**。
@@ -180,8 +204,10 @@ python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 13. `test_stage4_p2p_start_handshake`（M-01）：3 名客戶端 2v1 同房 → 驗證 `32100..32115` builders/parsers 邊界（22B/44B/53B/`8+51k`/`12+41k`/`8+19k`、LE port、排除本人、`net_type=1` 拒絕、Composer checksum 與 0x4000 上限）→ `6022` 觸發交握：`FakeENetStunClient` 以真實 UDP socket 對 `ENetStunProtocol` 完成 40B/36B ENet 握手、收滿 5 次 28B `'0'` echo、未連線 `0x0A` 探測不獲回應 → `P2PWireBot` 以真實 UDP `0x0A '1'/'2'` 完成 `32106` 雙向打洞（收滿 8 次）與 `32108` 200B `0x0A 'a'` 測速 → 驗證 RTT 較低但不可達者會讓賢給可達者並觸發第二次 `32110`、Host 先收 `32112 @4==0` 並發 5B 預打洞後回 `32113` → Client 收 `32114` 以**同一 UDP socket** 對 Host bot 完成真實 ENet `CONNECT`→`VERIFY_CONNECT`→`ACK` 並回 `32115{seq,0}` → 全員就緒同時收 `6025{0}`（交握期間不可中途加入）→ 第二局交握途中房長離房，驗證原子取消、`iChief` 交接、房間恢復 `playing=False`、只送一次 `8002(2)` 且無人收到 `6025`。
 14. `test_game_tcp_result_return_and_tutorial_acks`（M-01 後半）：1v1 進 Game → Host `6085` seed 記錄、`7051→7052`、`4131→4132{0}`、`6028`/`6029`、`8213→8214{0}`、`8263`（13B）`→8264`、`8802→8803` → 僅 Host 送 `6200`/`7012` 不提前結束，由 `--p2p-result-timeout` 觸發雙方 `8107{0}` → 回房重同步再開局，全員 `7012`/`6200` **立即**觸發 `8107{0}`（不等 timeout）→ 第三局 Bob 送 `8063` 收 `8064{0}` 回大廳、獨留 Alice 自動收 `8107{0}` 回房。
 15. `test_stage4_symmetric_nat_udp_relay`（M-01 後半）：模擬雙向打洞皆 `recv_cnt=0` → 伺服器自動配置 `RelayPair` 並重送 `32106` → 雙方以**真實 UDP 經 relay** 收滿 8 次 `'2'` 回 `32107` → Host 對觀察到的 relay port 發 5B 預打洞並回 `32113` → Client 收 `32114` 經 relay 完成真實 ENet `CONNECT/VERIFY_CONNECT/ACK` → 收 `6025{0}` 後經 relay 送出真實 `0xD1` Composer `1101` 並於 Host 端 `decompose_p2p` 驗證 → 雙方 `6200` 觸發 `8107{0}`，驗證 relay socket 完全釋放。
+16. `test_m14_sqlite_persistence_auth_and_ban`（M-14／H-03）：空密碼拒絕 `-3` → Alice 綁定密碼並以 GM 改等級/獎盃/冠軍/BP/SP → 撞 Bob 角色名（含離線檢查）回 `1032(-3)`、創第二角取得全服唯一 `char_id` → **伺服器運行中外部 `AccountStore.set_gm` 併發寫入 WAL** → 第一次完整重啟（無 CLI `--gm-account`）：驗證關機 flush 未覆寫外部 GM 授權、全部數值與雙角色保留、錯密碼 `-3`、DB GM 可改 BP=99999、密語 `/passwd` 攔截且舊密碼失效、新帳號 `uid`/`char_id` 接續遞增、外部 `set_ban` 免重啟回 132B `1004(-50)` 繁中原因、`strict` 拒絕陌生帳號 → 第二次重啟驗證 BP、Carol 與停權旗標仍在。
+17. `test_storage_kdf_and_custom_client_version`（M-14／H-01）：以預設 **120,000 次** PBKDF2-HMAC-SHA256 測試繁中密碼雜湊／比對／錯鹽拒絕與空密碼、>32B、短鹽 `ValueError`；自訂 `client_version=b"0123456789ABCDEF"` 時舊版 `1003` 回 `-11`、新版通過，Slot C `1031 @155` 亦套用自訂版本。
 
-> **完整缺失／有疑慮／硬編碼盤點**：見 [docs/08 — 審計盤點：缺失、有疑慮與硬編碼](../docs/08-audit-gaps-and-hardcoding.md)。真實 Windows/Wine 客戶端尚未在本環境連線實測（M-15）；Stage 4 **伺服器端開局控制交握（ENet `net_type=2`）、對稱 NAT UDP relay 與比賽收尾／教學 TCP 封包皆已完成**，尚待真實 Windows 客戶端實測整場進場與回房；商城／背包交易（M-11）與持久化（M-14）亦尚未實作（`6011(@0==1)` 角色同步與 TCP `8107`/`8064` 回房／回大廳路徑已完成）。
+> **完整缺失／有疑慮／硬編碼盤點**：見 [docs/08 — 審計盤點：缺失、有疑慮與硬編碼](../docs/08-audit-gaps-and-hardcoding.md)。真實 Windows/Wine 客戶端尚未在本環境連線實測（M-15）；Stage 4 **伺服器端開局控制交握（ENet `net_type=2`）、對稱 NAT UDP relay 與比賽收尾／教學 TCP 封包皆已完成**，尚待真實 Windows 客戶端實測整場進場與回房；商城／背包交易（M-11）與好友／社團（M-10）尚未實作（M-14 SQLite 持久化與密碼驗證已完成）（`6011(@0==1)` 角色同步與 TCP `8107`/`8064` 回房／回大廳路徑已完成）。
 
 ## 安全與封包大小防護
 

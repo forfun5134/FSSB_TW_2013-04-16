@@ -10,9 +10,12 @@ import asyncio
 import re
 import socket
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
 from server.fs_server import ChannelInfo, FreeStyleServer, GameRoom, ServerConfig
+from server.storage import DEFAULT_PBKDF2_ITERS, AccountStore, hash_password, verify_password
 from server.protocol import (
     CLIENT_VERSION,
     DEFAULT_ITEMS_FEMALE,
@@ -567,6 +570,7 @@ def parse_1004_credentials(p: bytes) -> tuple[bytes, bytes]:
 class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.cfg = ServerConfig(host="127.0.0.1", port=0, advertise_ip="127.0.0.1")
+        self.cfg.pw_iterations = 1_000  # keep ~60 smoke logins fast; KDF strength tested in #17
         # Existing 12 cases are TCP-only; test_stage4_p2p_start_handshake enables the full
         # 32100..32115 state machine + real UDP ENet STUN client explicitly.
         self.cfg.p2p_handshake = False
@@ -656,7 +660,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         p = await c.expect(1004)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
         if char_name is not None:
-            self.server.accounts[account].chars[0] = CharSummary(char_id=1, name=char_name, level=10)
+            prev = self.server.accounts[account].chars[0]
+            self.server.accounts[account].chars[0] = CharSummary(
+                char_id=prev.char_id, name=char_name, level=10
+            )
+            self.server.save_now(self.server.accounts[account])
         ip, redir_port = await self.channel_to_redirect(c, account)
         lobby = await self.do_switch(c, ip, redir_port)
         lobby.send(6385, b"")
@@ -2093,6 +2101,207 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         finally:
             bot_a.close()
             bot_b.close()
+
+    async def _restart_server(self, **overrides: object) -> None:
+        for c in list(self.clients):
+            await c.close()
+        self.clients.clear()
+        await self.server.stop()
+        kw: dict[str, object] = dict(
+            host="127.0.0.1", port=0, advertise_ip="127.0.0.1",
+            p2p_handshake=False, pw_iterations=1_000,
+        )
+        kw.update(overrides)
+        self.cfg = ServerConfig(**kw)  # type: ignore[arg-type]
+        self.server = FreeStyleServer(self.cfg)
+        await self.server.start()
+
+    async def test_m14_sqlite_persistence_auth_and_ban(self) -> None:
+        """M-14 + H-03: SQLite WAL survives full server restarts (BP/SP/level/trophies/chars/
+        selected_char/GM flag), globally unique char_ids, PBKDF2 password gate (1004 -3),
+        suspension (1004 -50 + 128B CP950 reason), offline char-name uniqueness and strict mode."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "nested" / "fs.db")
+            await self._restart_server(db_path=db_path, gm_accounts=frozenset({"alice"}))
+
+            # Empty password in register mode -> 1004(-3) T_MSG_NET_008; no account created.
+            c_empty = await self.new_client()
+            c_empty.send(1003, build_1003("empty_pw", password=""))
+            self.assertEqual(struct.unpack("<i", await c_empty.expect(1004)), (-3,))
+            self.assertNotIn("empty_pw", self.server.accounts)
+
+            # Alice first login binds password 's3cret!', enters lobby, GM-mutates stats.
+            c = await self.new_client()
+            c.send(1003, build_1003("alice", password="s3cret!"))
+            p = await c.expect(1004)
+            self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
+            ip, redir_port = await self.channel_to_redirect(c, "alice")
+            la = await self.do_switch(c, ip, redir_port)
+            la.send(6385, b"")
+            await la.expect(1024)
+            await self.await_lobby_self(la, "alice")
+            for op, val in ((1, 25), (2, 7), (3, 2), (4, 54321), (5, 6789)):
+                la.send(40001, struct.pack("<iii", op, val, 0))
+                self.assertEqual(struct.unpack("<iii", await la.expect(40000)), (op, 1, val))
+
+            # Bob creates 'BobMain' offline-name collision target (account-level password 'pw').
+            lb = await self.enter_lobby("bob", char_name="BobMain")
+            while True:  # drain Bob's lobby-join 6017 op=1 on Alice before do_switch
+                pid_j, pl_j = await la.recv()
+                if pid_j == 6017 and len(pl_j) >= 23 and read_cstr(pl_j[8:23]) == "BobMain":
+                    break
+            uid_a = self.server.accounts["alice"].uid
+            uid_b = self.server.accounts["bob"].uid
+            cid_a0 = self.server.accounts["alice"].chars[0].char_id
+            cid_b0 = self.server.accounts["bob"].chars[0].char_id
+            self.assertNotEqual(uid_a, uid_b)
+            self.assertNotEqual(cid_a0, cid_b0)  # H-03: no more char_id=1 for everyone
+
+            # Alice switches back to Slot A -> 1023 (valid token) -> creates 2nd char 'AltChar';
+            # creating a char named after OFFLINE/ONLINE BobMain must fail with -3.
+            back = await self.do_switch(la, ip, self.cfg.port)
+            acct_a = self.server.accounts["alice"]
+            back.send(1023, build_1023(
+                "alice", char_name="TestPlayer", ticket37=acct_a.ticket,
+                session_token=acct_a.session_token,
+            ))
+            self.assertEqual(struct.unpack_from("<i", await back.expect(1004), 0)[0], 0)
+            req1031 = bytearray(172)
+            req1031[70:85] = cstr("BobMain", 15)
+            back.send(1031, bytes(req1031))
+            self.assertEqual(struct.unpack("<i", await back.expect(1032)), (-3,))
+            req1031[70:85] = cstr("AltChar", 15)
+            back.send(1031, bytes(req1031))
+            self.assertEqual(struct.unpack("<i", await back.expect(1032)), (0,))
+            cid_a1 = acct_a.chars[1].char_id
+            self.assertEqual(len({cid_a0, cid_b0, cid_a1}), 3)
+            await lb.close()
+
+            # Concurrent external admin CLI (`server.storage gm alice`) while server is live:
+            # shutdown's dirty flush must NOT clobber the externally-granted is_gm=1.
+            admin = AccountStore(db_path)
+            admin.open()
+            try:
+                self.assertTrue(admin.set_gm("alice", True))
+            finally:
+                admin.close()
+
+            # Restart #1: fresh FreeStyleServer on same file, NO CLI --gm-account.
+            await self._restart_server(db_path=db_path)
+            self.assertEqual(set(self.server.accounts), {"alice", "bob"})
+            re_a = self.server.accounts["alice"]
+            self.assertTrue(re_a.is_gm)
+            self.assertEqual((re_a.points, re_a.cash, re_a.trophies, re_a.champion_count),
+                             (54321, 6789, 7, 2))
+            self.assertEqual(re_a.selected_char, 1)
+            self.assertEqual(re_a.chars[0].level, 25)
+            self.assertEqual([c.char_id for c in re_a.chars], [cid_a0, cid_a1])
+            self.assertNotEqual(re_a.pw_hash, b"s3cret!")
+            self.assertEqual(len(re_a.pw_salt), 16)
+            self.assertEqual(len(re_a.pw_hash), 32)
+
+            # Wrong password -> 1004(-3); does not bind or kick anyone.
+            bad = await self.new_client()
+            bad.send(1003, build_1003("alice", password="wrong"))
+            self.assertEqual(struct.unpack("<i", await bad.expect(1004)), (-3,))
+            self.assertNotIn("alice", self.server.online)
+
+            # Correct password -> GM works from persisted is_gm (no CLI whitelist).
+            good = await self.new_client()
+            good.send(1003, build_1003("alice", password="s3cret!"))
+            await good.expect(1004)
+            good.send(6134, b"")
+            self.assertEqual(struct.unpack_from("<i", await good.expect(6135), 0)[0], 2)
+            got = []
+            for slot_arg in (-1, 0):
+                good.send(6099, struct.pack("<i", slot_arg))
+                pl = await good.expect(6100)
+                got.append((read_cstr(pl[16:31]), struct.unpack_from("<i", pl, 31)[0]))
+            self.assertEqual(got, [("TestPlayer", 25), ("AltChar", 1)])
+            good.send(40001, struct.pack("<iii", 4, 99999, 0))
+            self.assertEqual(struct.unpack("<iii", await good.expect(40000)), (4, 1, 99999))
+            # /passwd even in a whisper (chat_type=3) is intercepted before broadcast: updates KDF
+            # and replies locally instead of leaking the new password to BobMain / logs.
+            pw_cmd = "/passwd newpass99".encode("cp950")
+            good.send(5001, struct.pack("<i", 3) + cstr("BobMain", 15)
+                      + struct.pack("<I", len(pw_cmd)) + pw_cmd + b"\x00")
+            sys_pkt = await good.expect(5002)
+            self.assertIn(b"Password updated", sys_pkt)
+            self.assertNotIn(b"newpass99", sys_pkt)
+            self.assertFalse(verify_password("s3cret!", re_a.pw_salt, re_a.pw_hash, re_a.pw_iters))
+            self.assertTrue(verify_password("newpass99", re_a.pw_salt, re_a.pw_hash, re_a.pw_iters))
+            await good.close()
+            old_pw = await self.new_client()
+            old_pw.send(1003, build_1003("alice", password="s3cret!"))
+            self.assertEqual(struct.unpack("<i", await old_pw.expect(1004)), (-3,))
+
+            # New account after restart gets monotonically increasing uid & char_id.
+            new_c = await self.new_client()
+            new_c.send(1003, build_1003("carol", password="pw3"))
+            await new_c.expect(1004)
+            carol = self.server.accounts["carol"]
+            self.assertGreater(carol.uid, max(uid_a, uid_b))
+            self.assertGreater(carol.chars[0].char_id, max(cid_a0, cid_b0, cid_a1))
+            await new_c.close()
+
+            # External admin ban -> next 1003 refreshes ACL from SQLite automatically and returns
+            # 1004(-50) = 132B {i32 -50, char[128] reason} (sub_72AF20 L396542), no restart needed.
+            assert self.server.store is not None
+            self.assertTrue(self.server.store.set_ban("bob", True, "測試停權"))
+            cb = await self.new_client()
+            cb.send(1003, build_1003("bob", password="pw"))
+            ban_pkt = await cb.expect(1004)
+            self.assertEqual(len(ban_pkt), 132)
+            self.assertEqual(struct.unpack_from("<i", ban_pkt, 0)[0], -50)
+            self.assertEqual(read_cstr(ban_pkt[4:]), "測試停權")
+
+            # Strict mode rejects brand-new accounts without creating them.
+            self.cfg.auth_mode = "strict"
+            cs = await self.new_client()
+            cs.send(1003, build_1003("stranger", password="pw"))
+            self.assertEqual(struct.unpack("<i", await cs.expect(1004)), (-3,))
+            self.assertNotIn("stranger", self.server.accounts)
+
+            # Restart #2: BP=99999, carol and ban flag all survive on disk.
+            await self._restart_server(db_path=db_path)
+            self.assertEqual(self.server.accounts["alice"].points, 99999)
+            self.assertIn("carol", self.server.accounts)
+            self.assertTrue(self.server.accounts["bob"].banned)
+            self.assertEqual(self.server.accounts["bob"].ban_reason, "測試停權")
+
+    async def test_storage_kdf_and_custom_client_version(self) -> None:
+        """M-14 KDF boundaries (real default 120k PBKDF2-HMAC-SHA256) + H-01 --client-version."""
+        salt, digest, iters = hash_password("密碼Pass123", iterations=DEFAULT_PBKDF2_ITERS)
+        self.assertEqual(iters, DEFAULT_PBKDF2_ITERS)
+        self.assertEqual(len(salt), 16)
+        self.assertEqual(len(digest), 32)
+        self.assertTrue(verify_password("密碼Pass123", salt, digest, iters))
+        self.assertFalse(verify_password("密碼Pass124", salt, digest, iters))
+        self.assertFalse(verify_password("密碼Pass123", b"\x00" * 16, digest, iters))
+        self.assertFalse(verify_password("密碼Pass123", b"", b"", 0))
+        with self.assertRaises(ValueError):
+            hash_password("")
+        with self.assertRaises(ValueError):
+            hash_password("x" * 33)  # > char[33] @85 buffer (32B + NUL)
+        with self.assertRaises(ValueError):
+            hash_password("ok", salt=b"short")
+
+        custom_ver = b"0123456789ABCDEF"
+        await self._restart_server(db_path=":memory:", client_version=custom_ver)
+        old = await self.new_client()
+        old.send(1003, build_1003("ver_user", password="pw"))  # stock A187FC0631150D53
+        self.assertEqual(struct.unpack("<i", await old.expect(1004)), (-11,))
+        ok = await self.new_client()
+        ok.send(1003, build_1003("ver_user", password="pw", version=custom_ver))
+        self.assertEqual(struct.unpack_from("<i", await ok.expect(1004), 0)[0], 0)
+        # 1031 Slot C re-auth version gate @155 also uses cfg.client_version.
+        slot_c = await self.new_client()
+        req = bytearray(172)
+        req[4:45] = cstr("ver_user", 41)
+        req[70:85] = cstr("TestPlayer", 15)
+        req[155:171] = custom_ver
+        slot_c.send(1031, bytes(req))
+        self.assertEqual(struct.unpack("<i", await slot_c.expect(1024)), (0,))
 
 
 if __name__ == "__main__":

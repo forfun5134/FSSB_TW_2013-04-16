@@ -17,6 +17,7 @@ Implements:
     6025(0) handoff to CLogicLayer_GamePlayGround (docs/03, docs/07; --no-p2p-handshake for
     direct 6025 in TCP-only tests), leave 8007/4001->8008(0) (docs/07)
   * Heartbeat 20000->20001 and client send-error report 32118 logging
+  * M-14 SQLite persistence + PBKDF2-HMAC-SHA256 auth (server/storage.py, docs/06 §8)
 
 Single-port mode (default): Slot B and Slot C point back to --advertise-ip:--port; the
 server distinguishes a fresh login from a redirected lobby connection by the first packet
@@ -37,6 +38,14 @@ from typing import Optional
 from server.p2p_enet import ENetStunProtocol
 from server.p2p_relay import P2PRelayManager
 from server.start_handshake import GameStartHandshake
+from server.storage import (
+    DEFAULT_PBKDF2_ITERS,
+    MIN_PBKDF2_ITERS,
+    AccountStore,
+    hash_password,
+    password_bytes,
+    verify_password,
+)
 from server.protocol import (
     CLIENT_VERSION,
     NET_TYPE_ENET,
@@ -159,6 +168,18 @@ class ServerConfig:
     p2p_relay: bool = True
     p2p_relay_max_pairs: int = 256
     p2p_relay_idle_timeout: float = 180.0
+    # M-14 persistence & authentication. Empty db_path = in-memory only (unit-test default);
+    # CLI defaults --db-path to server/data/fs_server.db so real launches persist by default.
+    db_path: str = ""
+    # "register": first fresh 1003 binds @85 password (PBKDF2-HMAC-SHA256); later logins must
+    #   match or get 1004(-3) T_MSG_NET_008 (sub_72AF20 L396559).
+    # "open":     accept any password (development bring-up only).
+    # "strict":   unknown accounts rejected; pre-create via `python3 -m server.storage passwd --create`.
+    auth_mode: str = "register"
+    pw_iterations: int = DEFAULT_PBKDF2_ITERS
+    save_interval: float = 5.0  # debounced dirty-account flush (create/GM/disconnect flush now)
+    # H-01: expected 16B client version in 1003/1023 @188, 1031 @155, 15001 @0.
+    client_version: bytes = CLIENT_VERSION
 
     @property
     def redirect_port(self) -> int:
@@ -197,6 +218,15 @@ class AccountSession:
     champion_count: int = 0
     pending_slot: Optional[str] = None  # 'A' | 'B' | 'C' | None
     peer_ip: str = ""
+    # M-14 persisted auth & metadata (never log secrets in repr).
+    pw_salt: bytes = field(default=b"", repr=False)
+    pw_hash: bytes = field(default=b"", repr=False)
+    pw_iters: int = 0
+    is_gm: bool = False
+    banned: bool = False
+    ban_reason: str = ""
+    created_at: float = field(default_factory=time.time)
+    last_login: float = 0.0
 
     def current_char(self) -> CharSummary:
         idx = min(max(self.selected_char, 0), len(self.chars) - 1)
@@ -370,10 +400,14 @@ class FreeStyleServer:
         self.channels: list[ChannelInfo] = list(DEFAULT_CHANNELS)
         self.rooms: dict[int, GameRoom] = {}
         self._next_uid = 1000
+        self._next_char_id = 1
         self._next_room_no = 1
         self._servers: list[asyncio.AbstractServer] = []
         self.stun: Optional[ENetStunProtocol] = None
         self.relay: Optional[P2PRelayManager] = None
+        self.store: Optional[AccountStore] = AccountStore(config.db_path) if config.db_path else None
+        self._dirty_accounts: set[str] = set()
+        self._save_timer: Optional[asyncio.TimerHandle] = None
 
     # -- session helpers ----------------------------------------------------
 
@@ -387,20 +421,163 @@ class FreeStyleServer:
                 return cand
         return f"P{self._next_uid}"
 
+    def allocate_uid(self) -> int:
+        if self.store is not None and self.store.enabled:
+            uid = self.store.reserve_uid(self._next_uid + 1)
+            self._next_uid = max(self._next_uid, uid)
+            return uid
+        self._next_uid += 1
+        return self._next_uid
+
+    def allocate_char_id(self) -> int:
+        if self.store is not None and self.store.enabled:
+            cid = self.store.reserve_char_id(self._next_char_id)
+            self._next_char_id = max(self._next_char_id, cid + 1)
+            return cid
+        cid = self._next_char_id
+        self._next_char_id += 1
+        return cid
+
+    def mark_dirty(self, acct: AccountSession) -> None:
+        if self.store is not None and self.store.enabled:
+            self._dirty_accounts.add(acct.account)
+
+    def save_now(self, acct: AccountSession, *, touch_auth: bool = False) -> None:
+        self._dirty_accounts.discard(acct.account)
+        if self.store is not None and self.store.enabled:
+            self.store.save_account(acct, touch_auth=touch_auth)
+
+    def refresh_acl(self, acct: AccountSession) -> None:
+        """Pull latest pw_*/is_gm/banned from SQLite (picks up external server.storage edits)."""
+        if self.store is None or not self.store.enabled:
+            return
+        acl = self.store.load_acl(acct.account)
+        if acl is not None:
+            acct.pw_salt = acl["pw_salt"]
+            acct.pw_hash = acl["pw_hash"]
+            acct.pw_iters = acl["pw_iters"]
+            acct.is_gm = acl["is_gm"]
+            acct.banned = acl["banned"]
+            acct.ban_reason = acl["ban_reason"]
+
+    def flush_dirty(self) -> None:
+        if self.store is None or not self.store.enabled or not self._dirty_accounts:
+            return
+        pending = sorted(self._dirty_accounts)
+        for name in pending:
+            acct = self.accounts.get(name)
+            self._dirty_accounts.discard(name)
+            if acct is not None:
+                self.store.save_account(acct)
+
+    def _schedule_save(self) -> None:
+        if self.store is None or not self.store.enabled or self.cfg.save_interval <= 0:
+            return
+        if self._save_timer is not None:
+            self._save_timer.cancel()
+
+        def _tick() -> None:
+            self._save_timer = None
+            try:
+                self.flush_dirty()
+            except Exception:
+                LOG.exception("periodic account flush failed; will retry next interval")
+            self._schedule_save()
+
+        self._save_timer = asyncio.get_running_loop().call_later(self.cfg.save_interval, _tick)
+
+    def _load_from_store(self) -> None:
+        if self.store is None:
+            return
+        self.store.open()
+        if not self.store.enabled:
+            return
+        rows = self.store.load_all()
+        for row in rows:
+            acct = AccountSession(**row)
+            if not acct.chars:
+                acct.chars = [CharSummary(
+                    char_id=self.allocate_char_id(),
+                    name=self._unique_char_name(self.cfg.default_char_name),
+                )]
+                self.store.save_account(acct)
+            self.accounts[acct.account] = acct
+            self._next_uid = max(self._next_uid, acct.uid)
+            for ch in acct.chars:
+                self._next_char_id = max(self._next_char_id, ch.char_id + 1)
+        next_uid, next_cid = self.store.counters()
+        self._next_uid = max(self._next_uid, next_uid - 1)
+        self._next_char_id = max(self._next_char_id, next_cid)
+        LOG.info(
+            "storage %s: loaded %d accounts (next_uid=%d, next_char_id=%d)",
+            self.cfg.db_path, len(self.accounts), self._next_uid + 1, self._next_char_id,
+        )
+
+    async def authenticate_login(
+        self, name: str, password: str, peer_ip: str
+    ) -> tuple[Optional[AccountSession], int]:
+        """Fresh 1003 login gate (M-14). Returns (acct, 0) or (None, -3 / -50).
+
+        Error codes from sub_72AF20 (0x0072AF20 L396534):
+          -3  -> T_MSG_NET_008 (bad auth info / wrong password)
+          -50 -> custom 128B CP950 message @4 (account suspended)
+        """
+        acct = self.accounts.get(name) if name else None
+        if acct is not None:
+            self.refresh_acl(acct)
+            if acct.banned:
+                return None, -50
+        if self.cfg.auth_mode == "open":
+            return self.get_or_create_account(name, peer_ip), 0
+        try:
+            raw_pw = password_bytes(password)
+        except ValueError:
+            return None, -3
+        if not raw_pw:
+            return None, -3
+        if acct is None:
+            if self.cfg.auth_mode == "strict":
+                return None, -3
+            acct = self.get_or_create_account(name, peer_ip)
+        if acct.banned:
+            return None, -50
+        if acct.pw_hash:
+            # Offload ~60ms PBKDF2 to a worker thread so login bursts never stall game traffic.
+            ok = await asyncio.to_thread(
+                verify_password, password, acct.pw_salt, acct.pw_hash, acct.pw_iters
+            )
+            if not ok:
+                return None, -3
+        else:
+            # First login of an account with no password bound yet -> bind it now.
+            acct.pw_salt, acct.pw_hash, acct.pw_iters = await asyncio.to_thread(
+                hash_password, password, iterations=self.cfg.pw_iterations
+            )
+            self.save_now(acct, touch_auth=True)
+        return acct, 0
+
+    @staticmethod
+    def ban_message(acct: AccountSession) -> str:
+        return acct.ban_reason or "帳號已停權，請聯繫管理員。"
+
     def get_or_create_account(self, name: str, peer_ip: str) -> AccountSession:
-        key = name or f"guest{self._next_uid}"
+        key = name or f"guest{self._next_uid + 1}"
         acct = self.accounts.get(key)
         if acct is None:
-            self._next_uid += 1
-            ticket_hex = secrets.token_hex(18).upper()
+            uid = self.allocate_uid()
             acct = AccountSession(
                 account=key,
-                uid=self._next_uid,
-                ticket=ticket_hex.encode("ascii"),
-                chars=[CharSummary(char_id=1, name=self._unique_char_name(self.cfg.default_char_name), level=1)],
+                uid=uid,
+                ticket=secrets.token_hex(18).upper().encode("ascii"),
+                chars=[CharSummary(
+                    char_id=self.allocate_char_id(),
+                    name=self._unique_char_name(self.cfg.default_char_name),
+                    level=1,
+                )],
                 peer_ip=peer_ip,
             )
             self.accounts[key] = acct
+            self.save_now(acct)
         acct.peer_ip = peer_ip
         return acct
 
@@ -821,6 +998,8 @@ class FreeStyleServer:
         return red
 
     async def start(self) -> None:
+        self._load_from_store()
+        self._schedule_save()
         want_game = self.cfg.game_port is not None
         ports = [("login", self.cfg.port)]
         if want_game and self.cfg.game_port != self.cfg.port:
@@ -878,6 +1057,14 @@ class FreeStyleServer:
         self._servers.clear()
         for conn in list(self.online.values()):
             conn.writer.close()
+        if self._save_timer is not None:
+            self._save_timer.cancel()
+            self._save_timer = None
+        if self.store is not None:
+            try:
+                self.flush_dirty()
+            finally:
+                self.store.close()
 
     async def serve_forever(self) -> None:
         await asyncio.gather(*(srv.serve_forever() for srv in self._servers))
@@ -984,6 +1171,10 @@ class ClientConnection:
         finally:
             if self.room is not None:
                 self.server.leave_room(self)
+            if self.account is not None:
+                self.server.mark_dirty(self.account)
+                if self.server.online.get(self.account.account) is self:
+                    self.server.save_now(self.account)
             if self.account is not None and self.server.online.get(self.account.account) is self:
                 was_in_lobby = self.stage == "lobby"
                 del self.server.online[self.account.account]
@@ -1020,20 +1211,35 @@ class ClientConnection:
         self.server.online[acct.account] = self
         return True
 
-    async def _do_login(self, name: str, req_version_ok: bool = True) -> None:
+    async def _do_login(self, name: str, req_version_ok: bool = True, password: str = "") -> None:
         if self.cfg.strict_version and not req_version_ok:
             LOG.warning("[%s] client version mismatch -> 1004(-11)", self.label)
             self.send(1004, build_1004_error(-11))
             self._close_after_flush = True
             return
-        acct = self.server.get_or_create_account(name, self.peer_ip)
+        acct, auth_err = await self.server.authenticate_login(name, password, self.peer_ip)
+        if auth_err == -50:
+            banned_acct = self.server.accounts.get(name)
+            msg = self.server.ban_message(banned_acct) if banned_acct else "帳號已停權。"
+            self.send(1004, build_1004_error(-50, msg))
+            self._close_after_flush = True
+            LOG.warning("[%s] banned account %r rejected -> 1004(-50)", self.label, name)
+            return
+        if acct is None or auth_err != 0:
+            LOG.warning("[%s] login auth failed for %r (mode=%s) -> 1004(%d)",
+                        self.label, name, self.cfg.auth_mode, auth_err or -3)
+            self.send(1004, build_1004_error(auth_err or -3))
+            self._close_after_flush = True
+            return
         if not self._bind_account(acct):
             LOG.warning("[%s] duplicate login for %r -> 1004(-2)", self.label, acct.account)
             self.send(1004, build_1004_error(-2))
             self._close_after_flush = True
             return
         acct.pending_slot = None
+        acct.last_login = time.time()
         acct.session_token = secrets.token_hex(10).upper().encode("ascii")  # 20 chars + NUL
+        self.server.save_now(acct)
         self.stage = "channel_select"
         is_gm = self._is_gm()
         channels = [
@@ -1051,7 +1257,12 @@ class ClientConnection:
         LOG.info("[%s] login OK account=%r uid=%d gm=%s", self.label, acct.account, acct.uid, is_gm)
 
     def _is_gm(self) -> bool:
-        return self.account is not None and self.account.account in self.cfg.gm_accounts
+        if self.account is None:
+            return False
+        if self.account.account in self.cfg.gm_accounts:
+            return True
+        self.server.refresh_acl(self.account)
+        return self.account.is_gm
 
     def _is_loopback(self) -> bool:
         return self.peer_ip in ("127.0.0.1", "::1", "localhost")
@@ -1071,14 +1282,14 @@ class ClientConnection:
                  self.label, self.channel_id, acct.account, acct.current_char().name if acct.chars else None)
 
     async def on_1003(self, p: bytes) -> None:
-        req = parse_login_request(1003, p)
+        req = parse_login_request(1003, p, expected_version=self.cfg.client_version)
         LOG.info(
             "[%s] 1003 len=%d acct=%r char=%r token=%r param=%d ver=%r local_ip=%r",
             self.label, req.raw_len, req.account_input, req.char_name, req.session_token,
             req.login_param, req.version_raw, req.local_ip,
         )
         if self.cfg.strict_version and not req.version_ok:
-            await self._do_login(req.account_input, req.version_ok)
+            await self._do_login(req.account_input, req.version_ok, req.password)
             return
         # m_Hsserverinterlock=1 path (sub_620760 L281339): client sends 1003 (not 6385) right
         # after connecting to Slot B/C. Match by ticket37/session_token BEFORE treating as login.
@@ -1090,24 +1301,34 @@ class ClientConnection:
                 self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
             )
             acct = self.server.accounts[red.account]
+            if acct.banned:
+                self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
+                self._close_after_flush = True
+                return
             acct.select_char_by_name(req.char_name)
+            self.server.mark_dirty(acct)
             self._enter_lobby(acct, red.channel_id)
             return
         # Redirect expired (>redirect_ttl) while reconnecting to Slot B/C: valid own token/ticket
         # still proves identity -> continue into lobby instead of treating as a fresh login.
         cand = self.server.accounts.get(req.account_input)
         if cand is not None and req.session_token and req.session_token == read_cstr(cand.session_token):
+            if cand.banned:
+                self.send(1004, build_1004_error(-50, self.server.ban_message(cand)))
+                self._close_after_flush = True
+                return
             prev = self.server.online.get(cand.account)
             ch_id = prev.channel_id if prev is not None else (self.channel_id or 1)
             cand.select_char_by_name(req.char_name)
+            self.server.mark_dirty(cand)
             LOG.info("[%s] 1003 Slot B/C re-auth (redirect expired, valid token) -> lobby ch=%d", self.label, ch_id)
             self._enter_lobby(cand, ch_id)
             return
         # Account name is ALWAYS @0..40 (sub_7117B0 L386118); @225 is mgr+5602 (session token).
-        await self._do_login(req.account_input, req.version_ok)
+        await self._do_login(req.account_input, req.version_ok, req.password)
 
     async def on_1023(self, p: bytes) -> None:
-        req = parse_login_request(1023, p)
+        req = parse_login_request(1023, p, expected_version=self.cfg.client_version)
         LOG.info("[%s] 1023 len=%d acct=%r char=%r token=%r ver_ok=%s",
                  self.label, req.raw_len, req.account_input, req.char_name, req.session_token, req.version_ok)
         if self.cfg.strict_version and not req.version_ok:
@@ -1137,11 +1358,16 @@ class ClientConnection:
             ):
                 acct = cand
         if acct is not None:
+            if acct.banned:
+                self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
+                self._close_after_flush = True
+                return
             if not self._bind_account(acct):
                 self.send(1004, build_1004_error(-2))
                 self._close_after_flush = True
                 return
             acct.select_char_by_name(req.char_name)
+            self.server.mark_dirty(acct)
             slot = red.slot if red else "A"
             acct.pending_slot = None
             if slot in ("B", "C"):
@@ -1159,9 +1385,20 @@ class ClientConnection:
 
     async def on_15001(self, p: bytes) -> None:
         # sub_728EC0 (L395637): mgr+1416 (41B account) is at @86; version @0..16 when present.
+        # 15001 carries NO password field: in register/strict mode only allow loopback launch
+        # into an account that has no password bound yet; otherwise require 1003 (-3).
         acct_name = read_cstr(p[86:127]) if len(p) >= 127 else ""
-        ver_ok = p[:16] in (b"", b"\x00" * 16) or p[:16] == b"A187FC0631150D53" if len(p) >= 16 else False
+        ver_ok = (
+            p[:16] in (b"", b"\x00" * 16) or p[:16] == self.cfg.client_version
+        ) if len(p) >= 16 else False
         LOG.info("[%s] 15001 web-login len=%d acct=%r", self.label, len(p), acct_name)
+        if self.cfg.auth_mode != "open":
+            existing = self.server.accounts.get(acct_name)
+            if not self._is_loopback() or (existing is not None and existing.pw_hash):
+                LOG.warning("[%s] 15001 passwordless login denied for %r -> 1004(-3)", self.label, acct_name)
+                self.send(1004, build_1004_error(-3))
+                self._close_after_flush = True
+                return
         await self._do_login(acct_name, ver_ok)
 
     async def on_1031(self, p: bytes) -> None:
@@ -1175,23 +1412,30 @@ class ClientConnection:
         name = read_cstr(p[70:85]).strip() if len(p) >= 85 else ""
         acct = self.account
         if acct is None:
-            if self.cfg.strict_version and p[155:171] != CLIENT_VERSION:
+            if self.cfg.strict_version and p[155:171] != self.cfg.client_version:
                 self.send(1024, build_1024(-11))
                 self._close_after_flush = True
                 return
             account_name = read_cstr(p[4:45]) if len(p) >= 45 else ""
             ticket = p[118:155] if len(p) >= 155 else b""
             red = self.server.pop_redirect(self.peer_ip, ticket=ticket, account=account_name)
+            bound: Optional[AccountSession] = None
+            channel_id = self.channel_id or 1
             if red is not None and red.account in self.server.accounts:
                 bound = self.server.accounts[red.account]
-                bound.select_char_by_name(name)
-                LOG.info("[%s] 1031 Slot C re-auth as %r -> 1024(0)", self.label, bound.account)
-                self._enter_lobby(bound, red.channel_id)
-                return
-            if (self._is_loopback() or self.cfg.allow_insecure_reauth) and account_name in self.server.accounts:
+                channel_id = red.channel_id
+            elif (self._is_loopback() or self.cfg.allow_insecure_reauth) and account_name in self.server.accounts:
                 bound = self.server.accounts[account_name]
+            if bound is not None:
+                if bound.banned:
+                    # 1024 has no -50 128B custom-string format (that is 1004-specific); use -3.
+                    self.send(1024, build_1024(-3))
+                    self._close_after_flush = True
+                    return
                 bound.select_char_by_name(name)
-                self._enter_lobby(bound, self.channel_id or 1)
+                self.server.mark_dirty(bound)
+                LOG.info("[%s] 1031 Slot C re-auth as %r -> 1024(0)", self.label, bound.account)
+                self._enter_lobby(bound, channel_id)
                 return
             LOG.warning("[%s] 1031 re-auth rejected (acct=%r) -> 1024(-1)", self.label, account_name)
             self.send(1024, build_1024(-1))
@@ -1200,15 +1444,17 @@ class ClientConnection:
         if not name:
             self.send(1032, build_1032(-2))
             return
-        if any(c.name == name for c in acct.chars) or self.server.find_by_char_name(name) is not None:
+        # Check BOTH online and offline characters (M-14): char names are globally unique.
+        if self.server.find_character(name) is not None:
             LOG.warning("[%s] 1031 duplicate char name %r -> 1032(-3)", self.label, name)
             self.send(1032, build_1032(-3))
             return
         if len(acct.chars) >= 3:
             self.send(1032, build_1032(-4))
             return
-        acct.chars.append(CharSummary(char_id=len(acct.chars) + 1, name=name, level=1))
+        acct.chars.append(CharSummary(char_id=self.server.allocate_char_id(), name=name, level=1))
         acct.selected_char = len(acct.chars) - 1
+        self.server.save_now(acct)
         self.send(1032, build_1032(0))
         LOG.info("[%s] 1031 create char %r (%dB) -> 1032(0)", self.label, name, len(p))
 
@@ -1400,6 +1646,9 @@ class ClientConnection:
             LOG.warning("[%s] bad 5001: %s", self.label, exc)
             return
         sender = self._current_char().name if self.account else "Unknown"
+        if text.startswith(("/passwd", "/setgm", "/ban", "/unban")):
+            if await self._handle_admin_command(text, chat_type):
+                return
         if text.startswith("/announce ") and chat_type != 3:
             if not self._is_gm():
                 self._send_system("/announce: GM permission required.")
@@ -1449,6 +1698,75 @@ class ClientConnection:
             LOG.info("[%s] chat[type=%d] %s: %s (no group subscribed; dropped)",
                      self.label, chat_type, sender, text)
 
+    async def _handle_admin_command(self, text: str, chat_type: int) -> bool:
+        """M-14 account/ACL chat commands. /passwd is intercepted BEFORE any chat broadcast or
+        plaintext logging (including chat_type=3 whispers) so passwords never leak to peers/logs."""
+        parts = text.split()
+        cmd = parts[0]
+        acct = self.account
+        if cmd == "/passwd":
+            if acct is None or len(parts) != 2:
+                self._send_system("Usage: /passwd <new_password> (1..32 CP950 bytes, no spaces)")
+                return True
+            try:
+                salt, digest, iters = await asyncio.to_thread(
+                    hash_password, parts[1], iterations=self.cfg.pw_iterations
+                )
+            except ValueError as exc:
+                self._send_system(f"/passwd failed: {exc}")
+                return True
+            acct.pw_salt, acct.pw_hash, acct.pw_iters = salt, digest, iters
+            self.server.save_now(acct, touch_auth=True)
+            self._send_system("Password updated.")
+            LOG.info("[%s] /passwd updated password hash for account=%r (iters=%d)",
+                     self.label, acct.account, iters)
+            return True
+        if chat_type == 3:
+            return False
+        if not self._is_gm():
+            self._send_system(f"{cmd}: GM permission required.")
+            return True
+        if cmd == "/setgm":
+            if len(parts) != 3 or parts[2] not in ("0", "1"):
+                self._send_system("Usage: /setgm <account> <0|1>")
+                return True
+            target = self.server.accounts.get(parts[1])
+            if target is None:
+                self._send_system(f"Account '{parts[1]}' not found.")
+                return True
+            target.is_gm = parts[2] == "1"
+            self.server.save_now(target, touch_auth=True)
+            self._send_system(f"GM flag for '{target.account}' = {int(target.is_gm)}.")
+            LOG.info("[%s] GM /setgm %s -> %s", self.label, target.account, target.is_gm)
+            return True
+        if cmd in ("/ban", "/unban"):
+            if len(parts) < 2:
+                self._send_system(f"Usage: {cmd} <account> [reason]")
+                return True
+            target = self.server.accounts.get(parts[1])
+            if target is None:
+                self._send_system(f"Account '{parts[1]}' not found.")
+                return True
+            if cmd == "/unban":
+                target.banned = False
+                target.ban_reason = ""
+                self.server.save_now(target, touch_auth=True)
+                self._send_system(f"Unbanned '{target.account}'.")
+                LOG.info("[%s] GM /unban %s", self.label, target.account)
+                return True
+            reason = " ".join(parts[2:]).strip() or "帳號已停權，請聯繫管理員。"
+            target.banned = True
+            target.ban_reason = reason
+            self.server.save_now(target, touch_auth=True)
+            self._send_system(f"Banned '{target.account}': {reason}")
+            LOG.info("[%s] GM /ban %s: %s", self.label, target.account, reason)
+            victim = self.server.online.get(target.account)
+            if victim is not None and victim is not self:
+                victim._send_system(f"You have been suspended: {reason}")
+                victim.writer.close()
+            return True
+        return False
+
     async def on_40001(self, p: bytes) -> None:
         if len(p) < 12:
             LOG.warning("[%s] short 40001 (%dB)", self.label, len(p))
@@ -1481,6 +1799,7 @@ class ClientConnection:
             elif op == 5:
                 acct.cash = max(arg, 0)
                 val = acct.cash
+            self.server.save_now(acct)
         self.send(40000, build_40000(op, res, val))
         if op == 1 and acct is not None and self.stage == "lobby" and self.cfg.spawn_lobby_avatar:
             # Refresh court-side avatar level (@45 of 6017 op=1) for everyone in this lobby.
@@ -2158,6 +2477,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--p2p-relay-idle-timeout", type=float, default=180.0, metavar="SEC",
                     help="close relay pairs with no forwarded traffic for SEC seconds "
                          "(default: 180, minimum: 10)")
+    ap.add_argument("--db-path", default=os.path.join("server", "data", "fs_server.db"), metavar="PATH",
+                    help="SQLite database path for accounts/characters/BP/SP (M-14; default: "
+                         "server/data/fs_server.db; ':memory:' = ephemeral SQLite)")
+    ap.add_argument("--no-db", action="store_true",
+                    help="disable SQLite persistence (in-memory only, reset on restart)")
+    ap.add_argument("--auth-mode", choices=("register", "open", "strict"), default="register",
+                    help="register: first 1003 login binds password, later logins must match (default); "
+                         "open: ignore passwords (dev only); strict: reject unknown accounts "
+                         "(pre-create via python3 -m server.storage passwd --create)")
+    ap.add_argument("--pbkdf2-iters", type=int, default=DEFAULT_PBKDF2_ITERS, metavar="N",
+                    help=f"PBKDF2-HMAC-SHA256 iterations for new passwords (default: {DEFAULT_PBKDF2_ITERS}, "
+                         f"min: {MIN_PBKDF2_ITERS})")
+    ap.add_argument("--save-interval", type=float, default=5.0, metavar="SEC",
+                    help="periodic flush interval for dirty accounts (default: 5.0; 0 = only "
+                         "flush on create/GM/disconnect/stop)")
+    ap.add_argument("--client-version", default=CLIENT_VERSION.decode("ascii"), metavar="VER16",
+                    help="expected 16-byte client version string in 1003/1023/1031 (H-01; default: "
+                         f"{CLIENT_VERSION.decode('ascii')})")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug-level packet logging")
     return ap
 
@@ -2174,6 +2511,14 @@ async def _amain(cfg: ServerConfig) -> None:
 
 def main(argv: Optional[list[str]] = None) -> None:
     args = build_arg_parser().parse_args(argv)
+    try:
+        raw_ver = bytes.fromhex(args.client_version[2:]) if args.client_version.startswith("0x") else (
+            args.client_version.encode("ascii")
+        )
+    except ValueError:
+        raise SystemExit("--client-version must be 16 ASCII bytes or 0x-prefixed 32 hex digits")
+    if len(raw_ver) != 16:
+        raise SystemExit(f"--client-version must be exactly 16 bytes (got {len(raw_ver)})")
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
@@ -2201,6 +2546,11 @@ def main(argv: Optional[list[str]] = None) -> None:
         p2p_relay=not args.no_p2p_relay,
         p2p_relay_max_pairs=max(1, args.p2p_relay_max_pairs),
         p2p_relay_idle_timeout=max(10.0, args.p2p_relay_idle_timeout),
+        db_path="" if args.no_db else args.db_path,
+        auth_mode=args.auth_mode,
+        pw_iterations=max(MIN_PBKDF2_ITERS, args.pbkdf2_iters),
+        save_interval=max(0.0, args.save_interval),
+        client_version=raw_ver,
         gm_accounts=frozenset(args.gm_account),
         allow_insecure_reauth=args.allow_insecure_reauth,
     )

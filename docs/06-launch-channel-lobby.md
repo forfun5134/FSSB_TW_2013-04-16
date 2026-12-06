@@ -316,3 +316,29 @@ Lobby `sub_70D5E0`（L384529–384621）、Item `sub_AF68F0`（L839138–839181�
 - `sub_5EB290`（`0x005EB290`, L256678）則是基底 `CInterfaceLayer` 的預設 `vslot[43]`，負責 `1024`、`6082`、`9185` 等；`Lobby::sub_6F4690`（L372443）等子類別在自己的 switch 前會主動呼叫它。
 - 收包目的緩衝 `v18[8196]`（L254610）僅 **8192 bytes**：伺服器端應硬性限制單一 S->C payload ≤ 8192B。
 - `this+156`（120 秒斷線計時器）平時為 0：僅在 C->S `20000` 發送失敗時啟動，或收到 **S->C `20000`** 時重置；S->C `20001` 僅在 Login 層有 handler（`sub_72C230` 檢查 `error.log`），其他層會忽略。
+
+## 8. M-14 帳號、角色與數值持久化（`server/storage.py`，已實作）
+
+### 8.1 SQLite Schema v1 與寫入時機
+- CLI 預設 `--db-path server/data/fs_server.db`（WAL journal、`foreign_keys=ON`、`busy_timeout=5000`；`--no-db` 或 `db_path=""` 回到純記憶體模式，`:memory:` 供測試使用）；`server/data/`、`*.db*` 已加入 `.gitignore`。
+- 三張表：
+  - `meta`：`schema_version=1`、`next_uid`（自 1001 起）、`next_char_id`（自 1 起，於單一交易內遞增，**修復 H-03 每帳號 `char_id=1` 重複問題**，重啟後接續編號）。
+  - `accounts`：`name`（PK）、`uid`（UNIQUE）、`ticket`（36 hex）、`pw_salt`(16B)、`pw_hash`(32B)、`pw_iters`、`selected_char`、`points`(BP)、`cash`(SP)、`trophies`、`champion_count`、`is_gm`、`banned`、`ban_reason`、`created_at`、`last_login`。
+  - `characters`：`char_id`（全域 PK）、`account`（FK `ON DELETE CASCADE`）、`slot`(0..2)、`name`（全域 UNIQUE）、`level`、`char_type`、`face`、`height`、`position`、`items_json`（已穿裝備 ItemCode 陣列；載入時經 `filter_known_items` 過濾未知 ID、`char_type` 限 1..5 防手改 DB 崩潰客戶端）。
+- `session_token` 每次全新登入重新隨機產生，**永不落盤**。
+- **即時寫入**：創帳號、創角 `1031`（同時檢查**線上＋離線**全服角色撞名 → `1032(-3)`）、GM `40001` 改等級/BP/SP/獎盃/冠軍、`/passwd`、`/setgm`、`/ban`、`/unban`、帳號最後一條連線斷線、`server.stop()`。
+- **防抖寫入**：選角變更等標記 dirty，由 `--save-interval`（預設 5s）週期批次寫入。
+- **並發管理安全**：例行遊戲存檔（`touch_auth=False`）**不覆寫**既有列的 `pw_*`/`is_gm`/`banned`，避免外部 `server.storage` CLI 在伺服器運行中改密碼／停權／授權後被舊記憶體狀態蓋回；每次 `1003` 登入與 GM 權限檢查會以 PK 查詢 `load_acl` 同步最新 ACL，外部 CLI 修改**免重啟即生效**。
+
+### 8.2 密碼雜湊與三種認證模式
+- **PBKDF2-HMAC-SHA256**（16B `secrets.token_bytes` salt、32B digest、`hmac.compare_digest` 常數時間比對；預設 `--pbkdf2-iters 120000`）。KDF 經 `asyncio.to_thread` 卸載至工作執行緒，避免多人同時登入阻塞事件迴圈。
+- `--auth-mode register`（預設）：首次 `1003` 綁定非空密碼（CP950 1..32B，對應 `@85 char[33]`）；後續密碼錯誤回 `1004(-3)`（`T_MSG_NET_008`）。
+- `--auth-mode strict`：拒絕未預建的帳號（須先用 `server.storage passwd <acct> --create` 建立）。
+- `--auth-mode open`：不檢查密碼（僅供本機開發帶入測試）。
+
+### 8.3 管理工具與線上指令
+- 離線／外部 CLI：`python3 -m server.storage --db <PATH> {list | passwd <acct> [--create] [--password PW] | ban <acct> [--reason TXT] | unban <acct> | gm <acct> [--revoke]}`（省略 `--password` 時以 `getpass` 隱藏輸入並二次確認）。
+- 遊戲內聊天指令：
+  - `/passwd <新密碼>`：任何已登入玩家改自己的密碼；**在 whisper/房間/大廳廣播與明文日誌之前攔截**，密碼不會外洩。
+  - GM 專用：`/setgm <帳號> <0|1>`、`/ban <帳號> [原因]`（線上目標收到系統訊息後立即斷線）、`/unban <帳號>`。
+- **H-01 已參數化**：`--client-version <16B ASCII 或 0x+32hex>` 統一覆寫 `1003`/`1023`（`@188`）、`1031`（`@155`）與 `15001`（`@0`）的版本檢查。
