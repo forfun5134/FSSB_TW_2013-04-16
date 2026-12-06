@@ -48,8 +48,12 @@ from server.storage import (
 )
 from server.protocol import (
     CLIENT_VERSION,
+    ENCODING,
     NET_TYPE_ENET,
     cstr,
+    truncate_cp950_bytes,
+    validate_account_name,
+    validate_char_name,
     TCPPacketCoder,
     ChannelInfo,
     ChannelLoad,
@@ -115,6 +119,64 @@ LOG = logging.getLogger("fs_server")
 
 # sub_5E77E0 (0x005E77E0, L254610) pops into an 8196-byte stack buffer with no size arg.
 MAX_S2C_PAYLOAD = 8192
+# Server-side cap on encrypted C->S payload (largest static client send is 20002 = 2049B;
+# dynamic 3407/32107/6069 stay well under 16 KiB). Checked BEFORE reading body (F-22).
+MAX_C2S_PAYLOAD = 16384
+# Sub-window for reading a frame body once its 8B header arrived (slow-drip guard, F-22).
+C2S_BODY_TIMEOUT = 10.0
+
+# Handlers allowed before an account is bound. Everything else REQUIRES authentication
+# (closes unauthenticated guest/backdoor paths in 6010/6099/6134/9184/etc., F-17/F-22).
+PRE_AUTH_PIDS: frozenset[int] = frozenset({1003, 1023, 1031, 15001, 6385, 20000, 20002, 32118})
+
+# Stage whitelist for state-mutating or layer-specific replies (conservative: PIDs not
+# listed here are still auth-gated and checked inside their handlers). Stage-mismatch
+# packets from authenticated clients are dropped (in-flight during layer transitions).
+_LOBBY_LIKE = frozenset({"lobby"})
+_ROOM_LIKE = frozenset({"room", "game"})
+STAGE_ALLOW: dict[int, frozenset[str]] = {
+    1003: frozenset({"connected"}),
+    1023: frozenset({"connected"}),
+    15001: frozenset({"connected"}),
+    6385: frozenset({"connected"}),
+    3407: frozenset({"connected", "channel_select", "lobby"}),
+    6134: frozenset({"channel_select"}),
+    6099: frozenset({"channel_select"}),
+    6008: frozenset({"channel_select"}),
+    15401: frozenset({"channel_select"}),
+    6010: frozenset({"channel_select"}),
+    8740: frozenset({"channel_select"}),
+    9184: frozenset({"channel_select"}),
+    1031: frozenset({"connected", "channel_select"}),
+    6012: _LOBBY_LIKE,   # Room/Game have NO 6011 handler (F-35)
+    6016: _LOBBY_LIKE,
+    6167: _LOBBY_LIKE,
+    7415: _LOBBY_LIKE,
+    8001: _LOBBY_LIKE,
+    8029: _LOBBY_LIKE,
+    8005: _LOBBY_LIKE,
+    8080: _LOBBY_LIKE,
+    8082: _LOBBY_LIKE,
+    4015: frozenset({"game"}),
+    4131: frozenset({"game"}),
+    7051: frozenset({"game"}),
+    8213: frozenset({"game"}),
+    8263: frozenset({"game"}),
+    8802: frozenset({"game"}),
+    8063: frozenset({"game"}),
+    6022: frozenset({"room"}),
+    6020: frozenset({"room"}),
+    15301: frozenset({"room"}),
+    6032: frozenset({"room"}),
+    6040: frozenset({"room"}),
+    6173: frozenset({"room"}),
+    6175: frozenset({"room"}),
+    4003: frozenset({"room"}),
+    5503: frozenset({"room"}),
+    5507: _LOBBY_LIKE,
+    8007: _ROOM_LIKE,
+    4001: frozenset({"lobby", "room", "game"}),  # 8007+4001 may arrive on the same click
+}
 
 
 @dataclass
@@ -178,6 +240,9 @@ class ServerConfig:
     auth_mode: str = "register"
     pw_iterations: int = DEFAULT_PBKDF2_ITERS
     save_interval: float = 5.0  # debounced dirty-account flush (create/GM/disconnect flush now)
+    # P1-A guards (F-22 / F-35 / H-28).
+    max_c2s_payload: int = MAX_C2S_PAYLOAD
+    chat_min_interval: float = 0.35  # seconds between 5001 broadcasts per connection; 0 = off
     # H-01: expected 16B client version in 1003/1023 @188, 1031 @155, 15001 @0.
     client_version: bytes = CLIENT_VERSION
 
@@ -228,7 +293,10 @@ class AccountSession:
     created_at: float = field(default_factory=time.time)
     last_login: float = 0.0
 
-    def current_char(self) -> CharSummary:
+    def current_char(self) -> Optional[CharSummary]:
+        """Selected character, or None when the account has no characters (F-24)."""
+        if not self.chars:
+            return None
         idx = min(max(self.selected_char, 0), len(self.chars) - 1)
         return self.chars[idx]
 
@@ -268,7 +336,10 @@ class RoomMember:
 
     @property
     def char(self) -> CharSummary:
-        return self.account.current_char()
+        ch = self.account.current_char()
+        if ch is None:
+            raise RuntimeError(f"room member {self.account.account!r} has no character")
+        return ch
 
     def add_packet(self) -> bytes:
         ch = self.char
@@ -415,11 +486,14 @@ class FreeStyleServer:
         taken = {c.name for a in self.accounts.values() for c in a.chars}
         if base not in taken:
             return base
+        base_raw = base.encode(ENCODING, errors="replace")
         for i in range(2, 1000):
-            cand = f"{base[:11]}{i}"
+            suffix = str(i)
+            prefix = truncate_cp950_bytes(base_raw, 14 - len(suffix)).decode(ENCODING)
+            cand = f"{prefix}{suffix}"
             if cand not in taken:
                 return cand
-        return f"P{self._next_uid}"
+        return f"Plr{self._next_uid}"
 
     def allocate_uid(self) -> int:
         if self.store is not None and self.store.enabled:
@@ -522,11 +596,16 @@ class FreeStyleServer:
           -3  -> T_MSG_NET_008 (bad auth info / wrong password)
           -50 -> custom 128B CP950 message @4 (account suspended)
         """
-        acct = self.accounts.get(name) if name else None
+        if not name:
+            return None, -3
+        acct = self.accounts.get(name)
         if acct is not None:
             self.refresh_acl(acct)
             if acct.banned:
                 return None, -50
+        elif validate_account_name(name) is not None:
+            LOG.warning("rejected reserved/invalid new account name %r from %s", name, peer_ip)
+            return None, -3
         if self.cfg.auth_mode == "open":
             return self.get_or_create_account(name, peer_ip), 0
         try:
@@ -561,9 +640,12 @@ class FreeStyleServer:
         return acct.ban_reason or "帳號已停權，請聯繫管理員。"
 
     def get_or_create_account(self, name: str, peer_ip: str) -> AccountSession:
-        key = name or f"guest{self._next_uid + 1}"
-        acct = self.accounts.get(key)
+        acct = self.accounts.get(name) if name else None
         if acct is None:
+            prob = validate_account_name(name) if name else "empty account name"
+            if prob is not None:
+                raise ValueError(f"cannot create account {name!r}: {prob}")
+            key = name
             uid = self.allocate_uid()
             acct = AccountSession(
                 account=key,
@@ -576,7 +658,7 @@ class FreeStyleServer:
                 )],
                 peer_ip=peer_ip,
             )
-            self.accounts[key] = acct
+            self.accounts[name] = acct
             self.save_now(acct)
         acct.peer_ip = peer_ip
         return acct
@@ -612,8 +694,9 @@ class FreeStyleServer:
 
     def find_by_char_name(self, name: str) -> Optional["ClientConnection"]:
         for conn in self.online.values():
-            if conn.account is not None and conn.account.chars and conn.stage in ("lobby", "room", "game"):
-                if conn.account.current_char().name == name:
+            if conn.account is not None and conn.stage in ("lobby", "room", "game"):
+                ch = conn.account.current_char()
+                if ch is not None and ch.name == name:
                     return conn
         return None
 
@@ -621,7 +704,9 @@ class FreeStyleServer:
         """DB-style character lookup for /find & button_myinfo (works for offline characters too)."""
         online_conn = self.find_by_char_name(name)
         if online_conn is not None and online_conn.account is not None:
-            return online_conn.account, online_conn.account.current_char(), online_conn
+            ch = online_conn.account.current_char()
+            if ch is not None:
+                return online_conn.account, ch, online_conn
         for acct in self.accounts.values():
             for ch in acct.chars:
                 if ch.name == name:
@@ -644,13 +729,18 @@ class FreeStyleServer:
             peer.send(8002, pkt)
             peer.send(8002, end)
 
-    def create_room(self, conn: "ClientConnection", title: str = "") -> GameRoom:
-        assert conn.account is not None
+    def create_room(self, conn: "ClientConnection", title: str = "") -> Optional[GameRoom]:
+        """Create a waiting room, or return None if the account has no character (F-24)."""
+        if conn.account is None:
+            return None
+        ch = conn.account.current_char()
+        if ch is None:
+            return None
         room_no = self._next_room_no
         self._next_room_no += 1
         room = GameRoom(
             room_no=room_no,
-            title=title or f"{conn.account.current_char().name}'s Room",
+            title=title or f"{ch.name}'s Room",
             channel_id=conn.channel_id,
             max_players=self.cfg.room_max_players,
             map_id=self.cfg.default_map,
@@ -660,27 +750,34 @@ class FreeStyleServer:
         room.members[conn.account.account] = member
         conn.room = room
         conn.stage = "room"
+        conn._in_lobby_presence = False
         self.broadcast_room_upsert(room, subcmd=1)
         return room
 
     def join_room(self, conn: "ClientConnection", room_no: int) -> tuple[Optional[GameRoom], int]:
         if conn.account is None:
             return None, -31
+        if conn.account.current_char() is None:
+            return None, -31
         room = self.rooms.get(room_no)
         if room is None:
-            return None, -1  # sub_708AE0: join(-1) -> T_MSG_MATCH_052
+            return None, -1  # no dedicated 'no such room' code in 8006; on_8005 adds 5002 notice
         if room.channel_id != conn.channel_id:
             return None, -1  # rooms are isolated per channel
         if room.playing:
-            return None, -2  # T_MSG_MATCH_028
+            # Internal 'playing' signal: on_8005 maps this to wire -1 + 5002 notice (F-32),
+            # because wire -2 in 8006 is T_MSG_MATCH_028 (kicked re-entry ban).
+            return None, -2
         team = room.pick_team()
         if team is None:
-            return None, -6  # T_MSG_MATCH_053 (room full)
+            # FIXED (F-32): -1 -> T_MSG_MATCH_052 (team/room full); -6 is blacklist MATCH_053.
+            return None, -1
         slot = room.free_slot(team)
         assert slot is not None
         room.members[conn.account.account] = RoomMember(conn=conn, team=team, slot=slot)
         conn.room = room
         conn.stage = "room"
+        conn._in_lobby_presence = False
         self.broadcast_room_upsert(room, subcmd=2)
         return room, 0
 
@@ -871,14 +968,16 @@ class FreeStyleServer:
         if member is None:
             return
         leaving_account = conn.account.account
+        leaving_name = conn._current_char().name
+        was_host = was_playing and leaving_account == room.host_account
         start_abort = ""
         if room.handshake is not None:
             room.handshake.cancel()
             room.handshake = None
             room.playing = False
             was_playing = False
-            start_abort = f"Game start cancelled: {member.char.name} left during P2P handshake"
-            LOG.info("room %d handshake cancelled: %s left mid-start", room.room_no, member.char.name)
+            start_abort = f"Game start cancelled: {leaving_name} left during P2P handshake"
+            LOG.info("room %d handshake cancelled: %s left mid-start", room.room_no, leaving_name)
         if not room.members:
             self._cancel_room_timers(room)
             self._release_room_relays(room)
@@ -896,10 +995,13 @@ class FreeStyleServer:
                 room.broadcast_update(new_chief)
             if was_playing:
                 in_game = room.in_game_members()
-                # Nobody can finish a match alone or with an empty opposing team: pull the
-                # remaining in-game players back to Room instead of stranding them in Game.
-                if in_game and (len(in_game) <= 1 or room.team_count(0) == 0 or room.team_count(1) == 0):
-                    self.end_room_game(room, reason=f"{member.char.name} left mid-game")
+                if was_host:
+                    # FIXED (F-18): star-topology ENet P2P has NO host migration; if the
+                    # elected P2P Host leaves (even 2v2->2v1 or 3v3->3v2), end immediately.
+                    self.end_room_game(room, reason=f"P2P Host {leaving_name} left mid-game")
+                elif in_game and (len(in_game) <= 1 or room.team_count(0) == 0 or room.team_count(1) == 0):
+                    # Nobody can finish a match alone or with an empty opposing team.
+                    self.end_room_game(room, reason=f"{leaving_name} left mid-game")
                 elif room.handshake is None:
                     # Everyone still on the Result screen already clicked button_goroom.
                     self._maybe_finish_match(room)
@@ -911,6 +1013,7 @@ class FreeStyleServer:
                         m.conn.send(5002, notice)
         if notify_self and not conn.writer.is_closing():
             conn.stage = "lobby"
+            conn._in_lobby_presence = True
             if was_in_game:
                 # Game TCP pump sub_A28430 has NO 8008 handler: 8064 (sub_A2C910) pops Game->Lobby.
                 conn.send(8064, build_game_end(0))
@@ -950,8 +1053,18 @@ class FreeStyleServer:
         ))
         self.redirects[peer_ip] = q
 
+    def clear_redirects_for_account(self, account: str) -> None:
+        """Drop unconsumed PendingRedirect entries on fresh password login (F-17: ticket rotation)."""
+        for ip in list(self.redirects):
+            q = [r for r in self.redirects[ip] if r.account != account]
+            if q:
+                self.redirects[ip] = q
+            else:
+                self.redirects.pop(ip, None)
+
     def _match_redirect_index(
-        self, q: list[PendingRedirect], *, ticket: bytes = b"", token: str = "", account: str = ""
+        self, q: list[PendingRedirect], *, ticket: bytes = b"", token: str = "", account: str = "",
+        allow_account_fallback: bool = False,
     ) -> Optional[int]:
         # 1) Strongest: exact 37B ticket echo (C->S 1003/1023 @151 <- S->C 1004 tail).
         if ticket and ticket != b"\x00" * len(ticket):
@@ -967,8 +1080,11 @@ class FreeStyleServer:
                 if read_cstr(q[i].token) == token:
                     return i
             return None
-        # 3) Account-name match within this IP's armed queue (local/raw-client fallback).
+        # 3) Account-name match: ONLY for loopback / --allow-insecure-reauth (F-25). On
+        # remote IPs a bare account name must never claim another user's armed redirect.
         if account:
+            if not allow_account_fallback:
+                return None
             for i in range(len(q) - 1, -1, -1):
                 if q[i].account == account:
                     return i
@@ -977,17 +1093,25 @@ class FreeStyleServer:
         return len(q) - 1 if q else None
 
     def peek_redirect(
-        self, peer_ip: str, *, ticket: bytes = b"", token: str = "", account: str = ""
+        self, peer_ip: str, *, ticket: bytes = b"", token: str = "", account: str = "",
+        allow_account_fallback: bool = False,
     ) -> Optional[PendingRedirect]:
         q = self._prune_redirects(peer_ip)
-        idx = self._match_redirect_index(q, ticket=ticket, token=token, account=account)
+        idx = self._match_redirect_index(
+            q, ticket=ticket, token=token, account=account,
+            allow_account_fallback=allow_account_fallback,
+        )
         return q[idx] if idx is not None else None
 
     def pop_redirect(
-        self, peer_ip: str, *, ticket: bytes = b"", token: str = "", account: str = ""
+        self, peer_ip: str, *, ticket: bytes = b"", token: str = "", account: str = "",
+        allow_account_fallback: bool = False,
     ) -> Optional[PendingRedirect]:
         q = self._prune_redirects(peer_ip)
-        idx = self._match_redirect_index(q, ticket=ticket, token=token, account=account)
+        idx = self._match_redirect_index(
+            q, ticket=ticket, token=token, account=account,
+            allow_account_fallback=allow_account_fallback,
+        )
         if idx is None:
             return None
         red = q.pop(idx)
@@ -1099,6 +1223,8 @@ class ClientConnection:
         self.room_sort_key: int = 0
         self.room_filter: tuple[int, int, int] = (0, 0, 0)
         self._close_after_flush = False
+        self._in_lobby_presence = False  # True while announced to lobby peers (F-30)
+        self._last_chat_ts = 0.0         # monotonic timestamp of last 5001 (F-35)
 
     # -- I/O ----------------------------------------------------------------
 
@@ -1112,29 +1238,31 @@ class ClientConnection:
         LOG.debug("[%s] S->C %d (%dB)", self.label, pid, len(payload))
         self.writer.write(wire)
 
-    async def _handshake(self) -> bool:
-        hdr = await asyncio.wait_for(self.reader.readexactly(8), self.cfg.handshake_timeout)
+    async def _handshake_steps(self) -> bool:
+        # Client sub_C72710 sends id=10 len=0 and id=12 len=0 (docs/01 §2): any non-zero
+        # plaintext length is malformed/DoS — never readexactly(attacker_length) (H-28).
+        hdr = await self.reader.readexactly(8)
         pid, length = decode_plain_header(hdr)
-        if pid != 10:
-            LOG.warning("[%s] expected handshake 10, got pid=%d len=%d", self.label, pid, length)
+        if pid != 10 or length != 0:
+            LOG.warning("[%s] expected handshake 10 len=0, got pid=%d len=%d", self.label, pid, length)
             return False
-        if length:
-            await asyncio.wait_for(self.reader.readexactly(length), self.cfg.handshake_timeout)
         skey, ckey = struct.unpack("<II", os.urandom(8))
         self.send(11, build_handshake_11(skey, ckey))
         await self.writer.drain()
 
-        hdr = await asyncio.wait_for(self.reader.readexactly(8), self.cfg.handshake_timeout)
+        hdr = await self.reader.readexactly(8)
         pid, length = decode_plain_header(hdr)
-        if pid != 12:
-            LOG.warning("[%s] expected handshake 12, got pid=%d", self.label, pid)
+        if pid != 12 or length != 0:
+            LOG.warning("[%s] expected handshake 12 len=0, got pid=%d len=%d", self.label, pid, length)
             return False
-        if length:
-            await asyncio.wait_for(self.reader.readexactly(length), self.cfg.handshake_timeout)
         self.coder = TCPPacketCoder(skey, ckey)
         self.stage = "connected"
         LOG.info("[%s] handshake OK (skey=%08X ckey=%08X)", self.label, skey, ckey)
         return True
+
+    async def _handshake(self) -> bool:
+        # Single total deadline for the whole 10->11->12 exchange (not per-read reset).
+        return await asyncio.wait_for(self._handshake_steps(), self.cfg.handshake_timeout)
 
     async def run(self) -> None:
         LOG.info("[%s] accepted", self.label)
@@ -1144,7 +1272,14 @@ class ClientConnection:
             while not self._close_after_flush:
                 hdr = await asyncio.wait_for(self.reader.readexactly(8), self.cfg.idle_timeout)
                 _, length, _ = TCPPacketCoder.decode_c2s_header(self.coder.c2s, hdr)
-                body = await asyncio.wait_for(self.reader.readexactly(length), self.cfg.idle_timeout) if length else b""
+                if length > self.cfg.max_c2s_payload:
+                    LOG.warning(
+                        "[%s] C->S frame length %dB exceeds max_c2s_payload=%d; closing",
+                        self.label, length, self.cfg.max_c2s_payload,
+                    )
+                    break
+                body_timeout = min(self.cfg.idle_timeout, C2S_BODY_TIMEOUT)
+                body = await asyncio.wait_for(self.reader.readexactly(length), body_timeout) if length else b""
                 try:
                     pid, payload = self.coder.server_recv(hdr + body)
                 except ValueError as exc:
@@ -1175,13 +1310,12 @@ class ClientConnection:
                 self.server.mark_dirty(self.account)
                 if self.server.online.get(self.account.account) is self:
                     self.server.save_now(self.account)
+            # Remove lobby avatar BEFORE unregistering, using the presence flag (NOT stage,
+            # because on_6081 sets stage='switching' before close — F-30).
+            if self.server.online.get(self.account.account if self.account else None) is self:
+                self._leave_lobby_presence()
             if self.account is not None and self.server.online.get(self.account.account) is self:
-                was_in_lobby = self.stage == "lobby"
                 del self.server.online[self.account.account]
-                if was_in_lobby and self.account.chars:
-                    leave_pkt = build_6017_remove(self._current_char().name)
-                    for peer in self._lobby_peers():
-                        peer.send(6017, leave_pkt)
             self.writer.close()
             try:
                 await self.writer.wait_closed()
@@ -1194,6 +1328,20 @@ class ClientConnection:
     async def dispatch(self, pid: int, p: bytes) -> None:
         handler = getattr(self, f"on_{pid}", None)
         if handler is not None:
+            if self.account is None and pid not in PRE_AUTH_PIDS:
+                LOG.warning(
+                    "[%s] unauthenticated C->S pid=%d (%dB) denied; closing (F-17)",
+                    self.label, pid, len(p),
+                )
+                self._close_after_flush = True
+                return
+            allowed = STAGE_ALLOW.get(pid)
+            if allowed is not None and self.stage not in allowed:
+                LOG.warning(
+                    "[%s] C->S pid=%d dropped in stage=%s (allowed=%s)",
+                    self.label, pid, self.stage, sorted(allowed),
+                )
+                return
             await handler(p)
         else:
             preview = p[:64].hex(" ")
@@ -1238,7 +1386,11 @@ class ClientConnection:
             return
         acct.pending_slot = None
         acct.last_login = time.time()
+        # FIXED (F-17): drop unconsumed redirects bound to the OLD ticket before rotating both
+        # credentials, so a previously observed ticket/redirect can never be replayed.
+        self.server.clear_redirects_for_account(acct.account)
         acct.session_token = secrets.token_hex(10).upper().encode("ascii")  # 20 chars + NUL
+        acct.ticket = secrets.token_hex(18).upper().encode("ascii")  # 36 chars + NUL
         self.server.save_now(acct)
         self.stage = "channel_select"
         is_gm = self._is_gm()
@@ -1271,15 +1423,53 @@ class ClientConnection:
         """Layer-correct system chat: Lobby 5002 only renders chat_type 0/12; Room uses 9 (D-05)."""
         self.send(5002, build_5002(9 if self.room is not None else 0, "System", text))
 
-    def _enter_lobby(self, acct: AccountSession, channel_id: int) -> None:
+    def _enter_lobby(self, acct: AccountSession, channel_id: int) -> bool:
+        """Bind and enter Lobby after re-checking live DB ACL (F-25) and bind result (F-22)."""
+        self.server.refresh_acl(acct)
+        if acct.banned:
+            LOG.warning("[%s] banned account %r blocked at lobby entry -> 1024(-3)", self.label, acct.account)
+            self.send(1024, build_1024(-3))
+            self._close_after_flush = True
+            return False
+        ch = acct.current_char()
+        if ch is None:
+            LOG.warning("[%s] account %r has no character at lobby entry -> 1024(-3)", self.label, acct.account)
+            self.send(1024, build_1024(-3))
+            self._close_after_flush = True
+            return False
+        if not self._bind_account(acct):
+            LOG.warning("[%s] duplicate login for %r at lobby entry -> 1024(-2)", self.label, acct.account)
+            self.send(1024, build_1024(-2))
+            self._close_after_flush = True
+            return False
         acct.pending_slot = None
-        self._bind_account(acct)
         self.channel_id = channel_id
         self.stage = "lobby"
+        self._in_lobby_presence = True
         self.send(1024, build_1024(0))
         self._send_lobby_users(announce=True)
         LOG.info("[%s] entered lobby ch=%d as %r (char=%s)",
-                 self.label, self.channel_id, acct.account, acct.current_char().name if acct.chars else None)
+                 self.label, self.channel_id, acct.account, ch.name)
+        return True
+
+    def _leave_lobby_presence(self) -> None:
+        """Idempotently broadcast 6017 op=3 to lobby peers when leaving/disconnecting (F-30)."""
+        if not self._in_lobby_presence:
+            return
+        self._in_lobby_presence = False
+        if self.account is None or not self.account.chars:
+            return
+        # If this session was already superseded by a newer login, do NOT remove the new
+        # session's freshly announced avatar.
+        if self.server.online.get(self.account.account) not in (None, self):
+            return
+        leave_pkt = build_6017_remove(self._current_char().name)
+        for peer in self._lobby_peers():
+            if peer is not self:
+                peer.send(6017, leave_pkt)
+
+    def _allow_account_fallback(self) -> bool:
+        return self._is_loopback() or self.cfg.allow_insecure_reauth
 
     async def on_1003(self, p: bytes) -> None:
         req = parse_login_request(1003, p, expected_version=self.cfg.client_version)
@@ -1292,38 +1482,46 @@ class ClientConnection:
             await self._do_login(req.account_input, req.version_ok, req.password)
             return
         # m_Hsserverinterlock=1 path (sub_620760 L281339): client sends 1003 (not 6385) right
-        # after connecting to Slot B/C. Match by ticket37/session_token BEFORE treating as login.
-        red = self.server.peek_redirect(
-            self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
-        )
-        if red is not None and red.slot in ("B", "C") and red.account in self.server.accounts:
+        # after connecting to Slot B/C **carrying ticket37/session_token** (F-17: a bare password
+        # 1003 with NO credential must NEVER steal an armed Slot B/C redirect by account name).
+        has_cred = bool(req.session_token) or bool(read_cstr(req.ticket37))
+        if has_cred:
             red = self.server.pop_redirect(
-                self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
+                self.peer_ip, ticket=req.ticket37, token=req.session_token,
             )
-            acct = self.server.accounts[red.account]
-            if acct.banned:
-                self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
-                self._close_after_flush = True
+            if red is not None and red.slot in ("B", "C") and red.account in self.server.accounts:
+                acct = self.server.accounts[red.account]
+                if req.account_input and req.account_input != acct.account:
+                    LOG.warning("[%s] 1003 credential belongs to %r but @0 acct=%r -> 1004(-1)",
+                                self.label, acct.account, req.account_input)
+                    self.send(1004, build_1004_error(-1))
+                    self._close_after_flush = True
+                    return
+                self.server.refresh_acl(acct)
+                if acct.banned:
+                    self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
+                    self._close_after_flush = True
+                    return
+                acct.select_char_by_name(req.char_name)
+                self.server.mark_dirty(acct)
+                self._enter_lobby(acct, red.channel_id)
                 return
-            acct.select_char_by_name(req.char_name)
-            self.server.mark_dirty(acct)
-            self._enter_lobby(acct, red.channel_id)
-            return
-        # Redirect expired (>redirect_ttl) while reconnecting to Slot B/C: valid own token/ticket
-        # still proves identity -> continue into lobby instead of treating as a fresh login.
-        cand = self.server.accounts.get(req.account_input)
-        if cand is not None and req.session_token and req.session_token == read_cstr(cand.session_token):
-            if cand.banned:
-                self.send(1004, build_1004_error(-50, self.server.ban_message(cand)))
-                self._close_after_flush = True
+            # Redirect expired (>redirect_ttl) while reconnecting to Slot B/C: valid own
+            # session_token still proves identity (never a rotated/stale ticket37 alone).
+            cand = self.server.accounts.get(req.account_input)
+            if cand is not None and req.session_token and req.session_token == read_cstr(cand.session_token):
+                self.server.refresh_acl(cand)
+                if cand.banned:
+                    self.send(1004, build_1004_error(-50, self.server.ban_message(cand)))
+                    self._close_after_flush = True
+                    return
+                prev = self.server.online.get(cand.account)
+                ch_id = prev.channel_id if prev is not None else (self.channel_id or 1)
+                cand.select_char_by_name(req.char_name)
+                self.server.mark_dirty(cand)
+                LOG.info("[%s] 1003 Slot B/C re-auth (redirect expired, valid token) -> lobby ch=%d", self.label, ch_id)
+                self._enter_lobby(cand, ch_id)
                 return
-            prev = self.server.online.get(cand.account)
-            ch_id = prev.channel_id if prev is not None else (self.channel_id or 1)
-            cand.select_char_by_name(req.char_name)
-            self.server.mark_dirty(cand)
-            LOG.info("[%s] 1003 Slot B/C re-auth (redirect expired, valid token) -> lobby ch=%d", self.label, ch_id)
-            self._enter_lobby(cand, ch_id)
-            return
         # Account name is ALWAYS @0..40 (sub_7117B0 L386118); @225 is mgr+5602 (session token).
         await self._do_login(req.account_input, req.version_ok, req.password)
 
@@ -1339,7 +1537,8 @@ class ClientConnection:
             req.ticket37 != b"\x00" * 37 and bool(read_cstr(req.ticket37))
         )
         red = self.server.pop_redirect(
-            self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
+            self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input,
+            allow_account_fallback=self._allow_account_fallback(),
         )
         acct = self.server.accounts.get(red.account) if red else None
         if acct is not None and req.account_input and req.account_input != acct.account:
@@ -1350,14 +1549,14 @@ class ClientConnection:
             return
         if acct is None and not supplied_cred and (self._is_loopback() or self.cfg.allow_insecure_reauth):
             acct = self.server.accounts.get(req.account_input)
-        if acct is None and req.account_input in self.server.accounts and supplied_cred:
-            # Redirect expired (>60s) but client still holds a valid ticket/token for itself.
+        if acct is None and req.account_input in self.server.accounts and req.session_token:
+            # FIXED (F-17): after the single-use redirect expires (>redirect_ttl), ONLY the
+            # per-login session_token proves continuity — NEVER the long-lived ticket37.
             cand = self.server.accounts[req.account_input]
-            if read_cstr(cand.ticket) == read_cstr(req.ticket37) or (
-                req.session_token and read_cstr(cand.session_token) == req.session_token
-            ):
+            if read_cstr(cand.session_token) and read_cstr(cand.session_token) == req.session_token:
                 acct = cand
         if acct is not None:
+            self.server.refresh_acl(acct)
             if acct.banned:
                 self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
                 self._close_after_flush = True
@@ -1392,13 +1591,21 @@ class ClientConnection:
             p[:16] in (b"", b"\x00" * 16) or p[:16] == self.cfg.client_version
         ) if len(p) >= 16 else False
         LOG.info("[%s] 15001 web-login len=%d acct=%r", self.label, len(p), acct_name)
-        if self.cfg.auth_mode != "open":
-            existing = self.server.accounts.get(acct_name)
-            if not self._is_loopback() or (existing is not None and existing.pw_hash):
-                LOG.warning("[%s] 15001 passwordless login denied for %r -> 1004(-3)", self.label, acct_name)
-                self.send(1004, build_1004_error(-3))
-                self._close_after_flush = True
-                return
+        # 15001 carries NO password field: previously register-mode loopback fell through to
+        # _do_login(password="") which ALWAYS failed with -3 anyway (F-22 contradiction), while
+        # open mode could create passwordless accounts. Allow passwordless 15001 ONLY in open
+        # mode or explicit loopback --allow-insecure-reauth; otherwise reject up-front with -3.
+        if self.cfg.auth_mode != "open" and not (self._is_loopback() and self.cfg.allow_insecure_reauth):
+            LOG.warning("[%s] 15001 passwordless login denied for %r (mode=%s) -> 1004(-3)",
+                        self.label, acct_name, self.cfg.auth_mode)
+            self.send(1004, build_1004_error(-3))
+            self._close_after_flush = True
+            return
+        if self.cfg.auth_mode == "open" and not (self._is_loopback() or self.cfg.allow_insecure_reauth):
+            LOG.warning("[%s] 15001 remote passwordless login denied for %r -> 1004(-3)", self.label, acct_name)
+            self.send(1004, build_1004_error(-3))
+            self._close_after_flush = True
+            return
         await self._do_login(acct_name, ver_ok)
 
     async def on_1031(self, p: bytes) -> None:
@@ -1418,15 +1625,24 @@ class ClientConnection:
                 return
             account_name = read_cstr(p[4:45]) if len(p) >= 45 else ""
             ticket = p[118:155] if len(p) >= 155 else b""
-            red = self.server.pop_redirect(self.peer_ip, ticket=ticket, account=account_name)
+            red = self.server.pop_redirect(
+                self.peer_ip, ticket=ticket, account=account_name,
+                allow_account_fallback=self._allow_account_fallback(),
+            )
             bound: Optional[AccountSession] = None
             channel_id = self.channel_id or 1
             if red is not None and red.account in self.server.accounts:
                 bound = self.server.accounts[red.account]
                 channel_id = red.channel_id
-            elif (self._is_loopback() or self.cfg.allow_insecure_reauth) and account_name in self.server.accounts:
-                bound = self.server.accounts[account_name]
+            elif account_name in self.server.accounts:
+                # Redirect expired (>redirect_ttl): ONLY a matching non-empty current ticket37
+                # may resume Slot C — never a bare account name on loopback (F-17).
+                cand = self.server.accounts[account_name]
+                t_str = read_cstr(ticket)
+                if t_str and t_str == read_cstr(cand.ticket):
+                    bound = cand
             if bound is not None:
+                self.server.refresh_acl(bound)
                 if bound.banned:
                     # 1024 has no -50 128B custom-string format (that is 1004-specific); use -3.
                     self.send(1024, build_1024(-3))
@@ -1441,7 +1657,9 @@ class ClientConnection:
             self.send(1024, build_1024(-1))
             self._close_after_flush = True
             return
-        if not name:
+        name_prob = validate_char_name(name) if name else "empty character name"
+        if name_prob is not None:
+            LOG.warning("[%s] 1031 invalid char name %r (%s) -> 1032(-2)", self.label, name, name_prob)
             self.send(1032, build_1032(-2))
             return
         # Check BOTH online and offline characters (M-14): char names are globally unique.
@@ -1464,8 +1682,9 @@ class ClientConnection:
 
     async def on_6134(self, p: bytes) -> None:
         """Character slot count request (sub_61E480, L280345; sent from Channel OnShow L275600)."""
-        acct = self.account or self.server.get_or_create_account("guest_char", self.peer_ip)
-        self.account = acct
+        acct = self.account
+        if acct is None:
+            return
         max_lv = max((c.level for c in acct.chars), default=1)
         self.send(6135, build_6135(
             char_count=len(acct.chars),
@@ -1476,8 +1695,9 @@ class ClientConnection:
 
     async def on_6099(self, p: bytes) -> None:
         """Character slot fetch chain (sub_61E7A0, L280418): 4B {i32 slot0 (-1 on first request)}."""
-        acct = self.account or self.server.get_or_create_account("guest_char", self.peer_ip)
-        self.account = acct
+        acct = self.account
+        if acct is None:
+            return
         req_slot = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else -1
         # sub_61E880 L280482..280556: client inserts at key (wire_slot + 1) and next sends
         # (next_slot - 1). So req_slot=-1 -> chars[0], req_slot=0 -> chars[1], req_slot=1 -> chars[2],
@@ -1515,23 +1735,38 @@ class ClientConnection:
     async def on_6010(self, p: bytes) -> None:
         """Enter channel (sub_6320D0, L289954): 21B {i32 channel_id, char[17] zeros} -> 6009."""
         ch_id = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
-        acct = self.account or self.server.get_or_create_account("guest_char", self.peer_ip)
-        self.account = acct
-        chan = next((c for c in self.server.channels if c.channel_id == ch_id), None)
-        if not acct.chars:
-            LOG.warning("[%s] 6010 no character -> 6009(-6 T_MSG_CHAR_010)", self.label)
-            self.send(6009, build_6009(-6))
+        acct = self.account
+        if acct is None:
             return
-        if chan is None or not chan.is_open:
-            LOG.warning("[%s] 6010 unknown/closed channel %d -> 6009(-1 T_MSG_MATCH_034)", self.label, ch_id)
-            self.send(6009, build_6009(-1))
+        self.server.refresh_acl(acct)
+        if acct.banned:
+            LOG.warning("[%s] 6010 banned account %r -> 6009(-2)", self.label, acct.account)
+            self.send(6009, build_6009(-2))
+            self._close_after_flush = True
+            return
+        chan = next((c for c in self.server.channels if c.channel_id == ch_id), None)
+        ch = acct.current_char()
+        if ch is None:
+            # -6 in 6009 is T_MSG_CHAR_010 (bad member account, F-32); -2 = condition unmet.
+            LOG.warning("[%s] 6010 no character -> 6009(-2)", self.label)
+            self.send(6009, build_6009(-2))
+            return
+        if chan is None:
+            # FIXED (F-32): -1 is T_MSG_MATCH_034 (channel FULL); unknown -> -2 (LEAGUE_002).
+            LOG.warning("[%s] 6010 unknown channel %d -> 6009(-2)", self.label, ch_id)
+            self.send(6009, build_6009(-2))
+            return
+        if not chan.is_open:
+            # FIXED (F-32): closed -> -30 (T_MSG_CLUB_041: not channel open hours).
+            LOG.warning("[%s] 6010 closed channel %d -> 6009(-30)", self.label, ch_id)
+            self.send(6009, build_6009(-30))
             return
         if self.server.channel_population(ch_id) >= chan.max_load:
             LOG.warning("[%s] 6010 channel %d full (%d/%d) -> 6009(-1)",
                         self.label, ch_id, self.server.channel_population(ch_id), chan.max_load)
             self.send(6009, build_6009(-1))
             return
-        lv = acct.current_char().level
+        lv = ch.level
         if not (chan.min_level <= lv <= chan.max_level):
             LOG.warning("[%s] 6010 level %d outside [%d,%d] -> 6009(-23 T_MSG_MATCH_018)",
                         self.label, lv, chan.min_level, chan.max_level)
@@ -1546,9 +1781,8 @@ class ClientConnection:
                  self.label, ch_id, chan.name, ch.name, self.cfg.advertise_ip, self.cfg.redirect_port)
 
     def _current_char(self) -> CharSummary:
-        if self.account and self.account.chars:
-            return self.account.current_char()
-        return CharSummary()
+        ch = self.account.current_char() if self.account is not None else None
+        return ch if ch is not None else CharSummary()
 
     def _lobby_peers(self) -> list["ClientConnection"]:
         return self.server.lobby_peers(self.channel_id)
@@ -1594,8 +1828,14 @@ class ClientConnection:
 
     async def on_9184(self, p: bytes) -> None:
         arg, ch_id = struct.unpack_from("<II", p, 0) if len(p) >= 8 else (0, 0)
-        acct = self.account or self.server.get_or_create_account("guest_ch", self.peer_ip)
-        self.account = acct
+        acct = self.account
+        if acct is None:
+            return
+        self.server.refresh_acl(acct)
+        if acct.banned or acct.current_char() is None:
+            self.send(9185, build_9185(-1))
+            self._close_after_flush = True
+            return
         if ch_id:
             self.channel_id = int(ch_id)
         self.server.arm_redirect(acct, "C", self.peer_ip, channel_id=self.channel_id)
@@ -1609,7 +1849,14 @@ class ClientConnection:
 
     async def on_6081(self, p: bytes) -> None:
         if self.account is not None:
-            red = self.server.peek_redirect(self.peer_ip, account=self.account.account)
+            # FIXED (F-30): announce 6017 op=3 while still stage='lobby' (and mark cleared)
+            # BEFORE setting stage='switching', otherwise run().finally never removes us.
+            if self.room is None:
+                self._leave_lobby_presence()
+            red = self.server.peek_redirect(
+                self.peer_ip, account=self.account.account,
+                allow_account_fallback=self._allow_account_fallback(),
+            )
             if red is None:
                 # Leaving Lobby/Room back to Slot A (sub_5F2D40 -> C->S 1023).
                 self.server.arm_redirect(self.account, "A", self.peer_ip, channel_id=self.channel_id)
@@ -1619,21 +1866,32 @@ class ClientConnection:
         LOG.info("[%s] 6081 -> 6082(1); awaiting client reconnect", self.label)
 
     async def on_6385(self, p: bytes) -> None:
-        # 6385 is 0B (sub_624070): no token on the wire, so match most recent redirect for this IP.
+        # 6385 is 0B (sub_624070): no credential on the wire. Require an armed redirect
+        # (NO guest{port} auto-account backdoor — F-17); _enter_lobby re-checks ban ACL (F-25).
+        pending = self.server._prune_redirects(self.peer_ip)
+        if (
+            not (self._is_loopback() or self.cfg.allow_insecure_reauth)
+            and len({r.account for r in pending}) > 1
+        ):
+            # Same-NAT concurrent 0B 6385 is ambiguous by protocol: fail closed instead of
+            # silently logging the second player into the first player's account (D-18).
+            LOG.warning("[%s] 6385 ambiguous (%d accounts pending on IP) -> 1024(-1)",
+                        self.label, len({r.account for r in pending}))
+            self.send(1024, build_1024(-1))
+            self._close_after_flush = True
+            return
         red = self.server.pop_redirect(self.peer_ip)
         if red is not None and red.account in self.server.accounts:
             self._enter_lobby(self.server.accounts[red.account], red.channel_id)
             return
-        if self.account is None:
-            if not (self._is_loopback() or self.cfg.allow_insecure_reauth):
-                LOG.warning("[%s] 6385 without armed redirect rejected -> 1024(-1)", self.label)
-                self.send(1024, build_1024(-1))
-                self._close_after_flush = True
-                return
-            acct = self.server.get_or_create_account(f"guest{self.peer_port}", self.peer_ip)
-        else:
-            acct = self.account
-        self._enter_lobby(acct, self.channel_id)
+        LOG.warning("[%s] 6385 without armed redirect rejected -> 1024(-1)", self.label)
+        self.send(1024, build_1024(-1))
+        self._close_after_flush = True
+
+    async def on_7415(self, p: bytes) -> None:
+        """Lobby OnInit fixed query 4B {i32 -1} (sub_6EE640 L370683); no S2C handler (F-27)."""
+        val = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else None
+        LOG.debug("[%s] 7415 lobby OnInit query (%s) ack", self.label, val)
 
     async def on_6016(self, p: bytes) -> None:
         self._send_lobby_users()
@@ -1645,19 +1903,35 @@ class ClientConnection:
         except ValueError as exc:
             LOG.warning("[%s] bad 5001: %s", self.label, exc)
             return
-        sender = self._current_char().name if self.account else "Unknown"
-        if text.startswith(("/passwd", "/setgm", "/ban", "/unban")):
+        if self.account is None or not text.strip():
+            return
+        sender = self._current_char().name
+        parts = text.split()
+        cmd = parts[0]
+        # FIXED (F-21): exact first-token match — '/banana' or '/passwd2' is ordinary chat,
+        # never swallowed as an admin command. Admin commands run BEFORE rate-limiting and
+        # ALWAYS terminate inside the handler (so /passwd can never fall through to broadcast).
+        if cmd in ("/passwd", "/setgm", "/ban", "/unban"):
             if await self._handle_admin_command(text, chat_type):
                 return
-        if text.startswith("/announce ") and chat_type != 3:
+        if cmd == "/announce" and chat_type != 3:
             if not self._is_gm():
                 self._send_system("/announce: GM permission required.")
                 return
-            msg = text[len("/announce "):].strip()
+            msg = text[len("/announce"):].strip()
             if msg:
                 n = self.server.broadcast_system(msg, channel_id=self.channel_id)
                 LOG.info("[%s] GM /announce ch=%d -> %d clients: %s", self.label, self.channel_id, n, msg)
+            else:
+                self._send_system("Usage: /announce <message>")
             return
+        if self.cfg.chat_min_interval > 0:
+            now = time.monotonic()
+            if now - self._last_chat_ts < self.cfg.chat_min_interval:
+                LOG.debug("[%s] 5001 rate-limited (%.2fs < %.2fs)",
+                          self.label, now - self._last_chat_ts, self.cfg.chat_min_interval)
+                return
+            self._last_chat_ts = now
         if chat_type == 3:
             dst = self.server.find_by_char_name(target)
             if dst is None:
@@ -1689,11 +1963,14 @@ class ClientConnection:
             # Club chat (sub_825E40 L506258 / Lobby): club system is not implemented.
             self._send_system("Club chat is not available on this server.")
             LOG.info("[%s] chat[type=2 club] %s: %s (club unsupported)", self.label, sender, text)
-        elif chat_type == 0:
+        elif chat_type in (0, 12):
+            # FIXED (F-35): Lobby chat tab 3 sends type=12 (GroupBattle recruit channel).
+            # sub_70D370() (L384230) is false unless GroupBattle is active, so echoing 12
+            # would not render on normal clients either — normalize to lobby type=0.
             pkt = build_5002(0, sender, text)
             for peer in self._lobby_peers():
                 peer.send(5002, pkt)
-            LOG.info("[%s] chat[lobby] %s: %s", self.label, sender, text)
+            LOG.info("[%s] chat[lobby type=%d->0] %s: %s", self.label, chat_type, sender, text)
         else:
             LOG.info("[%s] chat[type=%d] %s: %s (no group subscribed; dropped)",
                      self.label, chat_type, sender, text)
@@ -1702,6 +1979,8 @@ class ClientConnection:
         """M-14 account/ACL chat commands. /passwd is intercepted BEFORE any chat broadcast or
         plaintext logging (including chat_type=3 whispers) so passwords never leak to peers/logs."""
         parts = text.split()
+        if not parts:
+            return False
         cmd = parts[0]
         acct = self.account
         if cmd == "/passwd":
@@ -1761,7 +2040,12 @@ class ClientConnection:
             self._send_system(f"Banned '{target.account}': {reason}")
             LOG.info("[%s] GM /ban %s: %s", self.label, target.account, reason)
             victim = self.server.online.get(target.account)
-            if victim is not None and victim is not self:
+            if victim is self:
+                # FIXED (F-21): self-ban must also terminate this session — flush the notice
+                # cleanly via run()'s drain loop rather than RST-ing our own socket mid-send.
+                self._send_system(f"You have been suspended: {reason}")
+                self._close_after_flush = True
+            elif victim is not None:
                 victim._send_system(f"You have been suspended: {reason}")
                 victim.writer.close()
             return True
@@ -1778,35 +2062,43 @@ class ClientConnection:
                         self.label, op, acct.account if acct else None)
             self.send(40000, build_40000(op, 0, 0))
             return
-        res, val = 1, arg
-        if acct is not None:
+        res, val = 0, 0
+        if acct is not None and op in (1, 2, 3, 4, 5):
             if op == 1:
-                val = min(max(arg, 1), 99)
                 ch = acct.current_char()
-                acct.chars[acct.chars.index(ch)] = CharSummary(
-                    char_id=ch.char_id, name=ch.name, level=val, char_type=ch.char_type,
-                    face=ch.face, height=ch.height, position=ch.position, items=ch.items,
-                )
+                if ch is not None:  # F-24: empty-char account must not IndexError
+                    res = 1
+                    val = min(max(arg, 1), 99)
+                    acct.chars[acct.chars.index(ch)] = CharSummary(
+                        char_id=ch.char_id, name=ch.name, level=val, char_type=ch.char_type,
+                        face=ch.face, height=ch.height, position=ch.position, items=ch.items,
+                    )
             elif op == 2:
                 acct.trophies = max(arg, 0)
-                val = acct.trophies
+                res, val = 1, acct.trophies
             elif op == 3:
                 acct.champion_count = max(arg, 0)
-                val = acct.champion_count
+                res, val = 1, acct.champion_count
             elif op == 4:
                 acct.points = max(arg, 0)
-                val = acct.points
+                res, val = 1, acct.points
             elif op == 5:
                 acct.cash = max(arg, 0)
-                val = acct.cash
-            self.server.save_now(acct)
+                res, val = 1, acct.cash
+            if res:
+                self.server.save_now(acct)
         self.send(40000, build_40000(op, res, val))
-        if op == 1 and acct is not None and self.stage == "lobby" and self.cfg.spawn_lobby_avatar:
+        if op == 1 and res == 1 and acct is not None and self.stage == "lobby" and self.cfg.spawn_lobby_avatar:
             # Refresh court-side avatar level (@45 of 6017 op=1) for everyone in this lobby.
             me_pkt = self._lobby_user_pkt(self)
             for peer in self._lobby_peers():
                 if peer is not self:
                     peer.send(6017, me_pkt)
+        elif op == 1 and res == 1 and self.stage == "room" and self.room is not None:
+            # F-19 (Room side): Room has no 6011 handler; broadcast full 6017 op=1 with new level.
+            me = self._room_member()
+            if me is not None:
+                self.room.broadcast_6017(me.add_packet())
         LOG.info("[%s] 40001 GM op=%d arg=%d arg2=%d -> 40000(res=%d, val=%d)",
                  self.label, op, arg, arg2, res, val)
 
@@ -1878,7 +2170,7 @@ class ClientConnection:
             page = arg
         # list_mode=1 (v50=1 -> this+648=6) makes sub_7178C0 index rows by list order
         # (0..9) instead of `room_no - 10*page`, so any room_no renders on every page.
-        self.send(8002, build_8002_begin(v48=0, list_mode=1, page=0))
+        self.send(8002, build_8002_begin(club_tab=0, list_mode=1, page=0))
         for room in chunk:
             self.send(8002, build_8002_upsert(room.summary(), subcmd=1))
         self.send(8002, build_8002_end())
@@ -1921,11 +2213,27 @@ class ClientConnection:
         req_type = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 1
         if req_type == 0:
             room_no = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else -1
+            target_room = self.server.rooms.get(room_no)
             room, res = self.server.join_room(self, room_no)
-            self.send(8006, build_8006(0, res, extra=room_no if room else 0))
-            LOG.info("[%s] 8005 join room=%d -> 8006(res=%d)", self.label, room_no, res)
+            notice = ""
+            wire_res = res
+            if res == -2:
+                # FIXED (F-32): wire -2 means kicked re-entry ban (MATCH_028); map in-progress
+                # join to -1 and explain the real reason via lobby system chat.
+                wire_res = -1
+                notice = f"Room #{room_no} is currently in a match and cannot be joined."
+            elif res == -1 and (target_room is None or target_room.channel_id != self.channel_id):
+                notice = f"Room #{room_no} does not exist (it may already be closed)."
+            self.send(8006, build_8006(0, wire_res, extra=room_no if room else 0))
+            if notice:
+                self._send_system(notice)
+            LOG.info("[%s] 8005 join room=%d -> 8006(res=%d, wire=%d)", self.label, room_no, res, wire_res)
         else:
             room = self.server.create_room(self)
+            if room is None:
+                self._send_system("Cannot create a room without a character.")
+                self.send(8006, build_8006(1, -31))
+                return
             # 8006 enters Room via a queued CInterfaceLayerCommand; roster/settings are sent
             # once the Room layer itself asks with 6018 / 8023 (avoids Lobby dispatch eating them).
             self.send(8006, build_8006(1, 0, extra=room.room_no))
@@ -2013,14 +2321,25 @@ class ClientConnection:
         room, me = self.room, self._room_member()
         if room is None or me is None:
             return
+        # FIXED (F-33): 6025{-1} pops T_MSG_NET_012 ("因虛擬IP問題，無法執行遊戲。") on the
+        # client — report start rejections via room system chat (5002 type=9) instead.
         if trigger_pid == 6022 and not me.chief:
-            self.send(6025, build_6025(-1))
+            self._send_system("Only the room master can start the game.")
             return
         if not room.can_start(self.cfg.allow_solo_start, self.cfg.require_ready):
-            self.send(6025, build_6025(-1))
-            LOG.info("[%s] %d start rejected (teams %d vs %d, ready=%s)",
-                     self.label, trigger_pid, room.team_count(0), room.team_count(1),
-                     [m.ready or m.chief for m in room.members.values()])
+            ready_list = [m.ready or m.chief for m in room.members.values()]
+            c0, c1 = room.team_count(0), room.team_count(1)
+            if room.handshake is not None:
+                why = "Game start is already in progress."
+            elif not (c0 > 0 and c0 == c1) and not self.cfg.allow_solo_start:
+                why = f"Cannot start: teams must be non-empty and balanced (currently {c0} vs {c1})."
+            elif self.cfg.require_ready and not all(ready_list):
+                why = "Cannot start: all players must be Ready."
+            else:
+                why = f"Cannot start the match right now (teams {c0} vs {c1})."
+            self._send_system(why)
+            LOG.info("[%s] %d start rejected (teams %d vs %d, ready=%s): %s",
+                     self.label, trigger_pid, c0, c1, ready_list, why)
             return
         room.playing = True
         room.game_seq += 1
@@ -2124,10 +2443,11 @@ class ClientConnection:
     async def on_6012(self, p: bytes) -> None:
         """Lobby OnInit (sub_6EE640 L370558) sends 6012{0} (4B) to request the full local
         character/outfit/BP/SP sync S->C 6011(@0==1) (sub_70D5E0 L384308, 87+4*n bytes)."""
-        ch = self._current_char()
         acct = self.account
-        points = acct.points if acct is not None else 10000
-        cash = acct.cash if acct is not None else 10000
+        ch = acct.current_char() if acct is not None else None
+        if acct is None or ch is None:
+            return
+        points, cash = acct.points, acct.cash
         pkt = build_6011(ch, points=points, cash=cash)
         self.send(6011, pkt)
         LOG.info(
@@ -2149,6 +2469,7 @@ class ClientConnection:
             # their own 8007/4001 arrives here -> send the single 8008(0) that pops Room UI.
             if self.stage in ("room", "game"):
                 self.stage = "lobby"
+                self._in_lobby_presence = True
             self.send(8008, build_8008(0))
 
     async def on_8007(self, p: bytes) -> None:
@@ -2359,6 +2680,27 @@ class ClientConnection:
         self.server.leave_room(victim_conn, notify_self=False)
         LOG.info("[%s] 5503 kick %s from room %d -> 4006 broadcast", self.label, target_name, room.room_no)
 
+    async def on_5507(self, p: bytes) -> None:
+        """GM chat /kickall (0B, sub_702D30 L380191) -> 5508{i32 1|0} (sub_722530 L392513)."""
+        if not self._is_gm():
+            LOG.warning("[%s] 5507 /kickall denied (not GM)", self.label)
+            self.send(5508, struct.pack("<i", 0))
+            self._send_system("/kickall: GM permission required.")
+            return
+        kicked = 0
+        for peer in list(self.server.online.values()):
+            if peer is self or peer.channel_id != self.channel_id:
+                continue
+            if peer.account is not None and (
+                peer.account.account in self.cfg.gm_accounts or peer.account.is_gm
+            ):
+                continue
+            peer._send_system("You have been disconnected by a GM (/kickall).")
+            peer.writer.close()
+            kicked += 1
+        self.send(5508, struct.pack("<i", 1))
+        LOG.info("[%s] GM /kickall ch=%d -> 5508(1), disconnected %d clients", self.label, self.channel_id, kicked)
+
     async def on_6038(self, p: bytes) -> None:
         """User-info / /find query (sub_711E40 L386203; /find at L380886 & L506042).
 
@@ -2492,6 +2834,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--save-interval", type=float, default=5.0, metavar="SEC",
                     help="periodic flush interval for dirty accounts (default: 5.0; 0 = only "
                          "flush on create/GM/disconnect/stop)")
+    ap.add_argument("--chat-min-interval", type=float, default=0.35, metavar="SEC",
+                    help="minimum seconds between 5001 chat messages per connection (F-35; "
+                         "default: 0.35; 0 = disable rate-limit)")
+    ap.add_argument("--max-c2s-payload", type=int, default=MAX_C2S_PAYLOAD, metavar="BYTES",
+                    help=f"maximum encrypted C->S payload before closing connection (F-22; "
+                         f"default: {MAX_C2S_PAYLOAD})")
     ap.add_argument("--client-version", default=CLIENT_VERSION.decode("ascii"), metavar="VER16",
                     help="expected 16-byte client version string in 1003/1023/1031 (H-01; default: "
                          f"{CLIENT_VERSION.decode('ascii')})")
@@ -2550,6 +2898,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         auth_mode=args.auth_mode,
         pw_iterations=max(MIN_PBKDF2_ITERS, args.pbkdf2_iters),
         save_interval=max(0.0, args.save_interval),
+        chat_min_interval=max(0.0, args.chat_min_interval),
+        max_c2s_payload=max(1024, args.max_c2s_payload),
         client_version=raw_ver,
         gm_accounts=frozenset(args.gm_account),
         allow_insecure_reauth=args.allow_insecure_reauth,

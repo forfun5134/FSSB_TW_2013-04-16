@@ -38,6 +38,9 @@ from server.protocol import (
     build_32110,
     build_32112,
     build_32114,
+    build_5002,
+    build_6033,
+    build_8002_begin,
     compose_p2p,
     cstr,
     decode_plain_header,
@@ -55,6 +58,9 @@ from server.protocol import (
     parse_32115,
     parse_6038_query,
     read_cstr,
+    truncate_cp950_bytes,
+    validate_account_name,
+    validate_char_name,
 )
 from unpack_pgfn import iter_entries
 
@@ -571,6 +577,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.cfg = ServerConfig(host="127.0.0.1", port=0, advertise_ip="127.0.0.1")
         self.cfg.pw_iterations = 1_000  # keep ~60 smoke logins fast; KDF strength tested in #17
+        self.cfg.chat_min_interval = 0.0  # rapid-fire legacy tests; rate-limit tested in P1-A
         # Existing 12 cases are TCP-only; test_stage4_p2p_start_handshake enables the full
         # 32100..32115 state machine + real UDP ENet STUN client explicitly.
         self.cfg.p2p_handshake = False
@@ -808,12 +815,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         ok = await self.new_client()
         ok.send(1003, build_1003("err_acct"))
         await ok.expect(1004)
-        # Unknown channel id in 6010 -> 6009(-1 T_MSG_MATCH_034) (39B)
+        # Unknown channel id in 6010 -> 6009(-2 T_MSG_LEAGUE_002) (39B)
         ok.send(6010, struct.pack("<i", 99) + b"\x00" * 17)
         p = await ok.expect(6009)
         self.assertEqual(len(p), 39)
-        self.assertEqual(struct.unpack_from("<i", p, 0)[0], -1)
-        # Closed channel -> 6009(-1); level outside [min,max] -> 6009(-23 T_MSG_MATCH_018)
+        self.assertEqual(struct.unpack_from("<i", p, 0)[0], -2)
+        # Closed channel -> 6009(-30 T_MSG_MATCH_0xx not open); level outside [min,max] -> 6009(-23)
         orig_chans = self.server.channels
         try:
             self.server.channels = [
@@ -821,7 +828,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 ChannelInfo(channel_id=11, name="HighLv", min_level=20, max_level=50),
             ]
             ok.send(6010, struct.pack("<i", 10) + b"\x00" * 17)
-            self.assertEqual(struct.unpack_from("<i", await ok.expect(6009), 0)[0], -1)
+            self.assertEqual(struct.unpack_from("<i", await ok.expect(6009), 0)[0], -30)
             ok.send(6010, struct.pack("<i", 11) + b"\x00" * 17)
             self.assertEqual(struct.unpack_from("<i", await ok.expect(6009), 0)[0], -23)
         finally:
@@ -1033,9 +1040,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(struct.unpack_from("<i", p, 0)[0], 2)
             self.assertEqual(struct.unpack_from("<i", p, 27)[0], 1)  # ready == 1
 
-        # 6b. Non-master 6022 is rejected (-1); 6046 (button_gamepause/cancel) never starts a game.
+        # 6b. Non-master 6022 is rejected via room system chat (F-33); 6046 never starts a game.
         b.send(6022, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await b.expect(6025)), (-1,))
+        pn = await b.expect(5002)
+        self.assertEqual(struct.unpack_from("<iB", pn, 0), (9, 0))
+        self.assertIn(b"room master", pn[24:])
         a.send(6046, struct.pack("<i", 0))
         self.assertFalse(self.server.rooms[room_no].playing)
         # Stock clientoption.opt (m_Readybutton=0): require_ready defaults to False, so even if
@@ -1045,7 +1054,9 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             await c.expect(6017)
         self.cfg.require_ready = True
         a.send(6022, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await a.expect(6025)), (-1,))
+        pn = await a.expect(5002)
+        self.assertEqual(struct.unpack_from("<iB", pn, 0), (9, 0))
+        self.assertIn(b"Ready", pn[24:])
         self.cfg.require_ready = False
 
         # 7. Master starts with 6022{0} -> both receive 6025(0) (4B) and move to stage="game"
@@ -1100,9 +1111,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def test_room_solo_start_and_join_errors(self) -> None:
         a = await self.enter_lobby("solo")
         await a.expect(6017)
-        # Joining a non-existent room -> 8006(req=0, res=-1)
+        # Joining a non-existent room -> 8006(req=0, res=-1) + 5002 lobby notice (F-32)
         a.send(8005, struct.pack("<ii", 0, 999))
         self.assertEqual(struct.unpack("<iiiB", await a.expect(8006)), (0, -1, 0, 0))
+        pn = await a.expect(5002)
+        self.assertEqual(struct.unpack_from("<iB", pn, 0), (0, 0))
+        self.assertIn(b"does not exist", pn[24:])
 
         # Create + 6018 + immediate 6022 (allow_solo_start default True) -> 6025(0)
         a.send(8005, struct.pack("<i", 1))
@@ -1118,18 +1132,24 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.server.rooms[room_no].playing = False
         self.server.online["solo"].stage = "room"
         a.send(6022, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await a.expect(6025)), (-1,))
+        # F-33: start rejection uses room system chat (5002 type=9), not 6025{-1} (NET_012).
+        pn = await a.expect(5002)
+        self.assertEqual(struct.unpack_from("<iB", pn, 0), (9, 0))
+        self.assertIn(b"balanced", pn[24:])
 
-        # Playing room rejects new joiners with -2 (T_MSG_MATCH_028).
+        # Playing room rejects new joiners with wire -1 (MATCH_052) + 5002 explanation (F-32).
         self.cfg.allow_solo_start = True
         a.send(6022, struct.pack("<i", 0))
         self.assertEqual(struct.unpack("<i", await a.expect(6025)), (0,))
         b = await self.enter_lobby("late_joiner")
         await self.await_lobby_self(b, "late_joiner")
         b.send(8005, struct.pack("<ii", 0, room_no))
-        self.assertEqual(struct.unpack("<iiiB", await b.expect(8006)), (0, -2, 0, 0))
+        self.assertEqual(struct.unpack("<iiiB", await b.expect(8006)), (0, -1, 0, 0))
+        pn = await b.expect(5002)
+        self.assertEqual(struct.unpack_from("<iB", pn, 0), (0, 0))
+        self.assertIn(b"in a match", pn[24:])
 
-        # Room-full rejection (-6 T_MSG_MATCH_053) with --room-size 2.
+        # Room-full rejection (-1 T_MSG_MATCH_052) with --room-size 2.
         self.cfg.room_max_players = 2
         b.send(8005, struct.pack("<i", 1))
         _, res, r2, _ = struct.unpack("<iiiB", await b.expect(8006))
@@ -1141,7 +1161,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         d = await self.enter_lobby("fourth_player")
         await self.await_lobby_self(d, "fourth_player")
         d.send(8005, struct.pack("<ii", 0, r2))
-        self.assertEqual(struct.unpack("<iiiB", await d.expect(8006)), (0, -6, 0, 0))
+        self.assertEqual(struct.unpack("<iiiB", await d.expect(8006)), (0, -1, 0, 0))
 
         # Idempotent leave: client may send 8007 and 4001 on the same click; only ONE 6017 op=3
         # may be broadcast to the remaining teammate.
@@ -1239,8 +1259,9 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.server.online["alice"].peer_port, la.writer.get_extra_info("sockname")[1])
         await self.await_lobby_self(la, "alice")
 
-        # Bob first consumes Slot B (6385 -> 1024), then leaves back to Slot A (6121 -> 6081)
-        # and reconnects via 1023 carrying @70="BobAlt" -> selected_char syncs to slot 1.
+        # Bob first consumes Slot B (6385 -> 1024), then leaves back to Slot A (6121 -> 6081
+        # arms a fresh Slot A PendingRedirect carrying tkt_b/tok_b) and reconnects via 1023
+        # carrying @70="BobAlt" -> selected_char syncs to slot 1.
         lb = await self.do_switch(cb, ipb, portb)
         lb.send(6385, b"")
         self.assertEqual(struct.unpack("<i", await lb.expect(1024)), (0,))
@@ -1493,11 +1514,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             p8024 = await cl.expect(8024)
             self.assertEqual(struct.unpack_from("<i", p8024, 86)[0], 2)
 
-        # Room now full (2/2): Dave in ch1 lobby gets -6 on join.
+        # Room now full (2/2): Dave in ch1 lobby gets -1 (T_MSG_MATCH_052) on join.
         d = await self.enter_lobby("dave", char_name="DaveChar")
         await self.await_lobby_self(d, "dave")
         d.send(8005, struct.pack("<ii", 0, rno))
-        self.assertEqual(struct.unpack("<iiiB", await d.expect(8006)), (0, -6, 0, 0))
+        self.assertEqual(struct.unpack("<iiiB", await d.expect(8006)), (0, -1, 0, 0))
 
         # /find wire layout is 17B {u16 sub=0 @0, char[15] name @2} (sub_711E40 / L506042).
         q_find = struct.pack("<H", 0) + cstr("CarolChar", 15)
@@ -1553,6 +1574,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(struct.unpack("<i", await b.expect(8008)), (0,))
         self.assertIsNone(self.server.online["bob"].room)
         self.assertEqual(self.server.online["bob"].stage, "lobby")
+        self.assertTrue(self.server.online["bob"]._in_lobby_presence)  # F-30
 
     async def test_split_port_mode(self) -> None:
         await self.server.stop()
@@ -2278,6 +2300,9 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(verify_password("密碼Pass123", salt, digest, iters))
         self.assertFalse(verify_password("密碼Pass124", salt, digest, iters))
         self.assertFalse(verify_password("密碼Pass123", b"\x00" * 16, digest, iters))
+        s32, d32, i32_ = hash_password("x" * 32, iterations=1_000)
+        self.assertTrue(verify_password("x" * 32, s32, d32, i32_))
+        self.assertFalse(verify_password("x" * 33, s32, d32, i32_))  # H-10: no [:32] truncation
         self.assertFalse(verify_password("密碼Pass123", b"", b"", 0))
         with self.assertRaises(ValueError):
             hash_password("")
@@ -2294,14 +2319,391 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         ok = await self.new_client()
         ok.send(1003, build_1003("ver_user", password="pw", version=custom_ver))
         self.assertEqual(struct.unpack_from("<i", await ok.expect(1004), 0)[0], 0)
-        # 1031 Slot C re-auth version gate @155 also uses cfg.client_version.
-        slot_c = await self.new_client()
+        # 1031 Slot C re-auth version gate @155 also uses cfg.client_version (F-17: must pass
+        # through a real 9184 -> Slot C redirect first; raw 1031 backdoor is rejected).
+        ok.send(9184, struct.pack("<II", 1, 0))
+        p9185 = await ok.expect(9185)
+        ip_c = read_cstr(p9185[4:20])
+        port_c = struct.unpack_from("<I", p9185, 20)[0]
+        slot_c = await self.do_switch(ok, ip_c, port_c)
         req = bytearray(172)
         req[4:45] = cstr("ver_user", 41)
         req[70:85] = cstr("TestPlayer", 15)
         req[155:171] = custom_ver
         slot_c.send(1031, bytes(req))
         self.assertEqual(struct.unpack("<i", await slot_c.expect(1024)), (0,))
+
+    # -- P1-A core protocol correctness & security regressions ------------------
+
+    async def test_p1a_wire_layout_and_name_validation(self) -> None:
+        """F-21 Big5-safe 999B/cstr truncation; F-29 name rules; F-31 8002 @12; F-34 6033 @16/@20."""
+        # F-21: odd byte cut inside a 2-byte Big5 char drops the dangling lead byte.
+        raw = "測試AB".encode("cp950")  # 2 + 2 + 1 + 1 = 6B
+        self.assertEqual(truncate_cp950_bytes(raw, 3), "測".encode("cp950"))
+        self.assertEqual(truncate_cp950_bytes(raw, 5), "測試A".encode("cp950"))
+        self.assertEqual(truncate_cp950_bytes(raw, 0), b"")
+        self.assertEqual(cstr("測試ABCD", 5), "測試".encode("cp950") + b"\x00")
+        chat = build_5002(0, "System", "測" * 500)  # 1000B -> 998B (499 chars), NOT 999B
+        msg_len = struct.unpack_from("<I", chat, 20)[0]
+        self.assertEqual(msg_len, 998)
+        self.assertEqual(chat[24:24 + msg_len].decode("cp950"), "測" * 499)
+        self.assertEqual(len(chat), 24 + 998 + 1)
+
+        # F-31: 8002 subcmd 0 puts list_mode at @12 (NOT @8).
+        self.assertEqual(struct.unpack("<5i", build_8002_begin(club_tab=0, list_mode=1, page=0)),
+                         (0, 0, 0, 1, 0))
+        self.assertEqual(struct.unpack("<5i", build_8002_begin(club_tab=2, list_mode=3, page=4)),
+                         (0, 0, 2, 3, 4))
+        # F-34: 6033 @12=max_players, @16=flag, @20=sub_mode.
+        self.assertEqual(struct.unpack("<6i", build_6033(max_players=4, sub_mode=3, flag=1)),
+                         (1, 0, 0, 4, 1, 3))
+
+        # F-29: validator unit checks (4..14B char names, reserved names/prefixes).
+        self.assertIsNotNone(validate_char_name("abc"))
+        self.assertIsNotNone(validate_char_name("System"))
+        self.assertIsNotNone(validate_char_name("ab/cd"))
+        self.assertIsNotNone(validate_char_name("測試籃球帳號名稱"))  # 16B > 14B
+        self.assertIsNone(validate_char_name("測試"))  # 4B
+        self.assertIsNone(validate_char_name("GoodName"))
+        self.assertIsNotNone(validate_account_name("guest_abc"))
+        self.assertIsNotNone(validate_account_name("System"))
+        self.assertIsNone(validate_account_name("normal_user"))
+
+        # Wire: reserved new account -> 1004(-3); invalid char name via 1031 -> 1032(-2).
+        bad = await self.new_client()
+        bad.send(1003, build_1003("guest_hacker"))
+        self.assertEqual(struct.unpack_from("<i", await bad.expect(1004), 0)[0], -3)
+        self.assertNotIn("guest_hacker", self.server.accounts)
+
+        c = await self.new_client()
+        c.send(1003, build_1003("name_tester"))
+        self.assertEqual(struct.unpack_from("<i", await c.expect(1004), 0)[0], 0)
+        for bad_name in ("System", "abc", "has/slash"):
+            req = bytearray(172)
+            req[70:85] = cstr(bad_name, 15)
+            c.send(1031, bytes(req))
+            self.assertEqual(struct.unpack("<i", await c.expect(1032)), (-2,))
+        # Overlong CP950 char name (16B) must also be rejected, never silently truncated.
+        req = bytearray(172)
+        req[70:85] = "測試籃球帳號名稱".encode("cp950") + b"\x00"
+        c.send(1031, bytes(req))
+        self.assertEqual(struct.unpack("<i", await c.expect(1032)), (-2,))
+
+        # Wire F-31: on_8001 emits 20B begin with @12==1 with 12 rooms (room_no >= 10 included).
+        for n in range(1, 13):
+            self.server.rooms[n] = GameRoom(room_no=n, title=f"R{n}", channel_id=1)
+        c2 = await self.enter_lobby("list_viewer")
+        await self.await_lobby_self(c2, "list_viewer")
+        c2.send(8001, struct.pack("<iii", 1, 0, 1))
+        frames = await c2.collect_until(6017, stop_op=4)
+        self.assertEqual(frames[0][0], 8002)
+        self.assertEqual(struct.unpack("<5i", frames[0][1]), (0, 0, 0, 1, 0))
+        room_nos = [struct.unpack_from("<i", pl, 4)[0] for pid, pl in frames if pid == 8002 and len(pl) == 101]
+        self.assertEqual(room_nos, list(range(1, 11)))
+        c2.send(8001, struct.pack("<iii", 1, 11, 1))
+        frames = await c2.collect_until(6017, stop_op=4)
+        self.assertEqual(struct.unpack("<5i", frames[0][1]), (0, 0, 0, 1, 0))
+        room_nos = [struct.unpack_from("<i", pl, 4)[0] for pid, pl in frames if pid == 8002 and len(pl) == 101]
+        self.assertEqual(room_nos, [11, 12])
+
+    async def test_p1a_preauth_gates_handshake_and_limits(self) -> None:
+        """H-28 plaintext len!=0 rejected; F-17 pre-auth backdoors closed + ticket rotation;
+        F-22 15001 register-mode rejection & max_c2s_payload guard."""
+        # H-28a: plaintext 10 with non-zero body -> server closes without sending 11.
+        r1, w1 = await asyncio.open_connection("127.0.0.1", self.cfg.port)
+        w1.write(encode_plain(10, b"X"))
+        await w1.drain()
+        self.assertEqual(await asyncio.wait_for(r1.read(64), 2.0), b"")
+        w1.close()
+        await w1.wait_closed()
+
+        # H-28b: valid 10 -> 11, then plaintext 12 with non-zero body -> EOF.
+        r2, w2 = await asyncio.open_connection("127.0.0.1", self.cfg.port)
+        w2.write(encode_plain(10, b""))
+        await w2.drain()
+        hdr = await asyncio.wait_for(r2.readexactly(8), 2.0)
+        pid, ln = decode_plain_header(hdr)
+        self.assertEqual(pid, 11)
+        self.assertGreater(ln, 0)
+        await r2.readexactly(ln)
+        w2.write(encode_plain(12, b"\x01"))
+        await w2.drain()
+        self.assertEqual(await asyncio.wait_for(r2.read(64), 2.0), b"")
+        w2.close()
+        await w2.wait_closed()
+
+        # F-17a: authenticated-only PIDs before login are closed immediately (no reply).
+        for early_pid, body in ((6134, b""), (6099, struct.pack("<i", 0)),
+                                (6010, struct.pack("<i", 1) + b"\x00" * 17),
+                                (9184, struct.pack("<II", 1, 0))):
+            cl = await self.new_client()
+            cl.send(early_pid, body)
+            with self.assertRaises(asyncio.IncompleteReadError):
+                await cl.recv()
+
+        # F-17b: 6385 without redirect -> 1024(-1); 1031 without redirect/ticket -> 1024(-1).
+        seed = await self.new_client()
+        seed.send(1003, build_1003("victim"))
+        self.assertEqual(struct.unpack_from("<i", await seed.expect(1004), 0)[0], 0)
+        no_red = await self.new_client()
+        no_red.send(6385, b"")
+        self.assertEqual(struct.unpack("<i", await no_red.expect(1024)), (-1,))
+        no_tkt = await self.new_client()
+        req = bytearray(172)
+        req[4:45] = cstr("victim", 41)
+        req[70:85] = cstr("TestPlayer", 15)
+        req[155:171] = CLIENT_VERSION
+        no_tkt.send(1031, bytes(req))
+        self.assertEqual(struct.unpack("<i", await no_tkt.expect(1024)), (-1,))
+
+        # F-17c: fresh 1003 rotates ticket AND drops unconsumed old redirects.
+        tok1, tkt1 = await self._login_1004("rot_user", password="pw")
+        await self.channel_to_redirect(self.clients[-1], "rot_user")
+        self.assertEqual(len(self.server.redirects["127.0.0.1"]), 1)
+        tok2, tkt2 = await self._login_1004("rot_user", password="pw")
+        self.assertNotEqual(tkt1, tkt2)
+        self.assertNotEqual(tok1, tok2)
+        self.assertEqual(len(self.server.redirects.get("127.0.0.1", [])), 0)
+        replay = await self.new_client()
+        replay.send(1023, build_1023("rot_user", ticket37=tkt1, session_token=tok1))
+        self.assertEqual(struct.unpack_from("<i", await replay.expect(1004), 0)[0], -1)
+
+        # F-22a: 15001 passwordless web-login denied in register mode.
+        await self._restart_server(auth_mode="register", chat_min_interval=0.0)
+        reg = await self.new_client()
+        reg.send(1003, build_1003("web_acct", password="pw"))
+        self.assertEqual(struct.unpack_from("<i", await reg.expect(1004), 0)[0], 0)
+        web = await self.new_client()
+        web.send(15001, b"\x00" * 86 + cstr("web_acct", 41))
+        self.assertEqual(struct.unpack_from("<i", await web.expect(1004), 0)[0], -3)
+
+        # F-22b: oversized C->S frame is rejected before allocating/reading its body.
+        big = await self.enter_lobby("big_frame")
+        self.cfg.max_c2s_payload = 64
+        big.send(5001, struct.pack("<iI", 0, 200) + b"A" * 201)
+        with self.assertRaises(asyncio.IncompleteReadError):
+            while True:
+                await big.recv()
+
+    async def sync_barrier(self, *clients: WireClient) -> None:
+        """Round-trip 20000->20001 on each client so all earlier broadcasts are drained."""
+        for cl in clients:
+            cl.send(20000, b"")
+            while True:
+                pid, _ = await cl.recv()
+                if pid == 20001:
+                    break
+
+    async def _login_1004(self, account: str, password: str = "") -> tuple[str, bytes]:
+        c = await self.new_client()
+        c.send(1003, build_1003(account, password=password))
+        p = await c.expect(1004)
+        self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
+        return parse_1004_credentials(p)
+
+    async def test_p1a_empty_char_external_ban_and_gm_kickall(self) -> None:
+        """F-24 empty-char account safety; F-25 live external ACL ban; F-27 GM 5507->5508."""
+        # F-24: account with zero characters cannot crash 6010 / 40001 / create_room.
+        c = await self.new_client()
+        c.send(1003, build_1003("empty_char"))
+        self.assertEqual(struct.unpack_from("<i", await c.expect(1004), 0)[0], 0)
+        acct = self.server.accounts["empty_char"]
+        acct.chars.clear()
+        c.send(6010, struct.pack("<i", 1) + b"\x00" * 17)
+        self.assertEqual(struct.unpack_from("<i", await c.expect(6009), 0)[0], -2)
+        self.cfg.gm_accounts = frozenset({"empty_char"})
+        c.send(40001, struct.pack("<iii", 1, 50, 0))
+        self.assertEqual(struct.unpack("<iii", await c.expect(40000)), (1, 0, 0))
+        conn = self.server.online["empty_char"]
+        self.assertIsNone(self.server.create_room(conn))
+
+        # F-25: external CLI ban in SQLite takes effect at 6010 and at 6385 without restart.
+        with tempfile.TemporaryDirectory() as tmp:
+            await self._restart_server(
+                db_path=str(Path(tmp) / "acl.db"), auth_mode="register",
+                gm_accounts=frozenset({"gm"}), chat_min_interval=0.0,
+            )
+            await self._login_1004("ban_me", password="pw")
+            ba = self.clients[-1]
+            self.assertTrue(self.server.store.set_ban("ban_me", True, "external CLI ban"))
+            ba.send(6010, struct.pack("<i", 1) + b"\x00" * 17)
+            self.assertEqual(struct.unpack_from("<i", await ba.expect(6009), 0)[0], -2)
+
+            await self._login_1004("ban_mid", password="pw")
+            bm = self.clients[-1]
+            ipm, portm = await self.channel_to_redirect(bm, "ban_mid")
+            self.assertTrue(self.server.store.set_ban("ban_mid", True, "banned mid-switch"))
+            lb_mid = await self.do_switch(bm, ipm, portm)
+            lb_mid.send(6385, b"")
+            self.assertEqual(struct.unpack("<i", await lb_mid.expect(1024)), (-3,))
+
+            # F-27: non-GM 5507 -> 5508{0}; GM 5507 -> 5508{1}, kicks ch1 non-GMs only.
+            gm = await self.enter_lobby("gm", char_name="GmChar")
+            await self.await_lobby_self(gm, "gm")
+            u1 = await self.enter_lobby("u_one", char_name="UserOne")
+            u2 = await self.enter_lobby("u_two", char_name="UserTwo")
+            await self.await_lobby_self(u1, "u_one")
+            await self.await_lobby_self(u2, "u_two")
+            # u3 in channel 2
+            c3 = await self.new_client()
+            c3.send(1003, build_1003("u_three"))
+            await c3.expect(1004)
+            self.server.accounts["u_three"].chars[0] = CharSummary(
+                char_id=self.server.accounts["u_three"].chars[0].char_id, name="UserThree", level=5
+            )
+            self.server.save_now(self.server.accounts["u_three"])
+            ip3, port3 = await self.channel_to_redirect(c3, "u_three", ch_id=2)
+            u3 = await self.do_switch(c3, ip3, port3)
+            u3.send(6385, b"")
+            await u3.expect(1024)
+            await self.await_lobby_self(u3, "u_three")
+
+            await self.sync_barrier(gm, u1, u2, u3)
+            u1.send(5507, b"")
+            self.assertEqual(struct.unpack("<i", await u1.expect(5508)), (0,))
+            pn = await u1.expect(5002)
+            self.assertIn(b"GM permission", pn[24:])
+            self.assertFalse(u2.writer.is_closing())
+
+            gm.send(5507, b"")
+            self.assertEqual(struct.unpack("<i", await gm.expect(5508)), (1,))
+            for victim in (u1, u2):
+                pn = await victim.expect(5002)
+                self.assertIn(b"/kickall", pn[24:])
+                with self.assertRaises(asyncio.IncompleteReadError):
+                    await victim.recv()
+            # GM and other-channel u3 remain connected and responsive (drain 6017 op=3 first).
+            await self.sync_barrier(gm, u3)
+            self.assertFalse(gm.writer.is_closing())
+            self.assertFalse(u3.writer.is_closing())
+
+    async def test_p1a_host_leave_room_level_and_chat_rules(self) -> None:
+        """F-18 P2P Host leave ends 2v2 immediately; F-19 room 6017 level refresh;
+        F-21 '/banana' passthrough + self-ban disconnect; F-35 type=12->0 & rate-limit."""
+        self.cfg.gm_accounts = frozenset({"alice"})
+        a = await self.enter_lobby("alice", char_name="AliceP1A")
+        b = await self.enter_lobby("bob", char_name="BobP1A")
+        c = await self.enter_lobby("carol", char_name="CarolP1A")
+        d = await self.enter_lobby("dave", char_name="DaveP1A")
+        for cl, nm in ((a, "alice"), (b, "bob"), (c, "carol"), (d, "dave")):
+            await self.await_lobby_self(cl, nm)
+        await self.sync_barrier(a, b, c, d)
+
+        # F-35: Lobby chat_type=12 is normalized to 0 so all lobby peers render it.
+        b.send(5001, struct.pack("<iI", 12, 4) + b"gg12\x00")
+        for cl in (a, b, c, d):
+            p = await cl.expect(5002)
+            self.assertEqual(struct.unpack_from("<iB", p, 0), (0, 0))
+            self.assertEqual(read_cstr(p[5:20]), "BobP1A")
+            self.assertEqual(p[24:29], b"gg12\x00")
+
+        # F-21: '/banana alice' is ordinary chat, NOT a /ban prefix command.
+        txt = b"/banana alice"
+        b.send(5001, struct.pack("<iI", 0, len(txt)) + txt + b"\x00")
+        for cl in (a, b, c, d):
+            p = await cl.expect(5002)
+            self.assertEqual(struct.unpack_from("<iB", p, 0), (0, 0))
+            self.assertEqual(p[24:24 + len(txt) + 1], txt + b"\x00")
+        self.assertFalse(self.server.accounts["alice"].banned)
+
+        # Create 2v2 room: Alice(chief, team0) + Carol(team0) vs Bob(team1) + Dave(team1).
+        a.send(8005, struct.pack("<i", 1))
+        _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+        self.assertEqual(res, 0)
+        a.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(a)
+        await self.sync_barrier(b, c, d)
+        for cl in (b, c, d):
+            cl.send(8005, struct.pack("<ii", 0, rno))
+            while True:
+                pid, pl = await cl.recv()
+                if pid == 8006:
+                    self.assertEqual(struct.unpack("<iiiB", pl), (0, 0, rno, 0))
+                    break
+                self.assertEqual(pid, 8002)  # lobby room-upsert broadcasts precede own 8006
+        # Drain join broadcasts (6017 op=1 for each joiner) before requesting full room init.
+        await self.sync_barrier(a, b, c, d)
+        for cl in (b, c, d):
+            cl.send(6018, struct.pack("<i", 0))
+            await self.recv_room_init(cl)
+            await self.sync_barrier(a, b, c, d)
+        # Move Bob and Dave to team 1 via 6020{target_team=1} -> 6021(0) + 6017(op=2).
+        for cl in (b, d):
+            cl.send(6020, struct.pack("<i", 1))
+            self.assertEqual(struct.unpack("<i", await cl.expect(6021)), (0,))
+            await self.sync_barrier(a, b, c, d)
+        room = self.server.rooms[rno]
+        self.assertEqual((room.team_count(0), room.team_count(1)), (2, 2))
+
+        a.send(6022, struct.pack("<i", 0))
+        for cl in (a, b, c, d):
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
+        self.assertTrue(room.playing)
+        self.assertEqual(room.host_account, "alice")
+
+        # F-18: elected P2P Host (Alice) exits Game -> match ends immediately for ALL 3 remaining
+        # players even though 2v1 could otherwise stay stuck in Game forever.
+        a.send(8063, b"")
+        self.assertEqual(struct.unpack("<i", await a.expect(8064)), (0,))
+        self.assertFalse(room.playing)
+        self.assertEqual(room.host_account, "")
+        for cl in (b, c, d):
+            self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+            acct_name = {id(b): "bob", id(c): "carol", id(d): "dave"}[id(cl)]
+            self.assertEqual(self.server.online[acct_name].stage, "room")
+
+        # Resync room UI after 8107 (real client sends 6018): Host is gone and Bob is new chief.
+        await self.sync_barrier(b, c, d)
+        for cl in (b, c, d):
+            cl.send(6018, struct.pack("<i", 0))
+            _, _, _, adds = await self.recv_room_init(cl)
+            names = [read_cstr(pl[8:23]) for pl in adds]
+            self.assertEqual(sorted(names), ["BobP1A", "CarolP1A", "DaveP1A"])
+            bob_add = next(pl for pl in adds if read_cstr(pl[8:23]) == "BobP1A")
+            self.assertEqual(struct.unpack_from("<i", bob_add, 23)[0], 1)  # chief handed over
+            await self.sync_barrier(b, c, d)
+        # F-19: GM level change inside Room broadcasts full 6017 op=1 with @45 == new level.
+        b.send(40001, struct.pack("<iii", 1, 42, 0))
+        # Bob is not GM yet -> 40000(1,0,0), level unchanged.
+        self.assertEqual(struct.unpack("<iii", await b.expect(40000)), (1, 0, 0))
+        self.assertEqual(self.server.accounts["bob"].current_char().level, 10)
+        self.server.accounts["bob"].is_gm = True
+        b.send(40001, struct.pack("<iii", 1, 42, 0))
+        self.assertEqual(struct.unpack("<iii", await b.expect(40000)), (1, 1, 42))
+        for cl in (b, c, d):
+            while True:
+                pid, pl = await cl.recv()
+                if pid == 6017 and len(pl) >= 49 and struct.unpack_from("<i", pl, 0)[0] == 1:
+                    if read_cstr(pl[8:23]) == "BobP1A":
+                        self.assertEqual(struct.unpack_from("<i", pl, 45)[0], 42)
+                        break
+
+        # F-21: GM self-ban sends notices then closes THIS session too.
+        ban_cmd = b"/ban alice selftest"
+        a.send(5001, struct.pack("<iI", 0, len(ban_cmd)) + ban_cmd + b"\x00")
+        seen_suspended = False
+        with self.assertRaises(asyncio.IncompleteReadError):
+            while True:
+                pid, pl = await a.recv()
+                if pid == 5002 and b"suspended" in pl[24:]:
+                    seen_suspended = True
+        self.assertTrue(seen_suspended)
+        self.assertTrue(self.server.accounts["alice"].banned)
+        self.assertNotIn("alice", self.server.online)
+
+        # F-35 rate-limit: 0.15s window drops rapid second message, accepts after the window.
+        await self.sync_barrier(b, c, d)
+        self.cfg.chat_min_interval = 0.15
+        for msg in (b"first1", b"burst2"):
+            d.send(5001, struct.pack("<iI", 9, len(msg)) + msg + b"\x00")
+        p = await d.expect(5002)
+        self.assertEqual(p[24:31], b"first1\x00")
+        with self.assertRaises(TimeoutError):
+            await asyncio.wait_for(d.recv(), 0.06)
+        await asyncio.sleep(0.12)
+        d.send(5001, struct.pack("<iI", 9, 6) + b"third3\x00")
+        p = await d.expect(5002)
+        self.assertEqual(p[24:31], b"third3\x00")
 
 
 if __name__ == "__main__":

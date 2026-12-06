@@ -36,6 +36,10 @@ __all__ = [
     "encode_plain",
     "parse_handshake_11",
     "CLIENT_VERSION",
+    "ENCODING",
+    "truncate_cp950_bytes",
+    "validate_account_name",
+    "validate_char_name",
     "cstr",
     "read_cstr",
     "ChannelLoad",
@@ -116,30 +120,94 @@ __all__ = [
 
 # sub_5F5330 (0x005F5330, L261502): payload[188:204] == "A187FC0631150D53"
 CLIENT_VERSION = b"A187FC0631150D53"
+ENCODING = "cp950"
+
+# Reserved names (case-insensitive): block spoofing system messages ("System" sender in
+# 5002) and colliding with internal account naming conventions (guest*).
+RESERVED_ACCOUNT_PREFIXES: tuple[str, ...] = ("guest",)
+RESERVED_CHAR_NAMES: frozenset[str] = frozenset({"system", "unknown"})
+# Characters that break slash-command parsing (/kick, /find, whisper) or are control chars.
+_FORBIDDEN_NAME_CHARS: frozenset[str] = frozenset('/\\:*?"<>|')
+
+
+def truncate_cp950_bytes(raw: bytes, max_bytes: int) -> bytes:
+    """Truncate encoded CP950 bytes to <= max_bytes without leaving a dangling Big5 lead byte.
+
+    Works on raw bytes (unlike str.encode) so build_5002's 999B cap (F-21) and cstr() share
+    the exact same DBCS boundary rule: a trailing 0x81..0xFE without its trail byte is dropped.
+    """
+    if max_bytes <= 0:
+        return b""
+    out = raw[:max_bytes]
+    while out:
+        try:
+            out.decode(ENCODING, errors="strict")
+            break
+        except UnicodeDecodeError as exc:
+            if exc.reason == "unexpected end of data" or exc.end == len(out):
+                out = out[:-1]
+            else:
+                # Invalid trail byte earlier in the sequence: keep as-is (caller may be
+                # sanitizing foreign bytes); never loop indefinitely.
+                break
+    return out
 
 
 def cstr(value: bytes | str, size: int) -> bytes:
     """Encode as CP950, truncate to size-1 bytes without splitting a DBCS pair, NUL-pad to size."""
     if size <= 0:
         return b""
-    raw = value.encode("cp950", errors="replace") if isinstance(value, str) else bytes(value)
-    raw = raw.split(b"\x00", 1)[0][: max(0, size - 1)]
-    # Avoid leaving a dangling Big5 lead byte (0x81..0xFE) at the truncation boundary.
-    if isinstance(value, str):
-        while raw:
-            try:
-                raw.decode("cp950")
-                break
-            except UnicodeDecodeError as exc:
-                if exc.end == len(raw):
-                    raw = raw[:-1]
-                else:
-                    break
+    raw = value.encode(ENCODING, errors="replace") if isinstance(value, str) else bytes(value)
+    raw = truncate_cp950_bytes(raw.split(b"\x00", 1)[0], size - 1)
     return raw.ljust(size, b"\x00")
 
 
 def read_cstr(buf: bytes) -> str:
-    return buf.split(b"\x00", 1)[0].decode("cp950", errors="replace")
+    return buf.split(b"\x00", 1)[0].decode(ENCODING, errors="replace")
+
+
+def _name_problem(name: str, *, max_bytes: int) -> str | None:
+    if not name or name != name.strip():
+        return "name must be non-empty and have no leading/trailing whitespace"
+    if any(ord(c) < 0x20 or ord(c) == 0x7F or c.isspace() or c in _FORBIDDEN_NAME_CHARS for c in name):
+        return "name contains whitespace, control, or reserved punctuation characters"
+    raw = name.encode(ENCODING, errors="replace")
+    if b"?" in raw:
+        return "name contains characters not representable in CP950"
+    if len(raw) > max_bytes:
+        return f"name exceeds {max_bytes} CP950 bytes"
+    return None
+
+
+def validate_account_name(name: str) -> str | None:
+    """Return an error reason if `name` is invalid/reserved for a NEW account, else None (F-29).
+
+    Existing accounts are NOT re-validated on login (never lock out pre-existing DB rows).
+    Wire field: 1003/1023 @0 char[41] -> 1..40 CP950 bytes.
+    """
+    prob = _name_problem(name, max_bytes=40)
+    if prob is not None:
+        return prob
+    low = name.casefold()
+    if low in RESERVED_CHAR_NAMES or any(low.startswith(p) for p in RESERVED_ACCOUNT_PREFIXES):
+        return "account name uses a reserved prefix/name (guest*/System)"
+    return None
+
+
+def validate_char_name(name: str) -> str | None:
+    """Return an error reason if `name` is invalid/reserved for a NEW character, else None (F-29).
+
+    Real client create-char button_character_top_create (sub_663280 L311537) requires
+    4..14 CP950 bytes (wire char[15]); 'System'/'Unknown' are reserved against chat spoofing.
+    """
+    prob = _name_problem(name, max_bytes=14)
+    if prob is not None:
+        return prob
+    if len(name.encode(ENCODING)) < 4:
+        return "character name must be at least 4 CP950 bytes"
+    if name.casefold() in RESERVED_CHAR_NAMES:
+        return "character name is reserved"
+    return None
 
 
 @dataclass(frozen=True)
@@ -249,7 +317,7 @@ def known_item_ids() -> frozenset[int]:
     if pak.is_file():
         for _name, raw in iter_entries_bytes(pak.read_bytes()):
             if _name.lower() == b"itemshop.txt":
-                for line in raw.decode("cp950", errors="replace").splitlines()[1:]:
+                for line in raw.decode(ENCODING, errors="replace").splitlines()[1:]:
                     first = line.split("\t", 1)[0].strip()
                     if first.isdigit():
                         ids.add(int(first))
@@ -722,20 +790,23 @@ def build_6017_update_lobby_user(
 # ---------------------------------------------------------------------------
 
 
-def build_8002_begin(v48: int = 0, list_mode: int = 1, page: int = 0) -> bytes:
-    """Lobby room-list reset, S->C 8002 subcmd 0 (sub_719430, 0x00719430, L388883; case 0 at L388942).
+def build_8002_begin(club_tab: int = 0, list_mode: int = 1, page: int = 0) -> bytes:
+    """Lobby room-list reset, S->C 8002 subcmd 0 (sub_719430, 0x00719430, L388942..389003): 20B.
 
-    20B {i32 0, i32 v48 @4, i32 list_mode(v50) @8, i32 page @12, i32 pad @16}.
-    - @4 v48 is only used in observer mode (mgr+5708 == 1 && v48 > -1).
-    - @8 list_mode(v50): 1/2/3 set this+648 = 6/7/8; 0 sets this+648 = 5.
-    - When this+648 != 6, @12 is read into this+580 (page); min required size is 16B
-      (L389000..389007). We send 20B (4B trailing pad is never read).
-    - IMPORTANT (sub_7178C0, 0x007178C0, L388270, L388357): in page mode (this+648 == 5)
-      the UI row index is `room_no - 10 * page` and only 0..9 is rendered! In cursor
-      mode (list_mode=1 -> this+648=6, this+652!=2) the row index is the list order
-      v33 (0..9), so arbitrary server room numbers render correctly. Default list_mode=1.
+    FIXED (F-31, round-10 audit): list_mode is at **@12 (v50)**, NOT @8!
+      @0  i32 0 (subcmd)
+      @4  i32 v49        (read then unused; keep 0)
+      @8  i32 v48        (club_lobby tab ONLY when mgr+5708==1 && v48>-1 -> this+644/652)
+      @12 i32 v50        (list_mode: 1/2/3 -> this+648 = 6/7/8; 0 -> this+648 = 5)
+      @16 i32 page       (read into this+580 whenever this+648 != 6!)
+
+    ALWAYS send 20B: with @12=1 (this+648=6) @16 is not read, but sending all 20B guarantees
+    @12 is present and no tail bytes are ever borrowed from the receive buffer. In mode 6
+    (and this+652!=2) sub_7178C0 (L388354..388361) indexes rows by list order v33 (0..9),
+    so room_no >= 10 renders correctly; in mode 5 it uses room_no - 10*page (<10 only).
+    NEVER send subcmd=0 to clients on the new `button_Filter_new` tab (this+644==0, D-19).
     """
-    return struct.pack("<iiiii", 0, v48, list_mode, page, 0)
+    return struct.pack("<5i", 0, 0, int(club_tab), int(list_mode), int(page))
 
 
 def build_8002_upsert(room: RoomSummary, subcmd: int = 1) -> bytes:
@@ -816,12 +887,15 @@ def build_6021(res: int = 0) -> bytes:
 def build_6033(max_players: int = 6, sub_mode: int = 0, flag: int = 0) -> bytes:
     """Room match-mode / max-player update (sub_819BF0, 0x00819BF0, L499329): 24B.
 
-    {i32 1, i32 0, i32 unused, i32 max_players -> mgr+4752, i32 sub_mode -> mgr+4768, i32 flag}.
-    When mgr+4828 != 6: flag==0 -> sub_5A79D0(mgr,0) then refreshes UI (sub_82BA60/sub_829260).
-    flag!=0 only falls through to UI refresh when room+1296==6 (->sub_5A79D0(1)) or
-    (flag==1 and room+1296==10 -> sub_5A79D0(2)); otherwise it returns WITHOUT refreshing UI.
+    FIXED (F-34, round-10 audit; sub_819BF0 L499340..499372):
+      @0=1, @4=0 (gate: both must match), @8=unused (never read),
+      @12 max_players -> mgr[1188] (mgr+4752),
+      @16 flag (v8)   -> UI state selector: 0 -> sub_5A79D0(mgr, 0 if mgr+4828!=6 else 1);
+                         1 -> 1 if room+1296==6, 2 if room+1296==10;
+                         ALL v8 branches end at LABEL_12 (sub_82BA60 + sub_829260 UI refresh).
+      @20 sub_mode    -> mgr[1192] (mgr+4768).  (Previously swapped with @16!)
     """
-    return struct.pack("<6i", 1, 0, 0, max_players, sub_mode, flag)
+    return struct.pack("<6i", 1, 0, 0, max_players, flag, sub_mode)
 
 
 def build_6011(
@@ -1159,9 +1233,10 @@ def build_5002(chat_type: int, sender: str, text: bytes | str, is_gm: int = 0, e
     {i32 chat_type @0, u8 is_gm @4, [u32 extra @5 if chat_type==5], char[15] sender,
      u32 msg_len, char[msg_len+1] text}
     """
-    raw = (text.encode("cp950", errors="replace") if isinstance(text, str) else bytes(text))
-    # Client sub_70C350 copies into Destination[1000] via strcpy -> cap at 999 bytes + NUL.
-    raw = raw.split(b"\x00", 1)[0][:999]
+    raw = (text.encode(ENCODING, errors="replace") if isinstance(text, str) else bytes(text))
+    # Client sub_70C350 copies into Destination[1000] via strcpy -> cap at 999 bytes + NUL,
+    # without leaving a dangling Big5 lead byte at byte 999 (F-21).
+    raw = truncate_cp950_bytes(raw.split(b"\x00", 1)[0], 999)
     hdr = struct.pack("<iB", chat_type, 1 if is_gm else 0)
     if chat_type == 5:
         hdr += struct.pack("<I", extra & 0xFFFFFFFF)

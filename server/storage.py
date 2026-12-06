@@ -36,7 +36,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
-from server.protocol import CharSummary, filter_known_items
+from server.protocol import ENCODING, CharSummary, filter_known_items
 
 if TYPE_CHECKING:
     from server.fs_server import AccountSession
@@ -92,7 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_characters_account ON characters(account, slot);
 
 def password_bytes(password: str) -> bytes:
     """Encode password as CP950 (matching the client's char[33] @85 buffer), max 32B."""
-    raw = password.encode("cp950", errors="replace")
+    raw = password.encode(ENCODING, errors="replace")
     if len(raw) > MAX_PASSWORD_BYTES:
         raise ValueError(f"password exceeds {MAX_PASSWORD_BYTES} CP950 bytes")
     return raw
@@ -117,7 +117,9 @@ def verify_password(password: str, salt: bytes, expected: bytes, iterations: int
     if not salt or not expected or iterations <= 0:
         return False
     try:
-        raw = password.encode("cp950", errors="replace")[:MAX_PASSWORD_BYTES]
+        # H-10: share password_bytes() strict >32B rejection with hash_password (never
+        # silently truncate to 32B during verification).
+        raw = password_bytes(password)
     except Exception:
         return False
     digest = hashlib.pbkdf2_hmac("sha256", raw, salt, int(iterations), dklen=len(expected))

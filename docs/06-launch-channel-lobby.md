@@ -329,6 +329,12 @@ Lobby `sub_70D5E0`（L384529–384621）、Item `sub_AF68F0`（L839138–839181�
 - **即時寫入**：創帳號、創角 `1031`（同時檢查**線上＋離線**全服角色撞名 → `1032(-3)`）、GM `40001` 改等級/BP/SP/獎盃/冠軍、`/passwd`、`/setgm`、`/ban`、`/unban`、帳號最後一條連線斷線、`server.stop()`。
 - **防抖寫入**：選角變更等標記 dirty，由 `--save-interval`（預設 5s）週期批次寫入。
 - **並發管理安全**：例行遊戲存檔（`touch_auth=False`）**不覆寫**既有列的 `pw_*`/`is_gm`/`banned`，避免外部 `server.storage` CLI 在伺服器運行中改密碼／停權／授權後被舊記憶體狀態蓋回；每次 `1003` 登入與 GM 權限檢查會以 PK 查詢 `load_acl` 同步最新 ACL，外部 CLI 修改**免重啟即生效**。
+- **P1-A 安全強化（F-17 / F-25 / F-29 / F-22 / H-10）**：
+  - **票證輪替與後門封死**：每次 `_do_login` 成功皆重新隨機產生 `ticket37`（落盤）＋`session_token`（不落盤），並呼叫 `clear_redirects_for_account` 作廢該帳號所有未消費的舊 redirect；`1003` 僅在攜帶 ticket/token 時才走 Slot B/C interlock，純密碼登入不會搶走 pending redirect；`1023` 於 redirect 過期後僅認當次 `session_token`，`1031` Slot C 無 redirect 時須附當前 `ticket37`；`6134/6099/6010/9184/6385` 的 `guest_*` 自動建帳後門全數移除，未認證連線送非白名單 PID（白名單：`1003/1023/1031/15001/6385/20000/20002/32118`）直接斷線，`6385` 無 redirect 回 `1024(-1)`。
+  - **全入口即時停權檢查**：`1003/1023/1031/6010/9184/6385/_enter_lobby` 皆先 `refresh_acl` 再查 `banned`（`1003/1023` 回 `1004(-50)`＋128B 原因；`6385/1031/_enter_lobby` 回 `1024(-3)`；`6010` 回 `6009(-2)`；`9184` 回 `9185(-1)`）；僅憑帳號名匹配 redirect 的 fallback 僅限 loopback 或 `--allow-insecure-reauth`；非 loopback 同 IP 有多帳號 pending 時 0B `6385` 回 `1024(-1)` 避免錯配（D-18②）。
+  - **命名校驗（F-29）**：新帳號 1..40 CP950 bytes，禁止 `guest*` 前綴與 `System`/`Unknown`；`1031` 創角名稱須 **4..14 CP950 bytes**，禁控制字元、`/\:*?"<>|` 與保留字（違者回 `1032(-2)`；既有帳號登入不重驗以免鎖死舊列）。
+  - **資源邊界（F-22 / H-28）**：明交握 `10`/`12` 嚴格要求 `len==0` 且整段共用單一 `handshake_timeout` deadline；加密後單包上限 `--max-c2s-payload`（預設 `16384`B），body 讀取上限 `min(idle_timeout, 10s)`；`STAGE_ALLOW` 按連線階段過濾層專屬封包；`15001` 無密碼欄位，`register/strict` 模式下除非 loopback＋`--allow-insecure-reauth` 否則一律回 `1004(-3)`。
+  - **聊天限流與編碼一致（F-21 / F-35 / H-10）**：`--chat-min-interval`（預設 `0.35` 秒，`0` 關閉）限制每連線 `5001` 發言頻率（GM 指令不受限）；大廳 `chat_type=12` 正規化為 `0` 廣播；斜線指令以 `parts[0]` 精確比對（`/banana` 不誤觸發），`/ban` 對自己亦會斷線；正式碼統一使用 `protocol.ENCODING`，`build_5002`/`cstr` 以 `truncate_cp950_bytes` 避免截斷出懸置 Big5 首碼，`verify_password` 對 >32B 密碼嚴格回 `False`（不再 `[:32]` 截斷）。
 
 ### 8.2 密碼雜湊與三種認證模式
 - **PBKDF2-HMAC-SHA256**（16B `secrets.token_bytes` salt、32B digest、`hmac.compare_digest` 常數時間比對；預設 `--pbkdf2-iters 120000`）。KDF 經 `asyncio.to_thread` 卸載至工作執行緒，避免多人同時登入阻塞事件迴圈。
@@ -340,5 +346,5 @@ Lobby `sub_70D5E0`（L384529–384621）、Item `sub_AF68F0`（L839138–839181�
 - 離線／外部 CLI：`python3 -m server.storage --db <PATH> {list | passwd <acct> [--create] [--password PW] | ban <acct> [--reason TXT] | unban <acct> | gm <acct> [--revoke]}`（省略 `--password` 時以 `getpass` 隱藏輸入並二次確認）。
 - 遊戲內聊天指令：
   - `/passwd <新密碼>`：任何已登入玩家改自己的密碼；**在 whisper/房間/大廳廣播與明文日誌之前攔截**，密碼不會外洩。
-  - GM 專用：`/setgm <帳號> <0|1>`、`/ban <帳號> [原因]`（線上目標收到系統訊息後立即斷線）、`/unban <帳號>`。
+  - GM 專用：`/setgm <帳號> <0|1>`、`/ban <帳號> [原因]`（線上目標收到系統訊息後立即斷線，**含自己**，P1-A F-21）、`/unban <帳號>`；客戶端 `dword_11B68EC!=0` 時另可送 `5507`（`/kickall`，0B，P1-A F-27）→ GM 踢出同頻道所有非 GM 連線並回 `5508{i32 1}`，非 GM 回 `5508{0}`＋系統提示。
 - **H-01 已參數化**：`--client-version <16B ASCII 或 0x+32hex>` 統一覆寫 `1003`/`1023`（`@188`）、`1031`（`@155`）與 `15001`（`@0`）的版本檢查。
