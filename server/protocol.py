@@ -766,8 +766,46 @@ def build_8008(res: int = 0) -> bytes:
     """Leave-room / room-closed result, S->C 4002/8008 (sub_81AE40, 0x0081AE40, L500003): 4B.
 
     {i32 res}: 0 pops Room back to Lobby; 1 shows T_MSG_MATCH_060 (idle room closed).
+    NOTE: Room/VSLobby only — CLogicLayer_Game::sub_A28430 has NO 8008 case! In Game use
+    8064 (-> Lobby) or 8107 (-> Room) via build_game_end instead.
     """
     return struct.pack("<i", res)
+
+
+def build_game_end(res: int = 0) -> bytes:
+    """S->C 8107 (Game -> Room) / 8064 (Game -> Lobby) GameENDPacket: 4B {i32 0} (payload unread).
+
+    CLogicLayer_Game TCP pump sub_A28430 (0x00A28430):
+      - case 8107 (L743842) / case 8064 (L743840) -> sub_A2C910 (0x00A2C910, L745282,
+        prints "GameENDPacket-----------------"). sub_A2C910 NEVER dereferences a3/a4.
+      - With m_Observer(0x11B687C)==0 and mgr+5708==0 (normal match, reset in Lobby OnInit
+        L370261), v48 = layer 2 (Lobby) and v45 = layer 3 (Room).
+      - 8107: pops Game (Logic/Render/UI), clears mgr+6604/mgr+4824, pushes Room and calls
+        sub_805F10(room, 1) (L491489: room+1228=1, room+1853 self-ready=0). Room re-show then
+        sends 8023 (sub_806050 L491836) + 6018 (sub_831840 L509921) for full room resync.
+      - 8064: pops Game and pushes Lobby (layer 2), whose init resends 6012/6167/8001.
+    GamePlayGround UI sub_933F60 (L628174) has neither event 1 (6017) nor event 8 (4002),
+    so neither 6017 nor 4002 leaves the Game layer; 8008 is not in sub_A28430 at all.
+    """
+    return struct.pack("<i", res)
+
+
+def build_4016_unlock() -> bytes:
+    """S->C 4016 (sub_A2E430, 0x00A2E430, L746002): 4B {i32 1} unlocks the 4015 button.
+
+    When @0 != 0 (L746020..746026) the handler only clears *(render_obj+2357) = 0 and
+    returns without reading the 67B MVP-vote payload {0, char[15] name, 12 x i32}.
+    """
+    return struct.pack("<i", 1)
+
+
+def build_8711(room_kind: int = 0) -> bytes:
+    """S->C 8711 (sub_80F040, 0x0080F040, L495040): 1B {u8 room_kind} reply to C->S 8710.
+
+    Sets mgr+4828 = room_kind; kind 0 sets mgr+4740 = 0 (normal match) and updates
+    text_players to T_INFO_DATA_049 ("3 on 3") before refreshing slots (sub_829260).
+    """
+    return struct.pack("<B", room_kind & 0xFF)
 
 
 def build_6122(code: int = 1) -> bytes:

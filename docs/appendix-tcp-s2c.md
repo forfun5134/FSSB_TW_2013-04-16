@@ -42,7 +42,7 @@
 | `4006` | `4005` | UI:Room, UI:VSLobby<br>`0x008306A0` (L509358)<br>`0x00A865F0` (L785882) | ≥120 | +0:memcpy[15]<br>+60:memcpy[15] | T_MSG_MATCH_006="室長請%s 退場。" | S->C 房長踢人廣播（30B {char[15] kicker, char[15] target}，8306A0；被踢者自動送 8007，Lobby 無 8008 handler，伺服器勿預先推 8008） | 已驗證 |
 | `4010` |  | UI:Lobby, UI:Room, UI:TOTournamentWholeList 等5層<br>`0x00B0CDE0` (L848326)<br>`0x00812930` (L496479)<br>（共 3 綁定） | ≥0 | +0:expr_deref[4]<br>+0:read_cast[4]<br>+16:memcpy[33]<br>+148:memcpy[17]<br>+54:expr_deref[4]<br>+54:read_cast[4]<br>+58:expr_deref[4]<br>+58:read_cast[4]<br>…共42讀取 |  |  | 結構已抽出 |
 | `4014` |  | UI:Room, UI:VSLobby<br>`0x008239F0` (L503780)<br>`0x00A8D340` (L788942) | ≥92 | +0:read[4]<br>+4:read_idx[4]<br>+8:memcpy[15] | T_MSG_MATCH_040="無法傳送邀請訊息。" |  | 結構已抽出 |
-| `4016` | `4015` | Logic:Game_TCP<br>`0x00A2E430` (L746002) | ≥67 | +0:read[4]<br>+4:memcpy[15]<br>+19:read[4]*loop |  |  | 結構已抽出 |
+| `4016` | `4015` | Logic:Game_TCP<br>`0x00A2E430` (L746002) | ≥67 | +0:read[4]<br>+4:memcpy[15]<br>+19:read[4]*loop |  | S->C 4015 回覆（A2E430 L746002）：@0!=0 時 4B {i32 1} 僅清除 +2357 忙碌旗標；@0==0 時為 67B {0, char[15] name, 12×i32} MVP 資料 | 已驗證 |
 | `4018` | `4017` | Logic:Game_TCP<br>`0x00A2E2F0` (L745966) | ≥19 | +0:read[4]<br>+4:memcpy[15] |  |  | 結構已抽出 |
 | `4130` | `4129` | Logic:Game_TCP<br>`0x00A382A0` (L749934) | ≥4 | +0:read[4] |  |  | 結構已抽出 |
 | `4132` | `4131` | Logic:Game_TCP<br>`0x00A383B0` (L749961) | ≥4 | +0:read[4] |  |  | 結構已抽出 |
@@ -310,7 +310,7 @@
 | `8056` |  | UI:Room<br>`0x0080F530` (L495195) | ≥4 | +0:expr_deref[4]<br>+0:read[4] |  |  | 結構已抽出 |
 | `8058` | `8057` | Logic:Game_TCP<br>`0x00A2AE10` (L744631) | ≥4 | +0:read[4] |  |  | 結構已抽出 |
 | `8060` |  | UI:Room<br>`0x0080F490` (L495174) | ≥19 | +0:expr_deref[4]<br>+4:memcpy[15] |  |  | 結構已抽出 |
-| `8064` | `8063` | Logic:Game_TCP<br>`0x00A2C910` (L745282) | 0 | GameEND（不讀取） | T_MSG_NET_045="NET_045" | S->C GameENDPacket（A2C910，不讀 payload） | 已驗證 |
+| `8064` | `8063` | Logic:Game_TCP<br>`0x00A2C910` (L745282) | 0 | GameEND（不讀取） | T_MSG_NET_045="NET_045" | S->C GameEND→回大廳（A28430 L743840→A2C910 L745282，不讀 payload，送 4B {i32 0}；一般對戰 mgr+5708==0 時彈出 Game、推入 layer 2 Lobby；Game 層無 8008 handler，從球局離開必須用 8064） | 已驗證 |
 | `8066` | `8065` | UI:Lobby, UI:TOTournamentWholeList, UI:Tournament 等4層<br>`0x00709670` (L382515)<br>`0x008CFD80` (L581829)<br>（共 4 綁定） | ≥136 | +0:read_cast[4]<br>+4:read_cast[4]<br>+8:read_cast[4]<br>+12:read_cast[16]<br>+28:read_cast[2]<br>+30:read_cast[4] | T_MSG_MATCH_072="正在搜尋隊伍。"<br>T_MSG_TOURNAMENT_014="現在參加錦標賽中. 無法使用該功能."<br>T_MSG_OBSERVE_003="比賽剩餘時間太短，無法觀戰。" |  | 結構已抽出 |
 | `8070` |  | UI:Lobby, UI:Room, UI:TOTournamentWholeList 等4層<br>`0x00B0DE60` (L848736)<br>`0x00818590` (L498727) | ≥4 | +0:read[4] | T_MSG_MATCH_077="即使取消隊伍戰，也不會遭受處罰。"<br>T_MSG_NET_012="因虛擬IP問題，無法執行遊戲。 "<br>T_MSG_NET_025="其他玩家沒有回應" |  | 結構已抽出 |
 | `8072` |  | UI:Room, Logic:VSLobby_TCP<br>`0x0083CFA0` (L514625)<br>`0x00A74120` (L777449) | ≥130 | +0:read[4]<br>+128:read[2] |  |  | 結構已抽出 |
@@ -323,7 +323,7 @@
 | `8101` | `8100` | UI:IDCheck<br>`0x006AE790` (L343290) | ≥29 | +0:read[1]<br>+1:read_cast[1]<br>+2:expr_deref[4]<br>+2:read_cast[4]<br>+6:memcpy[15]<br>+21:read_cast[4]<br>+25:read_cast[4] |  |  | 結構已抽出 |
 | `8103` | `8102` | UI:IDCheck<br>`0x006AED50` (L343396) | ≥4 | +0:read[4] | T_MSG_CHAR_013="暱稱限使用英文、數字、中文。"<br>T_MSG_CHAR_012="這個暱稱已被使用，請重新輸入其它暱稱！" |  | 結構已抽出 |
 | `8105` | `8104` | UI:IDCheck<br>`0x006AF160` (L343492) | ≥1 | +0:read[1] | T_MSG_CHAR_020="帳號變更失敗." |  | 結構已抽出 |
-| `8107` |  | Logic:Game_TCP<br>`0x00A2C910` (L745282) | 0 | GameEND（不讀取） | T_MSG_NET_045="NET_045" | S->C GameENDPacket（A2C910，不讀 payload） | 已驗證 |
+| `8107` |  | Logic:Game_TCP<br>`0x00A2C910` (L745282) | 0 | GameEND（不讀取） | T_MSG_NET_045="NET_045" | S->C GameEND→回房間（A28430 L743842→A2C910 L745282，不讀 payload，送 4B {i32 0}；清 mgr+6604/4824，推入 layer 3 Room 並呼叫 805F10(room,1) 設 room+1228=1、清本人 Ready；Room 重顯示後客戶端自動送 8023+6018 重新同步） | 已驗證 |
 | `8202` | `8201` | UI:Room_AI, Logic:Game_TCP<br>`0x00951530` (L643102)<br>`0x00978AD0` (L661307) | ≥0 | +2:expr_deref[4]<br>+6:expr_deref[4]<br>+0:expr_deref[1]<br>+1:expr_idx[1] |  |  | 結構已抽出 |
 | `8204` | `8203` | Logic:Game_TCP<br>`0x00978AF0` (L661321) | 0 | 空通知/no-op |  | 空通知/no-op | 已驗證(無讀取) |
 | `8206` |  | Logic:Game_TCP<br>`0x00978B00` (L661328) | 0 | 空通知/no-op |  | 空通知/no-op | 已驗證(無讀取) |
@@ -404,7 +404,7 @@
 | `8619` | `8618` | UI:Lobby<br>`0x00721470` (L391984) | ≥20 | +0:read[4]<br>+4:read_idx[4]<br>+8:read_idx[4]<br>+12:read_idx[4]<br>+16:read_idx[4] | T_TOUR_ERROR_01="無法進入對戰。"<br>T_TOUR_ERROR_02="對戰隊伍已滿。"<br>T_TOUR_ERROR_04="對戰只有在晚間7點到12點才可以進行。" |  | 結構已抽出 |
 | `8701` | `8700` | UI:Room, UI:VSLobby<br>`0x0080F340` (L495133)<br>`0x00A8A5C0` (L787753) | 0 | 空通知/no-op |  | 空通知/no-op | 已驗證(無讀取) |
 | `8703` | `8702` | UI:Room, UI:VSLobby<br>`0x0080F370` (L495139)<br>`0x00A8A5F0` (L787759) | ≥2 | +0:expr_deref[2] |  |  | 結構已抽出 |
-| `8711` | `8710` | UI:Room, UI:VSLobby<br>`0x0080F040` (L495040)<br>`0x00AAD360` (L802999) | ≥1 | +0:read[1] | T_INFO_DATA_049="3 on 3"<br>T_INFO_DATA_496="錦標賽 "<br>T_INFO_DATA_497="合作模式 " |  | 結構已抽出 |
+| `8711` | `8710` | UI:Room, UI:VSLobby<br>`0x0080F040` (L495040)<br>`0x00AAD360` (L802999) | ≥1 | +0:read[1] | T_INFO_DATA_049="3 on 3"<br>T_INFO_DATA_496="錦標賽 "<br>T_INFO_DATA_497="合作模式 " | S->C 8710 回覆（1B {u8 room_kind}，80F040 L495040）：寫 mgr+4828；0→mgr+4740=0 並刷新 text_players 為 T_INFO_DATA_049 與槽位 | 已驗證 |
 | `8713` |  | UI:Global<br>`0x005F0850` (L259145) | ≥0 | +0:read[2]<br>+2:read[2]*loop<br>+4:read[2]*loop |  |  | 結構已抽出 |
 | `8715` |  | Logic:Game_TCP<br>`0x00A29D60` (L744187) | 0 | 轉 UI vslot[40] |  | 轉 UI vslot[40] | 部分(間接) |
 | `8717` | `8716` | UI:CreateChar_Special1<br>`0x006691F0` (L313515) | ≥0 | +0:read[2]<br>+2:expr_deref[4]<br>+2:read_cast[4]<br>+6:expr_deref[4]*loop<br>+6:read_cast[4]*loop<br>+10:read_cast[2]*loop<br>+12:memcpy[33]*loop |  |  | 結構已抽出 |

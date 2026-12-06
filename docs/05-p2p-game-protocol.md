@@ -64,7 +64,7 @@
 | PID | Handler（VA / `.c` 行） | 讀取結構（payload） | 已驗證語義 / 字串錨點 | 信心度 |
 |---:|---|---|---|---|
 | `6600` | `sub_A31CB0` (`0x00A31CB0`, L747506) | `w32 × 4`（16B 前置，後接場景資料） | 比賽時鐘／比分／狀態定期同步（Client→Host 另有 `6702`） | 結構已驗證 |
-| `6601` | `sub_A32A90` (`0x00A32A90`, L747861)；練習 `97FB00` (L664156)、`9A0FE0` | `w32 × 3` + 依旗標條件讀取最多 5 組 `w32` 陣列（個人結算數據） | **比賽結束／延長賽結算**：經 vtable `+36/+40` 觸發 layer 的 `call_endgame` / `call_overtime`（注意：`call_endgame` 是 layer vmethod，不是 P2P PID） | 已驗證 |
+| `6601` | `sub_A32A90` (`0x00A32A90`, L747861)；練習 `97FB00` (L664156)、`9A0FE0` | `w32 × 3` + 依旗標條件讀取最多 5 組 `w32` 陣列（個人結算數據） | **比賽結束／延長賽結算**：經 vtable `+36/+40` 觸發 layer 的 `call_endgame` / `call_overtime`（注意：`call_endgame` 是 layer vmethod，不是 P2P PID）。P2P 結算／結算畫面關閉後，真正讓客戶端離開 Game 層的是 **TCP `8107`（回房間）／`8064`（回大廳）**，見 [07 章 §9.1](07-room.md) | 已驗證 |
 | `6602` | `sub_A35060` (`0x00A35060`, L748487) | `w32 × 3 + f32 × 1`（16B） | **開球（StartGame）**：內含 `"StartGame--------------------\n"`、`"SceneType : %d IsSceneEnd : %d\n"`、Lua `"call_start"`、`"call_event_xmas"` | 已驗證 |
 | `6603` | `sub_A35800` (`0x00A35800`, L748706) | `u8 × 8`（8B） | 發球／節次切換狀態（8 個位元組參數） | 結構已驗證 |
 | `6606` | `sub_A368B0` (`0x00A368B0`, L749153) | 0B（不讀 payload） | **一般違例**：Lua `"call_violation"`（如 24 秒進攻違例） | 已驗證 |

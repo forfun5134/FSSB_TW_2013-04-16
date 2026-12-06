@@ -47,6 +47,7 @@ from server.protocol import (
     build_1004_login,
     build_1024,
     build_1032,
+    build_4016_unlock,
     build_15402,
     build_4006,
     build_40000,
@@ -59,6 +60,7 @@ from server.protocol import (
     build_6017_mark_dirty,
     build_6017_remove,
     build_6017_sweep,
+    build_6017_update_lobby_user,
     build_6017_update_room_user,
     build_6021,
     build_6025,
@@ -82,7 +84,9 @@ from server.protocol import (
     build_8024,
     build_8081,
     build_8083,
+    build_8711,
     build_9185,
+    build_game_end,
     build_handshake_11,
     decode_plain_header,
     encode_plain,
@@ -124,6 +128,9 @@ class ServerConfig:
     # Loopback (127.0.0.1/::1) always permits the account-name fallback for local bring-up.
     allow_insecure_reauth: bool = False
     redirect_ttl: float = 60.0
+    # >0: automatically end a started match after SEC seconds via S->C 8107 (-> Room).
+    # Useful for real-client Room -> Game -> Room smoke tests before Stage 4 ball logic exists.
+    game_duration: float = 0.0
 
     @property
     def redirect_port(self) -> int:
@@ -235,6 +242,8 @@ class GameRoom:
     password: str = ""
     playing: bool = False
     members: dict[str, RoomMember] = field(default_factory=dict)  # keyed by account name
+    game_seq: int = 0
+    end_timer: Optional[asyncio.TimerHandle] = field(default=None, repr=False, compare=False)
 
     def team_count(self, team: int) -> int:
         return sum(1 for m in self.members.values() if m.team == team)
@@ -275,13 +284,26 @@ class GameRoom:
             playing=self.playing,
         )
 
+    def in_game_members(self) -> list[RoomMember]:
+        return [m for m in self.members.values() if m.conn.stage == "game"]
+
     def broadcast(self, pid: int, payload: bytes = b"", exclude: Optional["ClientConnection"] = None) -> None:
         for m in list(self.members.values()):
             if m.conn is not exclude:
                 m.conn.send(pid, payload)
 
+    def broadcast_6017(self, payload: bytes, exclude: Optional["ClientConnection"] = None) -> None:
+        """Room 6017 (813C60 format) only goes to members currently in the Room layer.
+
+        GamePlayGround UI sub_933F60 drops event 1 (6017), and Lobby clients must never
+        receive Room 43B op=2. Players returning from Game via 8107 resend 8023/6018.
+        """
+        for m in list(self.members.values()):
+            if m.conn is not exclude and m.conn.stage == "room":
+                m.conn.send(6017, payload)
+
     def broadcast_update(self, member: RoomMember) -> None:
-        self.broadcast(6017, member.update_packet())
+        self.broadcast_6017(member.update_packet())
 
     def resize(self, max_players: int) -> bool:
         """Apply C->S 6032 max_players (2/4/6): validate headroom and repack team slots."""
@@ -443,8 +465,58 @@ class FreeStyleServer:
         self.broadcast_room_upsert(room, subcmd=2)
         return room, 0
 
+    def end_room_game(self, room: GameRoom, *, reason: str = "match end", expected_seq: Optional[int] = None) -> int:
+        """Finish/abort an in-progress match and return all in-game members to Room via S->C 8107.
+
+        Client sub_A2C910 (L745282) pops Game, pushes Room with sub_805F10(room, 1); the client
+        then sends 8023 + 6018 on its own, which triggers our normal 8024/6041/6033/6017 resync.
+        """
+        if expected_seq is not None and room.game_seq != expected_seq:
+            return 0
+        if room.end_timer is not None:
+            room.end_timer.cancel()
+            room.end_timer = None
+        if not room.playing:
+            return 0
+        if self.rooms.get(room.room_no) is not room:
+            return 0
+        room.playing = False
+        room.resize(room.max_players)  # compact slots if anyone left mid-match
+        returned = 0
+        for m in list(room.members.values()):
+            m.ready = False
+            if m.conn.stage == "game" and not m.conn.writer.is_closing():
+                m.conn.stage = "room"
+                m.conn.send(8107, build_game_end(0))
+                returned += 1
+        self.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("room %d END (%s): 8107(0) to %d players -> back to Room", room.room_no, reason, returned)
+        return returned
+
+    def broadcast_system(self, text: str, channel_id: Optional[int] = None) -> int:
+        """Channel/global system notice with per-layer chat_type (D-05).
+
+        Lobby sub_70C350 only renders chat_type 0/12; Room sub_819DD0 renders room chat as 9.
+        A single chat_type broadcast would silently vanish in one of the two layers.
+        """
+        pkt_lobby = build_5002(0, "System", text)
+        pkt_room = build_5002(9, "System", text)
+        n = 0
+        for conn in list(self.online.values()):
+            if channel_id is not None and conn.channel_id != channel_id:
+                continue
+            if conn.stage == "lobby":
+                conn.send(5002, pkt_lobby)
+                n += 1
+            elif conn.stage in ("room", "game"):
+                conn.send(5002, pkt_room)
+                n += 1
+        return n
+
     def leave_room(self, conn: "ClientConnection", *, notify_self: bool = False, close_res: int = 0) -> None:
         room = conn.room
+        was_in_game = conn.stage == "game"
+        was_playing = bool(room and room.playing)
         conn.room = None
         if room is None or conn.account is None:
             return
@@ -452,20 +524,45 @@ class FreeStyleServer:
         if member is None:
             return
         if not room.members:
+            if room.end_timer is not None:
+                room.end_timer.cancel()
+                room.end_timer = None
+            room.playing = False
             self.rooms.pop(room.room_no, None)
             self.broadcast_room_remove(room)
         else:
-            room.broadcast(6017, build_6017_remove(member.char.name))
+            room.broadcast_6017(build_6017_remove(member.char.name))
             if member.chief:
+                member.chief = False
                 new_chief = next(iter(room.members.values()))
                 new_chief.chief = True
                 new_chief.ready = False
                 room.broadcast_update(new_chief)
+            if was_playing:
+                in_game = room.in_game_members()
+                # Nobody can finish a match alone or with an empty opposing team: pull the
+                # remaining in-game players back to Room instead of stranding them in Game.
+                if in_game and (len(in_game) <= 1 or room.team_count(0) == 0 or room.team_count(1) == 0):
+                    self.end_room_game(room, reason=f"{member.char.name} left mid-game")
             self.broadcast_room_upsert(room, subcmd=2)
         if notify_self and not conn.writer.is_closing():
             conn.stage = "lobby"
-            conn.send(8008, build_8008(close_res))
-            LOG.info("[%s] left room %d -> 8008(%d) (back to lobby)", conn.label, room.room_no, close_res)
+            if was_in_game:
+                # Game TCP pump sub_A28430 has NO 8008 handler: 8064 (sub_A2C910) pops Game->Lobby.
+                conn.send(8064, build_game_end(0))
+                LOG.info("[%s] left room %d from Game -> 8064 (back to lobby)", conn.label, room.room_no)
+            else:
+                conn.send(8008, build_8008(close_res))
+                LOG.info("[%s] left room %d -> 8008(%d) (back to lobby)", conn.label, room.room_no, close_res)
+            # Reset any stale chief/ready flags on the court-side Lobby observer (47B op=2).
+            if conn.account.chars:
+                upd = build_6017_update_lobby_user(
+                    name=conn._current_char().name, uid=conn.account.uid, chief=0, ready=0,
+                    club_logo=-1, slot=0,
+                )
+                for peer in self.lobby_peers(conn.channel_id):
+                    if peer is not conn:
+                        peer.send(6017, upd)
 
     def _prune_redirects(self, peer_ip: str) -> list[PendingRedirect]:
         now = time.monotonic()
@@ -596,6 +693,8 @@ class ClientConnection:
         self.room: Optional[GameRoom] = None
         self.channel_id: int = 1
         self.stage: str = "handshake"
+        self.room_sort_key: int = 0
+        self.room_filter: tuple[int, int, int] = (0, 0, 0)
         self._close_after_flush = False
 
     # -- I/O ----------------------------------------------------------------
@@ -1085,6 +1184,15 @@ class ClientConnection:
             LOG.warning("[%s] bad 5001: %s", self.label, exc)
             return
         sender = self._current_char().name if self.account else "Unknown"
+        if text.startswith("/announce ") and chat_type != 3:
+            if not self._is_gm():
+                self._send_system("/announce: GM permission required.")
+                return
+            msg = text[len("/announce "):].strip()
+            if msg:
+                n = self.server.broadcast_system(msg, channel_id=self.channel_id)
+                LOG.info("[%s] GM /announce ch=%d -> %d clients: %s", self.label, self.channel_id, n, msg)
+            return
         if chat_type == 3:
             dst = self.server.find_by_char_name(target)
             if dst is None:
@@ -1158,6 +1266,12 @@ class ClientConnection:
                 acct.cash = max(arg, 0)
                 val = acct.cash
         self.send(40000, build_40000(op, res, val))
+        if op == 1 and acct is not None and self.stage == "lobby" and self.cfg.spawn_lobby_avatar:
+            # Refresh court-side avatar level (@45 of 6017 op=1) for everyone in this lobby.
+            me_pkt = self._lobby_user_pkt(self)
+            for peer in self._lobby_peers():
+                if peer is not self:
+                    peer.send(6017, me_pkt)
         LOG.info("[%s] 40001 GM op=%d arg=%d arg2=%d -> 40000(res=%d, val=%d)",
                  self.label, op, arg, arg2, res, val)
 
@@ -1194,9 +1308,18 @@ class ClientConnection:
         filt = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
         arg = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
         dir_flag = struct.unpack_from("<i", p, 8)[0] if len(p) >= 12 else 1
+        key = self.room_sort_key
+        if key == 1:
+            sort_fn = lambda r: (r.playing or len(r.members) >= r.max_players, r.room_no)
+        elif key == 2:
+            sort_fn = lambda r: (-len(r.members), r.room_no)
+        elif key == 3:
+            sort_fn = lambda r: (r.map_id, r.room_no)
+        else:
+            sort_fn = lambda r: r.room_no
         rooms = sorted(
             (r for r in self.server.rooms.values() if r.channel_id == self.channel_id),
-            key=lambda r: r.room_no,
+            key=sort_fn,
         )
         page_size = 10
         if filt == 0:
@@ -1210,9 +1333,13 @@ class ClientConnection:
             # On the very first request after entering Lobby this+648 is not 6 yet, so the
             # client sends cursor=0, dir=1 (L387160).
             if dir_flag < 0:
-                chunk = [r for r in rooms if r.room_no <= arg][-page_size:]
+                pos = next((i for i, r in enumerate(rooms) if r.room_no == arg + 1), None)
+                chunk = (rooms[max(0, pos - page_size):pos] if pos is not None
+                         else [r for r in rooms if r.room_no <= arg][-page_size:])
             else:
-                chunk = [r for r in rooms if r.room_no >= arg][:page_size]
+                pos = next((i for i, r in enumerate(rooms) if r.room_no == arg - 1), None)
+                chunk = (rooms[pos + 1 : pos + 1 + page_size] if pos is not None
+                         else [r for r in rooms if r.room_no >= arg][:page_size])
             page = arg
         # list_mode=1 (v50=1 -> this+648=6) makes sub_7178C0 index rows by list order
         # (0..9) instead of `room_no - 10*page`, so any room_no renders on every page.
@@ -1224,6 +1351,18 @@ class ClientConnection:
         self._send_lobby_users(sync=True)
         LOG.info("[%s] 8001 filter=%d page=%d (%dB) -> 8002 (%d rooms)",
                  self.label, filt, page, len(p), len(chunk))
+
+    async def on_8029(self, p: bytes) -> None:
+        """ClubLobby/new-filter room list (sub_7146F0, 0x007146F0, L387187): 12/16B.
+
+        Normal Lobby never sends 8029: Lobby OnInit sub_6EE640 resets mgr+5708=0 at L370261
+        (overwriting 9185/1032's =2) before checking it at L370446; only ClubLobby OnInit
+        (sub_641790 L296760) sets mgr+5708=1. Client has no 8030/8031 handler and sub_7178C0
+        parses the exact same 8002 stream regardless of this+644, so serve a fresh first page.
+        """
+        LOG.info("[%s] 8029 (%dB) -> serve channel %d room list via 8002 stream",
+                 self.label, len(p), self.channel_id)
+        await self.on_8001(struct.pack("<iii", 0, 0, 1))
 
     async def on_8005(self, p: bytes) -> None:
         """Create or join room (sub_712AE0, 0x00712AE0, L386440) -> 8006 (13B).
@@ -1258,22 +1397,36 @@ class ClientConnection:
             LOG.info("[%s] 8005 create (%dB) -> room %d -> 8006(0)", self.label, len(p), room.room_no)
 
     async def on_6018(self, p: bytes) -> None:
-        """Room OnInit roster request (sub_806050 L491822 -> sub_811900 L496083): 4B {i32 0}."""
+        """Room OnInit/re-show roster request (sub_831840 L509921 -> sub_811B60 L496141): 4B.
+
+        Also sent right after S->C 8107 returns a player from Game to Room (room+1228==1).
+        """
         room = self.room
         if room is None:
             LOG.warning("[%s] 6018 outside room ignored", self.label)
             return
+        if self.stage == "game":
+            self.stage = "room"
+        if not room.playing:
+            member0 = self._room_member()
+            if member0 is not None:
+                member0.ready = False
         self._send_room_settings(room)
         self._send_room_roster(room)
         member = self._room_member()
         if member is not None:
-            room.broadcast(6017, member.add_packet(), exclude=self)
+            room.broadcast_6017(member.add_packet(), exclude=self)
         LOG.info("[%s] 6018 -> 8024 + 6041 + 6033 + 6017 roster (%d members)",
                  self.label, len(room.members))
 
     async def on_8023(self, p: bytes) -> None:
-        """Room info request (sub_806050 L491838 -> sub_811F00 L496248): 4B {i32 0} -> 8024."""
+        """Room info request (sub_806050 L491836 -> sub_811F00 L496248): 4B -> 8024+6041+6033.
+
+        Sent both on initial Room entry and when S->C 8107 re-shows Room after a match.
+        """
         if self.room is not None:
+            if self.stage == "game":
+                self.stage = "room"
             self._send_room_settings(self.room)
             LOG.info("[%s] 8023 -> 8024 (room %d)", self.label, self.room.room_no)
 
@@ -1335,8 +1488,19 @@ class ClientConnection:
                      [m.ready or m.chief for m in room.members.values()])
             return
         room.playing = True
+        room.game_seq += 1
+        if room.end_timer is not None:
+            room.end_timer.cancel()
+            room.end_timer = None
+        if self.cfg.game_duration > 0:
+            seq = room.game_seq
+            room.end_timer = asyncio.get_running_loop().call_later(
+                self.cfg.game_duration,
+                lambda r=room, s=seq: self.server.end_room_game(r, reason="game_duration elapsed", expected_seq=s),
+            )
         self.server.broadcast_room_upsert(room, subcmd=2)
         for m in list(room.members.values()):
+            m.ready = False
             m.conn.stage = "game"
             m.conn.send(6025, build_6025(0))
         LOG.info("[%s] %d -> room %d START: 6025(0) to %d players (map=%d, max=%d)",
@@ -1345,6 +1509,44 @@ class ClientConnection:
     async def on_6022(self, p: bytes) -> None:
         """StartGame request (sub_812240, 4B {i32 0}) -> 6025(0) switches to CLogicLayer_GamePlayGround."""
         await self._start_room_game(6022)
+
+    async def on_6024(self, p: bytes) -> None:
+        """Game OnInit room-state query (sub_A2AF90 L744670, 0B).
+
+        Sent unconditionally by CLogicLayer_Game::sub_A0B870 (L731407) right after 6025(0)
+        enters Game (also sub_978BD0 L661504 / sub_985160 L666408). There is NO S->C 6024
+        handler anywhere in the client: acknowledge in log only; never re-send 6025 here.
+        """
+        LOG.info("[%s] 6024 (%dB) game-init room query ack (stage=%s, room=%s, playing=%s)",
+                 self.label, len(p), self.stage, self.room.room_no if self.room else None,
+                 self.room.playing if self.room else None)
+
+    async def on_6197(self, p: bytes) -> None:
+        """In-game 60s keepalive (CLogicLayer_Game::sub_A15760 L736140): 4B {i32 0}. No reply."""
+        LOG.debug("[%s] 6197 in-game keepalive (%dB)", self.label, len(p))
+
+    async def on_32117(self, p: bytes) -> None:
+        """Game init telemetry (sub_A2B040 L744688 <- sub_A0B870 L731211): 12B {1000, op, val}."""
+        vals = struct.unpack_from("<iii", p, 0) if len(p) >= 12 else ()
+        LOG.debug("[%s] 32117 game telemetry %s (%dB)", self.label, vals, len(p))
+
+    async def on_4015(self, p: bytes) -> None:
+        """In-game vote/MVP request (sub_4D1C40 L118665 -> sub_A2C7F0 L745254, 0B).
+
+        Reply 4016{i32 1} (sub_A2E430 L746020) to clear the client's +2357 busy flag without
+        sending a fabricated 67B MVP payload.
+        """
+        if self.stage == "game":
+            self.send(4016, build_4016_unlock())
+            LOG.info("[%s] 4015 -> 4016(1) unlock", self.label)
+
+    async def on_8710(self, p: bytes) -> None:
+        """Room re-show mode query (sub_82D530 L508153, 4B {0/4/6}) -> 8711{u8 room_kind=0}."""
+        if self.room is not None and self.stage in ("room", "game"):
+            if self.stage == "game":
+                self.stage = "room"
+            self.send(8711, build_8711(0))
+            LOG.info("[%s] 8710 -> 8711(room_kind=0)", self.label)
 
     async def on_6046(self, p: bytes) -> None:
         """sub_812240(0) sends 6046 (4B) from button_gamepause (L504234, practice mode) or
@@ -1553,12 +1755,16 @@ class ClientConnection:
                  "not found" if found is None else f"lv={found[1].level} online={found[2] is not None}")
 
     async def on_8080(self, p: bytes) -> None:
+        """Room list sort key (sub_712E00 L386506): 4B {i32 key} -> 8081{key}; stored for 8001."""
         key = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        self.room_sort_key = key
         self.send(8081, build_8081(key))
 
     async def on_8082(self, p: bytes) -> None:
-        key = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
-        self.send(8083, build_8083(key, 0, 0))
+        """Room list filter (sub_712E00 L386527): 4B on wire (dev flag 11B6A99); S->C 8083 echoes 3xi32."""
+        vals = struct.unpack_from("<iii", p[:12].ljust(12, b"\x00"), 0)
+        self.room_filter = vals
+        self.send(8083, build_8083(*vals))
 
     async def on_20000(self, p: bytes) -> None:
         # Login layer handles 20001 (error.log check); other layers ignore it safely.
@@ -1609,6 +1815,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="allow 1023/6385 re-auth without a matching 1004 token from non-loopback IPs")
     ap.add_argument("--redirect-ttl", type=float, default=60.0, metavar="SEC",
                     help="armed redirect entry lifetime in seconds (default: 60.0)")
+    ap.add_argument("--game-duration", type=float, default=0.0, metavar="SEC",
+                    help="auto-end started matches after SEC via 8107 back to Room (default: 0 = off)")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug-level packet logging")
     return ap
 
@@ -1643,6 +1851,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         allow_solo_start=not args.no_solo_start,
         require_ready=args.require_ready,
         redirect_ttl=args.redirect_ttl,
+        game_duration=max(0.0, args.game_duration),
         gm_accounts=frozenset(args.gm_account),
         allow_insecure_reauth=args.allow_insecure_reauth,
     )
