@@ -311,12 +311,12 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
      - 其他（`0` 一般對戰）→ **`CLogicLayer_GamePlayGround`**（logic `v103`，OnInit `sub_A13DD0`, `0x00A13DD0`, L734918）與 Game UI（`v105`）。
   2. **L499082**：寫入 `start.log`：`S2C_STARTGAME_REQ\t6025\tProcess_StartGame\tLogicLayer Start`。
   3. **L499087–499138**（僅 `dword_11B69A8` = `m_Replay != 0` 時）：設定 **Replay 錄影單例** `0x11B5ED8`（`sub_A00C90`, `0x00A00C90`, L725222，寫 `+268` 錄影旗標；`sub_A00AA0` 建構 `CReplayDataHandle` 於 `+264`），以 `mgr+4756` 呼叫 `sub_A02D90`（L726243）記錄球場，並將房間玩家交給 `sub_A023C0`（L726005）——**純錄影功能，一般對戰不執行此段**。
-  4. **D-01 已結案（見 [08 章 §2.1](08-audit-gaps-and-hardcoding.md)）**：`6025` 本身只讀 `@0 i32 res`；`sub_A13DD0` / `sub_A14500`（Game OnInit/OnShow）不發送任何 TCP 封包。一般對戰的 P2P 建立在 `6025` **之前**，由 **`FSGameStartProcessMgr`（`0x11B1930`）** 完成：`32100`（全員回 `32101`）→ `32110` 指定 Host → Host 收 **`32112 @4==0` → `sub_83E120` → `sub_AEEA20` → `sub_AEBDD0(role=2/6)` → `beginthreadex(sub_AEB500)`** 建立 RakNet/ENet Server；Client 收 `32108`（`role=1/5`）啟動並回報位址，再收 `32102` / `32112 @4!=0` 連線或打洞，全員就緒後伺服器才送 `6025{0}`。
+  4. **D-01 已結案＋M-01 已實作（見 [08 章 §2.1](08-audit-gaps-and-hardcoding.md) 與 [03 章 §1](03-p2p-transport.md)）**：`6025` 本身只讀 `@0 i32 res`；`sub_A13DD0` / `sub_A14500`（Game OnInit/OnShow）不發送任何 TCP 封包。一般對戰的 P2P 建立在 `6025` **之前**，由 **`FSGameStartProcessMgr`（`0x11B1930`）** 完成：`32100`（全員回 `32101`）→ **`32102`（22B）連 STUN 回 `32103`（53B）** → `32110`（213B 公告初選 Host）→ **`32106`（`8+51k` B）打洞回 `32107`** → **`32108`（8B）上傳測速回 `32109`** → Host 收 **`32112 @4==0`（44B）→ `sub_AEEA20` → `sub_AEBDD0(role=6)`** 綁 `mgr+404` 建 ENet Server 並回 `32113` （並由 `sub_AEDBA0` 對各 peer `obs_ip:obs_port` 送 5B 零值預打洞）→ 各 Client 收 **`32114`（22B）** 進 state 6 直接 ENet `CONNECT` 連上玩家 Host 並回 **`32115{seq,0}`**（8B）→ 全員就緒後伺服器才送 `6025{0}`。**注意**：`32112 @4!=0` 的 state 7/8（45B `0xD1 '5'` handoff）僅供官方專用 HSServer（`32110 host_missing>0`），玩家客戶端 Host（`CLogicLayer_Host::sub_A4BE60`）只吃 Composer，不認得 raw `'5'`。
 
-### 移交給 Stage 4 的待辦項目
+### Stage 4 實作現況與剩餘待辦
 
-目前 `fs_server.py` 在 `6022` 直接回 `6025{0}`（單人／無 P2P 冒煙測試捷徑）；正式多人對戰必須先在 Room 階段完成 `32100..32112` 交握再送 `6025{0}`。`6025{0}` 之後客戶端離開 `CInterfaceLayer_Room`，後續通訊分為：
-1. **P2P 控制通道（走主 TCP `32100..32117`，應在 `6025` 前完成主體）**：後端設定（`32100→32101`）、指定 Host（`32110`）、啟動 Host（`32112 @4==0`）與 Client（`32108`）、下發節點位址（`32102`）、NAT 打洞（`32112 @4!=0`），見 [03 — P2P 傳輸層](03-p2p-transport.md) 與 [08 章 §2.1](08-audit-gaps-and-hardcoding.md)。
+`fs_server.py` **預設已啟用開局交握**（`server/start_handshake.py`＋`server/p2p_enet.py`）：`6022` 不再直接回 `6025{0}`，而是等 `32100..32115` 全員就緒才送 `6025{0}`（僅加 `--no-p2p-handshake` 才走舊的無 P2P 捷徑）。注意：被選為 Host 的是**其中一位玩家的客戶端**（在該玩家機器上執行 `FSP2PNetEnetServer` 與權威模擬），Python 伺服器不模擬籃球物理。`6025{0}` 之後客戶端離開 `CInterfaceLayer_Room`，後續通訊分為：
+1. ~~**P2P 控制通道（走主 TCP `32100..32115`，在 `6025` 前完成）**~~（**已實作，ENet `net_type=2`**）：`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→Host 32112/32113→Client 32114/32115`；**待辦**：對稱 NAT 無法互連時的伺服器端 UDP relay 路徑（`32114` state 6 本身即玩家 Host 標準連線路徑；目前對稱 NAT 無法打洞時會乾淨中止回房），以及 RakNet（`net_type=0`）STUN 支援。
 2. **Game 層 TCP 封包**：進場後 `CLogicLayer_Game::sub_A0B870`（L731211/L731407）會發送 `32117`（12B `{1000,op,val}`）與 **`6024`（0B，房間狀態查詢）**；之後每 60 秒由 `sub_A15760`（L736140）發送 `6197`（4B keepalive）；球局內投票 `sub_4D1C40`（L118665）→ `sub_A2C7F0` 發送 **`4015`（0B）**。`fs_server.py` 已處理上述封包（`6024`/`32117`/`6197` 僅記錄、**絕不可重送 `6025`**；`4015` 回 `4016{i32 1}` 4B 清除 `render+2357` 忙碌旗標）。其餘 `8213`（0B）、`8263`（13B）、`8802`（0B）等仍以 `UNHANDLED` 記錄，留待對應子系統盤點。
 3. **P2P 球局訊息（modified ENet / RakNet，Reliable ch0）**：`1101`（UserLogin 完整角色與能力同步）、`1102`（UserLogout）、`1103`（UserRequest）、`6602`（開球）、`1000/6501`（移動）、`1007`（投籃）、`6601`（結算），見 [05 — P2P 球局訊息協定](05-p2p-game-protocol.md)。
 
@@ -331,4 +331,4 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
   - 該玩家收到 `8064{0}` 彈出 Game 推入 Lobby，Lobby OnInit 會自動重送 `6012`/`6167`/`8001` 拉取大廳與房間列表；伺服器同時對同頻道大廳其他人送 **47B `6017 op=2`**（`chief=0, ready=0, club_logo=-1, slot=0`）清掉場邊觀察者的舊旗標。
   - 若離開後剩餘在 Game 的人數 **≤ 1** 或任一隊人數歸零，伺服器立即對其餘成員呼叫 `end_room_game()` 送 `8107{0}` 拉回房間，避免殘局卡死。
   - 房間 `6017`（`op=2`/`op=3`/`op=1`）只透過 `GameRoom.broadcast_6017()` 送給 `stage=="room"` 的成員，不污染 Game 或 Lobby dispatcher。
-- **無 P2P 實測捷徑**：啟動加 **`--game-duration SEC`**（預設 `0` 關閉）會在 `6022` 開局後 SEC 秒自動執行 `end_room_game()`；每次開局遞增 `room.game_seq` 並以 `expected_seq` 比對，防止舊局計時器誤殺新局。
+- **自動回房計時器**：啟動加 **`--game-duration SEC`**（預設 `0` 關閉）會在**全員就緒進入 Game（`_enter_game_now` 送出 `6025{0}`）後** SEC 秒自動執行 `end_room_game()`；每次 `6022` 遞增 `room.game_seq` 並以 `expected_seq` 比對，防止舊局計時器誤殺新局。若只測 TCP 可用 `--no-p2p-handshake` 跳過 `32100..32115` 直接送 `6025{0}`。

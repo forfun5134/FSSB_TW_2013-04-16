@@ -1,22 +1,25 @@
-# FreeStyle TW 2013-04-16 — TCP 伺服器（第二＋第三階段：登入／大廳／房間）
+# FreeStyle TW 2013-04-16 — 伺服器（Stage 1–3：登入／大廳／房間 ＋ Stage 4 前半：開局 P2P 交握）
 
-本目錄提供純 Python 3 標準函式庫（`asyncio`，無第三方依賴）實作的 TCP 伺服器，
-協定編解碼直接重用已經 `objdump` 驗證的 [`tools/re/tcp_codec.py`](../tools/re/tcp_codec.py)。
+本目錄提供純 Python 3 標準函式庫（`asyncio`，無第三方依賴）實作的 TCP 伺服器與 ENet 1.1 變體 UDP STUN 端點，
+TCP 協定編解碼直接重用已經 `objdump` 驗證的 [`tools/re/tcp_codec.py`](../tools/re/tcp_codec.py)。
 
 > **目前範圍**：
 > 1. 明文握手 → 帳密登入 → **角色槽位（`6134/6135/6099⇄6100`）→ 頻道列表（`6008→6007`）→ 進頻道轉址（`15401→15402→6010→6009`）**（或模式頻道 `9184→9185`）
 > 2. 換服重連握手（**per-IP FIFO redirect＋`1004` session token/ticket 驗證**）→ **按 `channel_id` 隔離的大廳**（`6385→1024`／`1003→1024`）→ 大廳場邊 3D 玩家名單、聊天／密語、`/find` 角色資訊卡、GM 數值指令（`--gm-account` 白名單）
-> 3. **房間生命週期**：房間列表（`8001/8029→8002`，`8080` 排序）、開房／進房（`8005→8006`）、房間初始化（`6018/8023 → 8024 + 6041 + 6033 + 6017`）、房間聊天／隊聊、`/invite`、`/kick`（`4006`）、GM `/announce` 跨層公告、換隊（`6020→6021`）、準備（`15301→6017 op=2`）、**房長房內設定（換圖 `6040→6041`、1v1/2v2/3v3 `6031/6032→6033+8024`、房名 `6173→6176`、隊名 `6175→6174`）**、離房與房主移交（`8007/4001→8008/4002`）、開始遊戲（`6022→6025{0}`，客戶端切入 `CLogicLayer_GamePlayGround`）→ **比賽結束回房（`8107{0}` → 客戶端自動重送 `8023/8710/6018` 重同步，可再次開局）** 與 **比賽中離房（`8064{0}` 回大廳＋殘局自動拉回房間）**
+> 3. **房間生命週期**：房間列表（`8001/8029→8002`，`8080` 排序）、開房／進房（`8005→8006`）、房間初始化（`6018/8023 → 8024 + 6041 + 6033 + 6017`）、房間聊天／隊聊、`/invite`、`/kick`（`4006`）、GM `/announce` 跨層公告、換隊（`6020→6021`）、準備（`15301→6017 op=2`）、**房長房內設定（換圖 `6040→6041`、1v1/2v2/3v3 `6031/6032→6033+8024`、房名 `6173→6176`、隊名 `6175→6174`）**、離房與房主移交（`8007/4001→8008/4002`）
+> 4. **Stage 4 開局 P2P 交握（預設開啟，ENet `net_type=2`）**：`6022` → `32100→32101`（後端設定）→ `32102→32103`（對內建 UDP ENet STUN 端點測公網位址與 RTT）→ `32110`（初選 Host 公告）→ `32106→32107`（peer 打洞）→ `32108→32109`（多人上傳測速）→ 最終 Host 評選 → Host `32112(@4=0)→32113`（Host 先對各 peer 送 5B 零值預打洞）→ 各 Client **`32114(22B)→state 6 ENet CONNECT→32115(8B)`** → **全員就緒才廣播 `6025{0}`** 切入 `CLogicLayer_GamePlayGround`。任一玩家回非 0 錯誤、逾時或中途離房／斷線，整局原子中止回 Room（房內 `5002 type=9` 提示、大廳 `8002(2)` 恢復等待中）。**比賽結束回房（`8107{0}` → 客戶端自動重送 `8023/8710/6018` 重同步，可再次開局）** 與 **比賽中離房（`8064{0}` 回大廳＋殘局自動拉回房間）** 皆已實作。
 >
-> **尚未實作（第四階段）**：`6022` 後的正式 `32100..32117` P2P 交握（目前 `6022` 直接回 `6025{0}` 供無 P2P 冒煙測試）、RakNet / modified ENet 連線、`1101` 角色進球場同步、`1000/6501` 移動／投籃與 `6601` 比賽結算（結算後的 TCP `8107` 回房路徑已實作，可用 `--game-duration SEC` 在無 P2P 狀態下實測 Room→Game→Room）。一般對戰 P2P 啟動鏈已定位於 `FSGameStartProcessMgr`（`0x11B1930`）→ `32112 @4==0` → `sub_AEEA20` → `sub_AEBDD0`（詳見 [`docs/08`](../docs/08-audit-gaps-and-hardcoding.md) §2.1、[`docs/03`](../docs/03-p2p-transport.md)、[`docs/05`](../docs/05-p2p-game-protocol.md)、[`docs/07`](../docs/07-room.md) §9）。
+> **尚未實作／待驗證（第四階段後半）**：開局交握選出的 **Host 是其中一位玩家的客戶端**（在自己機器上執行 `FSP2PNetEnetServer` 與籃球權威模擬），進場後 `1101` 登入、`1000/6501` 移動、`6602` 開球、`6601` 結算由玩家之間經 modified ENet 直連交換（見 [`docs/05`](../docs/05-p2p-game-protocol.md)）。伺服器端尚待補齊的是：(1) **真實 Windows 客戶端實測（M-15）**驗證 `32114` state 6 連上玩家 Host 的完整進場與首個 Composer `1101`；(2) **對稱 NAT 打洞失敗時的伺服器端 UDP relay**（目前無法互連時會乾淨中止回房）；(3) `net_type=0`（RakNet）STUN 離線握手（故預設 `net_type=2` ENet）；(4) Game 階段剩餘 TCP 封包（`8213`/`8263`/`8802` 等）。測試自動回房可用 `--game-duration SEC` 在送 `6025{0}` 後 SEC 秒送 `8107{0}`；僅做無 P2P TCP 測試時可加 `--no-p2p-handshake` 讓 `6022` 直接回 `6025{0}`。詳見 [`docs/03`](../docs/03-p2p-transport.md) §1、[`docs/08`](../docs/08-audit-gaps-and-hardcoding.md) §2.1、[`docs/07`](../docs/07-room.md) §9。
 
 ## 檔案說明
 
 | 檔案 | 內容 |
 |---|---|
-| `protocol.py` | 依據 `docs/02`、`docs/06`、`docs/07` 驗證過的封包組裝／解析器（每個函式附 VA 與 `.c` 行號）；CP950 定長字串處理、`CharSummary`、`ChannelInfo`、`RoomSummary` |
-| `fs_server.py` | `asyncio` TCP 伺服器：握手 `10/11/12`、滾動 XOR 收發、帳號／角色記憶體狀態、Slot A/B/C 轉址與換服、大廳多人同步、`GameRoom`／`RoomMember` 房間狀態機與聊天 |
-| `test_smoke.py` | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**12 個案例**，以真實 socket + `TCPPacketCoder` 客戶端視角走完整流程） |
+| `protocol.py` | 依據 `docs/02`、`docs/03`、`docs/06`、`docs/07` 驗證過的封包組裝／解析器（每個函式附 VA 與 `.c` 行號）；CP950 定長字串處理、`CharSummary`、`ChannelInfo`、`RoomSummary`；`build_32100..32114`／`parse_32101..32115` 與 `CPacketComposer`／`CPacketDecomposer`（`compose_p2p`／`decompose_p2p`） |
+| `p2p_enet.py` | ENet 1.1 相容變體 UDP STUN／RTT 端點（`ENetStunProtocol`）：40B/36B `CONNECT`/`VERIFY_CONNECT`、reliable ch0 去重＋ACK、重傳與閒置清理，回覆 28B `0xD1 '0'` echo（`@9..24` 觀察 IP、`@25..26` LE 觀察 port） |
+| `start_handshake.py` | `GameStartHandshake` 非同步狀態機：`32100..32115` 分階段收齊與 `seq` 校驗、最終 Host 評選（全員可達＞Open NAT＞可達數＞RTT＞上傳速率＞房長＞入房序）、同 NAT hairpin 位址挑選、逾時／錯誤／取消處理 |
+| `fs_server.py` | `asyncio` TCP 伺服器：握手 `10/11/12`、滾動 XOR 收發、帳號／角色記憶體狀態、Slot A/B/C 轉址與換服、大廳多人同步、`GameRoom`／`RoomMember` 房間狀態機與聊天、開局交握生命週期與原子回房 |
+| `test_smoke.py` | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**13 個案例**，以真實 TCP/UDP socket + `TCPPacketCoder` 客戶端視角走完整流程） |
 
 ## 快速啟動
 
@@ -27,6 +30,7 @@
 python3 -m server.fs_server
 
 # 區網／另一台 Windows 機器連線：把 --advertise-ip 設為「客戶端連得到的伺服器 IP」
+# 同時會在 UDP 10002（預設 TCP port + 1）啟動 ENet STUN 端點供開局 32102 探測
 python3 -m server.fs_server --host 0.0.0.0 --port 10001 --advertise-ip 192.168.1.100 -v
 
 # 指定 GM 帳號（可重複；預設無人有 GM 權限；需與登入帳號大小寫完全一致）
@@ -35,6 +39,8 @@ python3 -m server.fs_server --gm-account admin01 --gm-account admin02
 
 > `-v` 會印出每個 C->S / S->C 的 PID 與 payload 長度；任何尚未支援的客戶端封包都會以
 > `UNHANDLED C->S pid=<id> len=<n> stage=<stage>: <hex>` 記錄，方便對照 `docs/appendix-tcp-c2s.md` 擴充。
+>
+> **防火牆／公網部署注意**：開局交握（預設啟用）除了放行 **TCP `--port`（預設 10001）** 外，還必須放行 **UDP `--p2p-port`（預設 TCP port + 1 = 10002）**；玩家彼此之間的 UDP 打洞／直連也需要各自 NAT 允許。若 UDP STUN 對外 IP 與 TCP `--advertise-ip` 不同，可用 `--p2p-advertise-ip` 單獨指定（預設沿用 `--advertise-ip`）。
 
 ### 啟動客戶端
 
@@ -51,7 +57,7 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 1. **登入**：`ui_login` 輸入任意非空帳號與密碼（首次登入自動建立記憶體帳號與一名預設角色，可用 `--char-name` 修改；重開伺服器後資料會重置）。
 2. **選角與頻道**：點擊左／右箭頭或角色選擇預設角色 → 點「多人連線」開啟頻道列表 → 雙擊任一開放頻道 → 自動斷線重連進入大廳（各頻道大廳、房間與人數完全隔離）。
 3. **開房／進房**：在大廳點「開設房間」（客戶端 `8005` 僅送 4B `{1}`，初始房名／人數／地圖由伺服器 `--room-size` / `--map-id` 決定）或雙擊房間列表進房；進房後房長可用左右箭頭換圖（`6040`）、切換 1v1/2v2/3v3（`6032`）、修改房名（`6173`）。
-4. **準備與開局**：非房主點左／右槽位換隊（`6020`；**預設 `clientoption.opt` 的 `m_Readybutton=0` 不顯示 Ready 鈕**，僅在 `m_Readybutton=1` 時才有 Ready/取消並送 `15301`）；房主在兩隊人數平衡時點「開始遊戲」→ 收到 `6025{0}` 進入 `GamePlayGround`。伺服器預設允許單人 raw-packet 開局以便測試進場；要嚴格限制平衡隊伍請加 `--no-solo-start`（注意客戶端 UI 本身也會停用非平衡隊伍的開始鈕）。
+4. **準備與開局**：非房主點左／右槽位換隊（`6020`；**預設 `clientoption.opt` 的 `m_Readybutton=0` 不顯示 Ready 鈕**，僅在 `m_Readybutton=1` 時才有 Ready/取消並送 `15301`）；房主在兩隊人數平衡時點「開始遊戲」→ 伺服器執行 `32100..32115` 開局交握（畫面顯示「網路設置中...」與「`%s` is hosting the game.」）→ 全員 Host/Client 就緒後收到 `6025{0}` 進入 `GamePlayGround`。伺服器預設允許單人 raw-packet 開局以便測試進場；要嚴格限制平衡隊伍請加 `--no-solo-start`（注意客戶端 UI 本身也會停用非平衡隊伍的開始鈕）。
 5. **離開房間**：點離開回到大廳；若房主離開，自動移交房主給下一位成員。
 
 ## 已實作的封包對照
@@ -100,7 +106,8 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 | `6034` / `7302` (4B) | —（客戶端無對應 S->C handler） | Room OnInit 附帶查詢（`sub_811E20` / `sub_811FE0`） |
 | `6020` (4B `{team}`) | `6021` (4B `{0}`) + 廣播 `6017 op=2` (43B) | 換隊並重排槽位（`sub_80E3B0` L494562） |
 | `15301` (0B) | 廣播 `6017 op=2` (43B，`@27=ready`) | 切換準備狀態；**客戶端沒有 `15302` handler，不可回 `15302`** |
-| `6022` (4B) | 廣播 `6025` (4B `{i32 0}`) | 房主開始遊戲 → 客戶端推入 `CLogicLayer_GamePlayGround`（`sub_818590` L498727）；`6046` 為暫停/取消，不觸發開局 |
+| `6022` (4B) | `32100..32114` 交握（見下） → Host `32113{seq,0,0}`＋全 Client `32115{seq,0}` 後廣播 `6025` (4B `{i32 0}`) | 房主開始遊戲（`sub_812240(1)`）：預設先跑 `GameStartHandshake`，全員就緒才切 `CLogicLayer_GamePlayGround`（`sub_818590` L498727）；逾時／錯誤／中途離房回 `5002 type=9` + `8002(2)` 留在房間；`6046` 為暫停/取消，不觸發開局 |
+| `32101` / `32103` / `32107` / `32109` / `32113` / `32115` | `32100` (12B) / `32102` (22B) / `32110` (213B) / `32106` (`8+51k` B) / `32108` (8B) / `32112` (44B) / `32114` (22B) | **Stage 4 開局控制交握**（`FSGameStartProcessMgr` `0x11B1930`，`server/start_handshake.py`＋`server/p2p_enet.py`）：ENet `net_type=2`、UDP STUN 測公網位址／RTT、peer 打洞與上傳測速、最終 Host 指派；完整佈局見 [`docs/03`](../docs/03-p2p-transport.md) §1 |
 | `6012` (4B) / `6167` (0B) | `6011(@0==1)` (**87+4n B**) / `6168{-1}` (4B) | Lobby OnInit 本人完整角色同步（M-03：9 層共用 `Process_CharFeature`；帶入等級、`@51` BP、`@55` SP、`char_type`、`face=0`→`c0.bml` 與已過濾 ItemCode；`@43/@59/@73=0` 避免鎖 UI）與師徒資訊（無師徒） |
 | `8007` (4B) / `4001` (8B) | **房間內**：`8008` (4B `{0}`) + 對同房廣播 `6017 op=3` (23B)<br>**比賽中**：`8064` (4B `{0}`) | 離房；空房刪除（`8002 op=3`），房主離開以 `6017 op=2` 移交 `iChief=1`；回大廳後對同頻道大廳送 47B `6017 op=2` 清旗標。**Game 層無 `8008` handler**，比賽中離房必須用 `8064`（`sub_A28430`→`sub_A2C910`），且剩餘 ≤1 人或空隊時自動對其餘人送 `8107` 拉回房間 |
 | （伺服器主動） | `8107` (4B `{0}`) → 客戶端重送 `8023` / `8710` / `6018` | **比賽結束回房**（`FreeStyleServer.end_room_game`）：重設 `playing=False`、清 `ready`、重排槽位；客戶端 `sub_A2C910` 推入 Room 並設 `room+1228=1` 後自動重送 `8023`+`6018`（及 `8710→8711{0}`）完成重同步，可立即再次 `6022` 開局 |
@@ -132,7 +139,11 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 | `--no-solo-start` | 禁止房主在兩隊人數不等或空隊時單人開始遊戲（預設允許單人開局方便 raw-packet 驗證；注意預設客戶端 UI 在 `m_Readybutton=0` 下本來就會停用非平衡隊伍的開始鈕） |
 | `--require-ready` | 開局前額外要求所有非房主送過 `15301` Ready（**預設關閉**；僅在客戶端 `clientoption.opt` 設 `m_Readybutton=1` 時才可開啟，否則預設客戶端沒有 Ready 鈕會死鎖） |
 | `--gm-account <帳號>` | 允許使用 `40001` GM 指令與 `/announce` 跨層頻道公告的帳號白名單（可重複指定；**預設為空，所有人都不能用 GM**；大小寫需與登入帳號一致） |
-| `--game-duration <秒>` | >0 時在 `6022` 開局後指定秒數自動送 `8107{0}` 將全員拉回房間（預設 `0` = 關閉）；以 `room.game_seq` 防止舊局計時器誤殺新局，便於在 Stage 4 球局邏輯完成前用真實客戶端驗證 Room→Game→Room |
+| `--game-duration <秒>` | >0 時在**全員進入 Game（送 `6025{0}`）後**指定秒數自動送 `8107{0}` 將全員拉回房間（預設 `0` = 關閉）；以 `room.game_seq` 防止舊局計時器誤殺新局，便於在 Stage 4 球局邏輯完成前用真實客戶端驗證 Room→交握→Game→Room |
+| `--no-p2p-handshake` | 跳過 `32100..32115` 開局交握，`6022` 直接回 `6025{0}`（預設**關閉**，即預設**會**跑開局交握；僅供無 P2P TCP 冒煙測試，真實多人客戶端進 Game 後沒有 Host） |
+| `--p2p-port <PORT>` | ENet STUN／RTT UDP 監聽埠（`32102` 目標）；預設 `TCP --port + 1`（`--port 0` 時取 OS 指派的 UDP ephemeral port），`-1` 關閉 STUN listener |
+| `--p2p-advertise-ip <IP>` | `32102` 下發給客戶端的 STUN 伺服器 IP（預設沿用 `--advertise-ip`；NAT 後方部署時須設為公網可達 IP） |
+| `--p2p-bw-kbps <KBPS>` | `32108 @4` 上傳測速目標速率（單位 **kbps**，客戶端以 `arg*1024/8` B/s 平均分配給各 peer 發 200B 探測包；預設 `128`） |
 | `--allow-insecure-reauth` | 允許非 loopback 連線在 `1023`/`6385` 無有效 `1004` token 時以帳號名 fallback（**預設關閉**；loopback 永遠允許本機 fallback 方便開發） |
 | `--redirect-ttl <秒>` | 轉址暫存 entry 的有效秒數（預設 `60.0`；HackShield 初始化較慢時可調大） |
 
@@ -144,11 +155,11 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 # 加解密單元自測（含 tamper / replay / 邊界長度）
 python3 tools/re/tcp_codec.py
 
-# 伺服器 loopback 端到端測試（約 0.3 秒，不需啟動外部服務）
-python3 -m unittest server.test_smoke -v
+# 伺服器 TCP/UDP loopback 端到端測試（約 2.1 秒，不需啟動外部服務）
+python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 ```
 
-涵蓋 **12 個案例**（第四輪 M-03／D-02 修復後更新）：
+涵蓋 **13 個案例**（第五輪 M-01 開局交握實作後更新；案例 1–12 以 `p2p_handshake=False` 測純 TCP 流程，案例 13 啟用真實 UDP ENet STUN 與完整 `32100..32115` 交握）：
 1. `test_full_login_char_channel_lobby_flow`：握手 → `20000/20001` → `1003/1004`（**101B**：3 頻道負載，`@4` 為隨機 `session_token` 非帳號名）→ `6134/6135` → `6099⇄6100`（驗證 `@4` 回聲 `req_slot`、`char_type∈1..5`、`height!=0`）→ `8740` → `6008/6007` → `15401/15402` → `6010/6009` → 換服 → `6385/1024` → `8001/8002` → `6017` → 連續 25 次心跳確認滾動金鑰同步 → `6016/6017`。
 2. `test_channel_9184_slot_c_and_back_to_slot_a`：`9184/9185`（24B Slot C）→ 換服進大廳 → 再換服回 Slot A → 以真實 `1004` token/ticket 送 `1023` → `1004`（20B 相容格式）。
 3. `test_version_and_char_errors`：錯誤版本回 `1004(-11)`；未知／關閉頻道回 `6009(-1)`、等級不符回 `6009(-23)`；`1031` 建立第二角色與重名 `-3`；**回歸測試：`6099{-1}`、`6099{0}` 分別取回 `chars[0]`、`chars[1]` 且 `@4` 原樣回聲，不可覆寫 `selected_char`**。
@@ -161,8 +172,9 @@ python3 -m unittest server.test_smoke -v
 10. `test_channel_isolation_room_settings_and_kick`：ch1（Alice/Bob/Dave）與 ch2（Carol）房間列表、房間加入、人數完全隔離 → 非房長 `6040/6173` 拒絕 → 房長 `6040{+1/-1}` 循環換圖、`6173` 改房名（`6176`）、`6032` 改 1v1（`6017 op=2`×2 + `6033` + `8024 @86==2`）→ 房滿 `-6` → 跨頻道 `/invite` 拒絕、同頻道 `/invite` 送 `5002 type=3` → Room `/find` 走 `5002 type=9`、Lobby `/find` 回 193B `6039` 資訊卡＋`5002 type=0`、查無此人回 `6039{0}`、47B Lobby `6017 op=2` builder → `/kick` 廣播 `4006{kicker,target}`，被踢者送 `8007` 後恰收一次 `8008{0}` 且 stage 回 `lobby`。
 11. `test_game_end_return_to_room_and_lobby`：Alice（GM）與 Bob 1v1 開局 → 送 `6024`/`32117`/`6197` 不產生多餘回包 → `4015→4016{1}` → 非 GM `/announce` 拒絕、GM 從 Game `/announce` 時 Alice/Bob 收 `type=9`、大廳 Dave 收 `type=0` → `end_room_game` 雙方收 `8107{0}` 並重送 `8023`/`8710→8711{0}`/`6018` 完成房間重同步（全員 `ready=0`）→ 再次 `6022` 開局 → Bob 在比賽中送 `4001{1,0}` 收 **`8064{0}`**（非 `8008`）回大廳並以 `8001` 看到等待中的房間，Dave 收 47B `6017 op=2`，獨留 Game 的 Alice 自動收 `8107{0}` 回房 → `--game-duration` 短秒數自動 `8107{0}` 回房。
 12. `test_char_sync_6011_and_starter_assets`（M-03／D-02）：`build_6011` 逐欄位斷言（`87+4n` B、`@51` BP、`@55` SP、`@43/@59/@73=0`、尾 2×i32）、未知 ItemCode 過濾（保留 `sub_8F6090` 28 個特效豁免）、男女 `default_items` 分派；**實際掃描全部 811 個 `.pak`** 驗證 `c0.bml` 與男女初始四件裝對應體型的所有 `<mesh>/<texture>` 0-missing（杜絕舊 `face=2`／舊韓服基本裝缺模）；真實 socket 經 GM `40001 op=4/5` 改 BP/SP 後送 `6012{0}` 驗證 `6011` 即時反映。
+13. `test_stage4_p2p_start_handshake`（M-01）：3 名客戶端 2v1 同房 → 驗證 `32100..32115` builders/parsers 邊界（22B/44B/53B/`8+51k`/`12+41k`/`8+19k`、LE port、排除本人、`net_type=1` 拒絕、Composer checksum 與 0x4000 上限）→ `6022` 觸發交握：`FakeENetStunClient` 以真實 UDP socket 對 `ENetStunProtocol` 完成 40B/36B ENet 握手、收滿 5 次 28B `'0'` echo、未連線 `0x0A` 探測不獲回應 → `P2PWireBot` 以真實 UDP `0x0A '1'/'2'` 完成 `32106` 雙向打洞（收滿 8 次）與 `32108` 200B `0x0A 'a'` 測速 → 驗證 RTT 較低但不可達者會讓賢給可達者並觸發第二次 `32110`、Host 先收 `32112 @4==0` 並發 5B 預打洞後回 `32113` → Client 收 `32114` 以**同一 UDP socket** 對 Host bot 完成真實 ENet `CONNECT`→`VERIFY_CONNECT`→`ACK` 並回 `32115{seq,0}` → 全員就緒同時收 `6025{0}`（交握期間不可中途加入）→ 第二局交握途中房長離房，驗證原子取消、`iChief` 交接、房間恢復 `playing=False`、只送一次 `8002(2)` 且無人收到 `6025`。
 
-> **完整缺失／有疑慮／硬編碼盤點**：見 [docs/08 — 審計盤點：缺失、有疑慮與硬編碼](../docs/08-audit-gaps-and-hardcoding.md)。真實 Windows/Wine 客戶端尚未在本環境連線實測（M-15）；Stage 4 `32100..32114` P2P 交握及球局封包（M-01）、商城／背包交易（M-11）與持久化（M-14）尚未實作（`6011(@0==1)` 角色同步與 TCP `8107`/`8064` 回房／回大廳路徑已完成）。
+> **完整缺失／有疑慮／硬編碼盤點**：見 [docs/08 — 審計盤點：缺失、有疑慮與硬編碼](../docs/08-audit-gaps-and-hardcoding.md)。真實 Windows/Wine 客戶端尚未在本環境連線實測（M-15）；Stage 4 **開局控制交握（ENet `net_type=2`）已完成**，尚待實測玩家 Host 進場與補齊對稱 NAT relay／Game 尾端 TCP 封包（M-01 後半），商城／背包交易（M-11）與持久化（M-14）亦尚未實作（`6011(@0==1)` 角色同步與 TCP `8107`/`8064` 回房／回大廳路徑已完成）。
 
 ## 安全與封包大小防護
 

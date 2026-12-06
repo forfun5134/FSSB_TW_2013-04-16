@@ -17,7 +17,8 @@
 交叉審計第一輪找出 **11 項 Stage 1–3 實作／文件錯誤（F-01..F-11，已修復）**；第二輪（接續修復計畫 (a)/(b)/(c)）再找出並修復 **5 項協定／權限錯誤（F-12..F-16）**，完成頻道隔離、轉址 token 驗證、GM 權限閘門、房內設定變更與 `/find`/`/invite`/`/kick`，並以全檔 `objdump` 150 處交叉引用結案 D-01。
 第三輪依剩餘嚴重度關閉：**M-02（P0 比賽結束 `8107` 回房重同步／比賽中離房 `8064` 回大廳＋殘局自動拉回＋`--game-duration`）、D-05（GM `/announce` 依層分流 `type=0/9`）、D-06／M-09（`8029` 房間列表）、M-08／D-07／H-09（`8080` 排序影響 `8001` 游標分頁、`8082` 4B→`8083` 12B 回聲）**，並修正 GM `40001 op=1` 後大廳頭像等級未刷新問題。
 第四輪關閉 **M-03（`6011(@0==1)` 完整角色外觀／BP／SP 同步，9 層共用 `87+4n` B `Process_CharFeature`）** 與 **D-02（`mgr+4056..4268` 覆寫；並實掃 811 個 `.pak` 發現舊預設 `face=2` 與韓服舊基本裝缺模，改為 0-missing 的 `face=0`/`c0.bml`＋男女初始四件裝）**；同時修復 `tools/re/unpack_pgfn.py` 誤從 `@24` 讀 entry header（正確為 `count@24`、entry 自 `@28` 起 16B header）及 13 個被 Latin-1→UTF-8 轉碼污染的 `tools/re/extracted/` 原始檔。
-最新基線：`python3 -m unittest server.test_smoke -v` **12/12 通過**、`py_compile` 通過、附錄由 `gen_docs_tables.py` 重新生成。**仍缺真實 Windows/Wine 客戶端實測（M-15，沙箱無 Wine）。**
+第五輪關閉 **M-01（前半：Stage 4 開局交握）**：逐指令核對 `FSGameStartProcessMgr` 全部 8 個 state（`AEC030/AEC6B0/AED470/AEDDB0/AEDBA0`），修正舊文件把 VSLobby 42B/54B 誤當一般對戰 Room 長度（正確為 `32102/32114` **22B**、`32112` **44B**、`32106` **`8+51k`**）、新增 `server/p2p_enet.py`（ENet 1.1 變體 UDP STUN／RTT 端點，預設 `TCP port + 1`）與 `server/start_handshake.py`（`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→Host 32112(@4=0)/32113→Client 32114(state 6)/32115→6025{0}`，含最終 Host 評選、hairpin 位址挑選、逾時／錯誤／中途離房原子回房），並新增第 13 個煙霧測試（3 人 2v1、含真實 UDP ENet STUN client＋`0x0A '1'/'2'` 打洞＋`'a'` 測速＋Host 5B 預打洞＋Client state 6 真實 ENet `CONNECT`→`VERIFY_CONNECT` 連上玩家 Host bot）。
+最新基線：`python3 -W error::ResourceWarning -m unittest server.test_smoke -v` **13/13 通過（零警告）**、`py_compile` 通過、附錄由 `gen_docs_tables.py` 重新生成。**球局內 P2P（`1101`/`6602`/`6601`）由被選為 Host 的玩家客戶端權威模擬、直連交換；伺服器端仍待真實 Windows 客戶端驗證進場（M-15，沙箱無 Wine），並補齊對稱 NAT 的 UDP relay與 Game 階段尾端 TCP 封包（`8213`/`8263`/`8802`）。**
 
 | ID | 嚴重度 | 問題 | 客戶端證據 | 真實客戶端影響（修復前） | 狀態 |
 |---|---|---|---|---|---|
@@ -46,7 +47,7 @@
 
 | ID | 嚴重度 | 缺失內容 | 客戶端證據（VA / 行號） | 影響與建議 | 狀態 |
 |---|---|---|---|---|---|
-| M-01 | **P0** | **Stage 4：開局後的 P2P 控制通道（`32100..32117`）與比賽邏輯未實作** | `sub_818590`（`0x00818590`, L498727, L499055–499082）收到 `6025{0}` 後立即彈出 Room UI 並推入 `CLogicLayer_GamePlayGround`（OnInit `sub_A13DD0`, `0x00A13DD0`, L734918）；Game 區段會發 `6197`、`8213`、`8263`、`8802` 等 TCP 封包（`fs_server.py` 僅記錄 `UNHANDLED`） | 真實客戶端切到 Game 層後沒有 Host 指派（`32108`）、節點位址（`32102/32110`）、NAT 打洞（`32112`）與 RakNet/ENet 球局封包（`1101` UserLogin、`6602` 開球、`6601` 結算），**無法真正開球或結算回房**。詳見 [03](03-p2p-transport.md)、[05](05-p2p-game-protocol.md) | ⚠️ |
+| M-01 | **P0** | **Stage 4：開局 P2P 控制交握（`32100..32115`）與進場後續** | `FSGameStartProcessMgr`（`0x11B1930`）：`32100→32101→32102(22B)→32103(53B)→32110/32106→32107→[32108→32109]→Host 32112(44B @4=0)→32113→Client 32114(22B, state 6)→32115(8B)→6025{0}`；之後 `sub_818590`（`0x00818590`, L498727）推入 `CLogicLayer_GamePlayGround` | **前半（TCP 開局交握＋UDP ENet STUN）已修復**：`server/start_handshake.py`＋`server/p2p_enet.py`，全員就緒才送 `6025{0}`，逾時／離房原子回 Room。進場後 `1101`/`6602`/`6601` 由被選為 Host 的玩家客戶端模擬與直連交換；**後半待辦**：真實客戶端驗證 `32114` state 6 進場（M-15）、對稱 NAT UDP relay、Game 尾端 TCP 封包（`8213`/`8263`/`8802`）與可選 RakNet（`net_type=0`）STUN。詳見 [03](03-p2p-transport.md)、[05](05-p2p-game-protocol.md) | ✅ 控制交握／⚠️ 實測與 relay 待辦 |
 | M-02 | **P0** | ~~**比賽結束／放棄回房流程未實作**~~ | `sub_A28430`（L743840/743842）`8064`/`8107`→`sub_A2C910`（L745282）不讀 payload：`8107` 彈出 Game 推入 Room 並呼叫 `sub_805F10(room,1)` 設 `room+1228=1`，客戶端自動送 `8023`+`6018`（及 `8710→8711`）；`8064` 推入 Lobby。Game 層無 `8008` handler，Game UI `sub_933F60` 丟棄 event 1(`6017`)/8(`4002`) | ~~一旦 `room.playing=True` 永遠卡死在 Game 層；比賽中離房誤送 `8008` 客戶端會忽略~~ | ✅ `end_room_game()` 送 `8107{0}` 重設 `playing/ready` 並重排槽位；`leave_room` 比賽中離房改送 `8064{0}`＋Lobby 47B `6017 op=2` 清旗標，殘餘 ≤1 人或空隊自動 `8107`；`6024`/`32117`/`6197` 不再誤觸發；`4015→4016{1}` 解鎖；`room.broadcast_6017` 只送 Room 層成員；`--game-duration SEC` 可用 `game_seq` 防舊計時器誤殺新局；回歸測試 `test_game_end_return_to_room_and_lobby` |
 | M-03 | **P1** | ~~**`6011` 完整角色／背包／技能／點數同步只回 4B `{i32 0}` no-op stub**~~ | 舊文誤以為後段還有技能／卡片陣列；實核全部 **9 層 handler**（Lobby `70D5E0` L384529–384621、Item `AF68F0`、ItemShop `6D57C0`、MyItemShop `749D20`、MySkillShop `75D610`、SkillShop `859070` L527227–527266、ClubLobby `64C070`、RandomCardShop `454110`、SpecialClothes `4675E0`）皆只讀 **`87+4n` B**：`@35` 等級、`@51` BP→`+3912`（同 GM `40000 op=4`）、`@55` SP→`+3916`（同 `op=5`）、`@43/@59/@73` **必為 0**（否則鎖 UI／教學模式）、`@63 char_type 1..5`、`@67 face`、`@79 n×i32 ItemCode`（未知 ID 非 `sub_8F6090` 豁免會 `Item load failed` 早退）、尾 2×i32 稱號 | 不會崩潰（`@0!=1` 直接 return），但客戶端本地 `mgr` 中的 BP/SP/已穿裝備**全部維持 0 或舊值**，大廳 3D 本人預覽無法組裝 | ✅ `build_6011()`＋`on_6012`＋`filter_known_items()`＋資源完整初始裝（見 [06 章](06-launch-channel-lobby.md) 與第 12 個 smoke test） |
 
@@ -109,20 +110,26 @@
 2. **真正的 P2P 狀態機：`FSGameStartProcessMgr`（`0x11B1930`，lazy singleton `sub_808D30` L492509）**
    Room dispatcher（L494536–494554）綁定與實際行為：
 
-   | 順序 | S->C PID | Wire layout（已核對） | Room handler → `FSGameStartProcessMgr` 行為 | 客戶端回覆 |
-   |---:|---:|---|---|---|
-   | 0 | （C->S `6022` / 可選 `6026` 8B） | `6022` 4B `{0}`；`6026` 8B `{i32,i32}→mgr+6768/6772` | 房長按開始（`sub_812240(1)`） | — |
-   | 1 | **`32100`** | 12B `{u32 seq, u32 arg, u32 net_type}` | `sub_83D060` → `sub_AEF150`：**僅存參數**（`mgr+276=seq`、`mgr+560=arg`、`mgr+552=net_type`），印 `T_MSG_NET_002`「網路設置中...」，尚未建 socket | **所有人（含 Host）回 `32101` 12B `{seq, 0, mgr[139](mgr+556)}`** |
-   | 2 | **`32110`** | `{u32 seq, i32 host_missing@4, char[15] host_name@8}` + 10×`{char[15] name, i32}`（213B） | `sub_83DC70`（`seq==mgr+276`）→ `sub_AF0000(mgr, host_name, flag)` 指定 Host；`host_missing>0` 印「host-server is now hosting」 | — |
-   | 3a | **`32108`**（Client） | 8B `{u32 seq, u32 arg→mgr+532}` | `sub_83DB10` → `sub_AEE8E0` → **`sub_AEBDD0(role=1/3/5, port=mgr+404(=0), queue=mgr+168)`**：`net_type 0→1 (RakNetClient)`、`1→3`、`2→5 (ENetClient)`；`mgr+284=4`、timeout `1500ms`。worker `sub_AEB500` 綁 ephemeral UDP 並做 5 次外網位址探測（`mgr+344` IP 字串、`mgr+372` port） | `32109`（seq 不符時 4B `{0}`）、後續 `32107` / `32103` 回報位址與連線結果 |
-   | 3b | **`32112`**（Host 啟動／NAT 打洞） | **44B（非舊文件 54B）** `{u32 seq@0, i32 nat_flag@4, u16 port@8, char[16] ip@10, u16 port2@26, 4×i32@28..40}` | `sub_83E120`（`seq==mgr+276`）：**`@4==0` → `sub_AEEA20` → `sub_AEBDD0(role=2/4/6, port=mgr+404, queue=mgr+60)`：`net_type 0→2 (FSP2PNetRaknetServer, 0xC8B)`、`2→6 (FSP2PNetEnetServer)`；`mgr+464=1 (is_host)`、`mgr+284=5`、timeout `8000ms`**（**一般對戰 Host 建立點**）；`@4!=0` → `sub_AEECC0` 對 `ip:port` NAT 打洞 | seq 不符回 `32113` 10B `{0, -1, u16 0}` |
-   | 4 | **`32102`**（Client 連 Host/Relay） | 42B `{u32 flag@0, char[16] ip@4, …, u16 port@40}` | `sub_83D320` → `sub_AEE230` → `sub_AEBDD0` 連線至指定 `ip:port` | `32103` 5B（seq 不符回 `{0,-3}`）或 53B 位址/結果回報 |
-   | 5 | **`6025`** | **4B `{i32 res}`** | `sub_818590`：`res==0` 切換 Logic/Render/UI 至 `CLogicLayer_GamePlayGround`；`<0` 彈 `T_MSG_NET_*` | 進 Game 層（之後走 P2P `1101` UserLogin 等，見 docs/05） |
+   > **M-01 勘誤（已修正實作）**：舊表把 **VSLobby 聯賽層**（`AA5970`/`AA61B0`/`AA6690`）的 `32102=42B`/`32112=54B` 混入一般對戰，且誤以為 `32108` 才建 socket、`32102` 才連 Host。實際一般對戰 **Room** 層為：`32102`（**22B**）才是綁 UDP socket 並連 **STUN 端點**（state 1）的起點；`32108`（8B）只是 state 4 上傳測速；**玩家 Host 模式**下 Client 連 Host 發生在 **`32114`（state 6，`sub_AEDD10`）→ `32115`**；`32112 @4!=0`（state 7/8，45B `0xD1 '5'` handoff）**僅用於官方專用 HSServer（`32110 host_missing>0`）**，因玩家客戶端 `CLogicLayer_Host`（vtable `0x10B0A18` → `sub_A58E70` → `sub_A4BE60`）只驗 Composer checksum 分派 PID，完全沒有 raw `'5'` 處理分支。完整欄位表見 [03 章 §1](03-p2p-transport.md#1-tcp-中繼控制通道3210032118與後端選擇)。
 
-3. **對 Stage 4 的直接指導**
-   - `sub_AEBDD0`（L835039）以 `beginthreadex(sub_AEB500)` 啟動背景執行緒；`sub_AEB500`（L834793）依 role `1/2/5/6` `new` 對應 plugin，綁定 UDP port `0`（OS 指派），再由 TCP `32103/32107/32109` 把實際位址回報給伺服器。
-   - 因此伺服器**不需要**事先知道客戶端 UDP port：先送 `32100{seq, 0, 0}`（RakNet）→ 收齊 `32101` → 送 `32110` 指定 Host → 對 Host 送 `32112{seq, 0, ...}`、對 Client 送 `32108{seq, ...}` → 收集 Client 回報的公網/區網位址 → 送 `32102`／`32112(@4=1)` 配對 → 全員就緒後才送 `6025{0}`。
-   - 目前 `on_6022` 直接回 `6025{0}` 僅適合單人無 P2P 冒煙測試；多人真實對戰必須補上上述交握（M-01）。
+   | 順序 | S->C PID | 長度 | `FSGameStartProcessMgr` state | 客戶端回覆（收齊才推進） |
+   |---:|---:|---:|---|---|
+   | 0 | （C->S `6022` 4B `{0}` / 可選 `6026` 8B） | — | 房長按開始（`sub_812240(1)`），伺服器產生 `seq` | — |
+   | 1 | **`32100`** `{seq, arg1=0, net_type=2}` | 12B | `sub_AEF150` 存 `mgr+276/560/552`，印 `T_MSG_NET_002` | **全員** `32101` 12B `{seq, 0, mgr+556}` |
+   | 2 | **`32102`** `{seq, stun_ip[16]@4, stun_port@20}` | **22B** | `sub_AEE230`：`local_port=0` 啟動 ENetClient（role 5）→ **state 1**，每 300ms reliable 送 `0xD1 '0'+seq+tick`（9B）；收滿 5 次 28B echo（`@9` IP、`@25` LE port）後主動 `DISCONNECT` STUN | **全員** `32103` **53B** `{seq, st@4, pub_ip@5, pub_port@21, loc_ip@23, loc_port@39, avg_rtt@41, +548@45, a3@49}` |
+   | 3 | **`32110`** 初選 Host 公告 | 213B | `sub_AF0000` 純 UI（`"%s is hosting"`＋訊號格） | —（不需回覆） |
+   | 4 | **`32106`** `{seq, k, k×51B peer(pub/loc ip:port)}` | **8+51k** | `sub_AEE4F0` → **state 2**：對所有其他玩家（排除自己）打洞 | **全員** `32107` **12+41k** `{seq, +556, k, k×{name, obs_ip, obs_port, recv_cnt, rtt_sum}}` |
+   | 5 | **`32108`** `{seq, bw_kbps}`（≥2 人） | 8B | `sub_AEE8E0` → **state 4（1.5s）**：對 peers 單向發 200B `0x0A 'a'...` | **全員** `32109` **8+19k** `{seq, k, k×{name, speed}}` |
+   | 6 | （伺服器端最終 Host 評選；若與初選不同，再送一次 `32110`） | — | 全員可達 ＞ Open NAT ＞ 可達數 ＞ 低 RTT ＞ 上傳速率 ＞ 房長 ＞ 入房序 | — |
+   | 7 | **`32112`** `{seq, nat_flag=0, 0, 0, 0, opts[4]}`（僅 Host） | **44B** | `sub_AEEA20` → **state 5**：綁 `mgr+404` 建 `FSP2PNetEnetServer`（role 6），`sub_AEDBA0` 對各 peer `obs_ip:obs_port` 送 5B 零值預打洞 | **Host** `32113` 10B `{seq, 0, 0}` |
+   | 8 | **`32114`** `{seq, host_ip@4, host_port@20}`（各 Client，玩家 Host 模式） | **22B** | `sub_AEEB40` → `sub_AEDD10` → **state 6**：重用 `mgr+404` 對玩家 Host 發 ENet `CONNECT`（Host 已於 `sub_AEDBA0` 送 5B 零值預打洞） | **各 Client** `32115` 8B `{seq, 0}` |
+   | 8' | **`32112`** `{seq, nat_flag=1, hs_ip@10, hs_port@26, opts[4]}`（**僅官方 HSServer**） | **44B** | `sub_AEECC0` → **state 7**（送 45B `0xD1 '5'+44B 規則`，收 HSServer `0x35` 回覆）→ **state 8**（重連指定 port） | **各 Client** `32113` 10B `{seq, 0, port}` |
+   | 9 | **`6025`** `{i32 res=0}` | 4B | `sub_818590` 切換至 `CLogicLayer_GamePlayGround` | 進 Game 層（之後走 P2P `1101` UserLogin 等，見 [05](05-p2p-game-protocol.md)） |
+
+3. **M-01 實作結果（`server/p2p_enet.py`、`server/start_handshake.py`、`server/fs_server.py`）**
+   - **UDP ENet STUN（`p2p_enet.py`）**：預設監聽 `TCP port + 1`（`--p2p-port`，`port=0` 時取 OS 指派的第二個 ephemeral port，`-1` 關閉）；實作 ENet 1.1 變體 `CONNECT(0x82)`→`VERIFY_CONNECT(0x83)`（嚴格回聲 `chCnt` 與 throttle 三值、LE `connectID@36`、BE `peerID|0x8000`＋`sentTime`）、ch0 reliable `rseq` 去重與 ACK、0.25s 重傳×12、20s 閒置清理（上限 512 peers），並回覆 28B `0xD1 '0'` echo。**不回應未連線 `0x0A` 探測**以免成為 UDP 放大反射器。
+   - **控制狀態機（`start_handshake.py`）**：每房 `game_seq` 遞增，同時只跑一局交握；每階段嚴格檢查 `seq`，任一回覆 `code!=0` 或逾時即呼叫 `on_failure`。交握中有人 `8007`/`4001`/`/kick`/斷線時，`leave_room` 原子 `cancel()`、照常交接房長、廣播一次 `8002(2)`，不會殘留舊交握工作。
+   - **CLI**：`--no-p2p-handshake`（除錯用：直接回 `6025`）、`--p2p-port`、`--p2p-advertise-ip`（公網部署必填）、`--p2p-bw-kbps`（預設 128）。
 
 ---
 
@@ -187,7 +194,9 @@
 4. **D-01 P2P 啟動點定位（原第四優先前半，已完成）**：
    - ✅ `objdump` 全掃 150 處 `0x11B5ED8` 證實為 Replay 單例；真正一般對戰 P2P 啟動鏈已定位於 `FSGameStartProcessMgr`（`0x11B1930`）與 `32112 @4==0 → sub_AEEA20 → sub_AEBDD0 → sub_AEB500`（見 §2.1）。
 5. **第四輪已完成**：M-03（`6011(@0==1)` `87+4n` B 同步、BP/SP、UI 解鎖旗標歸零、未知道具過濾）＋ D-02（`face=0`/`c0.bml` 與男女 0-missing 初始四件裝）＋ PGFN v2 解包器與 `extracted/` 原始檔修復。
-6. **下一步（依序）**：
-   - **Stage 4 開局交握（M-01）**：依 §2.1 實作 `32100..32114` 控制通道狀態機（`32100→全員32101→32110 指定 Host→Host 32112 44B / Client 32108 8B→32102 42B`，全員就緒才送 `6025{0}`；逾時回 `32113`/`32109`/`32103`），再銜接 RakNet（`net_type=0`）Host/Client 中繼與 `1101`/`6602`/`6601`（結算後呼叫已完成的 `end_room_game → 8107`，見 [03](03-p2p-transport.md)／[05](05-p2p-game-protocol.md)）；
+6. **第五輪已完成（M-01 前半）**：Stage 4 開局交握（`32100..32115` ENet `net_type=2` 控制鏈＋UDP ENet STUN／RTT＋最終 Host 評選＋原子中止回房），13/13 測試通過（見 §2.1）。
+7. **下一步（依序）**：
+   - **真實客戶端開局驗證（M-15）**：以 Windows 客戶端對本機／雙機跑 `python3 -m server.fs_server -v --p2p-advertise-ip <LAN或公網IP>`，確認客戶端完整走完 `32100..32115` 並收到 `6025{0}`（特別是 Host `sub_AEDBA0` 5B 預打洞時序、`32114` state 6 ENet connect 與 `6025` 後首個 Composer `1101` 登入）；
+   - **Stage 4 後半（M-01 後半）**：球局模擬由被選為 Host 的玩家客戶端執行（`1101` UserLogin、`1000/6501` 移動、`6704/6705`、`6602` 開賽、`6601` 結算，見 [05](05-p2p-game-protocol.md)）；伺服器端需依實測的 `UNHANDLED` log 補齊 Game 階段尾端 TCP 封包（`8213`/`8263`/`8802` 與比賽結束回房觸發）、實作對稱 NAT 打洞失敗時的 UDP relay，以及可選的 `net_type=0` RakNet STUN（預設走 ENet `net_type=2`）；
    - **真實客戶端 smoke test（M-15、D-09）**：在 Windows / Wine 以 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 搭配 `python3 -m server.fs_server -v --gm-account <acct>` 實跑，驗證大廳 3D 本人預覽（`6011`）、`6039` 角色資訊卡渲染、`6173/6032/6040` UI 更新與 `/kick` 後回大廳時序；
    - **持久化（M-14）**：帳號密碼雜湊與角色／背包資料儲存（現仍為記憶體狀態）。

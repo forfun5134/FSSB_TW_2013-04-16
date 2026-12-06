@@ -1,12 +1,12 @@
 # 05 — P2P 球局訊息協定（動作、移動、籃球狀態與 `66xx` 賽事流程）
 
-> 本文涵蓋 `0xD1` 之後的 `CPacketComposer` 應用層 PID。
+> 本文涵蓋 `0xD1` 之後的 `CPacketComposer` 應用層 PID（`6025{0}` 進入球場後在玩家與玩家 Host 之間傳輸；`6025` 之前的 TCP `32100..32115` 開局交握見 [03 章 §1](03-p2p-transport.md)，已實作於 `server/start_handshake.py`＋`server/p2p_enet.py`）。
 > 完整清單見：[附錄 C（P2P 111 個 ID）](appendix-p2p.md)；原始路由走訪結果：`tools/re/A25300.txt`、`tools/re/p2p_layouts.json`。
 
 ## 1. 角色模型：Host 權威（Host-authoritative）
 
 一場球局中：
-- **房主（Host）**同時是 RakNet/ENet 的 server，也是遊戲規則（時鐘、比分、違例、進球判定、球權轉換、結算）的唯一權威。
+- **被選為 Host 的玩家客戶端**（由伺服器在 `32110`／`32112 @4==0` 依網路品質指派，**不一定是房長 `iChief`**）同時是 RakNet/ENet 的 server（綁在自己機器的 `mgr+404` UDP port），也是遊戲規則（時鐘、比分、違例、進球判定、球權轉換、結算）的唯一權威。
 - **非房主（Client）**只傳送自己的角色移動、動作請求與登入/登出/就緒狀態給 Host（**C2H**）。
 - **Host** 把自己的動作與裁判結果廣播給所有 Client（**H2C**，單播或 broadcast）。
 - 許多動作封包（如 `1003`、`1004`、`1007` 投籃）是 **C2H/H2C 雙向共用同一 PID**：Client 發出動作請求，Host 驗證/執行後再廣播給其他玩家（含錄影與觀察者中繼）。

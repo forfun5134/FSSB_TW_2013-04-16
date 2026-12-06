@@ -16,21 +16,39 @@ from server.protocol import (
     CLIENT_VERSION,
     DEFAULT_ITEMS_FEMALE,
     DEFAULT_ITEMS_MALE,
+    NET_TYPE_ENET,
     ROOT,
     TCPPacketCoder,
     CharSummary,
+    P2PPeerEndpoint,
+    StunReport,
     build_handshake_11,
     build_6011,
     build_6011_stub,
     build_6017_update_lobby_user,
     build_6039_user_info,
+    build_32100,
+    build_32102,
+    build_32106,
+    build_32108,
+    build_32110,
+    build_32112,
+    build_32114,
+    compose_p2p,
     cstr,
     decode_plain_header,
+    decompose_p2p,
     default_items,
     encode_plain,
     filter_known_items,
     known_item_ids,
     parse_handshake_11,
+    parse_32101,
+    parse_32103,
+    parse_32107,
+    parse_32109,
+    parse_32113,
+    parse_32115,
     parse_6038_query,
     read_cstr,
 )
@@ -96,6 +114,383 @@ class WireClient:
             self.writer = None
 
 
+class FakeENetStunClient(asyncio.DatagramProtocol):
+    """Real-UDP ENet 1.1-variant client for the 32102 STUN/RTT phase (sub_AEC030).
+
+    Performs CONNECT -> VERIFY_CONNECT -> 5 reliable ch0 `0xD1 '0' <seq> <tick>` probes,
+    strictly validating the server's VERIFY_CONNECT echo, ACKs and 27B STUN observations.
+    """
+
+    def __init__(self) -> None:
+        self.transport: asyncio.DatagramTransport | None = None
+        self.local_port: int = 0
+        self.owner_name: str = ""
+        self.connect_id = 0xA1B2C3D4
+        self.server_addr: tuple[str, int] | None = None
+        self.server_peer_id: int | None = None
+        self.out_seq = 0
+        self.in_seq = 0
+        self.echoes: list[bytes] = []
+        self.acks: list[tuple[int, int]] = []
+        self.accept_connects = False
+        self.accepted_peers: list[tuple[str, int]] = []
+        self.punch_replies: dict[tuple[str, int], list[int]] = {}
+        self.speed_packets: dict[tuple[str, int], int] = {}
+        self.error: str = ""
+        self._event = asyncio.Event()
+
+    def connection_made(self, transport: asyncio.BaseTransport) -> None:
+        self.transport = transport  # type: ignore[assignment]
+        self.local_port = int(self.transport.get_extra_info("sockname")[1])
+
+    def _wakeup(self) -> None:
+        self._event.set()
+
+    async def _wait(self, pred, timeout: float = 2.0) -> None:
+        loop = asyncio.get_running_loop()
+        end = loop.time() + timeout
+        while not pred():
+            if self.error:
+                raise AssertionError(self.error)
+            rem = end - loop.time()
+            if rem <= 0:
+                raise AssertionError("FakeENetStunClient timed out waiting for server UDP reply")
+            self._event.clear()
+            if pred():
+                return
+            await asyncio.wait_for(self._event.wait(), rem)
+
+    def _send(self, body: bytes, *, no_peer: bool = False, with_time: bool = True) -> None:
+        assert self.transport is not None and self.server_addr is not None
+        pid = 0x7FFF if no_peer else int(self.server_peer_id or 0)
+        if with_time:
+            hdr = struct.pack("<IHH", self.connect_id, pid | 0x8000, 0x1234)
+        else:
+            hdr = struct.pack("<IH", self.connect_id, pid)
+        self.transport.sendto(hdr + body, self.server_addr)
+
+    def _send_ack(self, channel: int, seq: int, sent_time: int) -> None:
+        body = struct.pack(">BBHHH", 0x01, channel, 0, seq, sent_time)
+        self._send(body, with_time=False)
+
+    def send_raw0a(self, ip: str, port: int, payload: bytes) -> None:
+        """Unconnected vtbl[9] probe: raw UDP [0x0A] + payload (sub_C70590 / sub_C6FD50)."""
+        assert self.transport is not None
+        self.transport.sendto(b"\x0a" + payload, (ip, port))
+
+    def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
+        try:
+            if data == b"\x00" * 5:
+                return  # Host sub_AEDBA0 -> sub_C70710 NAT pre-poke (ignored by ENet)
+            if data[:1] == b"\x0a":
+                self._on_raw0a(data[1:], addr)
+                return
+            if len(data) < 6:
+                raise AssertionError(f"short ENet datagram {len(data)}B")
+            cid, pflags = struct.unpack_from("<IH", data, 0)
+            if self.accept_connects and len(data) >= 48 and (data[8] & 0x0F) == 2:
+                self._on_connect(data, addr, cid)
+                return
+            if cid != self.connect_id:
+                raise AssertionError(f"bad connectID {cid:#x}")
+            has_time = bool(pflags & 0x8000)
+            stime = struct.unpack_from(">H", data, 6)[0] if has_time else 0
+            pos = 8 if has_time else 6
+            while pos + 4 <= len(data):
+                cmdf, ch = data[pos], data[pos + 1]
+                cmd = cmdf & 0x0F
+                seq = struct.unpack_from(">H", data, pos + 2)[0]
+                if cmd == 3:  # VERIFY_CONNECT (36B)
+                    if len(data) < pos + 36:
+                        raise AssertionError("short VERIFY_CONNECT")
+                    srv_pid, mtu, win, ch_cnt, in_bw, out_bw, t0, t1, t2 = struct.unpack_from(
+                        ">HHIIIIIII", data, pos + 4
+                    )
+                    assert (ch_cnt, mtu) == (2, 1400), (ch_cnt, mtu)
+                    assert (t0, t1, t2) == (5000, 2, 2), (t0, t1, t2)
+                    assert 4096 <= win <= 32768
+                    self.server_peer_id = srv_pid
+                    self.acks.append((ch, seq))
+                    self._send_ack(ch, seq, stime)
+                    pos += 36
+                elif cmd == 6:  # SEND_RELIABLE
+                    dlen = struct.unpack_from(">H", data, pos + 4)[0]
+                    payload = data[pos + 6 : pos + 6 + dlen]
+                    self.acks.append((ch, seq))
+                    if cmdf & 0x80:
+                        self._send_ack(ch, seq, stime)
+                    if ((seq - self.in_seq) & 0xFFFF) < 0x8000 and seq != self.in_seq:
+                        self.in_seq = seq
+                        self.echoes.append(payload)
+                    pos += 6 + dlen
+                elif cmd == 1:  # ACK
+                    pos += 8
+                elif cmd == 4:  # DISCONNECT
+                    self.server_peer_id = None
+                    pos += 8
+                else:
+                    raise AssertionError(f"unexpected ENet cmd {cmd}")
+            self._wakeup()
+        except (AssertionError, struct.error) as exc:
+            self.error = f"FakeENetStunClient: {exc}"
+            self._wakeup()
+
+    def _on_raw0a(self, payload: bytes, addr: tuple[str, int]) -> None:
+        """Mirror sub_AEC6B0 ('1' -> '2') and sub_AED470 ('a' speed counter)."""
+        if not payload:
+            return
+        tag = payload[0]
+        if tag == 0x31 and len(payload) >= 24:  # '1' {tag, u32 seq, u32 tick, char[15] name}
+            seq, tick = struct.unpack_from("<II", payload, 1)
+            reply = b"\x32" + struct.pack("<II", seq, tick) + cstr(self.owner_name, 14)[:14].ljust(15, b"\x00")
+            self.send_raw0a(addr[0], addr[1], reply)
+        elif tag == 0x32 and len(payload) >= 9:  # '2' punch reply
+            _seq, tick = struct.unpack_from("<II", payload, 1)
+            self.punch_replies.setdefault(addr, []).append(tick)
+        elif tag == 0x61:  # 'a' 200B upload probe
+            self.speed_packets[addr] = self.speed_packets.get(addr, 0) + 1
+        self._wakeup()
+
+    def _on_connect(self, data: bytes, addr: tuple[str, int], cid: int) -> None:
+        """Server-side CONNECT(40B) -> VERIFY_CONNECT(36B) (sub_C75AF0)."""
+        has_time = bool(struct.unpack_from(">H", data, 4)[0] & 0x8000)
+        pos = 8 if has_time else 6
+        out_pid, mtu, win, ch_cnt, in_bw, out_bw, t0, t1, t2 = struct.unpack_from(">HHIIIIIII", data, pos + 4)
+        cli_cid = struct.unpack_from("<I", data, pos + 36)[0]
+        mtu_c = max(576, min(mtu, 4096))
+        win_c = max(4096, min(win, 32768))
+        body = struct.pack(
+            ">BBHHHIIIIIII",
+            0x83, 0xFF, 1, out_pid, mtu_c, win_c, ch_cnt, in_bw, out_bw, t0, t1, t2,
+        )
+        assert len(body) == 36
+        hdr = struct.pack("<IHH", cli_cid, 0x8000, 0x1234)  # our server peerID = 0
+        assert self.transport is not None
+        self.transport.sendto(hdr + body, addr)
+        if addr not in self.accepted_peers:
+            self.accepted_peers.append(addr)
+        self._wakeup()
+
+    async def enet_connect(self, ip: str, port: int) -> None:
+        """State 6 (32114): plain ENet CONNECT -> VERIFY_CONNECT on the same UDP socket."""
+        self.server_addr = (ip, port)
+        self.server_peer_id = None
+        self.connect_id = (self.connect_id + 0x101) & 0xFFFFFFFF
+        self.out_seq = 1
+        body = struct.pack(
+            ">BBHHHIIIIIII",
+            0x82, 0xFF, self.out_seq, 0, 1400, 32768, 2, 0, 0, 5000, 2, 2,
+        ) + struct.pack("<I", self.connect_id)
+        assert len(body) == 40
+        self._send(body, no_peer=True)
+        await self._wait(lambda: self.server_peer_id is not None)
+
+    async def run_stun(self, ip: str, port: int, seq: int, count: int = 5) -> None:
+        self.server_addr = (ip, port)
+        # CONNECT (40B): cmd 2 | 0x80, ch 0xFF, seq 1
+        self.out_seq = 1
+        body = struct.pack(
+            ">BBHHHIIIIIII",
+            0x82, 0xFF, self.out_seq, 0, 1400, 32768, 2, 0, 0, 5000, 2, 2,
+        ) + struct.pack("<I", self.connect_id)
+        assert len(body) == 40
+        self._send(body, no_peer=True)
+        await self._wait(lambda: self.server_peer_id is not None)
+        for i in range(count):
+            self.out_seq += 1
+            tick = 1000 + 300 * i
+            probe = b"\xd1\x30" + struct.pack("<II", seq, tick)
+            cmd = struct.pack(">BBHH", 0x86, 0, self.out_seq, len(probe)) + probe
+            self._send(cmd)
+            want = len(self.echoes) + 1
+            await self._wait(lambda w=want: len(self.echoes) >= w)
+            expected = (
+                b"\xd1\x30"
+                + struct.pack("<II", seq, tick)
+                + cstr("127.0.0.1", 16)
+                + struct.pack("<H", self.local_port)
+            )
+            if self.echoes[-1] != expected:
+                raise AssertionError(f"STUN echo mismatch: {self.echoes[-1].hex()} != {expected.hex()}")
+        # Client disconnects from STUN after 5 echoes (sub_AEC030 L835221).
+        self.out_seq += 1
+        self._send(struct.pack(">BBHI", 0x84, 0xFF, self.out_seq, 0))
+
+    def close(self) -> None:
+        if self.transport is not None:
+            self.transport.close()
+            self.transport = None
+
+
+class P2PWireBot:
+    """Step-driven Stage 4 TCP responder paired with a real UDP FakeENetStunClient."""
+
+    def __init__(self, wire: WireClient, char_name: str, *, rtt_ms: int = 20) -> None:
+        self.wire = wire
+        self.char_name = char_name
+        self.rtt_ms = rtt_ms
+        self.enet: FakeENetStunClient | None = None
+        self.host_announcements: list[str] = []
+        self.last_peers: list[P2PPeerEndpoint] = []
+
+    async def open_udp(self) -> None:
+        self.close()
+        loop = asyncio.get_running_loop()
+        _, proto = await loop.create_datagram_endpoint(FakeENetStunClient, local_addr=("127.0.0.1", 0))
+        proto.owner_name = self.char_name
+        self.enet = proto
+
+    def close(self) -> None:
+        if self.enet is not None:
+            self.enet.close()
+            self.enet = None
+
+    def _note_32110(self, p: bytes) -> None:
+        assert len(p) == 213
+        missing = struct.unpack_from("<i", p, 4)[0]
+        assert missing == 0
+        self.host_announcements.append(read_cstr(p[8:23]))
+
+    async def do_32100(self, *, reply: bool = True, code: int = 0) -> int:
+        p = await self.wire.expect(32100)
+        self._assert_32100(p)
+        seq = struct.unpack_from("<I", p, 0)[0]
+        if reply:
+            self.wire.send(32101, struct.pack("<Iii", seq, code, 16))
+        return seq
+
+    @staticmethod
+    def _assert_32100(p: bytes) -> None:
+        assert len(p) == 12
+        _seq, _arg1, net_type = struct.unpack("<III", p)
+        assert net_type == NET_TYPE_ENET
+
+    async def do_32102_real_stun(self, seq: int) -> None:
+        p = await self.wire.expect(32102)
+        assert len(p) == 22
+        got_seq, = struct.unpack_from("<I", p, 0)
+        assert got_seq == seq
+        ip = read_cstr(p[4:20])
+        port, = struct.unpack_from("<H", p, 20)
+        await self.open_udp()
+        assert self.enet is not None
+        await self.enet.run_stun(ip, port, seq)
+        lp = self.enet.local_port
+        self.send_32103(seq, lp, lp)
+
+    def send_32103(self, seq: int, pub_port: int, loc_port: int, *, status: int = 0, err: int = 0) -> None:
+        pkt = (
+            struct.pack("<Ib", seq, status)
+            + cstr("127.0.0.1", 16)
+            + struct.pack("<H", pub_port)
+            + cstr("127.0.0.1", 16)
+            + struct.pack("<Hiii", loc_port, self.rtt_ms, 0, err)
+        )
+        assert len(pkt) == 53
+        self.wire.send(32103, pkt)
+
+    async def _expect_skipping_32110(self, want_pid: int) -> bytes:
+        while True:
+            pid, p = await self.wire.recv()
+            if pid == 32110:
+                self._note_32110(p)
+                continue
+            assert pid == want_pid, f"{self.char_name}: expected {want_pid}, got {pid}"
+            return p
+
+    async def do_32106_32107(self, seq: int, reach: dict[str, tuple[int, int]] | None = None) -> None:
+        p = await self._expect_skipping_32110(32106)
+        got_seq, k = struct.unpack_from("<II", p, 0)
+        assert got_seq == seq
+        assert len(p) == 8 + 51 * k
+        assert self.enet is not None
+        peers: list[P2PPeerEndpoint] = []
+        entries = bytearray()
+        for i in range(k):
+            off = 8 + 51 * i
+            nm = read_cstr(p[off : off + 15])
+            pub_ip = read_cstr(p[off + 15 : off + 31])
+            pub_port = struct.unpack_from("<H", p, off + 31)[0]
+            loc_ip = read_cstr(p[off + 33 : off + 49])
+            loc_port = struct.unpack_from("<H", p, off + 49)[0]
+            assert nm != self.char_name, "32106 must exclude the recipient itself"
+            ep = P2PPeerEndpoint(nm, pub_ip, pub_port, loc_ip, loc_port)
+            peers.append(ep)
+            probe = b"\x31" + struct.pack("<II", seq, 1000) + cstr(self.char_name, 14)[:14].ljust(15, b"\x00")
+            for ip, port in {(ep.pub_ip, ep.pub_port), (ep.loc_ip, ep.loc_port)}:
+                self.enet.send_raw0a(ip, port, probe)
+        if reach is None:
+            for ep in peers:
+                await self._punch_once(ep, seq)
+        for ep in peers:
+            if reach is None:
+                cnt, rtt = 8, 8 * self.rtt_ms
+            else:
+                cnt, rtt = reach.get(ep.name, (8, 8 * self.rtt_ms))
+            entries += cstr(ep.name, 15) + cstr(ep.loc_ip, 16) + struct.pack("<Hii", ep.loc_port, cnt, rtt)
+        self.last_peers = peers
+        self.wire.send(32107, struct.pack("<Iii", seq, 16, k) + bytes(entries))
+
+    async def _punch_once(self, ep: P2PPeerEndpoint, seq: int) -> None:
+        """Keep sending '1' probes until 8 '2' replies arrive on the LAN/observed endpoint."""
+        assert self.enet is not None
+        addr = (ep.loc_ip, ep.loc_port)
+        end = asyncio.get_running_loop().time() + 2.0
+        while len(self.enet.punch_replies.get(addr, [])) < 8:
+            probe = b"\x31" + struct.pack("<II", seq, 1000) + cstr(self.char_name, 14)[:14].ljust(15, b"\x00")
+            self.enet.send_raw0a(addr[0], addr[1], probe)
+            try:
+                await self.enet._wait(lambda a=addr: len(self.enet.punch_replies.get(a, [])) >= 8, timeout=0.03)
+            except (AssertionError, TimeoutError):
+                if asyncio.get_running_loop().time() >= end:
+                    raise AssertionError(f"{self.char_name}: punch to {addr} timed out")
+
+    async def do_32108_32109(self, seq: int) -> None:
+        p = await self._expect_skipping_32110(32108)
+        got_seq, bw = struct.unpack("<II", p)
+        assert got_seq == seq and bw > 0
+        assert self.enet is not None
+        for pr in self.last_peers:
+            pkt = b"\x61" + b"\x00" * 199  # 200B 'a' upload probe (sub_AED470)
+            for _ in range(4):
+                self.enet.send_raw0a(pr.loc_ip, pr.loc_port, pkt)
+        body = b"".join(cstr(pr.name, 15) + struct.pack("<i", 16000) for pr in self.last_peers)
+        self.wire.send(32109, struct.pack("<Ii", seq, len(self.last_peers)) + body)
+
+    async def do_32112_host(
+        self, seq: int, *, res: int = 0, peers: list[tuple[str, int]] = (),
+    ) -> tuple[int, ...]:
+        """Host 32112 @4==0: accept ENet connects + sub_AEDBA0 5B pre-poke, then 32113{seq,res,0}."""
+        p = await self._expect_skipping_32110(32112)
+        assert len(p) == 44
+        got_seq, nat_flag, _port1 = struct.unpack_from("<IiH", p, 0)
+        assert got_seq == seq and nat_flag == 0
+        opts = struct.unpack_from("<4i", p, 28)
+        assert self.enet is not None
+        self.enet.accept_connects = True
+        if res == 0:
+            for ip, port in peers:
+                self.enet.transport.sendto(b"\x00" * 5, (ip, port))
+        self.wire.send(32113, struct.pack("<IiH", seq, res, 0))
+        return opts
+
+    async def do_32114_32115(self, seq: int, *, res: int = 0, real_udp: bool = True) -> tuple[str, int]:
+        """Client 32114 -> state 6 real ENet CONNECT on the SAME UDP socket -> 32115{seq,res}."""
+        p = await self._expect_skipping_32110(32114)
+        assert len(p) == 22
+        got_seq, = struct.unpack_from("<I", p, 0)
+        assert got_seq == seq
+        ip = read_cstr(p[4:20])
+        port = struct.unpack_from("<H", p, 20)[0]
+        assert self.enet is not None
+        assert port == self.enet.local_port or port > 0
+        if real_udp and res == 0:
+            # Same local UDP socket as 32102 STUN / 32106 punch (mgr+404 reuse).
+            await self.enet.enet_connect(ip, port)
+        self.wire.send(32115, struct.pack("<Ii", seq, res))
+        return ip, port
+
+
 def _6017_slot(add_pkt: bytes) -> int:
     """Room/Lobby 6017 op=1 slot @ (130 + 4*item_cnt); item_cnt @65."""
     n = struct.unpack_from("<i", add_pkt, 65)[0]
@@ -148,6 +543,9 @@ def parse_1004_credentials(p: bytes) -> tuple[bytes, bytes]:
 class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.cfg = ServerConfig(host="127.0.0.1", port=0, advertise_ip="127.0.0.1")
+        # Existing 12 cases are TCP-only; test_stage4_p2p_start_handshake enables the full
+        # 32100..32115 state machine + real UDP ENet STUN client explicitly.
+        self.cfg.p2p_handshake = False
         self.server = FreeStyleServer(self.cfg)
         await self.server.start()
         self.clients: list[WireClient] = []
@@ -1226,6 +1624,243 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(struct.unpack_from("<ii", p, 51), (54321, 777))  # BP (@51), SP (@55)
         self.assertEqual(struct.unpack_from("<ii", p, 63), (2, 0))         # char_type=2, face=0
         self.assertEqual(struct.unpack_from("<4i", p, 79), (2111221, 2313381, 2411061, 2510731))
+
+    async def test_stage4_p2p_start_handshake(self) -> None:
+        """M-01: 32100..32115 wire layouts + real UDP ENet STUN + full multi-player start/abort FSM."""
+        # ---- 1) Pure wire builders/parsers & Composer (exact RE-verified sizes) ----
+        p100 = build_32100(7, NET_TYPE_ENET, arg1=9)
+        self.assertEqual(struct.unpack("<III", p100), (7, 9, 2))  # net_type is @8, NOT @4
+        with self.assertRaises(ValueError):
+            build_32100(7, 1)  # net_type=1 has no plugin in client
+        for pkt in (build_32102(7, "127.0.0.1", 10002), build_32114(7, "127.0.0.1", 10002)):
+            self.assertEqual(len(pkt), 22)  # old docs wrongly said 42B
+            self.assertEqual(struct.unpack_from("<I", pkt, 0)[0], 7)
+            self.assertEqual(read_cstr(pkt[4:20]), "127.0.0.1")
+            self.assertEqual(struct.unpack_from("<H", pkt, 20)[0], 10002)
+        peers = [P2PPeerEndpoint("BobChar", "1.2.3.4", 5000, "192.168.1.2", 5001)]
+        p106 = build_32106(7, peers)
+        self.assertEqual(len(p106), 8 + 51)
+        self.assertEqual(struct.unpack_from("<II", p106, 0), (7, 1))
+        self.assertEqual(read_cstr(p106[8:23]), "BobChar")
+        self.assertEqual(struct.unpack_from("<H", p106, 8 + 31)[0], 5000)
+        self.assertEqual(struct.unpack_from("<H", p106, 8 + 49)[0], 5001)
+        self.assertEqual(build_32108(7, 128), struct.pack("<II", 7, 128))
+        p110 = build_32110(7, "AliceChar", [("AliceChar", 5), ("BobChar", 3)])
+        self.assertEqual(len(p110), 213)
+        self.assertEqual(read_cstr(p110[8:23]), "AliceChar")
+        self.assertEqual(struct.unpack_from("<i", p110, 23 + 15)[0], 5)
+        p112 = build_32112(7, True, "10.0.0.2", 6000, opts=(1, 0, 1, 0))
+        self.assertEqual(len(p112), 44)
+        self.assertEqual(struct.unpack_from("<IiH", p112, 0), (7, 1, 0))
+        self.assertEqual(read_cstr(p112[10:26]), "10.0.0.2")
+        self.assertEqual(struct.unpack_from("<H4i", p112, 26), (6000, 1, 0, 1, 0))
+        self.assertEqual(parse_32101(struct.pack("<Iii", 7, 0, 16)), (7, 0, 16))
+        rep53 = parse_32103(
+            struct.pack("<Ib", 7, 0) + cstr("1.2.3.4", 16) + struct.pack("<H", 5000)
+            + cstr("1.2.3.4", 16) + struct.pack("<Hiii", 5000, 12, 0, 0)
+        )
+        self.assertTrue(rep53.open_nat)
+        self.assertEqual((rep53.pub_port, rep53.avg_rtt), (5000, 12))
+        self.assertEqual(parse_32103(struct.pack("<Ib", 7, -1)).status, -1)  # 5B early-abort form
+        with self.assertRaises(ValueError):
+            parse_32103(b"\x00" * 52)
+        p107 = struct.pack("<Iii", 7, 16, 1) + cstr("BobChar", 15) + cstr("1.2.3.4", 16) + struct.pack("<Hii", 5000, 8, 96)
+        s7, dt7, pr7 = parse_32107(p107)
+        self.assertEqual((s7, dt7, pr7[0].name, pr7[0].recv_cnt, pr7[0].rtt_sum), (7, 16, "BobChar", 8, 96))
+        self.assertEqual(parse_32109(struct.pack("<Ii", 7, 1) + cstr("BobChar", 15) + struct.pack("<i", 16000)),
+                         (7, [("BobChar", 16000)]))
+        self.assertEqual(parse_32109(struct.pack("<I", 0)), (0, []))  # seq-mismatch 4B fallback
+        self.assertEqual(parse_32113(struct.pack("<IiH", 7, 0, 5000)), (7, 0, 5000))
+        self.assertEqual(parse_32115(struct.pack("<Ii", 7, -1)), (7, -1))
+        frame = compose_p2p(6602, struct.pack("<iiif", 1, 0, 1, 0.0))
+        self.assertEqual(decompose_p2p(frame), (6602, struct.pack("<iiif", 1, 0, 1, 0.0)))
+        bad = bytearray(frame)
+        bad[0] ^= 0xFF
+        with self.assertRaises(ValueError):
+            decompose_p2p(bytes(bad))
+
+        # ---- 2) Solo full handshake with real UDP ENet STUN ----
+        self.assertIsNotNone(self.server.stun)
+        self.cfg.p2p_handshake = True
+        self.cfg.game_duration = 0.08
+        solo = await self.enter_lobby("solo", char_name="SoloChar")
+        await self.await_lobby_self(solo, "solo")
+        solo.send(8005, struct.pack("<i", 1))
+        _, res, rno_solo, _ = struct.unpack("<iiiB", await solo.expect(8006))
+        self.assertEqual(res, 0)
+        solo.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(solo)
+        bot_s = P2PWireBot(solo, "SoloChar", rtt_ms=5)
+        solo.send(6022, struct.pack("<i", 0))
+        seq = await bot_s.do_32100()
+        self.assertEqual(seq, 1)
+        self.assertEqual(self.server.online["solo"].stage, "room")  # still in Room during handshake!
+        await bot_s.do_32102_real_stun(seq)
+        await bot_s.do_32106_32107(seq)
+        self.assertEqual(bot_s.last_peers, [])  # k == 0 for solo
+        self.assertEqual(bot_s.host_announcements, ["SoloChar"])
+        await bot_s.do_32112_host(seq)  # 32108 & 32114 skipped for solo
+        self.assertEqual(struct.unpack("<i", await solo.expect(6025)), (0,))
+        self.assertEqual(self.server.online["solo"].stage, "game")
+        self.assertEqual(struct.unpack("<i", await solo.expect(8107)), (0,))  # game_duration starts AFTER 6025
+        bot_s.close()
+        await solo.close()
+
+        # ---- 3) 1v1: Host re-election after punch (Alice lower RTT, but unreachable) ----
+        self.cfg.game_duration = 0.0
+        self.cfg.allow_solo_start = False
+        a = await self.enter_lobby("alice", char_name="AliceChar")
+        await self.await_lobby_self(a, "alice")
+        b = await self.enter_lobby("bob", char_name="BobChar")
+        await self.await_lobby_self(b, "bob")
+        await a.expect(6017)  # Bob joined lobby
+        a.send(8005, struct.pack("<i", 1))
+        _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+        self.assertEqual(res, 0)
+        await b.expect(8002)
+        await b.expect(8002)
+        a.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(a)
+        b.send(8005, struct.pack("<ii", 0, rno))
+        await b.expect(8006)
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        await a.expect(6017)
+        b.send(6020, struct.pack("<i", 1))
+        await b.expect(6021)
+        await a.expect(6017)
+        await b.expect(6017)
+
+        bot_a = P2PWireBot(a, "AliceChar", rtt_ms=20)
+        bot_b = P2PWireBot(b, "BobChar", rtt_ms=40)
+        room = self.server.rooms[rno]
+
+        async def begin_to_punch() -> int:
+            a.send(6022, struct.pack("<i", 0))
+            s_a = await bot_a.do_32100()
+            s_b = await bot_b.do_32100()
+            self.assertEqual(s_a, s_b)
+            await asyncio.gather(bot_a.do_32102_real_stun(s_a), bot_b.do_32102_real_stun(s_b))
+            return s_a
+
+        # Match 1: Alice is prelim host (20ms < 40ms), but Bob hears Alice 0 times while
+        # Alice hears Bob 8 times -> Bob must win final election and be re-announced via 32110.
+        seq = await begin_to_punch()
+        self.assertEqual(room.game_seq, 1)  # per-room sequence; stale seq ignored below
+        b.send(32101, struct.pack("<Iii", seq + 99, 0, 16))  # stale seq must not corrupt state
+        await asyncio.gather(
+            bot_a.do_32106_32107(seq, reach={"BobChar": (8, 160)}),
+            bot_b.do_32106_32107(seq, reach={"AliceChar": (0, 0)}),
+        )
+        self.assertEqual(bot_a.host_announcements, ["AliceChar"])
+        self.assertEqual(bot_b.host_announcements, ["AliceChar"])
+        self.assertEqual([p.name for p in bot_a.last_peers], ["BobChar"])
+        self.assertEqual([p.name for p in bot_b.last_peers], ["AliceChar"])
+        await asyncio.gather(bot_a.do_32108_32109(seq), bot_b.do_32108_32109(seq))
+
+        # Drive Host Bob's 32112 manually WITHOUT replying yet: Alice must NOT get 32114 or 6025.
+        bot_b._note_32110(await b.expect(32110))  # re-announcement: BobChar now hosts
+        bot_a._note_32110(await a.expect(32110))
+        self.assertEqual(bot_a.host_announcements[-1], "BobChar")
+        p112_b = await b.expect(32112)
+        self.assertEqual(struct.unpack_from("<Ii", p112_b, 0), (seq, 0))  # Bob = player Host
+        assert bot_a.enet is not None and bot_b.enet is not None
+        bot_b.enet.accept_connects = True
+        # sub_AEDBA0 pre-poke to Alice's 32107 observed endpoint (5B zero raw UDP).
+        bot_b.enet.transport.sendto(b"\x00" * 5, ("127.0.0.1", bot_a.enet.local_port))
+        await asyncio.sleep(0.03)
+        from server.start_handshake import StartPhase
+        self.assertIs(room.handshake.phase, StartPhase.HOST_BIND)
+        self.assertTrue(room.playing)
+        self.assertEqual(self.server.online["alice"].stage, "room")
+        b.send(32113, struct.pack("<IiH", seq, 0, 0))  # Host ready (port 0, like sub_AEDB20)
+
+        # Alice gets 32114 pointing at Bob's LAN endpoint and opens a REAL ENet connection
+        # from her 32102/32106 UDP socket -> Bob's ENet Host accepts CONNECT -> VERIFY_CONNECT.
+        ip_a, port_a = await bot_a.do_32114_32115(seq)
+        self.assertEqual((ip_a, port_a), ("127.0.0.1", bot_b.enet.local_port))
+        self.assertEqual(bot_b.enet.accepted_peers, [("127.0.0.1", bot_a.enet.local_port)])
+        self.assertGreaterEqual(bot_a.enet.speed_packets.get(("127.0.0.1", bot_b.enet.local_port), 0), 4)
+        self.assertGreaterEqual(bot_b.enet.speed_packets.get(("127.0.0.1", bot_a.enet.local_port), 0), 4)
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
+        self.assertIsNone(room.handshake)
+        self.assertEqual(self.server.online["alice"].stage, "game")
+        self.assertEqual(self.server.online["bob"].stage, "game")
+        self.assertEqual(self.server.end_room_game(room, reason="stage4 test"), 2)
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+        for cl, other in ((a, b), (b, a)):
+            cl.send(8023, struct.pack("<i", 0))
+            await cl.expect(8024)
+            await cl.expect(6041)
+            await cl.expect(6033)
+            cl.send(6018, struct.pack("<i", 0))
+            await self.recv_room_init(cl)
+            self.assertEqual(struct.unpack_from("<i", await other.expect(6017), 0)[0], 1)
+
+        # ---- 4) Client 32115 error (-1 ENet connect timeout) aborts for EVERYONE; room reusable ----
+        seq = await begin_to_punch()
+        await asyncio.gather(bot_a.do_32106_32107(seq), bot_b.do_32106_32107(seq))
+        await asyncio.gather(bot_a.do_32108_32109(seq), bot_b.do_32108_32109(seq))
+        # Both reachable: lower RTT wins -> Alice (chief, 20ms) is Host.
+        await bot_a.do_32112_host(seq, peers=[("127.0.0.1", bot_b.enet.local_port)])
+        await bot_b.do_32114_32115(seq, res=-1, real_udp=False)
+        for cl in (a, b):
+            pkt = await cl.expect(5002)
+            self.assertEqual(struct.unpack_from("<i", pkt, 0)[0], 9)
+            self.assertIn(b"res=-1", pkt)
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.handshake)
+        self.assertEqual(self.server.online["alice"].stage, "room")
+        self.assertEqual(self.server.online["bob"].stage, "room")
+
+        # ---- 5) STUN error code (32103 status=-1) aborts before 32106 ----
+        a.send(6022, struct.pack("<i", 0))
+        seq = await bot_a.do_32100()
+        await bot_b.do_32100()
+        await a.expect(32102)
+        await b.expect(32102)
+        bot_a.send_32103(seq, 0, 0, status=-1, err=-2)
+        for cl in (a, b):
+            pkt = await cl.expect(5002)
+            self.assertIn(b"STUN failed", pkt)
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.handshake)
+
+        # ---- 6) Per-phase timeout aborts and names the stuck player ----
+        self.cfg.p2p_init_timeout = 0.08
+        a.send(6022, struct.pack("<i", 0))
+        seq = await bot_a.do_32100()
+        await bot_b.do_32100(reply=False)  # Bob never sends 32101
+        for cl in (a, b):
+            pkt = await cl.expect(5002)
+            self.assertIn(b"timeout waiting for 32101", pkt)
+            self.assertIn(b"BobChar", pkt)
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.handshake)
+        self.cfg.p2p_init_timeout = 1.0
+
+        # ---- 7) Room master leaving mid-handshake cancels cleanly & transfers chief ----
+        a.send(6022, struct.pack("<i", 0))
+        await bot_a.do_32100(reply=False)
+        await bot_b.do_32100(reply=False)
+        self.assertTrue(room.playing)
+        a.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await a.expect(8008)), (0,))
+        rem = await b.expect(6017)  # op=3 remove Alice
+        self.assertEqual(struct.unpack_from("<i", rem, 0)[0], 3)
+        chief_upd = await b.expect(6017)  # op=2 Bob becomes new room master
+        self.assertEqual(struct.unpack_from("<i", chief_upd, 0)[0], 2)
+        self.assertEqual(read_cstr(chief_upd[8:23]), "BobChar")
+        self.assertEqual(struct.unpack_from("<i", chief_upd, 23)[0], 1)  # iChief @23
+        pkt = await b.expect(5002)
+        self.assertIn(b"cancelled", pkt)
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.handshake)
+        self.assertEqual(list(room.members), ["bob"])
+        bot_a.close()
+        bot_b.close()
 
 
 if __name__ == "__main__":

@@ -53,9 +53,11 @@ S->C 1024 {i32 0}（UserCertResult2）→ 進入 Lobby / Room / VSLobby（詳見
    │ 8001→8002 房間列表；8005→8006 開/進房；6018/8023 → 8024+6041+6033+6017 房間初始化
    │ 6020→6021 換隊；15301→6017(op=2) 準備（僅 m_Readybutton=1）；6040/6032/6173 房長改設定；6022 請求開局
    ▼
-[進球局] TCP 32100（全員含 Host 回 32101）→ 32110 指定 Host → 32108(Client)/32112@4=0(Host) 啟動
-   │      FSGameStartProcessMgr(0x11B1930) → 32102/32112@4=1 連線或打洞 → 全員就緒後 S->C 6025{0} 推入 GamePlayGround
-   │      （目前 fs_server.py 尚未實作 Stage 4，6022 直接回 6025{0} 供無 P2P 冒煙測試；詳見 08 章 §2.1）
+[進球局] TCP 32100→32101（後端設定）→ 32102(22B)→32103(53B，ENet STUN 公網位址/RTT)
+   │      → 32110(213B 初選 Host 公告) → 32106(8+51k)→32107（peer 打洞）→ [32108→32109 上傳測速]
+   │      → 最終 Host 收 32112@4=0(44B)→32113（含 5B 預打洞） → 各 Client 收 32114(22B)→state 6 ENet CONNECT→32115
+   │      → FSGameStartProcessMgr(0x11B1930) 全員就緒後 S->C 6025{0} 推入 GamePlayGround
+   │      （fs_server.py 預設已啟用上述 ENet net_type=2 開局交握；--no-p2p-handshake 才直接回 6025{0}；詳見 03 章 §1 與 08 章 §2.1）
 ```
 
 ## 3. C->S `1003` / `1023`（登入請求）

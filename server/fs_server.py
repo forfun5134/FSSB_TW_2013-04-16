@@ -13,8 +13,9 @@ Implements:
   * Room create/join 8005->8006 (13B), deferred init on C->S 6018 / 8023 -> 8024 (105B),
     6041 (map), 6033 (24B mode), 6017 (room rosters & 43B op=2 updates) (docs/07)
   * Room chat (5001 type=9 room / type=4 team-only -> 5002), team switch 6020->6021+6017(op=2),
-    ready 15301->6017(op=2), start 6022->6025(0) handoff to CLogicLayer_GamePlayGround,
-    leave 8007/4001->8008(0) (docs/07)
+    ready 15301->6017(op=2), start 6022->32100..32115 P2P handshake (ENet STUN on UDP) ->
+    6025(0) handoff to CLogicLayer_GamePlayGround (docs/03, docs/07; --no-p2p-handshake for
+    direct 6025 in TCP-only tests), leave 8007/4001->8008(0) (docs/07)
   * Heartbeat 20000->20001 and client send-error report 32118 logging
 
 Single-port mode (default): Slot B and Slot C point back to --advertise-ip:--port; the
@@ -33,8 +34,11 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
+from server.p2p_enet import ENetStunProtocol
+from server.start_handshake import GameStartHandshake
 from server.protocol import (
     CLIENT_VERSION,
+    NET_TYPE_ENET,
     cstr,
     TCPPacketCoder,
     ChannelInfo,
@@ -131,10 +135,31 @@ class ServerConfig:
     # >0: automatically end a started match after SEC seconds via S->C 8107 (-> Room).
     # Useful for real-client Room -> Game -> Room smoke tests before Stage 4 ball logic exists.
     game_duration: float = 0.0
+    # Stage 4 (M-01): run 32100..32115 on every member before broadcasting 6025{0}.
+    # Disable only for TCP-only smoke tests that never simulate the P2P handshake.
+    p2p_handshake: bool = True
+    # UDP port for the ENet 1.1-variant STUN/RTT endpoint (32102). None = port + 1
+    # (0 when --port is 0 so tests get an ephemeral port); -1 disables the UDP listener.
+    p2p_port: Optional[int] = None
+    p2p_advertise_ip: str = ""  # empty = advertise_ip
+    p2p_net_type: int = NET_TYPE_ENET  # only ENet (2) has a verified Python STUN endpoint so far
+    p2p_bw_kbps: int = 128  # 32108 @4 upload probe rate (kbps; sub_AED470 uses arg*1024/8 B/s)
+    p2p_init_timeout: float = 8.0
+    p2p_stun_timeout: float = 12.0
+    p2p_punch_timeout: float = 10.0
+    p2p_speed_timeout: float = 5.0
+    p2p_host_timeout: float = 10.0
+    p2p_client_timeout: float = 16.0
 
     @property
     def redirect_port(self) -> int:
         return self.game_port if self.game_port is not None else self.port
+
+    @property
+    def resolved_p2p_port(self) -> int:
+        if self.p2p_port is None:
+            return 0 if self.port == 0 else self.port + 1
+        return self.p2p_port
 
 
 DEFAULT_CHANNELS: tuple[ChannelInfo, ...] = (
@@ -244,6 +269,7 @@ class GameRoom:
     members: dict[str, RoomMember] = field(default_factory=dict)  # keyed by account name
     game_seq: int = 0
     end_timer: Optional[asyncio.TimerHandle] = field(default=None, repr=False, compare=False)
+    handshake: Optional[GameStartHandshake] = field(default=None, repr=False, compare=False)
 
     def team_count(self, team: int) -> int:
         return sum(1 for m in self.members.values() if m.team == team)
@@ -264,7 +290,7 @@ class GameRoom:
         return None
 
     def can_start(self, allow_solo: bool, require_ready: bool = False) -> bool:
-        if self.playing or not self.members:
+        if self.playing or self.handshake is not None or not self.members:
             return False
         if require_ready and not all(m.ready or m.chief for m in self.members.values()):
             return False
@@ -332,6 +358,7 @@ class FreeStyleServer:
         self._next_uid = 1000
         self._next_room_no = 1
         self._servers: list[asyncio.AbstractServer] = []
+        self.stun: Optional[ENetStunProtocol] = None
 
     # -- session helpers ----------------------------------------------------
 
@@ -473,6 +500,9 @@ class FreeStyleServer:
         """
         if expected_seq is not None and room.game_seq != expected_seq:
             return 0
+        if room.handshake is not None:
+            room.handshake.cancel()
+            room.handshake = None
         if room.end_timer is not None:
             room.end_timer.cancel()
             room.end_timer = None
@@ -492,6 +522,54 @@ class FreeStyleServer:
         self.broadcast_room_upsert(room, subcmd=2)
         LOG.info("room %d END (%s): 8107(0) to %d players -> back to Room", room.room_no, reason, returned)
         return returned
+
+    def _enter_game_now(self, room: GameRoom, *, host_account: str = "") -> None:
+        """Host 32113 + all Clients 32115 finished (or handshake disabled): broadcast 6025{0} -> Game layer."""
+        if self.rooms.get(room.room_no) is not room:
+            return
+        room.handshake = None
+        room.playing = True
+        if room.end_timer is not None:
+            room.end_timer.cancel()
+            room.end_timer = None
+        if self.cfg.game_duration > 0:
+            seq = room.game_seq
+            room.end_timer = asyncio.get_running_loop().call_later(
+                self.cfg.game_duration,
+                lambda r=room, s=seq: self.end_room_game(r, reason="game_duration elapsed", expected_seq=s),
+            )
+        self.broadcast_room_upsert(room, subcmd=2)
+        count = 0
+        for m in list(room.members.values()):
+            m.ready = False
+            if not m.conn.writer.is_closing():
+                m.conn.stage = "game"
+                m.conn.send(6025, build_6025(0))
+                count += 1
+        LOG.info(
+            "room %d seq=%d START: 6025(0) to %d players (map=%d, max=%d, host=%s)",
+            room.room_no, room.game_seq, count, room.map_id, room.max_players, host_account or "(none)",
+        )
+
+    def _on_handshake_success(self, room: GameRoom, hs: GameStartHandshake, host_account: str) -> None:
+        if room.handshake is not hs or self.rooms.get(room.room_no) is not room:
+            return
+        self._enter_game_now(room, host_account=host_account)
+
+    def _on_handshake_failed(self, room: GameRoom, hs: GameStartHandshake, reason: str) -> None:
+        if room.handshake is not hs:
+            return
+        room.handshake = None
+        room.playing = False
+        if self.rooms.get(room.room_no) is not room or not room.members:
+            return
+        notice = build_5002(9, "System", f"Game start failed: {reason}")
+        for m in list(room.members.values()):
+            m.ready = False
+            if m.conn.stage == "room" and not m.conn.writer.is_closing():
+                m.conn.send(5002, notice)
+        self.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("room %d back to waiting after handshake abort: %s", room.room_no, reason)
 
     def broadcast_system(self, text: str, channel_id: Optional[int] = None) -> int:
         """Channel/global system notice with per-layer chat_type (D-05).
@@ -523,6 +601,14 @@ class FreeStyleServer:
         member = room.members.pop(conn.account.account, None)
         if member is None:
             return
+        start_abort = ""
+        if room.handshake is not None:
+            room.handshake.cancel()
+            room.handshake = None
+            room.playing = False
+            was_playing = False
+            start_abort = f"Game start cancelled: {member.char.name} left during P2P handshake"
+            LOG.info("room %d handshake cancelled: %s left mid-start", room.room_no, member.char.name)
         if not room.members:
             if room.end_timer is not None:
                 room.end_timer.cancel()
@@ -545,6 +631,11 @@ class FreeStyleServer:
                 if in_game and (len(in_game) <= 1 or room.team_count(0) == 0 or room.team_count(1) == 0):
                     self.end_room_game(room, reason=f"{member.char.name} left mid-game")
             self.broadcast_room_upsert(room, subcmd=2)
+            if start_abort:
+                notice = build_5002(9, "System", start_abort)
+                for m in list(room.members.values()):
+                    if m.conn.stage == "room" and not m.conn.writer.is_closing():
+                        m.conn.send(5002, notice)
         if notify_self and not conn.writer.is_closing():
             conn.stage = "lobby"
             if was_in_game:
@@ -653,8 +744,26 @@ class FreeStyleServer:
             else:
                 self.cfg.game_port = actual
             LOG.info("listening on %s:%d (%s)", self.cfg.host, actual, kind)
+        p2p_port = self.cfg.resolved_p2p_port
+        if p2p_port >= 0:
+            loop = asyncio.get_running_loop()
+            _, stun = await loop.create_datagram_endpoint(
+                ENetStunProtocol, local_addr=(self.cfg.host, p2p_port)
+            )
+            self.stun = stun
+            LOG.info("listening on %s:%d (udp ENet STUN for 32102)", self.cfg.host, self.stun.port)
 
     async def stop(self) -> None:
+        for room in list(self.rooms.values()):
+            if room.handshake is not None:
+                room.handshake.cancel()
+                room.handshake = None
+            if room.end_timer is not None:
+                room.end_timer.cancel()
+                room.end_timer = None
+        if self.stun is not None:
+            self.stun.close()
+            self.stun = None
         for srv in self._servers:
             srv.close()
         for srv in self._servers:
@@ -1492,23 +1601,55 @@ class ClientConnection:
         if room.end_timer is not None:
             room.end_timer.cancel()
             room.end_timer = None
-        if self.cfg.game_duration > 0:
-            seq = room.game_seq
-            room.end_timer = asyncio.get_running_loop().call_later(
-                self.cfg.game_duration,
-                lambda r=room, s=seq: self.server.end_room_game(r, reason="game_duration elapsed", expected_seq=s),
-            )
+        if not self.cfg.p2p_handshake:
+            self.server._enter_game_now(room)
+            return
+        # Stage 4 (M-01): keep everyone in stage="room" while 32100..32115 runs; only after
+        # Host reports 32113{seq,0,0} AND all Clients report 32115{seq,0} does _enter_game_now send 6025{0}.
+        seq = room.game_seq
+        hs = GameStartHandshake(
+            self.server,
+            room,
+            seq,
+            on_success=lambda h, host, r=room: self.server._on_handshake_success(r, h, host),
+            on_failure=lambda h, why, r=room: self.server._on_handshake_failed(r, h, why),
+            net_type=self.cfg.p2p_net_type,
+            bw_kbps=self.cfg.p2p_bw_kbps,
+        )
+        room.handshake = hs
         self.server.broadcast_room_upsert(room, subcmd=2)
-        for m in list(room.members.values()):
-            m.ready = False
-            m.conn.stage = "game"
-            m.conn.send(6025, build_6025(0))
-        LOG.info("[%s] %d -> room %d START: 6025(0) to %d players (map=%d, max=%d)",
-                 self.label, trigger_pid, room.room_no, len(room.members), room.map_id, room.max_players)
+        LOG.info("[%s] %d -> room %d seq=%d P2P start handshake (%d players)",
+                 self.label, trigger_pid, room.room_no, seq, len(room.members))
+        hs.start()
 
     async def on_6022(self, p: bytes) -> None:
-        """StartGame request (sub_812240, 4B {i32 0}) -> 6025(0) switches to CLogicLayer_GamePlayGround."""
+        """StartGame request (sub_812240, 4B {i32 0}) -> 32100..32115 handshake -> 6025(0) to Game."""
         await self._start_room_game(6022)
+
+    async def _dispatch_321xx(self, pid: int, p: bytes) -> None:
+        room = self.room
+        hs = room.handshake if room is not None else None
+        if hs is not None and self.account is not None and hs.handle_packet(self.account.account, pid, p):
+            return
+        LOG.info(
+            "[%s] %d P2P reply without active handshake (%dB, room=%s, stage=%s): %s",
+            self.label, pid, len(p), room.room_no if room else None, self.stage, p[:32].hex(" "),
+        )
+
+    async def on_32101(self, p: bytes) -> None:
+        await self._dispatch_321xx(32101, p)
+
+    async def on_32103(self, p: bytes) -> None:
+        await self._dispatch_321xx(32103, p)
+
+    async def on_32107(self, p: bytes) -> None:
+        await self._dispatch_321xx(32107, p)
+
+    async def on_32109(self, p: bytes) -> None:
+        await self._dispatch_321xx(32109, p)
+
+    async def on_32115(self, p: bytes) -> None:
+        await self._dispatch_321xx(32115, p)
 
     async def on_6024(self, p: bytes) -> None:
         """Game OnInit room-state query (sub_A2AF90 L744670, 0B).
@@ -1783,7 +1924,7 @@ class ClientConnection:
         LOG.warning("[%s] 20002 client error.log/DirectX report (%dB)", self.label, len(p))
 
     async def on_32113(self, p: bytes) -> None:
-        LOG.info("[%s] 32113 P2P debug: %r", self.label, p)
+        await self._dispatch_321xx(32113, p)
 
     async def on_32118(self, p: bytes) -> None:
         try:
@@ -1825,6 +1966,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="armed redirect entry lifetime in seconds (default: 60.0)")
     ap.add_argument("--game-duration", type=float, default=0.0, metavar="SEC",
                     help="auto-end started matches after SEC via 8107 back to Room (default: 0 = off)")
+    ap.add_argument("--no-p2p-handshake", action="store_true",
+                    help="skip Stage 4 32100..32115 and send 6025(0) immediately on 6022 "
+                         "(TCP-only smoke tests; real clients get no P2P Host)")
+    ap.add_argument("--p2p-port", type=int, default=None, metavar="PORT",
+                    help="UDP port for ENet STUN/RTT probes in 32102 (default: --port + 1; -1 = off)")
+    ap.add_argument("--p2p-advertise-ip", default="",
+                    help="IP advertised in 32102 for STUN probes (default: --advertise-ip)")
+    ap.add_argument("--p2p-bw-kbps", type=int, default=128, metavar="KBPS",
+                    help="32108 peer upload probe rate in kbps (default: 128)")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug-level packet logging")
     return ap
 
@@ -1860,6 +2010,10 @@ def main(argv: Optional[list[str]] = None) -> None:
         require_ready=args.require_ready,
         redirect_ttl=args.redirect_ttl,
         game_duration=max(0.0, args.game_duration),
+        p2p_handshake=not args.no_p2p_handshake,
+        p2p_port=args.p2p_port,
+        p2p_advertise_ip=args.p2p_advertise_ip,
+        p2p_bw_kbps=max(0, args.p2p_bw_kbps),
         gm_accounts=frozenset(args.gm_account),
         allow_insecure_reauth=args.allow_insecure_reauth,
     )

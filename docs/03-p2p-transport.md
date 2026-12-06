@@ -3,41 +3,57 @@
 > 球局內的即時封包不走主 TCP，而是由主 TCP 的 **`32100..32117`** 控制通道協調，透過 **RakNet** 或 **ENet（1.1 相容變體）** 在玩家之間傳輸（Host 中繼或 UDP 打洞直連）。
 > 本文所有關鍵行為（後端選擇、可靠性參數、ENet 標頭格式）皆以 `objdump` 機器碼驗證。
 
-## 1. TCP 中繼控制通道（`32100..32117`）與後端選擇
+## 1. TCP 中繼控制通道（`32100..32118`）與後端選擇
 
-`FSGameStartProcessMgr` 狀態機函式群位於 `0x00AEAFC0..0x00AEF1xx`：
+> **第五輪勘誤與結案（M-01）**：舊版本節／`docs/08` §2.1 的長度（`32102=42B`、`32112=54B`、`32106=0B`）與順序（`32108` 建 socket）有誤——42B/54B 其實是 **VSLobby 聯賽層**（`sub_AA5970`/`sub_AA61B0`/`sub_AA6690`）的讀取下界。以下為**一般對戰 Room 層**逐指令 `objdump`＋`.c` 核對後的精確佈局，並已由 `server/protocol.py`（builders/parsers）、`server/p2p_enet.py`（UDP ENet STUN）與 `server/start_handshake.py`（非同步狀態機）實作。
+>
+> **玩家 Host vs 官方專用 HSServer（關鍵勘誤）**：追查 `CLogicLayer_Host` 的 `IFSP2PNetEventHandler` vtable（`0x10B0A18`，slot 0 = `sub_A58E70` → `sub_A4BE60` L758711）證實：**玩家客戶端當 Host 時只透過 `sub_C6EF10` 驗 checksum 分派 `CPacketComposer` PID（`1101`/`1200`/…），完全沒有 raw `0x35 ('5')` 分支**；`FSP2PNetEnetServer::sub_C70120` 也不會自動回覆 `'5'`。因此 `32112 @4!=0`（state 7/8，送 45B `0xD1 '5'+44B 規則` 向對方索取新球局 port）是 **`32110 host_missing>0`（UI 顯示 `"host-server is now hosting"`）時連官方專用 Host Server** 的協定。**當 `host_missing==0` 由玩家擔任 Host 時，Client 必須收 `32114`（22B）→ state 6 直接 ENet `CONNECT` 到 Host 的 `mgr+404` 並回 `32115`**。
 
-| TCP ID | 方向 | 長度 | Payload / 處理函式 | 作用 | 信心度 |
-|---:|---|---:|---|---|---|
-| `32100` | S->C | 12 | `{u32 seq@0, u32 arg@4, u32 net_type@8}` → `sub_83D060` (L514650) → `sub_AEF150` (`0x00AEF150`, L836226) | 僅存參數（`mgr+276=seq`、`mgr+560=arg`、`mgr+552=net_type`），印 `T_MSG_NET_002`，尚未建 socket | 已驗證 |
-| `32101` | C->S | 12 | `{seq, 0, mgr[139](mgr+556)}`（`sub_83D060` L514723） | **所有玩家（含 Host）皆回覆**，確認後端設定 | 已驗證 |
-| `32102` | S->C | 42 | `{u32 flag@0, char[16] ip@4, …, u16 port@40}` → `sub_AEE230` (`0x00AEE230`, L835823) | 指示建立/連接 P2P session | 已驗證 |
-| `32103` | C->S | 5 / 53 | 非 Host 回覆 | 回報 P2P 連線結果 | 部分 |
-| `32106` | S->C | 0 | — | 狀態切換 | 部分 |
-| `32107` | C->S | 4 / 12 | `sub_AEF630` 等 | 狀態回報 | 部分 |
-| `32108` | S->C | 8 | `{u32 seq, u32 arg→mgr+532}` → `sub_83DB10` → `sub_AEE8E0` (`0x00AEE8E0`, L835965) | **Client 啟動**：`sub_AEBDD0(role=1/3/5, port=0, mgr+168)` 啟動 worker 執行緒綁 ephemeral UDP 並探測外網位址；`mgr+284=4` | 已驗證 |
-| `32109` | C->S | 4 / 8 | `sub_AEFA40` 等（`32108` seq 不符時 `sub_83DB10` 回 4B `{0}`） | P2P 狀態回覆 | 部分 |
-| `32110` | S->C | 213 | `{u32 seq, i32 host_missing@4, char[15] host_name@8}` + 10×`{char[15], i32}` → `sub_83DC70` → `sub_AF0000` | 指定 Host 名稱與節點資訊同步 | 已驗證 |
-| `32112` | S->C | **44** | `{u32 seq@0, i32 nat_flag@4, u16 port@8, char[16] ip@10, u16 port2@26, 4×i32@28..40}` → `sub_83E120` (L515174) | **`@4==0` → `sub_AEEA20`（一般對戰 Host 啟動點：`role=2/4/6`，`mgr+464=1`，`mgr+284=5`）**；`@4!=0` → `sub_AEECC0` (`0x00AEECC0`, L836082) NAT 打洞；seq 不符回 `32113` 10B | 已驗證* |
-| `32113` | C->S | 10 | 字串 `"GoldenBall : %d, 3sce : %d\n"` | 偵錯回報 | 已驗證 |
-| `32114` | S->C | 42 | — | 中繼/連線參數 | 部分 |
-| `32115` / `32117` | C->S | 8 / 12 | — | 中繼狀態回覆 | 部分 |
+`FSGameStartProcessMgr`（`0x11B1930`，getter `sub_808D30` L492508）狀態機函式群位於 `0x00AEAA60..0x00AEF630`。狀態 tick `sub_AEBF00` 由 worker 執行緒 `sub_AEB500`（`SetThreadPriority(2)`，每 1ms）驅動；所有整數／port 在 TCP 通道皆為 **LE**。
 
-\* `sub_AEECC0` 在 Hex-Rays 中標記 `local variable allocation has failed, the output may be wrong!`，欄位解讀需搭配 `objdump`，不可單獨信任 `.c`。
+| TCP ID | 方向 | 長度（Room） | Wire layout（偏移） | Room handler → `FSGameStartProcessMgr` 行為 |
+|---:|---|---:|---|---|
+| `32100` | S->C | **12** | `{u32 seq@0, u32 arg1@4, u32 net_type@8}` | `sub_83D060` (L514649) → `sub_AEF150`：`mgr+276=seq`、`mgr+560=arg1`、`mgr+552=net_type`，本機角色名取自 `byte_11B1920` 存 `mgr+316`；不建 socket，立即回 `32101` |
+| `32101` | C->S | **12** | `{u32 seq@0, i32 code@4, i32 mgr+556@8}` | 全員（含未來 Host）確認後端設定 |
+| `32102` | S->C | **22**（VSLobby 42） | `{u32 seq@0, char[16] ip@4, u16 port@20}` | `sub_83D320` → `sub_AEE230`：以 `local_port=0` 啟動 ENet/RakNet client（role 5/1），連至 `(ip,port)` 進 **state 1（8s 逾時）**；每 300ms 送 `0xD1 '0'+seq+tick`（9B），收滿 5 次 echo 回 `32103`。seq 不符回 `32103` **5B** `{0,-3}` |
+| `32103` | C->S | **53**（早期中止 5） | `{u32 seq@0, i8 status@4, char[16] pub_ip@5, u16 pub_port@21, char[16] loc_ip@23, u16 loc_port@39, i32 avg_rtt@41, i32 +548@45, i32 a3@49}` | `sub_AEF220` (L836285)：回報 STUN 觀察到的公網位址、本機位址（`mgr+404`）與平均 RTT；逾時 `status=-1, a3=-2`。收滿 5 次後 ENet 主動對 STUN 端 `DISCONNECT` |
+| `32110` | S->C | **213** | `{u32 seq@0, i32 host_missing@4, char[15] host_name@8, 10×{char[15] name, i32 ping_bar}@23}` | `sub_83DC70` → `sub_AF0000`：**純 UI 公告**（`"%s is hosting the game."` 與房內訊號格），**不改變交握 state** |
+| `32106` | S->C | **`8+51*k`** | `{u32 seq@0, u32 k@4, k×{char[15] name@0, char[16] pub_ip@15, u16 pub_port@31, char[16] loc_ip@33, u16 loc_port@49}}` | `sub_83D520` → `sub_AEE4F0`/`sub_AEE7D0`：填入 148B/筆 peer 表（`mgr+300`），進 **state 2**（8s 逾時，重用 `mgr+404` socket 對 peers 打洞）；`k==0`（單人）立即回 `32107`。seq 不符回 `32107` 12B 全 0 |
+| `32107` | C->S | **`12+41*k`** | `{u32 seq@0, i32 +556@4, i32 k@8, k×{char[15] name@0, char[16] obs_ip@15, u16 obs_port@31, i32 recv_cnt@33, i32 rtt_sum@37}}` | `sub_AEF630` (L836365)：回報對各 peer 實際觀察到的打洞位址、收到次數（上限 8）與 RTT 總和 |
+| `32108` | S->C | **8** | `{u32 seq@0, u32 bw_kbps@4}` | `sub_83DB10` → `sub_AEE8E0`：`mgr+532=bw_kbps`，進 **state 4（1500ms）**，經 `vtbl[9]`（raw UDP `0x0A` / RakNet `0x2A`）對 peers 打洞位址單向發 200B `'a'` 封包；seq 不符回 `32109` 4B `{0}` |
+| `32109` | C->S | **`8+19*k`** | `{u32 seq@0, i32 k@4, k×{char[15] name@0, i32 speed@15}}` | `sub_AEFA40` (L836420)：統計 500..1300ms 窗口收到的對端測速包數，`speed = 1600*cnt / 0.8` |
+| `32112` | S->C | **44**（VSLobby 54） | `{u32 seq@0, i32 nat_flag@4, u16 port1@8, char[16] ip@10, u16 port2@26, 4×i32 opts@28..40}` | `sub_83E120` (L515173)：`opts = {rule0, golden_ball, rule_3sec, rule2}`（印 `"GoldenBall : %d, 3sce : %d\n"`）。**`@4==0` → `sub_AEEA20`（state 5，is_host=1，綁 `mgr+404` 建 `FSP2PNetEnetServer`，註冊 `CLogicLayer_Host+4` 回呼；`sub_AEDBA0` 對各 peer 的 `obs_ip:obs_port` 經 `sub_C70710` 送 5B 零值 raw UDP 預打洞）**；`@4!=0` → `sub_AEECC0`（**僅 HSServer 模式**：state 7 每 700ms 送 45B `0xD1 '5'+44B 規則`，收 `0x35` 回覆後轉 state 8 重連指定 port）。seq 不符回 `32113{0,-1,0}` |
+| `32113` | C->S | **10** | `{u32 seq@0, i32 res@4, u16 port@8}` | `sub_AEFD10`：玩家 Host ready（state 5→0，`sub_AEDB20`）送 `{seq,0,0}`；HSServer 模式 Client state 8 ready 送 `{seq,0,port}`。錯誤：`-1` Host 綁定 8s 逾時、`-2` state 7 8s 逾時、`-3` state 8 5s 逾時 |
+| `32114` | S->C | **22**（VSLobby 42） | `{u32 seq@0, char[16] ip@4, u16 port@20}` | `sub_83E6C0` → `sub_AEEB40` → `sub_AEDD10`：**state 6（玩家 Host 模式下 Client 連 Host 的標準路徑）**：重設計時並以 `mgr+404` 同一 socket `CONNECT` 至 `(ip,port)`，5s 內 `IsConnected` 回 `32115{seq,0}`，逾時 `{seq,-1}`；seq 不符回 `{0,-2}` |
+| `32115` | C->S | **8** | `{u32 seq@0, i32 res@4}` | `sub_AEFE90` (L836505)：state 6 ENet 已連上玩家 Host 回 `{seq,0}`（`6025` 後於同一 peer 送 Composer `1101`）；5s 逾時回 `{seq,-1}` |
+| `32117` | C->S | **12** | `{i32 1000, i32 op, i32 val}` | `sub_A2B040` (L744688)：Game OnInit 遙測（非交握封包） |
+| `32118` | C->S | **10** | `{u16 orig_pid@0, i32 res@2, i32 wsa_err@6}` | `sub_C6E650`：**僅在 TCP `sub_C6E600` 發送失敗時**回報 |
 
-> **D-01 結案補充（二輪 `objdump` 全掃）**：`0x11B5ED8` 經 150 處參照確認為 **Replay 錄影單例**（`CReplayDataHandle`），與 P2P 無關；`6025` 只讀 `@0 i32 res` 負責切場景。真正的 P2P 單例為 **`FSGameStartProcessMgr`（`0x11B1930`，getter `sub_808D30` L492509）**，所有 socket 都由 **`sub_AEBDD0`（L835039）以 `beginthreadex(sub_AEB500)`** 建立，呼叫點即上表的 `32108`（Client）與 `32112 @4==0`（Host）。完整順序見 [08 章 §2.1](08-audit-gaps-and-hardcoding.md)。
+### 1.1 伺服器端開局交握順序（`server/start_handshake.py` 已實作）
 
-### `mgr+552` 後端類型（`sub_AEF150` 於 `0x00AEF246` 寫入）
+1. C->S `6022{0}`（房長）→ 房間鎖定（`playing=True`，所有成員 `stage` 仍為 `"room"`），`seq = ++room.game_seq`。
+2. 全員 `32100{seq, 0, net_type=2}` → 收齊 `32101{seq, 0, ...}`。
+3. 全員 `32102{seq, advertise_ip, p2p_port}` → 客戶端對 Python UDP ENet STUN 端點（`server/p2p_enet.py`）完成 ENet 握手並收滿 5 次 **`0xD1 '0' <u32 seq> <u32 req_tick> <char[16] obs_ip> <u16 LE obs_port>`（28B）** → 收齊 `32103`（`sub_AEC030` L835181 確認客戶端從回包 `@9..@26` 讀取 `pub_ip:pub_port`，不是取 UDP 來源位址）。
+4. 依 STUN RTT 初選 Host → 全員 `32110` 公告 → 對每人送 `32106`（**排除本人**的其他成員公網＋區網位址）→ 收齊 `32107`。
+5. 多人（≥2）時全員 `32108{seq, bw_kbps}` → 收齊 `32109`（單人 `k=0` 無對手可測，直接跳過）。
+6. **最終 Host 評選**：全員可達（`recv_cnt>0` 的 peer 數 == 其他玩家數）＞ Open NAT（`pub==loc`）＞ 可達數 ＞ 平均 RTT（STUN＋打洞）＞ 上傳測速 ＞ 房長 ＞ 入房順序。若與初選不同，再廣播一次 `32110`。
+7. **先對 Host** 送 `32112{seq, 0, port1=0, ip="", port2=0, opts}` → Host 進 state 5 建 ENet Server（重用 `mgr+404`），並在 `sub_AEDBA0` 對各 peer `obs_ip:obs_port` 送 **5B 零值 raw UDP** 打開出向 NAT 孔 → 等 Host 回 `32113{seq, 0, 0}`。
+8. **再對每位 Client** 送 **`32114{seq, host_ip, host_port}`（22B）**（位址優先序：同公網 IP 用 `host.loc_ip:(ready_port or loc_port)` 避免 NAT hairpin；否則優先該 Client 在 `32107` 觀察到的 Host `obs_ip:obs_port`，再退回 `host.pub_ip:(ready_port or pub_port)`）→ Client 進 state 6 對玩家 Host 發 ENet `CONNECT` → 收齊所有 Client **`32115{seq, 0}`（8B）**。
+9. **全員就緒才廣播 `6025{i32 0}`** 並切換 `stage="game"`；任一步回非 0 錯誤碼、逾時或有人中途離房，整局中止回 Room（`playing=False`，房內 `5002 type=9` 提示原因，大廳 `8002(2)` 恢復等待中），不會讓部分玩家單獨卡進 Game。
 
-`sub_AEB500`（`0x00AEB500`, L834793，plugin factory）依 `net_type` 建立 plugin：
+> **D-01 結案補充（二輪 `objdump` 全掃）**：`0x11B5ED8` 經 150 處參照確認為 **Replay 錄影單例**（`CReplayDataHandle`），與 P2P 無關；`6025` 只讀 `@0 i32 res` 負責切場景。所有 UDP socket 都由 **`sub_AEBDD0`（L835039）以 `beginthreadex(sub_AEB500)`** 建立：首次在 `32102` 以 port 0 綁定後，`mgr+404` 保存實際 port，後續 `32106`/`32108`/`32112`/`32114` 因 role 與 port 不變（或 Host/Client 切換 role 時沿用 `mgr+404`）**整場比賽重用同一個 UDP port**。
 
-| `net_type` | Factory code | Plugin 類別 | 說明 |
+### `mgr+552` 後端類型（`32100 @8` → `sub_AEF150` 寫入）
+
+`sub_AEB500`（`0x00AEB500`, L834850，plugin factory）依 `net_type` 與 Client/Server 建立 plugin：
+
+| `net_type` | Factory code（Client / Server） | Plugin 類別 | 說明 |
 |---:|---:|---|---|
-| `0` | `1` / `2` | `FSP2PNetRaknetClient` / `FSP2PNetRaknetServer` | **預設後端**：RakNet（最多 12 peers） |
-| `1` | — | （無對應 plugin） | 缺少 plugin，不可用 |
-| `2` | `5` / `6` | `FSP2PNetEnetClient` / `FSP2PNetEnetServer` | **ENet（1.1 相容變體）** |
+| `0` | `1` / `2` | `FSP2PNetRaknetClient` / `FSP2PNetRaknetServer` | RakNet 3.x（最多 12 peers）；**Python STUN 端點尚未實作 RakNet 離線握手** |
+| `1` | `3` / `4` | （無對應實作，回 `nullptr`） | 缺少 plugin，**不可使用** |
+| `2` | `5` / `6` | `FSP2PNetEnetClient` / `FSP2PNetEnetServer` | **ENet（1.1 相容變體）**——私服預設；`32102` STUN 由 `server/p2p_enet.py` 提供 |
 
-Host 端啟動：`sub_AEEA20`（`0x00AEEA20`, L836004）設 `mgr+464 = 1`，並以 `sub_AEAFC0(mgr+60, ev6, …)`（`0x00AEAFC0`, L834642）建立 loopback 收件佇列，由 `sub_AEF090`（`0x00AEF090`, L836194）轉交本機遊戲邏輯。
+Host 端啟動：`sub_AEEA20`（`0x00AEEA20`, L836004）設 `mgr+464 = 1`、`mgr+468 = CLogicLayer_Host+4`；worker 收到的 `ev6` 經 `sub_AEAFC0(mgr+60, ev6, …)`（L834642）入佇列，由常駐執行緒 `sub_AEF090`（L836194）每 1ms 轉交 `CLogicLayer_Host+4`（`sub_A58E70`）處理；該 handler 僅在 `a2==6` 時經 `sub_A4BE60` 驗 `CPacketComposer` checksum 並分派 P2P PID，**不處理 raw `'5'`**（`6025` 前 state 6 僅建立 ENet 連線，進 Game 後才由 Client 送出首個 Composer `1101`）。
 
 ## 2. 共用應用層事件與可靠性（重要）
 
@@ -120,7 +136,7 @@ ENet 接收入口：`IFSP2PNetClient::sub_C6FBE0`（`0x00C6FBE0`, L1023101，呼
 - 重複連線檢查：同 IP、Port 且 `connectID == cmd.connectID` 的舊 peer 會拒絕（`C75AF0` L1027290–1027293）。
 - 其他對應：`sub_C77880` = `enet_host_service`（L1028818）、`sub_C75790` = dispatch（L1027022）、`sub_C75AF0` = handle_connect（L1027255）、`sub_C76580` = handle_verify_connect（L1027804，驗證 `channelCount`/`inBW`/`outBW`/`throttleInterval` 一致，windowSize clamp `[4096, 32768]`）、`sub_C77CB0` = `enet_time_get`（L1029089）、`sub_C77A90` = `enet_packet_destroy`（L1028946）。
 
-> **實作建議**：若選擇 `net_type=2` 自架 P2P Host/Relay，需 fork ENet 1.2/1.3 並把 protocol header 改回 `u32 connectID + u16 peerID (+ u16 sentTime)`、移除 sessionID 檢查、把 CONNECT/VERIFY_CONNECT 的 `mtu` 改為 `u16` 並對齊上表 40B/36B 結構（信心度：已驗證）。
+> **實作現況（M-01）**：`server/p2p_enet.py` 已用純 Python `asyncio.DatagramProtocol` 實作上述 1.1 變體 datagram header、40B/36B `CONNECT`/`VERIFY_CONNECT`、reliable ch0 序號去重與 ACK、逾時重傳與閒置清理，供 `32102` STUN／RTT 探測使用（不需 fork ENet 即可服務 STUN 端點）。若後續要自架球局 Host/Relay，亦可重用同一份 datagram 編解碼，或 fork ENet 1.2/1.3 對齊上表。
 
 ### 未連線 UDP 探測（`0x0A` 前綴）
 
@@ -130,11 +146,14 @@ ENet 接收入口：`IFSP2PNetClient::sub_C6FBE0`（`0x00C6FBE0`, L1023101，呼
 
 全域路由旗標：`byte_11B1930` 與 `sub_808D30()`（`0x00808D30`, L492508）。`mgr+556` 存放每幀 tick 差值（dt）。
 
-| 函式 | 觸發狀態 | 送出內容（經 P2P plugin raw/unconnected 介面） | 成功條件 | 信心度 |
+| 函式 | 觸發狀態 | 送出內容與介面 | 成功條件 | 信心度 |
 |---|---|---|---|---|
-| `sub_AEDDB0` (`0x00AEDDB0`, L835709) | state 7 | **45B**：`{0x35, u32 mgr[480], mgr[484], mgr[488], mgr[492], mgr[496], mgr[508], mgr[512], mgr[516], mgr[520], mgr[500], mgr[504]}` | 在 state 7 收到 `ev6` 且首碼 `0x35` → 進入 state 8（5 秒逾時） | 已驗證 |
-| `sub_AEC030` (`0x00AEC030`, L835109) | 打洞探測 | **9B 或 27B**：`{0x30, u32 mgr+276(自身ID), u32 tick[, u32 mgr+560, char[14] mgr+316]}`（後 18B 僅在 `dword_11B6A60 != 0` 時附加） | 需收到 **5 次** echo 才判定直連可用 | 已驗證 |
-| `sub_AED470` (`0x00AED470`, L835489) | 中繼探測 | **200B**：`{0x61, char[15] mgr+316, u32 seq, ...}`，經 vfunc `+36` 送出 | 預期由 `ev5` 收到 `0x61` 回應 | 已驗證 |
+| `sub_AEC030` (`0x00AEC030`, L835109) | **state 1**（`32102` STUN/RTT） | 經 **connected reliable `vtbl[7]`（`+0x1C`，自動加 `0xD1`）** 每 300ms 送 **9B**：`{0x30, u32 seq(mgr+276), u32 tick}`（`dword_11B6A60 != 0` 時為 27B，多帶 `mgr+560` 與 14B 名字） | 收到 `ev6`（或 `ev5`）且首碼 `0x30`、`@1..4 == seq`：從 **`@9..24` 讀 `pub_ip`、`@25..26` 讀 LE `pub_port`**；收滿 **5 次**送 `32103` 並對 ENet STUN 端 `DISCONNECT` | 已驗證 |
+| `sub_AEC6B0` (`0x00AEC6B0`, L835239) | **state 2/3**（`32106` peer 打洞） | 經 **unconnected `vtbl[9]`（`+0x24`）**（ENet raw UDP `0x0A` / RakNet `0x2A`）對各 peer 的公網＋區網位址發 24B `{0x31 '1' / 0x32 '2', ...}` | 每 peer 收滿 8 次或 8s 逾時 → 送 `32107`（含 `obs_ip:obs_port`、`recv_cnt`、`rtt_sum`） | 已驗證 |
+| `sub_AED470` (`0x00AED470`, L835489) | **state 4**（`32108` 上傳測速） | 經 **unconnected `vtbl[9]`（`+0x24`）** 以 `mgr+532 * 1024 / 8 / peer_cnt` B/s（`mgr+532` 單位為 **kbps**，L835531）對各 peer 打洞位址發 **200B** `{0x61 'a', char[15] 本機名稱, u32 seq, 0...}` | **對端不回包**；雙方同時互發，各自以對端封包序號去重、統計首包後 500..1300ms 窗口收到的 `ev5` `0x61` 封包數，1500ms 後送 `32109`（`speed = 1600*cnt/0.8` **bits/s**，L836462） | 已驗證 |
+| `sub_AEDBA0` / `sub_AEDB20` (`0x00AEDBA0`, L835643) | **state 5**（`32112 @4==0` 玩家 Host） | `sub_AEEA20` 設 `mgr+464=1`、`mgr+468=CLogicLayer_Host+4` 並綁 `mgr+404`；state 5 tick（`sub_AEDB20`）就緒後呼叫 `sub_AEDBA0`：對 peer 表每筆非空 `obs_ip:obs_port`（`+92/+120`）呼叫 `IFSP2PNetServer::vtbl[5]`（`sub_C70710`）直接 `sendto` **5B 零值 raw UDP** 預打洞，並觸發 `vtbl[1](this,-2,ip,port)` | `sub_AEDB20` 送 `32113{seq,0,0}`（8s 逾時送 `-1` 並清 `mgr+404=0`） | 已驗證 |
+| `sub_AEDD10` (`0x00AEDD10`, L835685) | **state 6**（`32114` Client 連玩家 Host） | 重設計時並以 `sub_AEBDD0(role=5, mgr+404, mgr+168)` 重用 UDP socket，`CONNECT` 至 `32114 @4..21` 指定的 `(ip,port)` | `IsConnected()` 為真即送 `32115{seq,0}`（5s 逾時送 `-1`），state 歸 0 保留連線供 Game 使用 | 已驗證 |
+| `sub_AEDDB0` (`0x00AEDDB0`, L835709) | **state 7/8**（`32112 @4!=0` **僅官方 HSServer** Client） | 經 **connected reliable `vtbl[7]`** 每 700ms 送 **45B** `{0x35 '5', 11×i32 規則（含地圖 `mgr+4752`、時間 `mgr+4760` 與 `32112 opts`）}` | 收到 HSServer `ev6` 首碼 `0x35`（`@1..2` 為 port）→ state 8 重連該 port → `IsConnected` 後送 `32113{seq,0,port}` | 已驗證 |
 
 ## 6. `CPacketComposer` / `CPacketDecomposer` 線上格式
 

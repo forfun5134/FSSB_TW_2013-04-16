@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""Stage 4 pre-game TCP control handshake (32100..32115) before S->C 6025{0}.
+
+Drives FSGameStartProcessMgr (0x11B1930) on every room member while all clients are still
+in the Room layer (Game layer has NO 321xx TCP handlers):
+
+  32100 {seq, arg1, net_type}          -> all 32101 {seq, 0, dt}
+  32102 {seq, stun_ip, stun_port}      -> all 32103 (5x ENet '0' echoes -> pub/loc IP:port + RTT)
+  32110 {seq, 0, host, 10x ping_bar}   (UI only; preliminary host + signal bars)
+  32106 {seq, k, other_peers[51B]}     -> all 32107 (peer-to-peer UDP '1'/'2' punch results)
+  32108 {seq, bw_kbps} (multi-player)  -> all 32109 (1500ms peer 'a' upload probe results)
+  32112 {seq, 0, ..., opts} to Host    -> Host 32113 {seq, 0, 0} (state 5: binds mgr+404 as ENet server,
+                                          sub_AEDBA0 sends 5B raw UDP pre-poke to each peer's obs_ip:obs_port)
+  32114 {seq, host_ip, host_port}      -> each Client 32115 {seq, 0} (state 6: plain ENet connect, IsConnected)
+  all ready                            -> on_success() sends 6025{0} and switches stage to "game"
+
+NOTE (verified via CLogicLayer_Host::sub_A58E70 -> sub_A4BE60 L763587/L758711): a player-client Host
+ONLY understands CPacketComposer P2P packets (1101, 1000, ...) and drops the raw 45B '5'+rules packet.
+32112 @4!=0 (state 7/8 '5' handoff -> 32113) is for the official dedicated Host-Server (32110
+host_missing>0, "host-server is now hosting"), NOT for player-hosted matches. Player-hosted Clients
+MUST be connected with 32114 (state 6) -> 32115, then exchange Composer 1101 after 6025.
+
+Any non-zero client result, member departure or per-phase timeout aborts the handshake back to Room
+(no client ever receives 6025 unless the Host reported 32113 AND every Client reported 32115).
+"""
+from __future__ import annotations
+
+import asyncio
+import enum
+import logging
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
+
+from server.protocol import (
+    NET_TYPE_ENET,
+    P2PPeerEndpoint,
+    PeerProbeResult,
+    StunReport,
+    build_32100,
+    build_32102,
+    build_32106,
+    build_32108,
+    build_32110,
+    build_32112,
+    build_32114,
+    parse_32101,
+    parse_32103,
+    parse_32107,
+    parse_32109,
+    parse_32113,
+    parse_32115,
+)
+
+if TYPE_CHECKING:
+    from server.fs_server import ClientConnection, FreeStyleServer, GameRoom
+
+LOG = logging.getLogger("fs_start")
+
+
+class StartPhase(enum.Enum):
+    INIT = "32101"
+    STUN = "32103"
+    PUNCH = "32107"
+    SPEED = "32109"
+    HOST_BIND = "32113(host)"
+    CLIENTS = "32115(clients)"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class HandshakeError(Exception):
+    """Expected abort (timeout, client error code, invalid endpoint)."""
+
+
+@dataclass
+class _Participant:
+    account: str
+    char_name: str
+    conn: "ClientConnection"
+    order: int
+    chief: bool
+    init_code: Optional[int] = None
+    stun: Optional[StunReport] = None
+    punch: Optional[dict[str, PeerProbeResult]] = None
+    speed: Optional[dict[str, int]] = None
+    host_ready: bool = False
+    ready_port: int = 0
+    client_ready: bool = False
+
+
+class GameStartHandshake:
+    """One shot per room.game_seq; owned by FreeStyleServer and attached to GameRoom.handshake."""
+
+    def __init__(
+        self,
+        server: "FreeStyleServer",
+        room: "GameRoom",
+        seq: int,
+        *,
+        on_success: Callable[["GameStartHandshake", str], None],
+        on_failure: Callable[["GameStartHandshake", str], None],
+        net_type: int = NET_TYPE_ENET,
+        bw_kbps: int = 128,
+        opts: Sequence[int] = (0, 0, 0, 0),
+    ) -> None:
+        self.server = server
+        self.cfg = server.cfg
+        self.room = room
+        self.seq = seq & 0xFFFFFFFF
+        self.net_type = net_type
+        self.bw_kbps = bw_kbps
+        self.opts = tuple(int(x) for x in opts)
+        self.on_success = on_success
+        self.on_failure = on_failure
+        self.phase = StartPhase.INIT
+        self.host_account: str = ""
+        self.fail_reason: str = ""
+        self.parts: dict[str, _Participant] = {}
+        for idx, m in enumerate(room.members.values()):
+            if m.conn.account is None:
+                continue
+            self.parts[m.conn.account.account] = _Participant(
+                account=m.conn.account.account,
+                char_name=m.char.name,
+                conn=m.conn,
+                order=idx,
+                chief=m.chief,
+            )
+        self._by_char = {p.char_name: p for p in self.parts.values()}
+        self._wake = asyncio.Event()
+        self._task: Optional[asyncio.Task[None]] = None
+        self._finished = False
+
+    @property
+    def done(self) -> bool:
+        return self._finished
+
+    def start(self) -> None:
+        self._task = asyncio.get_running_loop().create_task(self._run())
+
+    def cancel(self) -> None:
+        self._finished = True
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+
+    # Note: FreeStyleServer.leave_room calls room.handshake.cancel() directly and keeps
+    # the single abort notification in _on_handshake_failed().
+
+    # -- C->S entry point ---------------------------------------------------
+
+    def handle_packet(self, account: str, pid: int, payload: bytes) -> bool:
+        """Consume a 321xx reply if it belongs to this handshake. Never raises on bad wire data."""
+        part = self.parts.get(account)
+        if part is None:
+            return False
+        if self._finished:
+            return True
+        try:
+            if pid == 32101:
+                seq, code, _dt = parse_32101(payload)
+                if not self._accept(seq, StartPhase.INIT, pid, part):
+                    return True
+                part.init_code = code
+                if code != 0:
+                    self._abort(f"{part.char_name} 32101 error {code}")
+                    return True
+            elif pid == 32103:
+                rep = parse_32103(payload)
+                if not self._accept(rep.seq, StartPhase.STUN, pid, part):
+                    return True
+                part.stun = rep
+                if rep.status != 0:
+                    self._abort(f"{part.char_name} 32103 STUN failed (status={rep.status}, err={rep.err})")
+                    return True
+            elif pid == 32107:
+                seq, _dt, probes = parse_32107(payload)
+                if not self._accept(seq, StartPhase.PUNCH, pid, part):
+                    return True
+                part.punch = {pr.name: pr for pr in probes}
+            elif pid == 32109:
+                seq, speeds = parse_32109(payload)
+                if not self._accept(seq, StartPhase.SPEED, pid, part):
+                    return True
+                part.speed = dict(speeds)
+            elif pid == 32113:
+                seq, res, port = parse_32113(payload)
+                if not self._accept(seq, StartPhase.HOST_BIND, pid, part):
+                    return True
+                if part.account != self.host_account:
+                    LOG.debug(
+                        "room %d [%s] ignoring non-Host 32113 res=%d (player-Host clients reply 32115)",
+                        self.room.room_no, part.char_name, res,
+                    )
+                    return True
+                if res != 0:
+                    self._abort(f"Host {part.char_name} 32113 bind failed (res={res})")
+                    return True
+                part.host_ready = True
+                part.ready_port = port
+            elif pid == 32115:
+                seq, res = parse_32115(payload)
+                if not self._accept(seq, StartPhase.CLIENTS, pid, part):
+                    return True
+                if part.account == self.host_account:
+                    return True
+                if res != 0:
+                    self._abort(f"{part.char_name} 32115 connect to Host failed (res={res})")
+                    return True
+                part.client_ready = True
+            else:
+                return False
+        except ValueError as exc:
+            LOG.warning("room %d [%s] malformed %d: %s", self.room.room_no, part.char_name, pid, exc)
+            return True
+        self._wake.set()
+        return True
+
+    def _accept(self, seq: int, want: StartPhase, pid: int, part: _Participant) -> bool:
+        if seq != self.seq:
+            LOG.warning(
+                "room %d [%s] stale %d seq=%d (want %d)",
+                self.room.room_no, part.char_name, pid, seq, self.seq,
+            )
+            return False
+        if self.phase is not want:
+            LOG.debug(
+                "room %d [%s] %d arrived in phase %s (want %s)",
+                self.room.room_no, part.char_name, pid, self.phase.value, want.value,
+            )
+            return False
+        return True
+
+    # -- state machine ------------------------------------------------------
+
+    def _send(self, part: _Participant, pid: int, payload: bytes) -> None:
+        if not part.conn.writer.is_closing() and part.conn.room is self.room:
+            part.conn.send(pid, payload)
+
+    def _broadcast(self, pid: int, payload: bytes) -> None:
+        for part in self.parts.values():
+            self._send(part, pid, payload)
+
+    async def _wait_for(self, pred: Callable[[], bool], timeout: float, what: str) -> None:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max(0.01, timeout)
+        while not pred():
+            if self._finished:
+                raise asyncio.CancelledError
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                missing = self._missing_description(what)
+                raise HandshakeError(f"timeout waiting for {what} ({timeout:.1f}s): waiting on {missing}")
+            self._wake.clear()
+            if pred():
+                return
+            try:
+                await asyncio.wait_for(self._wake.wait(), remaining)
+            except asyncio.TimeoutError:
+                continue
+
+    def _missing_description(self, what: str) -> str:
+        if what == "32101":
+            names = [p.char_name for p in self.parts.values() if p.init_code is None]
+        elif what == "32103":
+            names = [p.char_name for p in self.parts.values() if p.stun is None]
+        elif what == "32107":
+            names = [p.char_name for p in self.parts.values() if p.punch is None]
+        elif what == "32109":
+            names = [p.char_name for p in self.parts.values() if p.speed is None]
+        elif what == "32113(host)":
+            host = self.parts.get(self.host_account)
+            names = [host.char_name] if host is not None and not host.host_ready else []
+        elif what == "32115":
+            names = [
+                p.char_name for p in self.parts.values()
+                if p.account != self.host_account and not p.client_ready
+            ]
+        else:
+            names = []
+        return ", ".join(names) or "?"
+
+    def _normalized_endpoint(self, part: _Participant) -> StunReport:
+        """Fill empty STUN fields from the TCP peer only for loopback/local bring-up."""
+        rep = part.stun
+        assert rep is not None
+        pub_ip, pub_port = rep.pub_ip, rep.pub_port
+        if not pub_ip and part.conn.peer_ip:
+            pub_ip = part.conn.peer_ip
+        if not pub_port and pub_ip == rep.loc_ip:
+            pub_port = rep.loc_port
+        if not pub_port and pub_ip == part.conn.peer_ip:
+            pub_port = rep.loc_port
+        if pub_ip != rep.pub_ip or pub_port != rep.pub_port:
+            rep = StunReport(
+                rep.seq, rep.status, pub_ip, pub_port, rep.loc_ip, rep.loc_port,
+                rep.avg_rtt, rep.flag548, rep.err,
+            )
+            part.stun = rep
+        return rep
+
+    @staticmethod
+    def _ping_bar(rtt_ms: int) -> int:
+        r = max(0, rtt_ms)
+        if r < 50:
+            return 5
+        if r < 100:
+            return 4
+        if r < 180:
+            return 3
+        if r < 300:
+            return 2
+        return 1
+
+    def _announce_host(self, host: _Participant) -> None:
+        bars = [
+            (p.char_name, self._ping_bar(p.stun.avg_rtt if p.stun else 0))
+            for p in self.parts.values()
+        ]
+        self._broadcast(32110, build_32110(self.seq, host.char_name, bars, host_missing=0))
+
+    def _host_score(self, p: _Participant) -> tuple:
+        others = [q for q in self.parts.values() if q.account != p.account]
+        heard_by = 0
+        rtts = [max(0, p.stun.avg_rtt if p.stun else 999)]
+        for q in others:
+            pr = q.punch.get(p.char_name) if q.punch else None
+            if pr is not None and pr.recv_cnt > 0:
+                heard_by += 1
+                rtts.append(max(0, pr.rtt_sum // pr.recv_cnt))
+        avg_rtt = sum(rtts) / max(1, len(rtts))
+        open_nat = bool(p.stun and p.stun.open_nat)
+        bw = sum(max(0, v) for v in (p.speed or {}).values())
+        # Highest wins: everyone can reach us > open NAT > reach count > low RTT > upload > chief > join order.
+        return (heard_by == len(others), open_nat, heard_by, -round(avg_rtt, 1), bw, p.chief, -p.order)
+
+    def _elect_host(self) -> _Participant:
+        return max(self.parts.values(), key=self._host_score)
+
+    def _host_endpoint_for(self, client: _Participant, host: _Participant) -> tuple[str, int]:
+        hs = host.stun
+        cs = client.stun
+        assert hs is not None and cs is not None
+        # 1) Same public IP (same LAN / NAT or same machine): direct LAN address avoids hairpin NAT.
+        if hs.loc_ip and hs.loc_port and (cs.pub_ip == hs.pub_ip or cs.loc_ip == hs.loc_ip):
+            return hs.loc_ip, host.ready_port or hs.loc_port
+        # 2) Address this client actually observed for Host during 32106/32107 punching.
+        pr = client.punch.get(host.char_name) if client.punch else None
+        if pr is not None and pr.recv_cnt > 0 and pr.obs_ip and pr.obs_port:
+            return pr.obs_ip, pr.obs_port
+        # 3) Host public endpoint from STUN (works for open/cone NAT after Host's AEDBA0 pre-pokes).
+        if hs.pub_ip and hs.pub_port:
+            return hs.pub_ip, host.ready_port or hs.pub_port
+        if hs.loc_ip and hs.loc_port:
+            return hs.loc_ip, host.ready_port or hs.loc_port
+        raise HandshakeError(f"Host {host.char_name} reported no usable UDP endpoint")
+
+    async def _run(self) -> None:
+        try:
+            if not self.parts:
+                raise HandshakeError("empty room")
+            LOG.info(
+                "room %d handshake seq=%d START (%d players, net_type=%d)",
+                self.room.room_no, self.seq, len(self.parts), self.net_type,
+            )
+            # 1) 32100 -> 32101
+            self.phase = StartPhase.INIT
+            pkt = build_32100(self.seq, self.net_type, 0)
+            self._broadcast(32100, pkt)
+            await self._wait_for(
+                lambda: all(p.init_code is not None for p in self.parts.values()),
+                self.cfg.p2p_init_timeout, "32101",
+            )
+
+            # 2) 32102 -> 32103 (ENet STUN/RTT echo against server.stun)
+            stun_ep = self.server.stun
+            if self.net_type == NET_TYPE_ENET and stun_ep is None:
+                raise HandshakeError("ENet STUN UDP endpoint is not running")
+            stun_ip = self.cfg.p2p_advertise_ip or self.cfg.advertise_ip
+            stun_port = stun_ep.port if stun_ep is not None else 0
+            self.phase = StartPhase.STUN
+            pkt = build_32102(self.seq, stun_ip, stun_port)
+            self._broadcast(32102, pkt)
+            await self._wait_for(
+                lambda: all(p.stun is not None for p in self.parts.values()),
+                self.cfg.p2p_stun_timeout, "32103",
+            )
+            for p in self.parts.values():
+                self._normalized_endpoint(p)
+
+            # 3) Preliminary host announcement + 32106 -> 32107 peer punching
+            prelim = self._elect_host()
+            self._announce_host(prelim)
+            self.phase = StartPhase.PUNCH
+            for p in self.parts.values():
+                others = []
+                for q in self.parts.values():
+                    if q.account == p.account:
+                        continue
+                    qs = q.stun
+                    assert qs is not None
+                    others.append(P2PPeerEndpoint(
+                        q.char_name, qs.pub_ip, qs.pub_port, qs.loc_ip, qs.loc_port
+                    ))
+                self._send(p, 32106, build_32106(self.seq, others))
+            await self._wait_for(
+                lambda: all(p.punch is not None for p in self.parts.values()),
+                self.cfg.p2p_punch_timeout, "32107",
+            )
+
+            # 4) 32108 -> 32109 upload probe (only meaningful with >= 2 players)
+            if len(self.parts) > 1:
+                self.phase = StartPhase.SPEED
+                self._broadcast(32108, build_32108(self.seq, self.bw_kbps))
+                await self._wait_for(
+                    lambda: all(p.speed is not None for p in self.parts.values()),
+                    self.cfg.p2p_speed_timeout, "32109",
+                )
+
+            # 5) Elect final Host -> 32112(@4=0) -> Host 32113{seq, 0, 0}
+            host = self._elect_host()
+            self.host_account = host.account
+            if host.account != prelim.account and len(self.parts) > 1:
+                self._announce_host(host)
+            LOG.info(
+                "room %d seq=%d elected Host=%s (%s) rtt=%dms pub=%s:%d loc=%s:%d",
+                self.room.room_no, self.seq, host.account, host.char_name,
+                host.stun.avg_rtt if host.stun else -1,
+                host.stun.pub_ip if host.stun else "", host.stun.pub_port if host.stun else 0,
+                host.stun.loc_ip if host.stun else "", host.stun.loc_port if host.stun else 0,
+            )
+            self.phase = StartPhase.HOST_BIND
+            self._send(host, 32112, build_32112(self.seq, False, opts=self.opts))
+            await self._wait_for(
+                lambda: host.host_ready, self.cfg.p2p_host_timeout, "32113(host)"
+            )
+
+            # 6) Clients -> 32114(host endpoint) -> state 6 ENet connect -> Client 32115{seq, 0}
+            # Host already pre-poked every client's obs_ip:obs_port in sub_AEDBA0 before 32113.
+            clients = [p for p in self.parts.values() if p.account != host.account]
+            if clients:
+                self.phase = StartPhase.CLIENTS
+                for c in clients:
+                    ip, port = self._host_endpoint_for(c, host)
+                    LOG.info(
+                        "room %d seq=%d client %s -> 32114 connect Host %s:%d",
+                        self.room.room_no, self.seq, c.char_name, ip, port,
+                    )
+                    self._send(c, 32114, build_32114(self.seq, ip, port))
+                await self._wait_for(
+                    lambda: all(c.client_ready for c in clients),
+                    self.cfg.p2p_client_timeout, "32115",
+                )
+
+            if self._finished:
+                return
+            self.phase = StartPhase.DONE
+            self._finished = True
+            LOG.info(
+                "room %d seq=%d handshake READY (%d players, Host=%s) -> 6025(0)",
+                self.room.room_no, self.seq, len(self.parts), host.char_name,
+            )
+            self.on_success(self, host.account)
+        except asyncio.CancelledError:
+            pass
+        except HandshakeError as exc:
+            self._abort(str(exc))
+        except Exception:
+            LOG.exception("room %d seq=%d unexpected handshake failure", self.room.room_no, self.seq)
+            self._abort("internal handshake error")
+
+    def _abort(self, reason: str) -> None:
+        if self._finished:
+            return
+        self._finished = True
+        self.phase = StartPhase.FAILED
+        self.fail_reason = reason
+        self._wake.set()
+        LOG.warning("room %d seq=%d handshake ABORT: %s", self.room.room_no, self.seq, reason)
+        self.on_failure(self, reason)

@@ -91,8 +91,27 @@ __all__ = [
     "build_8083",
     "build_9185",
     "parse_login_request",
+    "parse_32101",
+    "parse_32103",
+    "parse_32107",
+    "parse_32109",
+    "parse_32113",
+    "parse_32115",
     "parse_32118",
     "parse_5001",
+    "NET_TYPE_ENET",
+    "P2PPeerEndpoint",
+    "StunReport",
+    "PeerProbeResult",
+    "build_32100",
+    "build_32102",
+    "build_32106",
+    "build_32108",
+    "build_32110",
+    "build_32112",
+    "build_32114",
+    "compose_p2p",
+    "decompose_p2p",
 ]
 
 # sub_5F5330 (0x005F5330, L261502): payload[188:204] == "A187FC0631150D53"
@@ -1176,3 +1195,270 @@ def parse_5001(payload: bytes) -> tuple[int, str, str]:
         raise ValueError(f"bad 5001 text length {msg_len} (payload {len(payload)}B)")
     text = read_cstr(payload[off : off + msg_len + 1])
     return chat_type, target, text
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: FSGameStartProcessMgr (0x11B1930, getter sub_808D30) TCP handshake
+# 32100..32115 (Room layer only; docs/03-p2p-transport.md, docs/08 §2.1).
+# All integers/ports on this TCP channel are little-endian; char buffers are CP950.
+# ---------------------------------------------------------------------------
+
+NET_TYPE_RAKNET = 0
+NET_TYPE_ENET = 2  # role 5 (client) / 6 (server); raw UDP 0x0A prefix for punch/speed probes
+
+
+@dataclass(frozen=True)
+class P2PPeerEndpoint:
+    """32106 entry (51B): another room member's public + local endpoints from its 32103."""
+
+    name: str
+    pub_ip: str
+    pub_port: int
+    loc_ip: str
+    loc_port: int
+
+
+@dataclass(frozen=True)
+class StunReport:
+    """C->S 32103 (sub_AEF220, 0x00AEF220, L836285..836330).
+
+    Normal completion (state 1 collected 5 echoes) is 53B; seq mismatch / early failure
+    paths may emit only the 5B header {u32 seq, i8 status}.
+    """
+
+    seq: int
+    status: int
+    pub_ip: str = ""
+    pub_port: int = 0
+    loc_ip: str = ""
+    loc_port: int = 0
+    avg_rtt: int = 0
+    flag548: int = 0
+    err: int = 0
+
+    @property
+    def open_nat(self) -> bool:
+        """Client sets mgr+528 when observed pub == local endpoint (sub_AEC030 L835213)."""
+        return bool(self.pub_ip) and self.pub_ip == self.loc_ip and self.pub_port == self.loc_port
+
+
+@dataclass(frozen=True)
+class PeerProbeResult:
+    """One 41B entry of C->S 32107 (sub_AEF630, 0x00AEF630, L836365..836420)."""
+
+    name: str
+    obs_ip: str
+    obs_port: int
+    recv_cnt: int
+    rtt_sum: int
+
+
+def _check_len(pid: int, p: bytes, expected: int) -> None:
+    if len(p) != expected:
+        raise ValueError(f"pid {pid} expects {expected}B, got {len(p)}B")
+
+
+def build_32100(seq: int, net_type: int = NET_TYPE_ENET, arg1: int = 0) -> bytes:
+    """S->C 32100 (sub_83D2xx L514699..514716 -> sub_AEF150 L836213): 12B.
+
+    @0 u32 seq -> mgr+276; @4 u32 arg1 -> mgr+560; @8 u32 net_type -> mgr+552
+    (0=RakNet role 1/2, 2=ENet role 5/6; 1 has no plugin implementation and must not be used).
+    Client immediately replies 32101{seq, 0, mgr+556}.
+    """
+    if net_type not in (NET_TYPE_RAKNET, NET_TYPE_ENET):
+        raise ValueError(f"unsupported net_type {net_type}")
+    return struct.pack("<III", seq & 0xFFFFFFFF, arg1 & 0xFFFFFFFF, net_type)
+
+
+def build_32102(seq: int, ip: str, port: int) -> bytes:
+    """S->C 32102 (sub_83D320 L514738 -> sub_AEE230 L835824): 22B {u32 seq, char[16] ip, u16 port}.
+
+    Client binds its UDP socket (port 0 = ephemeral, reused for the whole match), connects
+    to (ip, port) as STUN/RTT target and sends 9B {'0', seq, tick} every 300ms (sub_AEC030).
+    """
+    return struct.pack("<I", seq & 0xFFFFFFFF) + cstr(ip, 16) + struct.pack("<H", port & 0xFFFF)
+
+
+def build_32106(seq: int, peers: Sequence[P2PPeerEndpoint]) -> bytes:
+    """S->C 32106 (sub_83D520 L514803 -> sub_AEE4F0/sub_AEE7D0): 8 + 51*k B.
+
+    Entry (51B): {char[15] name, char[16] pub_ip, u16 pub_port, char[16] loc_ip, u16 loc_port}.
+    Exclude the recipient itself (k == 0 finishes state 2 immediately with 32107).
+    """
+    out = bytearray(struct.pack("<II", seq & 0xFFFFFFFF, len(peers)))
+    for pr in peers:
+        out += cstr(pr.name, 15) + cstr(pr.pub_ip, 16) + struct.pack("<H", pr.pub_port & 0xFFFF)
+        out += cstr(pr.loc_ip, 16) + struct.pack("<H", pr.loc_port & 0xFFFF)
+    return bytes(out)
+
+
+def build_32108(seq: int, bw_kbps: int = 128) -> bytes:
+    """S->C 32108 (sub_83DB10 L514955 -> sub_AEE8E0 L835972): 8B {u32 seq, u32 bw_arg}.
+
+    mgr+532 = bw_arg (kbps): state 4 (sub_AED470 L835531) sends 200B 'a' probes to peers'
+    punched endpoints for 1500ms at bw_arg*1024/8 bytes/s split across peers, then reports
+    32109 with per-peer speed = 1600*recv_cnt/0.8 bits/s (sub_AEFA40 L836462).
+    """
+    return struct.pack("<II", seq & 0xFFFFFFFF, max(0, min(bw_kbps, 4096)))
+
+
+def build_32110(
+    seq: int,
+    host_name: str,
+    ping_bars: Sequence[tuple[str, int]] = (),
+    host_missing: int = 0,
+) -> bytes:
+    """S->C 32110 (sub_83DC70 L514994..515172): fixed 213B UI announcement.
+
+    {u32 seq @0, i32 host_missing @4, char[15] host_name @8,
+     10 x {char[15] name, i32 ping_bar} @23}. Does NOT change the start-process state.
+    """
+    out = bytearray(213)
+    struct.pack_into("<Ii", out, 0, seq & 0xFFFFFFFF, int(host_missing))
+    out[8:23] = cstr(host_name, 15)
+    for i, (nm, bar) in enumerate(list(ping_bars)[:10]):
+        off = 23 + 19 * i
+        out[off : off + 15] = cstr(nm, 15)
+        struct.pack_into("<i", out, off + 15, max(-1, min(int(bar), 5)))
+    return bytes(out)
+
+
+def build_32112(
+    seq: int,
+    is_client: bool,
+    ip: str = "",
+    port: int = 0,
+    *,
+    port1: int = 0,
+    opts: Sequence[int] = (0, 0, 0, 0),
+) -> bytes:
+    """S->C 32112 (sub_83E120 L515173..515358): 44B role assignment.
+
+    {u32 seq @0, i32 nat_flag @4 (0 = become player-Host / state 5 -> 32113;
+     !=0 = HSServer client / state 7-8 '5' handoff -> 32113),
+     u16 port1 @8 (read into v36 but unused), char[16] ip @10, u16 port2 @26 (HSServer ctrl port),
+     4 x i32 opts @28..40} -> v33[0]=rule0, v33[4]=golden_ball (passed to sub_A57800 on Host),
+     v33[5]=rule_3sec (mgr+500), v33[6]=rule2 (mgr+504).
+    Host binds mgr+404 (the UDP port already bound at 32102), NOT @8/@26.
+    For player-hosted matches (32110 host_missing==0), connect Clients with build_32114 instead:
+    CLogicLayer_Host::sub_A4BE60 only accepts Composer P2P packets and drops raw '5'.
+    """
+    if len(opts) != 4:
+        raise ValueError("32112 opts must contain 4 int32 values")
+    return (
+        struct.pack("<IiH", seq & 0xFFFFFFFF, 1 if is_client else 0, port1 & 0xFFFF)
+        + cstr(ip, 16)
+        + struct.pack("<H4i", port & 0xFFFF, *(int(x) for x in opts))
+    )
+
+
+def build_32114(seq: int, ip: str, port: int) -> bytes:
+    """S->C 32114 (sub_83E6C0 L515359 -> sub_AEEB40 L836041): 22B {u32 seq, char[16] ip, u16 port}.
+
+    state 6 (sub_AEDD10 L835684): reuses mgr+404 ENet client, connects to (ip, port) and waits up
+    to 5s for IsConnected -> sub_AEFE90 sends 32115{seq, 0} (-1 on timeout). This is how Clients
+    join a player-elected Host (32112 @4==0); after 6025 they send Composer 1101 on this peer.
+    """
+    return struct.pack("<I", seq & 0xFFFFFFFF) + cstr(ip, 16) + struct.pack("<H", port & 0xFFFF)
+
+
+def parse_32101(p: bytes) -> tuple[int, int, int]:
+    """C->S 32101 (L514721): 12B {u32 seq, i32 code, i32 mgr_plus_556}."""
+    _check_len(32101, p, 12)
+    return struct.unpack("<Iii", p)
+
+
+def parse_32103(p: bytes) -> StunReport:
+    """C->S 32103 (sub_AEF220 L836285..836330): 53B normal, or 5B {u32 seq, i8 status} on early abort."""
+    if len(p) == 5:
+        seq, status = struct.unpack("<Ib", p)
+        return StunReport(seq=seq, status=status)
+    if len(p) != 53:
+        raise ValueError(f"pid 32103 expects 53B (or 5B abort), got {len(p)}B")
+    seq, status = struct.unpack_from("<Ib", p, 0)
+    pub_ip = read_cstr(p[5:21])
+    pub_port = struct.unpack_from("<H", p, 21)[0]
+    loc_ip = read_cstr(p[23:39])
+    loc_port = struct.unpack_from("<H", p, 39)[0]
+    avg_rtt, flag548, err = struct.unpack_from("<iii", p, 41)
+    return StunReport(seq, status, pub_ip, pub_port, loc_ip, loc_port, avg_rtt, flag548, err)
+
+
+def parse_32107(p: bytes) -> tuple[int, int, list[PeerProbeResult]]:
+    """C->S 32107 (sub_AEF630 L836365..836420): 12 + 41*k B {u32 seq, i32 dt, i32 k, entries}."""
+    if len(p) < 12:
+        raise ValueError(f"short 32107 payload: {len(p)}B")
+    seq, dt, k = struct.unpack_from("<Iii", p, 0)
+    if k < 0 or k > 64 or len(p) != 12 + 41 * k:
+        raise ValueError(f"bad 32107 count {k} for {len(p)}B")
+    out: list[PeerProbeResult] = []
+    for i in range(k):
+        off = 12 + 41 * i
+        name = read_cstr(p[off : off + 15])
+        obs_ip = read_cstr(p[off + 15 : off + 31])
+        obs_port = struct.unpack_from("<H", p, off + 31)[0]
+        recv_cnt, rtt_sum = struct.unpack_from("<ii", p, off + 33)
+        out.append(PeerProbeResult(name, obs_ip, obs_port, recv_cnt, rtt_sum))
+    return seq, dt, out
+
+
+def parse_32109(p: bytes) -> tuple[int, list[tuple[str, int]]]:
+    """C->S 32109 (sub_AEFA40 L836420..836475): 8 + 19*k B {u32 seq, i32 k, k x {char[15] name, i32 speed}}."""
+    if len(p) == 4:  # seq-mismatch fallback in sub_83DB10 L514975 sends {u32 0}
+        seq = struct.unpack_from("<I", p, 0)[0]
+        return seq, []
+    if len(p) < 8:
+        raise ValueError(f"short 32109 payload: {len(p)}B")
+    seq, k = struct.unpack_from("<Ii", p, 0)
+    if k < 0 or k > 64 or len(p) != 8 + 19 * k:
+        raise ValueError(f"bad 32109 count {k} for {len(p)}B")
+    out = []
+    for i in range(k):
+        off = 8 + 19 * i
+        out.append((read_cstr(p[off : off + 15]), struct.unpack_from("<i", p, off + 15)[0]))
+    return seq, out
+
+
+def parse_32113(p: bytes) -> tuple[int, int, int]:
+    """C->S 32113 (sub_AEFD10 L836476): 10B {u32 seq, i32 res, u16 port}.
+
+    res: 0 = ready; -1 = Host bind timeout (8s); -2 = state 7 '5' handoff timeout (8s);
+    -3 = state 8 reconnect timeout (5s).
+    """
+    _check_len(32113, p, 10)
+    seq, res, port = struct.unpack("<IiH", p)
+    return seq, res, port
+
+
+def parse_32115(p: bytes) -> tuple[int, int]:
+    """C->S 32115 (sub_AEFE90 L836504): 8B {u32 seq, i32 res} (0 = connected, -1 = timeout)."""
+    _check_len(32115, p, 8)
+    return struct.unpack("<Ii", p)
+
+
+def compose_p2p(pid: int, payload: bytes = b"") -> bytes:
+    """CPacketComposer wire frame placed after transport byte 0xD1 (docs/03 §6).
+
+    5B header {u8 sum(bytes[1..]), u16 id LE, u16 len LE} + payload (max 0x4000 total).
+    """
+    if not (0 <= pid <= 0xFFFF):
+        raise ValueError(f"p2p pid out of range: {pid}")
+    if len(payload) > 0x4000 - 5:
+        raise ValueError(f"p2p payload {len(payload)}B exceeds 16384B composer buffer")
+    frame = bytearray(5 + len(payload))
+    struct.pack_into("<HH", frame, 1, pid, len(payload))
+    frame[5:] = payload
+    frame[0] = sum(frame[1:]) & 0xFF
+    return bytes(frame)
+
+
+def decompose_p2p(frame: bytes) -> tuple[int, bytes]:
+    """Validate and unpack a CPacketComposer frame (sub_C6EF10, 0x00C6EF10, L1022517)."""
+    if not (5 <= len(frame) <= 0x4000):
+        raise ValueError(f"bad composer frame length {len(frame)}")
+    if (sum(frame[1:]) & 0xFF) != frame[0]:
+        raise ValueError("composer checksum mismatch")
+    pid, length = struct.unpack_from("<HH", frame, 1)
+    if length + 5 != len(frame):
+        raise ValueError(f"composer length field {length} != {len(frame) - 5}")
+    return pid, bytes(frame[5:])
