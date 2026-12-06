@@ -44,7 +44,7 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 | `6700..6799` | `MySpecialTeam` / `SpecialTeamList` | **特殊角色隊伍（Special Team）** | `SpecialTeam` 類別字串 | 部分 |
 | `6800..6899` | `MyCoachCard` / `CoachCardShop` / `MySkillShop` | **教練卡（Coach Card）**系統 | `CoachCard` 類別字串 | 部分 |
 | `7003..7499` | `Game_TCP` / `Room` / `VSLobby` / `MyItemShop` | 球局內 TCP 事件、道具使用、結算前置 | `7063` (`A2D2A0`)；`7064` C->S；`7013` (`A2C910` 切 PID) | 部分 |
-| `8001..8299` | `Room` / `VSLobby` / `Lobby` / `Game_TCP` / `IDCheck` | **房間管理核心**（房間清單/建房/加入/設定/離房） | `8001→8002` (`719430` L388883：20/101/8/4B 房間清單)；`8005→8006` (`708AE0` L382170，13B 開/進房)；`6018/8023→8024` (`8132F0` L496632，101B)；`8007→8008` (`81AE40` L500003，4B 離房)；`8080→8081`/`8082→8083` 排序篩選；`8061` (`B0B290` 觀戰) | 已驗證（見 07 章；8061 部分） |
+| `8001..8299` | `Room` / `VSLobby` / `Lobby` / `Game_TCP` / `IDCheck` | **房間管理核心**（房間清單/建房/加入/設定/離房） | `8001→8002` (`719430` L388883：20/101/8/4B 房間清單)；`8005→8006` (`708AE0` L382170，13B 開/進房)；`6018/8023→8024` (`8132F0` L496632，**105B**)；`8007→8008` (`81AE40` L500003，4B 離房)；`8080→8081`/`8082→8083` 排序篩選；`8061` (`B0B290` 觀戰) | 已驗證（見 07 章；8061 部分） |
 | `8300..8499` | `Tournament` / `Global` / `Channel` / `Game_TCP` | **官方錦標賽（Tournament）**與比賽結束 | `8405` (`A2C910`)；`Tournament`/`TournamentMatchList` 類別 | 部分 |
 | `8500..8599` | `CreateChar_PCBang` / `Global` / `Channel` | **網咖（PCBang）專屬角色創建**與獎勵 | `CreateChar_PCBang` 類別字串 | 部分 |
 | `8600..8699` | `VSLobby` / `TournamentMatchList` / `TOTournamentWholeList` | 賽事對戰表與 VSLobby 列表 | 大量 UI 同步 | 部分 |

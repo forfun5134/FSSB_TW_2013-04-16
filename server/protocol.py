@@ -52,6 +52,7 @@ __all__ = [
     "build_5002",
     "build_6007_channels",
     "build_6009",
+    "build_6011_stub",
     "build_6013",
     "build_6017_mark_dirty",
     "build_6017_sweep",
@@ -66,6 +67,7 @@ __all__ = [
     "build_6100",
     "build_6122",
     "build_6135",
+    "build_6168_no_mentor",
     "build_8002_begin",
     "build_8002_upsert",
     "build_8002_remove",
@@ -200,17 +202,22 @@ class RoomSummary:
     """97-byte room entry appended after S->C 8002 subcmd 1/2 (sub_719430, 0x00719430, L388883).
 
     Wire body (101B total including i32 subcmd @0):
-      @4  i32 room_no
-      @8  i32 mode         (0 = normal team match)
-      @12 char[33] title
-      @45 char[17] password (non-empty -> lock icon, sub_7178C0 L388419)
-      @62 i32
-      @66 5 x (u16 map_id, u16) = 20B map thumbnails (0..8, 10..17, 20/21, 30/31)
-      @86 i32 state        (sub_7178C0 L388368/388404: -1 unjoinable, 0 waiting, 1/2 playing)
-      @90 i32
-      @94 u16
-      @96 u8
-      @97 i32
+      @4  i32 room_no                  -> Value[0]  (text column this+248)
+      @8  i32 mode                     -> Value[1]
+      @12 char[33] title               -> Value[2..] (text column this+252)
+      @45 char[17] password            -> Value[10]+1 (non-empty -> lock icon, sub_7178C0 L388417)
+      @62 i32                          -> Value[22] (not read by sub_7178C0 normal list)
+      @66 5 x (u16 map_id, u16) = 20B  -> map thumbnails (0..8, 10..17, 20/21, 30/31)
+      @86 i32 state                    -> Value[21]: -1 unjoinable, 0 waiting (0/1 lock icon),
+                                          1 playing (icon 2), 2 starting/full (icon 3) (L388402)
+      @90 i32 show_map_thumbnails      -> Value[20]: != 0 shows the 5 map sprites (L388381).
+                                          NOTE: this is a boolean gate, NOT cur_players! The
+                                          normal lobby room list does NOT render player counts.
+      @94 u16 / @96 u8                 -> HIWORD/LOBYTE(Value[24]) (event/league badge gates)
+      @97 i32                          -> Value[23] (event/league badge gate, L388432)
+
+    `max_players` / `cur_players` are server-side metadata only; neither is rendered by
+    sub_7178C0 on the normal lobby room list.
     """
 
     room_no: int = 1
@@ -221,6 +228,7 @@ class RoomSummary:
     cur_players: int = 1
     map_id: int = 1
     playing: bool = False
+    show_map_thumbnails: bool = True
 
     def pack_body(self) -> bytes:
         state = 1 if self.playing else 0
@@ -229,9 +237,9 @@ class RoomSummary:
             struct.pack("<ii", self.room_no, self.mode)
             + cstr(self.title, 33)
             + cstr(self.password, 17)
-            + struct.pack("<i", self.max_players)
+            + struct.pack("<i", 0)
             + maps
-            + struct.pack("<iiHBi", state, self.cur_players, 0, 0, 0)
+            + struct.pack("<iiHBi", state, 1 if self.show_map_thumbnails else 0, 0, 0, 0)
         )
 
 
@@ -592,31 +600,36 @@ def build_8024(
     password: str = "",
     max_players: int = 6,
     map_id: int = 1,
-    flag54: int = 0,
+    flag58: int = 0,
     room_kind: int = 0,
+    field1960: int = 0,
+    flag92: int = 0,
 ) -> bytes:
-    """Full room info reply to C->S 8023{0} (sub_8132F0, 0x008132F0, L496632): 101B.
+    """Full room info reply to C->S 8023{0} / 6018{0} (sub_8132F0, 0x008132F0, L496632): **105B**.
 
-    @0  i32 room_no       -> text_roomid
-    @4  char[33] title    -> textinput_roomtitle / room+1718
-    @37 char[17] password -> room+1269 (non-empty sets room+232 = 1)
-    @54 i32 flag          -> room+212
-    @58 5 x (u16 map_id, u16) = 20B map-option thumbnails (0..8, 10..17, 20/21, 30/31)
-    @78 i32 (skipped by cursor at L496751)
-    @82 i32 max_players   -> mgr+4752 (2=1v1, 4=2v2, 6=3v3; sub_82BA60 L507531)
-    @86 u16 room_kind     -> LOBYTE written to mgr+4828 (0 = normal match)
-    @88 u8                -> room+224
-    @89 i32               -> room+228
-    @93 i32, @97 i32
+    Cursor verified line-by-line (L496665..496775) AND by objdump 0x813351..0x81339d:
+      @0   i32 room_no       -> Value -> text_roomid
+      @4   i32 field1960     -> room+1960 (0x7A8; MUST be present — title starts at @8!)
+      @8   char[33] title    -> textinput_roomtitle / room+1718
+      @41  char[17] password -> room+1269 (non-empty sets room+232 = 1)
+      @58  i32 flag          -> room+212 (mentor/limit gate -> mgr+7240)
+      @62  5 x (u16 map_id, u16) = 20B map-option thumbnails (0..8, 10..17, 20/21, 30/31)
+      @82  4B skipped        (Src += 4 at L496751)
+      @86  i32 max_players   -> mgr+4752 (2=1v1, 4=2v2, 6=3v3; sub_82BA60 L507531)
+      @90  u16 room_kind     -> LOBYTE written to mgr+4828 (0 = normal match)
+      @92  u8 flag           -> room+224
+      @93  i32               -> room+228
+      @97  i32 v25 (unused), @101 i32 v15 (unused)
+    Total: 4+4+33+17+4+20+4+4+2+1+4+4+4 = 105 bytes.
     """
-    p = bytearray(101)
-    struct.pack_into("<i", p, 0, room_no)
-    p[4:37] = cstr(title, 33)
-    p[37:54] = cstr(password, 17)
-    struct.pack_into("<i", p, 54, flag54)
+    p = bytearray(105)
+    struct.pack_into("<ii", p, 0, room_no, field1960)
+    p[8:41] = cstr(title, 33)
+    p[41:58] = cstr(password, 17)
+    struct.pack_into("<i", p, 58, flag58)
     for i in range(5):
-        struct.pack_into("<HH", p, 58 + 4 * i, map_id & 0xFFFF, 0)
-    struct.pack_into("<iHBi", p, 82, max_players, room_kind & 0xFFFF, 0, 0)
+        struct.pack_into("<HH", p, 62 + 4 * i, map_id & 0xFFFF, 0)
+    struct.pack_into("<iHBi", p, 86, max_players, room_kind & 0xFFFF, flag92 & 0xFF, 0)
     return bytes(p)
 
 
@@ -629,9 +642,28 @@ def build_6033(max_players: int = 6, sub_mode: int = 0, flag: int = 0) -> bytes:
     """Room match-mode / max-player update (sub_819BF0, 0x00819BF0, L499329): 24B.
 
     {i32 1, i32 0, i32 unused, i32 max_players -> mgr+4752, i32 sub_mode -> mgr+4768, i32 flag}.
-    flag 0 -> sub_5A79D0(mgr, 0); flag 1 -> sub_5A79D0(mgr, 1); else sub_5A79D0(mgr, 2).
+    When mgr+4828 != 6: flag==0 -> sub_5A79D0(mgr,0) then refreshes UI (sub_82BA60/sub_829260).
+    flag!=0 only falls through to UI refresh when room+1296==6 (->sub_5A79D0(1)) or
+    (flag==1 and room+1296==10 -> sub_5A79D0(2)); otherwise it returns WITHOUT refreshing UI.
     """
     return struct.pack("<6i", 1, 0, 0, max_players, sub_mode, flag)
+
+
+def build_6011_stub() -> bytes:
+    """Safe no-op reply to C->S 6012{0} (sub_70D5E0, 0x0070D5E0, L384308): 4B {i32 0}.
+
+    @0 == 1 triggers the full ~600-line character/inventory/skill/points sync (NOT yet
+    implemented — see docs/08). Any other value returns immediately without reading @4.
+    """
+    return struct.pack("<i", 0)
+
+
+def build_6168_no_mentor() -> bytes:
+    """Empty mentor-info reply to C->S 6167 (sub_7209B0, 0x007209B0, L391697): 4B {i32 -1}.
+
+    -1 sets mgr+5715 = 0 and mgr+5764 = 0 without reading any further bytes.
+    """
+    return struct.pack("<i", -1)
 
 
 def build_6041(map_id: int = 1) -> bytes:

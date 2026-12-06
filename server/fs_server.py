@@ -10,10 +10,11 @@ Implements:
   * Channel/mode entry 9184->9185 (24B Slot C redirect)
   * Server-switch chain 6121->6122->6081->6082 + post-reconnect 6385->1024 (+ 6017)
   * Lobby room list 8001->8002 (20B begin / 101B upsert / 8B remove / 4B end) (docs/07)
-  * Room create/join 8005->8006 (13B), deferred init on C->S 6018 / 8023 -> 8024 (101B),
+  * Room create/join 8005->8006 (13B), deferred init on C->S 6018 / 8023 -> 8024 (105B),
     6041 (map), 6033 (24B mode), 6017 (room rosters & 43B op=2 updates) (docs/07)
-  * Room chat (5001 type=2 -> 5002), team switch 6020->6021+6017(op=2), ready 15301->6017(op=2),
-    start 6022->6025(0) handoff to CLogicLayer_GamePlayGround, leave 8007/4001->8008(0) (docs/07)
+  * Room chat (5001 type=9 room / type=4 team-only -> 5002), team switch 6020->6021+6017(op=2),
+    ready 15301->6017(op=2), start 6022->6025(0) handoff to CLogicLayer_GamePlayGround,
+    leave 8007/4001->8008(0) (docs/07)
   * Heartbeat 20000->20001 and client send-error report 32118 logging
 
 Single-port mode (default): Slot B and Slot C point back to --advertise-ip:--port; the
@@ -49,6 +50,7 @@ from server.protocol import (
     build_5002,
     build_6007_channels,
     build_6009,
+    build_6011_stub,
     build_6013,
     build_6017_add_user,
     build_6017_mark_dirty,
@@ -63,6 +65,7 @@ from server.protocol import (
     build_6100,
     build_6122,
     build_6135,
+    build_6168_no_mentor,
     build_8002_begin,
     build_8002_end,
     build_8002_remove,
@@ -103,6 +106,9 @@ class ServerConfig:
     room_max_players: int = 6  # 2 (1v1), 4 (2v2), 6 (3v3)
     default_map: int = 1
     allow_solo_start: bool = True  # allow StartGame without two non-empty balanced teams
+    # clientoption.opt [CLIENTOPTION] m_Readybutton defaults to 0: non-masters have NO Ready
+    # button and never send 15301. Requiring ready by default would deadlock stock clients.
+    require_ready: bool = False
 
     @property
     def redirect_port(self) -> int:
@@ -213,10 +219,10 @@ class GameRoom:
                 return t
         return None
 
-    def can_start(self, allow_solo: bool) -> bool:
+    def can_start(self, allow_solo: bool, require_ready: bool = False) -> bool:
         if self.playing or not self.members:
             return False
-        if not all(m.ready or m.chief for m in self.members.values()):
+        if require_ready and not all(m.ready or m.chief for m in self.members.values()):
             return False
         if allow_solo:
             return True
@@ -624,9 +630,11 @@ class ClientConnection:
                 # if client is in Channel layer (620DF0 fallback) 20B is expected.
                 # Both Channel(20B) and Lobby(8B) read {i32 0, u32 flag} first; Lobby stops at 8B,
                 # so 20B Channel format satisfies BOTH readers without over-read!
-                self.stage = "lobby"
+                # Client pops back to Channel (layer 14, sub_620DF0), NOT Lobby: do not mark
+                # as lobby or lobby_peers() would broadcast 6017/8002/5002 to the char screen.
+                self.stage = "channel_select"
                 self.send(1004, build_1004_channel(flag5712=0, mode=0, flag5713=0))
-                LOG.info("[%s] re-auth (Slot A) OK -> 1004 Channel/Lobby-compatible (20B)", self.label)
+                LOG.info("[%s] re-auth (Slot A) OK -> 1004 Channel (20B), back to char select", self.label)
                 return
         await self._do_login(name or (acct.account if acct else ""), req.version_ok)
 
@@ -682,8 +690,10 @@ class ClientConnection:
         req_slot = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else -1
         slot = 0 if req_slot < 0 else req_slot
         ch = acct.chars[slot] if 0 <= slot < len(acct.chars) else None
-        if ch is not None:
-            acct.selected_char = slot
+        # DO NOT mutate acct.selected_char here: the client chains 6099 in the background for
+        # every occupied slot and NEVER sends which slot the user clicked (6010's trailing 17B
+        # are all zero, 8740 is 0B). Mutating here silently locked multi-char accounts to the
+        # last fetched slot (docs/08).
         self.send(6100, build_6100(slot, ch, trophies=acct.trophies))
         LOG.info("[%s] 6099 slot=%d -> 6100 (%s)", self.label, req_slot, ch.name if ch else "empty")
 
@@ -724,9 +734,23 @@ class ClientConnection:
         acct = self.account or self.server.get_or_create_account("guest_char", self.peer_ip)
         self.account = acct
         chan = next((c for c in self.server.channels if c.channel_id == ch_id), None)
-        if chan is None:
-            LOG.warning("[%s] 6010 unknown channel %d -> 6009(-6)", self.label, ch_id)
+        if not acct.chars:
+            LOG.warning("[%s] 6010 no character -> 6009(-6 T_MSG_CHAR_010)", self.label)
             self.send(6009, build_6009(-6))
+            return
+        if chan is None or not chan.is_open:
+            LOG.warning("[%s] 6010 unknown/closed channel %d -> 6009(-1 T_MSG_MATCH_034)", self.label, ch_id)
+            self.send(6009, build_6009(-1))
+            return
+        if chan.channel_id == 1 and len(self.server.online) >= chan.max_load:
+            LOG.warning("[%s] 6010 channel %d full -> 6009(-1)", self.label, ch_id)
+            self.send(6009, build_6009(-1))
+            return
+        lv = acct.current_char().level
+        if not (chan.min_level <= lv <= chan.max_level):
+            LOG.warning("[%s] 6010 level %d outside [%d,%d] -> 6009(-23 T_MSG_MATCH_018)",
+                        self.label, lv, chan.min_level, chan.max_level)
+            self.send(6009, build_6009(-23))
             return
         self.channel_id = ch_id
         self.stage = "entering_channel"
@@ -844,11 +868,27 @@ class ClientConnection:
                 dst.send(5002, pkt)
             self.send(5002, pkt)
             LOG.info("[%s] whisper %s -> %s: %s", self.label, sender, target, text)
-        elif self.room is not None and chat_type in (0, 2, 9):
-            # Room normal chat uses type=2 (sub_825E40 L506258: sub_5E8D70(2, Str, nullptr)).
-            self.room.broadcast(5002, build_5002(chat_type, sender, text))
-            LOG.info("[%s] chat[room %d type=%d] %s: %s",
-                     self.label, self.room.room_no, chat_type, sender, text)
+        elif self.room is not None and chat_type in (0, 9):
+            # Room tab 0 (normal room chat) sends chat_type=9 (sub_825E40 L506268:
+            # sub_5E8D70(9, Str, nullptr)); Room 5002 handler sub_819DD0 routes 9 -> room tab.
+            # Normalize legacy type=0 inside a room to 9 so tab alarms render correctly.
+            self.room.broadcast(5002, build_5002(9, sender, text))
+            LOG.info("[%s] chat[room %d type=9] %s: %s",
+                     self.label, self.room.room_no, sender, text)
+        elif self.room is not None and chat_type == 4:
+            # Room tab 2 (team chat) sends chat_type=4 (sub_825E40 L506263) -> same team only.
+            me = self._room_member()
+            pkt = build_5002(4, sender, text)
+            for m in list(self.room.members.values()):
+                if me is not None and m.team == me.team:
+                    m.conn.send(5002, pkt)
+            LOG.info("[%s] chat[room %d team=%s type=4] %s: %s",
+                     self.label, self.room.room_no, me.team if me else None, sender, text)
+        elif chat_type == 2:
+            # Club chat (sub_825E40 L506258 / Lobby): club system is not implemented.
+            self.send(5002, build_5002(9 if self.room is not None else 0,
+                                       "System", "Club chat is not available on this server."))
+            LOG.info("[%s] chat[type=2 club] %s: %s (club unsupported)", self.label, sender, text)
         elif chat_type == 0:
             pkt = build_5002(0, sender, text)
             for peer in self._lobby_peers():
@@ -920,13 +960,25 @@ class ClientConnection:
         Client Lobby OnInit (sub_6EE640 L370485) sends 8001 automatically on entering Lobby.
         """
         filt = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
-        page = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
-        if page < 0:
-            page = 0
+        arg = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
+        dir_flag = struct.unpack_from("<i", p, 8)[0] if len(p) >= 12 else 1
         rooms = sorted(self.server.rooms.values(), key=lambda r: r.room_no)
         page_size = 10
-        start = (page if filt == 0 else 0) * page_size
-        chunk = rooms[start : start + page_size] if start < len(rooms) else rooms[:page_size]
+        if filt == 0:
+            # Page-number mode (client a2=5): @4 is the target page index.
+            page = max(0, arg)
+            start = page * page_size
+            chunk = rooms[start : start + page_size]
+        else:
+            # Cursor mode (client a2=6/7/8 because we advertise list_mode=1 -> this+648=6):
+            # @4 is last_room_no + 1 (dir=1, sub_714170 L387152) or first_room_no - 1 (dir=-1).
+            # On the very first request after entering Lobby this+648 is not 6 yet, so the
+            # client sends cursor=0, dir=1 (L387160).
+            if dir_flag < 0:
+                chunk = [r for r in rooms if r.room_no <= arg][-page_size:]
+            else:
+                chunk = [r for r in rooms if r.room_no >= arg][:page_size]
+            page = arg
         # list_mode=1 (v50=1 -> this+648=6) makes sub_7178C0 index rows by list order
         # (0..9) instead of `room_no - 10*page`, so any room_no renders on every page.
         self.send(8002, build_8002_begin(v48=0, list_mode=1, page=0))
@@ -949,7 +1001,14 @@ class ClientConnection:
             self.send(8006, build_8006(1, -31))
             return
         if self.room is not None:
-            self.server.leave_room(self)
+            # Silently leaving without 8008 would desync the client (it is still in Room UI).
+            LOG.warning("[%s] 8005 while already in room %d -> 8006(-31)",
+                        self.label, self.room.room_no)
+            self.send(8006, build_8006(1, -31))
+            return
+        if self.stage != "lobby":
+            self.send(8006, build_8006(1, -31))
+            return
         req_type = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 1
         if req_type == 0:
             room_no = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else -1
@@ -1034,7 +1093,7 @@ class ClientConnection:
         if trigger_pid == 6022 and not me.chief:
             self.send(6025, build_6025(-1))
             return
-        if not room.can_start(self.cfg.allow_solo_start):
+        if not room.can_start(self.cfg.allow_solo_start, self.cfg.require_ready):
             self.send(6025, build_6025(-1))
             LOG.info("[%s] %d start rejected (teams %d vs %d, ready=%s)",
                      self.label, trigger_pid, room.team_count(0), room.team_count(1),
@@ -1053,8 +1112,22 @@ class ClientConnection:
         await self._start_room_game(6022)
 
     async def on_6046(self, p: bytes) -> None:
-        """Pause/countdown trigger (sub_812240 path, 4B) — treated as start confirmation in bring-up."""
-        await self._start_room_game(6046)
+        """sub_812240(0) sends 6046 (4B) from button_gamepause (L504234, practice mode) or
+        popup cancel (event 32, L508755). It is NOT a start-game request — never start here."""
+        LOG.info("[%s] 6046 pause/cancel (%dB) in room=%s ignored (not a start request)",
+                 self.label, len(p), self.room.room_no if self.room else None)
+
+    async def on_6012(self, p: bytes) -> None:
+        """Lobby OnInit (sub_6EE640 L370558) unconditionally sends 6012{0} (4B) to request the
+        full local character/inventory/skill/points sync S->C 6011 (sub_70D5E0 L384308).
+        Full 6011(@0==1) layout is not yet implemented (docs/08); 4B {i32 0} is a safe no-op."""
+        self.send(6011, build_6011_stub())
+        LOG.info("[%s] 6012 -> 6011(0) [stub: full character sync not yet implemented]", self.label)
+
+    async def on_6167(self, p: bytes) -> None:
+        """Lobby OnInit (sub_6EE640 L370564) sends 6167 (0B) for mentor info -> 6168{-1} (none)."""
+        self.send(6168, build_6168_no_mentor())
+        LOG.debug("[%s] 6167 -> 6168(-1) (no mentor)", self.label)
 
     def _leave_current_room(self) -> None:
         if self.room is not None:
@@ -1126,7 +1199,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="default max players for created rooms: 2=1v1, 4=2v2, 6=3v3 (default: 6)")
     ap.add_argument("--map-id", type=int, default=1, help="default room map_id for 8024/6041 (default: 1)")
     ap.add_argument("--no-solo-start", action="store_true",
-                    help="require two non-empty balanced teams and all non-master players ready before 6022")
+                    help="require two non-empty balanced teams (team0 == team1 > 0) before 6022")
+    ap.add_argument("--require-ready", action="store_true",
+                    help="also require all non-master players to send 15301 Ready before 6022 "
+                         "(only use when clientoption.opt sets m_Readybutton=1)")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug-level packet logging")
     return ap
 
@@ -1159,6 +1235,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         room_max_players=args.room_size,
         default_map=args.map_id,
         allow_solo_start=not args.no_solo_start,
+        require_ready=args.require_ready,
     )
     try:
         asyncio.run(_amain(cfg))

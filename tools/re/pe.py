@@ -8,12 +8,43 @@ EXE = _os.path.join(_os.path.dirname(_os.path.dirname(HERE)), 'FreeStyleU_DEVM.e
 with open(EXE, 'rb') as f:
     DATA = f.read()
 
+def _load_sections():
+    """Parse PE section headers -> list of (name, va_start, vsize, raw_ptr, raw_size).
+
+    NOTE: `VA - ImageBase == file_offset` ONLY holds for .text/.rdata and the
+    initialized prefix of .data (VA < 0x11A9000). Beyond .data's SizeOfRawData
+    (0x11A9000..0x1209000) is zero-filled BSS — reading the file at VA-0x400000
+    there actually returns .rsrc bytes! .export/.import also have raw_ptr != RVA.
+    """
+    pe_off = struct.unpack_from('<I', DATA, 0x3C)[0]
+    image_base = struct.unpack_from('<I', DATA, pe_off + 24 + 28)[0]
+    num_sec = struct.unpack_from('<H', DATA, pe_off + 6)[0]
+    opt_size = struct.unpack_from('<H', DATA, pe_off + 20)[0]
+    sec_off = pe_off + 24 + opt_size
+    secs = []
+    for i in range(num_sec):
+        off = sec_off + 40 * i
+        name = DATA[off:off+8].rstrip(b'\x00').decode('latin1')
+        vsize, rva, rawsize, rawptr = struct.unpack_from('<IIII', DATA, off + 8)
+        secs.append((name, image_base + rva, vsize, rawptr, rawsize))
+    return secs
+
+
+SECTIONS = _load_sections()
+
+
 def read_va(va, size):
-    # VA - 0x400000 == file offset for .text, .rdata, .data in this binary
-    off = va - 0x400000
-    if off < 0 or off >= len(DATA):
+    if size <= 0:
         return b''
-    return DATA[off:off+size]
+    for _name, vstart, vsize, rawptr, rawsize in SECTIONS:
+        if vstart <= va < vstart + vsize:
+            delta = va - vstart
+            if delta >= rawsize:
+                return b'\x00' * size  # zero-filled BSS tail (.data >= 0x11A9000)
+            avail = min(size, rawsize - delta)
+            chunk = DATA[rawptr + delta : rawptr + delta + avail]
+            return chunk + b'\x00' * (size - avail)
+    return b''
 
 def u32(va):
     b = read_va(va, 4)
