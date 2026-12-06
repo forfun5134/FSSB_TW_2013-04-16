@@ -3,7 +3,7 @@
 本目錄記錄台服《FreeStyle 街頭籃球》**2013-04-16** 客戶端（`FreeStyleU_DEVM.exe`）的網路通訊協定逆向結果。
 所有結論均以倉庫內的 **PE 執行檔機器碼（`objdump`）** 與 **Hex-Rays 9.5 反編譯輸出（`FreeStyleU_DEVM.exe.c`）** 交叉驗證，並由 `tools/re/` 下的可重現靜態分析腳本自動抽出封包表。
 
-> **狀態**：第一階段（協定逆向與文件化）、第二階段（啟動參數、角色槽位、頻道列表與換服進大廳，第 06 章）、第三階段（房間列表、建房／進房、房長設定、`/kick`、離房與 `8107`/`8064` 回房／回大廳，第 07 章），以及 **第四階段前半（`32100..32115` 開局 P2P 控制交握＋ENet 1.1 變體 UDP STUN／RTT＋最終 Host 評選，第 03 章 §1）** 均已實作於 [`server/`](../server/)，並通過 **13 個 TCP/UDP loopback smoke test（零 ResourceWarning）**。下一步：以真實 Windows 客戶端驗證 `32100..32115 → 6025{0}` 進場（M-15），並補齊對稱 NAT 的 UDP relay與 Game 階段剩餘 TCP 封包（`8213`/`8263`/`8802` 等）。
+> **狀態**：第一階段（協定逆向與文件化）、第二階段（啟動參數、角色槽位、頻道列表與換服進大廳，第 06 章）、第三階段（房間列表、建房／進房、房長設定、`/kick`、離房與 `8107`/`8064` 回房／回大廳，第 07 章），以及 **第四階段伺服器端鏈路（`32100..32115` 開局 P2P 控制交握＋ENet 1.1 變體 UDP STUN／RTT＋最終 Host 評選＋對稱 NAT 透明 UDP relay，第 03 章 §1；比賽自然收尾 `7051`/`6200`/`7012 → 8107{0}` 與教學／AI TCP 封包，第 05 章 §9）** 均已實作於 [`server/`](../server/)，並通過 **15 個 TCP/UDP loopback smoke test（零 ResourceWarning）**。下一步：以真實 Windows 客戶端驗證 `32100..32115 → 6025{0} → 整場比賽 → 8107` 進場與回房（M-15），並視需要補齊可選的 RakNet `net_type=0` STUN。
 
 ## 文件導覽
 
@@ -11,11 +11,11 @@
 |---|---|---|
 | [01 — TCP 傳輸層與封包編解碼](01-tcp-transport.md) | `CTCPClient`、握手 `10/11/12`、滾動 XOR、非對稱 8B 標頭、心跳與 Observer 通道 | C->S 與 S->C 的 **8B 標頭位元組排列不同**；`12` 仍為明文；完整 Python codec 見 [`tools/re/tcp_codec.py`](../tools/re/tcp_codec.py) |
 | [02 — 啟動、登入與多伺服器拓撲](02-login-and-topology.md) | `Option.ini`、三組 `(IP,port)` 重連快取、`1003/1023→1004`、`6385→1024`、`6134/6099/6008/15401/6010→6009`、`15001` | `1004` 成功長度 `77 + 8*cnt`；`-50` 附帶 128B 自訂錯誤訊息；`1003` 前 205B 欄位表（選角／頻道流程已修正，見 06 章） |
-| [03 — P2P 傳輸層](03-p2p-transport.md) | TCP `32100..32118` 控制、RakNet 3.x、**ENet 1.1/1.2 混合變體**、NAT 打洞、`CPacketComposer` 5B 標頭 | 所有遊戲封包硬編碼 **Reliable**；ENet **不是**標準 1.3（前置 LE `u32 connectID`、無 sessionID/checksum）；自訂 f16 **預設關閉**；**Room 層長度已勘誤**（`32102/32114`=22B、`32112`=44B、`32106`=`8+51k` B）並已實作於 `server/p2p_enet.py`＋`server/start_handshake.py` |
+| [03 — P2P 傳輸層](03-p2p-transport.md) | TCP `32100..32118` 控制、RakNet 3.x、**ENet 1.1/1.2 混合變體**、NAT 打洞、`CPacketComposer` 5B 標頭 | 所有遊戲封包硬編碼 **Reliable**；ENet **不是**標準 1.3（前置 LE `u32 connectID`、無 sessionID/checksum）；自訂 f16 **預設關閉**；**Room 層長度已勘誤**（`32102/32114`=22B、`32112`=44B、`32106`=`8+51k` B）並已實作於 `server/p2p_enet.py`＋`server/start_handshake.py`；**雙向打洞皆 0 時自動改走 `server/p2p_relay.py` 重打洞** |
 | [04 — TCP 封包家族與分派架構](04-tcp-packet-families.md) | 116 個 dispatcher、1,242 個綁定、各 ID 區段歸屬、聊天、球團/錦標賽、**72 個無直接讀取 S->C 分類** | `min_len == 0` **不代表空封包**：分為「真空通知 / 轉 UI vslot[40] / 間接佇列」三類 |
-| [05 — P2P 球局訊息協定](05-p2p-game-protocol.md) | Host 權威模型、`1101..1103` 生命週期、`1000/6501` 移動、`1007` 投籃、`1300` 球權、`66xx` 賽事流程 | 以 Lua `"call_*"` 字串精確錨定 `6602` 開球、`6606/6614/6615/6618/6630` 各類違例、`6661` 投降、`6601` 結算 |
+| [05 — P2P 球局訊息協定](05-p2p-game-protocol.md) | Host 權威模型、`1101..1103` 生命週期、`1000/6501` 移動、`1007` 投籃、`1300` 球權、`66xx` 賽事流程 | 以 Lua `"call_*"` 字串精確錨定 `6602` 開球、`6606/6614/6615/6618/6630` 各類違例、`6661` 投降、`6601` 結算；**§9 新增 Game 收尾 TCP 鏈（`7051→7052`、`6200`/`7012` 全員表決→`8107`）與 `8213/8263/8802/4131` 回覆** |
 | [06 — 啟動參數、分流／角色選擇與換服進大廳](06-launch-channel-lobby.md) | 命令列參數、Slot A/B/C 讀寫端、`1004` 三種層級格式、`6134→6135→6099⇄6100` 角色槽、`6008→6007` 頻道列表、`15401→15402→6010→6009`、`6121→6122→6081→6082`、`6385→1024`、`6017` 玩家列表 | 直接用 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 啟動手動登入；`6009` 成功只回 39B Slot B 轉址；`6017 @53 char_type` 必須 `1..5` |
-| [08 — 審計盤點：缺失、有疑慮與硬編碼](08-audit-gaps-and-hardcoding.md) | 交叉審計 `server/` + `docs/` 對照客戶端二進位：已修復 bug 清單、未實作封包分層、`clientoption.opt` 全域旗標、硬編碼／持久化缺口、Stage 4 開局交握鏈（§2.1） | 五輪審計已修 F-01..16、M-02、M-03、D-01..D-07 與 M-01 前半（開局交握）；剩餘主要缺口為真實客戶端實測（M-15）、對稱 NAT relay 與持久化（M-14） |
+| [08 — 審計盤點：缺失、有疑慮與硬編碼](08-audit-gaps-and-hardcoding.md) | 交叉審計 `server/` + `docs/` 對照客戶端二進位：已修復 bug 清單、未實作封包分層、`clientoption.opt` 全域旗標、硬編碼／持久化缺口、Stage 4 開局交握鏈（§2.1） | 六輪審計已修 F-01..16、M-02、M-03、D-01..D-07 與 M-01 伺服器端（開局交握＋對稱 NAT relay＋比賽收尾／教學 TCP）；剩餘主要缺口為真實客戶端實測（M-15）與持久化（M-14） |
 | [07 — 房間生命週期](07-room.md) | `8001→8002` 房間列表、`8005→8006`（13B）開／進房、`6018/8023→8024+6041+6033+6017`、換隊 `6020→6021`、Ready `15301`、離房 `8007/4001→8008/4002`、開局 `6022→32100..32115→6025`、`8107`/`8064` | `objdump` 證實開房 `8005` 只送 **4B**；必須等 Room OnInit 送 `6018` 再推房間封包；`15301` **沒有** `15302` 回覆；房長設定 `6040/6031/6032/6173/6175` 與 `/find`/`/invite`/`/kick` 已補齊；`6022` 預設先跑開局交握，Host `32113`＋各 Client `32115`（`32114` state 6）全就緒才送 `6025{0}` |
 | [附錄 A — TCP C->S 總表](appendix-tcp-c2s.md) | 414 個常數 PID（954 發送點、928 靜態長度） | 自動產生；含 payload 長度、發送 VA/行號、寫入欄位摘要 |
 | [附錄 B — TCP S->C 總表](appendix-tcp-s2c.md) | 501 個 PID（0 未解析、0 空 handler） | 自動產生；含綁定層、handler VA/行號、最小讀取下界、無讀取分類 |
@@ -60,7 +60,7 @@ python3 tools/re/gen_docs_tables.py
 # 4. 驗證 TCP 加解密參考實作（雙向 roundtrip + replay 拒絕測試）
 python3 tools/re/tcp_codec.py
 
-# 5. 執行伺服器的 TCP/UDP loopback 端到端冒煙測試（13 個測試案例）
+# 5. 執行伺服器的 TCP/UDP loopback 端到端冒煙測試（15 個測試案例）
 python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 
 # 6. 啟動本機私服（預設 0.0.0.0:10001，轉址 IP 127.0.0.1）
@@ -83,5 +83,5 @@ python3 tools/re/switchwalk.py 80D250 # 追蹤 jump-table / cmp 鏈將 case 值�
 2. ~~**`6009` 完整角色資料**~~（**已結案，見 06 章 §5**）：`6009` 成功為 **39B Slot B 轉址**；大廳玩家外觀／道具由 **`6017`（op=1，150 + 4*item_cnt B）** 承載。
 3. ~~**Slot A/B/C 的寫入端**~~（**已結案，見 06 章 §2**）：Slot A = `sub_727FB0`、Slot B = `6009`、Slot C = `9185`。
 4. ~~**`40000`、`8082→8083`、房間清單與建房／進房流程**~~（**已結案，見 06 章 §6 與 [07 章](07-room.md)**）：`40001→40000`（`sub_AE81E0`）為 GM／除錯數值指令（op 1..11；op 10 無 `break` 需 16B）；`8080→8081`（4B）／`8082→8083`（12B）為房間列表排序／篩選；`8001→8002`（`sub_719430`）為 20/101/8/4B 房間串流；`8005→8006`（13B）開／進房後由 Room OnInit 的 **`6018`/`8023`** 觸發 `8024`（**105B**）+ `6041`（4B）+ `6033`（24B）+ `6017` 名單。
-5. ~~**`32100..32115` 開局 Host 選舉與 ENet STUN**~~（**已實作，見 [03 章 §1](03-p2p-transport.md)**）：`server/start_handshake.py`＋`server/p2p_enet.py` 已完成 ENet `net_type=2` 開局交握（選出的 Host 為其中一位玩家的客戶端，負責權威模擬）。**剩餘**：對稱 NAT 打洞失敗時的伺服器端 UDP relay、RakNet（`net_type=0`）STUN，以及 Game 階段尾端 TCP 封包（`8213`/`8263`/`8802` 等）與 P2P `1001..1060` 動作語義對照（供除錯與錄影分析）。
+5. ~~**`32100..32115` 開局 Host 選舉與 ENet STUN**~~（**已實作，見 [03 章 §1](03-p2p-transport.md)**）：`server/start_handshake.py`＋`server/p2p_enet.py` 已完成 ENet `net_type=2` 開局交握（選出的 Host 為其中一位玩家的客戶端，負責權威模擬）。**已補齊**：對稱 NAT 打洞失敗時的伺服器端透明 UDP relay（`server/p2p_relay.py`）與 Game 階段尾端 TCP 封包（`6200`/`7012`/`7051`/`8063`/`6085`/`8213`/`8263`/`8802`/`4131`/`6028`/`6029`）。**剩餘**：可選 RakNet（`net_type=0`）STUN 與 P2P `1001..1060` 動作語義對照（供除錯與錄影分析）。
 6. **真實客戶端驗證**：`tools/re/tcp_codec.py` 與 `server/test_smoke.py` 已通過協定自洽與 loopback 端到端測試；仍需在 Windows／Wine 下以 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 實連 `server/fs_server.py`（詳見 [`server/README.md`](../server/README.md)），依客戶端實際送出的未知 PID（目前會以 `UNHANDLED C->S pid=...` 記錄）逐一補齊回應。

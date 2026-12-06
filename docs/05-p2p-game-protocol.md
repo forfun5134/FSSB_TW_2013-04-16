@@ -91,7 +91,27 @@
 - **`5011`**：觸發 Lua `"call_relax"`（罰球前／死球時的放鬆動作事件）。
 - **`6623` / `6662`**：存在於 switch case，但沒有獨立 handler 綁定（`no_counterpart` 或空 case），不應假設有 payload。
 
-## 9. 與 Lua 腳本及 UI vmethod 的界線（除錯重點）
+## 9. 比賽結束 TCP 收尾鏈與教學／AI 附屬封包（M-01 後半，已實作）
+
+P2P `6601` 讓各客戶端進入 `CInterfaceLayer_Result` 結算畫面，但**真正離開 Game 層回到房間由主 TCP 驅動**（Game TCP pump `sub_A28430` → `sub_A2C910` L745282，完全不讀 payload）：
+
+| 階段 | C->S（客戶端 → 伺服器） | 伺服器行為（`server/fs_server.py`） | 證據（VA / `.c` 行號） |
+|---|---|---|---|
+| 每節開球 | Host 送 `6085` **4B** `{u32 seed}` | 記錄 `room.last_seed`（Host 已將同一 seed 放進 P2P `6602 @8`，無需 S2C 回覆） | `sub_A48800` L757422；`sub_A47220` L756886 |
+| 正規時間到 | Host 送 `7051` **4B** `{i32 1}`（state 2→13，19s 慶祝，並送 P2P `6640`/`6608`） | 回 `7052`（**0B**，GamePlayGround `vtbl[68]=sub_978B10` no-op） | `sub_A48EB0` L757747；`sub_A48BD0` L757515 |
+| 19s 慶祝結束 | Host state 13→14 送 `7012` **4B** `{i32 1}`＋`6200`（**0B**），並廣播 P2P `6601` 結算 | 記入 `room.finish_votes`，並啟動 `--p2p-result-timeout`（預設 45s）保底回房計時器 | `sub_A48EB0` L757714..757725；`sub_A48B00`/`sub_A47E60` |
+| 結算畫面按「回房間」 | 玩家按 `button_goroom`（或 Result 逾時自動）送 `6200`（0B）＋`7012{1}`（4B），設 `result+1820=1` 等待伺服器 | **所有仍在 Game 的成員皆送達 `6200` 或 `7012` → 立即 `end_room_game()` 廣播 `8107{0}`**（或 Host 保底計時器到點強制 `8107{0}`） | `CInterfaceLayer_Result::sub_7F7B80` L485762；OnUpdate `sub_7F9A60` L486812 |
+| 結算畫面按「回大廳」 | 送 `7012{1}` 後呼叫 `sub_8043B0` 送 `8007`/`4001`；觀戰／特殊模式 `button_exit` 送 `8063`（0B） | 走 `leave_room` 送 **`8064{0}`** 回大廳；若殘局 ≤1 人或空隊，對其餘人送 `8107{0}`；若其餘人皆已表決回房也立即 `8107{0}` | `sub_7F7B80` L485768；`sub_8043B0` L490711；L336412 |
+
+> **注意**：客戶端**沒有 S2C `6201` handler**；S2C `7013`（0B，Game pump L743921）與 `8107`（4B `{i32 0}`）都進 `sub_A2C910`，一般對戰（`dword_11B687C==0 && mgr+5708==0`）會彈出 Game/Result 三層、重顯示 Room（`sub_805F10(room,1)` 設 `room+1228=1`），客戶端隨即自動送 `8023`＋`6018` 完成回房同步。本伺服器統一以 **`8107{0}`** 收尾。
+
+教學／AI 練習模式附屬 TCP（不再落入 `UNHANDLED`）：
+- `8213`（0B，教學 `through.lub` 通關，`sub_998DE0`）→ **`8214` 4B `{i32 0}`**（`sub_5ECAA0` L257387 讀 `@0 i32` 並彈 `T_MSG_TUTORIAL_REWARD`）。
+- `8263`（**13B** `{i32 stage, i32 step+1, i32 sub, u8 op}`，`sub_99F5A0` L676064）→ **`8264`（0B no-op）**。
+- `8802`（0B，練習／AI 離開或過場）→ **`8803`（0B no-op，`vtbl[81]=sub_978B20`）**。
+- `4131`（0B，Host state 4 查詢）→ **`4132` 4B `{i32 0}`**（`sub_A383B0`：`res==0` 無操作）；`6028`（12B）／`6029`（4B）僅記錄（無 S2C handler）。
+
+## 10. 與 Lua 腳本及 UI vmethod 的界線（除錯重點）
 
 在 `.c` 中搜尋 `"call_win"`、`"call_lose"`、`"call_endgame"`、`"call_overtime"`、`"mg_*"` 時，找到的是 `CLogicLayer_*` / `CInterfaceLayer_*` 的 **虛函式或 Lua 呼叫點**（由 `6601`/`6602` 等 P2P handler 間接觸發），**它們本身不是 P2P switch case**。
 追蹤某個遊戲事件時，正確順序是：

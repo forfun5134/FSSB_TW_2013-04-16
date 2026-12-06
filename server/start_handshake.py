@@ -9,6 +9,8 @@ in the Room layer (Game layer has NO 321xx TCP handlers):
   32110 {seq, 0, host, 10x ping_bar}   (UI only; preliminary host + signal bars)
   32106 {seq, k, other_peers[51B]}     -> all 32107 (peer-to-peer UDP '1'/'2' punch results)
   32108 {seq, bw_kbps} (multi-player)  -> all 32109 (1500ms peer 'a' upload probe results)
+  [if any Client<->Host pair got 0 '2' replies in BOTH directions and p2p_relay is on:
+   allocate RelayPair -> re-send 32106 with relay ports to Host+affected Clients -> 32107]
   32112 {seq, 0, ..., opts} to Host    -> Host 32113 {seq, 0, 0} (state 5: binds mgr+404 as ENet server,
                                           sub_AEDBA0 sends 5B raw UDP pre-poke to each peer's obs_ip:obs_port)
   32114 {seq, host_ip, host_port}      -> each Client 32115 {seq, 0} (state 6: plain ENet connect, IsConnected)
@@ -29,7 +31,9 @@ import asyncio
 import enum
 import logging
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable, Optional, Sequence
+from typing import TYPE_CHECKING, Callable, Iterable, Optional, Sequence
+
+from server.p2p_relay import RelayPair
 
 from server.protocol import (
     NET_TYPE_ENET,
@@ -127,6 +131,7 @@ class GameStartHandshake:
                 chief=m.chief,
             )
         self._by_char = {p.char_name: p for p in self.parts.values()}
+        self.relays: dict[frozenset[str], RelayPair] = {}
         self._wake = asyncio.Event()
         self._task: Optional[asyncio.Task[None]] = None
         self._finished = False
@@ -140,8 +145,14 @@ class GameStartHandshake:
 
     def cancel(self) -> None:
         self._finished = True
+        self._release_relays()
         if self._task is not None and not self._task.done():
             self._task.cancel()
+
+    def _release_relays(self) -> None:
+        if self.relays and self.server.relay is not None:
+            self.server.relay.release_many(set(self.relays.keys()))
+        self.relays.clear()
 
     # Note: FreeStyleServer.leave_room calls room.handshake.cancel() directly and keeps
     # the single abort notification in _on_handshake_failed().
@@ -336,18 +347,117 @@ class GameStartHandshake:
     def _elect_host(self) -> _Participant:
         return max(self.parts.values(), key=self._host_score)
 
+    def _relay_for(self, a: _Participant, b: _Participant) -> Optional[RelayPair]:
+        pair = self.relays.get(frozenset((a.account, b.account)))
+        return pair if pair is not None and not pair.closed else None
+
+    def _peer_list_for(self, me: _Participant) -> list[P2PPeerEndpoint]:
+        out: list[P2PPeerEndpoint] = []
+        for q in self.parts.values():
+            if q.account == me.account:
+                continue
+            pair = self._relay_for(me, q)
+            if pair is not None:
+                # Peer q is reached via the socket advertised AS q's endpoint; disable LAN guess.
+                out.append(P2PPeerEndpoint(q.char_name, pair.advertise_ip, pair.port_for(q.account), "", 0))
+                continue
+            qs = q.stun
+            assert qs is not None
+            out.append(P2PPeerEndpoint(q.char_name, qs.pub_ip, qs.pub_port, qs.loc_ip, qs.loc_port))
+        return out
+
+    def _send_punch(self, targets: Iterable[_Participant]) -> None:
+        self.phase = StartPhase.PUNCH
+        for p in targets:
+            p.punch = None
+            self._send(p, 32106, build_32106(self.seq, self._peer_list_for(p)))
+
+    @staticmethod
+    def _allowed_ips(p: _Participant) -> set[str]:
+        ips = {p.conn.peer_ip}
+        if p.stun is not None:
+            ips.update((p.stun.pub_ip, p.stun.loc_ip))
+        return {ip for ip in ips if ip}
+
+    def _needs_relay(self, client: _Participant, host: _Participant) -> bool:
+        """True only when NEITHER side got any '2' reply during 32106 punching.
+
+        If at least one side got '2' replies, UDP flowed in BOTH directions along that path
+        ('1' went out, '2' came back) AND both sides recorded the real mapped obs_ip:obs_port
+        from the received '1' packets (even if one side is behind a symmetric NAT).
+        """
+        c2h = client.punch.get(host.char_name) if client.punch else None
+        h2c = host.punch.get(client.char_name) if host.punch else None
+        if (c2h is not None and c2h.recv_cnt > 0) or (h2c is not None and h2c.recv_cnt > 0):
+            return False
+        return True
+
+    async def _ensure_host_reachability(self, host: _Participant) -> None:
+        mgr = self.server.relay
+        if not self.cfg.p2p_relay or mgr is None or len(self.parts) < 2:
+            return
+        affected: list[_Participant] = []
+        for c in self.parts.values():
+            if c.account == host.account or not self._needs_relay(c, host):
+                continue
+            pair = await mgr.allocate(
+                host.account,
+                c.account,
+                label_a=host.char_name,
+                label_b=c.char_name,
+                ips_a=self._allowed_ips(host),
+                ips_b=self._allowed_ips(c),
+            )
+            if pair is None:
+                LOG.warning(
+                    "room %d seq=%d direct punch failed both ways for %s<->%s and no relay slot free",
+                    self.room.room_no, self.seq, host.char_name, c.char_name,
+                )
+                continue
+            self.relays[pair.key] = pair
+            affected.append(c)
+            LOG.info(
+                "room %d seq=%d direct punch failed both ways %s<->%s -> relay %s:%d / :%d",
+                self.room.room_no, self.seq, host.char_name, c.char_name, pair.advertise_ip,
+                pair.port_for(host.account), pair.port_for(c.account),
+            )
+        if not affected:
+            return
+        # sub_AEE4F0 replaces the whole peer table: re-punch Host AND every relayed Client so
+        # Host's sub_AEDBA0 pre-pokes the Client's relay port and 32107 learns Host's relay port.
+        targets = [host, *affected]
+        self._send_punch(targets)
+        await self._wait_for(
+            lambda: all(p.punch is not None for p in targets),
+            self.cfg.p2p_punch_timeout, "32107",
+        )
+        for c in affected:
+            pr = c.punch.get(host.char_name) if c.punch else None
+            if pr is None or pr.recv_cnt <= 0:
+                LOG.warning(
+                    "room %d seq=%d %s got no '2' replies even via relay from Host %s",
+                    self.room.room_no, self.seq, c.char_name, host.char_name,
+                )
+
     def _host_endpoint_for(self, client: _Participant, host: _Participant) -> tuple[str, int]:
         hs = host.stun
         cs = client.stun
         assert hs is not None and cs is not None
-        # 1) Same public IP (same LAN / NAT or same machine): direct LAN address avoids hairpin NAT.
-        if hs.loc_ip and hs.loc_port and (cs.pub_ip == hs.pub_ip or cs.loc_ip == hs.loc_ip):
-            return hs.loc_ip, host.ready_port or hs.loc_port
-        # 2) Address this client actually observed for Host during 32106/32107 punching.
+        pair = self._relay_for(client, host)
+        if pair is not None:
+            return pair.advertise_ip, pair.port_for(host.account)
         pr = client.punch.get(host.char_name) if client.punch else None
+        # 1) Empirically punched endpoint (got '2' replies): works for same-LAN AND CGNAT cases
+        #    where two households share a public IP but cannot route each other's 192.168.x.x.
         if pr is not None and pr.recv_cnt > 0 and pr.obs_ip and pr.obs_port:
             return pr.obs_ip, pr.obs_port
-        # 3) Host public endpoint from STUN (works for open/cone NAT after Host's AEDBA0 pre-pokes).
+        # 2) Same public IP (same LAN / NAT or same machine): direct LAN address avoids hairpin NAT.
+        if hs.loc_ip and hs.loc_port and (cs.pub_ip == hs.pub_ip or cs.loc_ip == hs.loc_ip):
+            return hs.loc_ip, host.ready_port or hs.loc_port
+        # 3) One-way observed endpoint (Client heard Host's '1' but Host's '2' never arrived).
+        if pr is not None and pr.obs_ip and pr.obs_port:
+            return pr.obs_ip, pr.obs_port
+        # 4) Host public endpoint from STUN (works for open/cone NAT after Host's AEDBA0 pre-pokes).
         if hs.pub_ip and hs.pub_port:
             return hs.pub_ip, host.ready_port or hs.pub_port
         if hs.loc_ip and hs.loc_port:
@@ -390,18 +500,7 @@ class GameStartHandshake:
             # 3) Preliminary host announcement + 32106 -> 32107 peer punching
             prelim = self._elect_host()
             self._announce_host(prelim)
-            self.phase = StartPhase.PUNCH
-            for p in self.parts.values():
-                others = []
-                for q in self.parts.values():
-                    if q.account == p.account:
-                        continue
-                    qs = q.stun
-                    assert qs is not None
-                    others.append(P2PPeerEndpoint(
-                        q.char_name, qs.pub_ip, qs.pub_port, qs.loc_ip, qs.loc_port
-                    ))
-                self._send(p, 32106, build_32106(self.seq, others))
+            self._send_punch(self.parts.values())
             await self._wait_for(
                 lambda: all(p.punch is not None for p in self.parts.values()),
                 self.cfg.p2p_punch_timeout, "32107",
@@ -416,11 +515,12 @@ class GameStartHandshake:
                     self.cfg.p2p_speed_timeout, "32109",
                 )
 
-            # 5) Elect final Host -> 32112(@4=0) -> Host 32113{seq, 0, 0}
+            # 5) Elect final Host -> relay fallback for unreachable Clients -> 32112(@4=0) -> 32113
             host = self._elect_host()
             self.host_account = host.account
             if host.account != prelim.account and len(self.parts) > 1:
                 self._announce_host(host)
+            await self._ensure_host_reachability(host)
             LOG.info(
                 "room %d seq=%d elected Host=%s (%s) rtt=%dms pub=%s:%d loc=%s:%d",
                 self.room.room_no, self.seq, host.account, host.char_name,
@@ -460,8 +560,9 @@ class GameStartHandshake:
                 self.room.room_no, self.seq, len(self.parts), host.char_name,
             )
             self.on_success(self, host.account)
+            self._release_relays()  # no-op once _on_handshake_success transferred them to room.relays
         except asyncio.CancelledError:
-            pass
+            self._release_relays()
         except HandshakeError as exc:
             self._abort(str(exc))
         except Exception:
@@ -472,6 +573,7 @@ class GameStartHandshake:
         if self._finished:
             return
         self._finished = True
+        self._release_relays()
         self.phase = StartPhase.FAILED
         self.fail_reason = reason
         self._wake.set()

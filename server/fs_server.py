@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from server.p2p_enet import ENetStunProtocol
+from server.p2p_relay import P2PRelayManager
 from server.start_handshake import GameStartHandshake
 from server.protocol import (
     CLIENT_VERSION,
@@ -150,6 +151,14 @@ class ServerConfig:
     p2p_speed_timeout: float = 5.0
     p2p_host_timeout: float = 10.0
     p2p_client_timeout: float = 16.0
+    # Once the Host reaches state 14 (sends 7012/6200), force-end the match via 8107 after
+    # SEC seconds even if some clients never click button_goroom in CInterfaceLayer_Result.
+    p2p_result_timeout: float = 45.0
+    # Transparent server-side UDP relay when direct 32106->32107 punching fails in BOTH
+    # directions between the elected Host and a Client (symmetric NAT / blocked hairpin).
+    p2p_relay: bool = True
+    p2p_relay_max_pairs: int = 256
+    p2p_relay_idle_timeout: float = 180.0
 
     @property
     def redirect_port(self) -> int:
@@ -269,7 +278,12 @@ class GameRoom:
     members: dict[str, RoomMember] = field(default_factory=dict)  # keyed by account name
     game_seq: int = 0
     end_timer: Optional[asyncio.TimerHandle] = field(default=None, repr=False, compare=False)
+    result_timer: Optional[asyncio.TimerHandle] = field(default=None, repr=False, compare=False)
     handshake: Optional[GameStartHandshake] = field(default=None, repr=False, compare=False)
+    host_account: str = ""
+    finish_votes: set[str] = field(default_factory=set, repr=False, compare=False)
+    relays: set[frozenset[str]] = field(default_factory=set, repr=False, compare=False)
+    last_seed: int = 0
 
     def team_count(self, team: int) -> int:
         return sum(1 for m in self.members.values() if m.team == team)
@@ -359,6 +373,7 @@ class FreeStyleServer:
         self._next_room_no = 1
         self._servers: list[asyncio.AbstractServer] = []
         self.stun: Optional[ENetStunProtocol] = None
+        self.relay: Optional[P2PRelayManager] = None
 
     # -- session helpers ----------------------------------------------------
 
@@ -492,25 +507,89 @@ class FreeStyleServer:
         self.broadcast_room_upsert(room, subcmd=2)
         return room, 0
 
+    @staticmethod
+    def _cancel_room_timers(room: GameRoom) -> None:
+        for attr in ("end_timer", "result_timer"):
+            h = getattr(room, attr)
+            if h is not None:
+                h.cancel()
+                setattr(room, attr, None)
+
+    def _release_room_relays(self, room: GameRoom, *, account: Optional[str] = None) -> None:
+        if self.relay is None or not room.relays:
+            return
+        if account is None:
+            keys = set(room.relays)
+        else:
+            keys = {k for k in room.relays if account in k}
+        if keys:
+            self.relay.release_many(keys)
+            room.relays.difference_update(keys)
+
+    def note_game_progress(self, conn: "ClientConnection", pid: int) -> None:
+        """Track C->S 6200 (0B) / 7012 (4B {1}) sent from CInterfaceLayer_Result.
+
+        Host sends 7012{1}+6200 when its 19s post-match celebration ends (state 13 -> 14,
+        sub_A48EB0 L757714..757725). Each client sends 6200+7012{1} on button_goroom
+        (sub_7F7B80 L485762) or when the Result auto-advance timer expires (L486812).
+        Once every in-game member has reported, end_room_game() broadcasts 8107{0} so
+        sub_A2C910 pops Game/Result and re-shows Room (room+1228=1 -> auto 8023/6018).
+        """
+        room = conn.room
+        acct = conn.account.account if conn.account is not None else ""
+        if room is None or not acct or not room.playing or conn.stage != "game":
+            return
+        if acct not in room.members:
+            return
+        first = acct not in room.finish_votes
+        room.finish_votes.add(acct)
+        is_host = acct == room.host_account
+        if first:
+            LOG.info(
+                "room %d seq=%d [%s] %d result-done (%d/%d in-game)%s",
+                room.room_no, room.game_seq, conn.label, pid,
+                sum(1 for m in room.in_game_members() if m.conn.account and m.conn.account.account in room.finish_votes),
+                len(room.in_game_members()), " [Host]" if is_host else "",
+            )
+        if is_host and room.result_timer is None and self.cfg.p2p_result_timeout > 0:
+            seq = room.game_seq
+            room.result_timer = asyncio.get_running_loop().call_later(
+                self.cfg.p2p_result_timeout,
+                lambda r=room, s=seq: self.end_room_game(
+                    r, reason="result timeout after Host finished", expected_seq=s,
+                ),
+            )
+        self._maybe_finish_match(room)
+
+    def _maybe_finish_match(self, room: GameRoom) -> None:
+        if not room.playing or room.handshake is not None:
+            return
+        if self.rooms.get(room.room_no) is not room:
+            return
+        in_game = [m for m in room.in_game_members() if m.conn.account is not None]
+        if in_game and all(m.conn.account.account in room.finish_votes for m in in_game):
+            self.end_room_game(room, reason="all in-game players finished result")
+
     def end_room_game(self, room: GameRoom, *, reason: str = "match end", expected_seq: Optional[int] = None) -> int:
         """Finish/abort an in-progress match and return all in-game members to Room via S->C 8107.
 
-        Client sub_A2C910 (L745282) pops Game, pushes Room with sub_805F10(room, 1); the client
-        then sends 8023 + 6018 on its own, which triggers our normal 8024/6041/6033/6017 resync.
+        Client sub_A2C910 (L745282) pops Game/Result, re-shows Room with sub_805F10(room, 1);
+        the client then sends 8023 + 6018 on its own -> normal 8024/6041/6033/6017 resync.
         """
         if expected_seq is not None and room.game_seq != expected_seq:
             return 0
         if room.handshake is not None:
             room.handshake.cancel()
             room.handshake = None
-        if room.end_timer is not None:
-            room.end_timer.cancel()
-            room.end_timer = None
+        self._cancel_room_timers(room)
         if not room.playing:
             return 0
         if self.rooms.get(room.room_no) is not room:
             return 0
         room.playing = False
+        room.finish_votes.clear()
+        room.host_account = ""
+        self._release_room_relays(room)
         room.resize(room.max_players)  # compact slots if anyone left mid-match
         returned = 0
         for m in list(room.members.values()):
@@ -529,9 +608,14 @@ class FreeStyleServer:
             return
         room.handshake = None
         room.playing = True
-        if room.end_timer is not None:
-            room.end_timer.cancel()
-            room.end_timer = None
+        room.host_account = host_account or next(
+            (m.conn.account.account for m in room.members.values()
+             if m.chief and m.conn.account is not None),
+            "",
+        )
+        room.finish_votes.clear()
+        room.last_seed = 0
+        self._cancel_room_timers(room)
         if self.cfg.game_duration > 0:
             seq = room.game_seq
             room.end_timer = asyncio.get_running_loop().call_later(
@@ -554,6 +638,10 @@ class FreeStyleServer:
     def _on_handshake_success(self, room: GameRoom, hs: GameStartHandshake, host_account: str) -> None:
         if room.handshake is not hs or self.rooms.get(room.room_no) is not room:
             return
+        # Transfer ownership of any relay pairs to the room for the whole match lifetime.
+        self._release_room_relays(room)
+        room.relays.update(hs.relays.keys())
+        hs.relays.clear()
         self._enter_game_now(room, host_account=host_account)
 
     def _on_handshake_failed(self, room: GameRoom, hs: GameStartHandshake, reason: str) -> None:
@@ -561,6 +649,10 @@ class FreeStyleServer:
             return
         room.handshake = None
         room.playing = False
+        self._cancel_room_timers(room)
+        room.finish_votes.clear()
+        room.host_account = ""
+        self._release_room_relays(room)
         if self.rooms.get(room.room_no) is not room or not room.members:
             return
         notice = build_5002(9, "System", f"Game start failed: {reason}")
@@ -601,6 +693,7 @@ class FreeStyleServer:
         member = room.members.pop(conn.account.account, None)
         if member is None:
             return
+        leaving_account = conn.account.account
         start_abort = ""
         if room.handshake is not None:
             room.handshake.cancel()
@@ -610,13 +703,13 @@ class FreeStyleServer:
             start_abort = f"Game start cancelled: {member.char.name} left during P2P handshake"
             LOG.info("room %d handshake cancelled: %s left mid-start", room.room_no, member.char.name)
         if not room.members:
-            if room.end_timer is not None:
-                room.end_timer.cancel()
-                room.end_timer = None
+            self._cancel_room_timers(room)
+            self._release_room_relays(room)
             room.playing = False
             self.rooms.pop(room.room_no, None)
             self.broadcast_room_remove(room)
         else:
+            self._release_room_relays(room, account=leaving_account)
             room.broadcast_6017(build_6017_remove(member.char.name))
             if member.chief:
                 member.chief = False
@@ -630,6 +723,9 @@ class FreeStyleServer:
                 # remaining in-game players back to Room instead of stranding them in Game.
                 if in_game and (len(in_game) <= 1 or room.team_count(0) == 0 or room.team_count(1) == 0):
                     self.end_room_game(room, reason=f"{member.char.name} left mid-game")
+                elif room.handshake is None:
+                    # Everyone still on the Result screen already clicked button_goroom.
+                    self._maybe_finish_match(room)
             self.broadcast_room_upsert(room, subcmd=2)
             if start_abort:
                 notice = build_5002(9, "System", start_abort)
@@ -752,15 +848,26 @@ class FreeStyleServer:
             )
             self.stun = stun
             LOG.info("listening on %s:%d (udp ENet STUN for 32102)", self.cfg.host, self.stun.port)
+        if self.cfg.p2p_relay:
+            self.relay = P2PRelayManager(
+                self.cfg.host,
+                self.cfg.p2p_advertise_ip or self.cfg.advertise_ip,
+                max_pairs=self.cfg.p2p_relay_max_pairs,
+                idle_timeout=self.cfg.p2p_relay_idle_timeout,
+            )
+            self.relay.start()
+            LOG.info("transparent P2P UDP relay enabled on %s (advertise=%s, max_pairs=%d)",
+                     self.cfg.host, self.relay.advertise_ip, self.cfg.p2p_relay_max_pairs)
 
     async def stop(self) -> None:
         for room in list(self.rooms.values()):
             if room.handshake is not None:
                 room.handshake.cancel()
                 room.handshake = None
-            if room.end_timer is not None:
-                room.end_timer.cancel()
-                room.end_timer = None
+            self._cancel_room_timers(room)
+        if self.relay is not None:
+            await self.relay.close()
+            self.relay = None
         if self.stun is not None:
             self.stun.close()
             self.stun = None
@@ -1733,6 +1840,71 @@ class ClientConnection:
         """Leave room companion packet (sub_8123D0, 8B {is_mode5, 0}) -> 4002/8008 share sub_81AE40."""
         self._leave_current_room()
 
+    async def on_8063(self, p: bytes) -> None:
+        """Game exit-to-lobby request (0B, sub_A28230 L743496 / button_exit L336412) -> 8064."""
+        if self.stage == "game":
+            self._leave_current_room()
+            if self.room is None and not self.writer.is_closing():
+                self.stage = "lobby"
+                self.send(8064, build_game_end(0))
+        else:
+            LOG.debug("[%s] 8063 outside Game (stage=%s) ignored", self.label, self.stage)
+
+    # -- Game-stage match telemetry / result return / tutorial & AI acknowledgements --
+
+    async def on_6085(self, p: bytes) -> None:
+        """Host quarter/kickoff RNG seed (sub_A48800 L757422): 4B {u32 seed} (also in P2P 6602 @8)."""
+        if len(p) >= 4 and self.room is not None:
+            seed = struct.unpack_from("<I", p, 0)[0]
+            self.room.last_seed = seed
+            LOG.debug("room %d [%s] 6085 kickoff seed=%#x", self.room.room_no, self.label, seed)
+
+    async def on_7051(self, p: bytes) -> None:
+        """Host regulation time expired (sub_A48BD0 L757515, state 2->13): 4B {i32 1} -> 7052 (0B)."""
+        val = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else -1
+        LOG.info("[%s] 7051 regulation time over (%d) -> 7052", self.label, val)
+        self.send(7052, b"")
+
+    async def on_7012(self, p: bytes) -> None:
+        """Result done / return-to-room (sub_5EC500 L257233 / sub_A48B00 L757495): 4B {i32 1}."""
+        self.server.note_game_progress(self, 7012)
+
+    async def on_6200(self, p: bytes) -> None:
+        """Result done companion (0B, sub_5EC450 L257215 / sub_A47E60 L757130): no S2C 6201 handler."""
+        self.server.note_game_progress(self, 6200)
+
+    async def on_6028(self, p: bytes) -> None:
+        """Host mode event (sub_A489A0 L757448): 12B {i32 a, i32 b, i32 c}; no S2C handler."""
+        vals = struct.unpack_from("<3i", p, 0) if len(p) >= 12 else ()
+        LOG.debug("[%s] 6028 host event %s (%dB)", self.label, vals, len(p))
+
+    async def on_6029(self, p: bytes) -> None:
+        """Game mode event (sub_A2BCC0 L744980): 4B {i32 code}; no S2C handler."""
+        val = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else None
+        LOG.debug("[%s] 6029 game event %s (%dB)", self.label, val, len(p))
+
+    async def on_4131(self, p: bytes) -> None:
+        """Host state-4 query (0B, sub_A48EB0 L757997) -> 4132{i32 0} (sub_A383B0: 0 = no-op)."""
+        LOG.debug("[%s] 4131 (%dB) -> 4132(0)", self.label, len(p))
+        self.send(4132, struct.pack("<i", 0))
+
+    async def on_8213(self, p: bytes) -> None:
+        """Tutorial clear (0B, sub_998DE0 L673716, through.lub) -> 8214{i32 0} (sub_5ECAA0 L257387)."""
+        self.send(8214, struct.pack("<i", 0))
+        LOG.info("[%s] 8213 tutorial clear -> 8214(0)", self.label)
+
+    async def on_8263(self, p: bytes) -> None:
+        """Tutorial/AI step report (13B {i32,i32,i32,u8}, sub_99F5A0 L676064) -> 8264 (0B no-op)."""
+        if len(p) != 13:
+            LOG.warning("[%s] 8263 unexpected length %dB (want 13B)", self.label, len(p))
+        self.send(8264, b"")
+        LOG.debug("[%s] 8263 tutorial step (%dB) -> 8264", self.label, len(p))
+
+    async def on_8802(self, p: bytes) -> None:
+        """Practice/AI exit-or-stage ack (0B, sub_95D660 L649352 et al.) -> 8803 (0B no-op)."""
+        self.send(8803, b"")
+        LOG.info("[%s] 8802 practice/AI ack (%dB) -> 8803", self.label, len(p))
+
     def _room_chief_only(self, action: str) -> Optional[GameRoom]:
         room = self.room
         me = self._room_member()
@@ -1975,6 +2147,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="IP advertised in 32102 for STUN probes (default: --advertise-ip)")
     ap.add_argument("--p2p-bw-kbps", type=int, default=128, metavar="KBPS",
                     help="32108 peer upload probe rate in kbps (default: 128)")
+    ap.add_argument("--p2p-result-timeout", type=float, default=45.0, metavar="SEC",
+                    help="after Host finishes (7012/6200), force 8107 back to Room if any client "
+                         "has not clicked button_goroom within SEC (default: 45; 0 = off)")
+    ap.add_argument("--no-p2p-relay", action="store_true",
+                    help="disable transparent UDP relay fallback when direct 32106 punching fails "
+                         "in both directions between Host and a Client (symmetric NAT)")
+    ap.add_argument("--p2p-relay-max-pairs", type=int, default=256, metavar="N",
+                    help="maximum concurrent transparent UDP relay pairs (2 sockets each, default: 256)")
+    ap.add_argument("--p2p-relay-idle-timeout", type=float, default=180.0, metavar="SEC",
+                    help="close relay pairs with no forwarded traffic for SEC seconds "
+                         "(default: 180, minimum: 10)")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug-level packet logging")
     return ap
 
@@ -2014,6 +2197,10 @@ def main(argv: Optional[list[str]] = None) -> None:
         p2p_port=args.p2p_port,
         p2p_advertise_ip=args.p2p_advertise_ip,
         p2p_bw_kbps=max(0, args.p2p_bw_kbps),
+        p2p_result_timeout=max(0.0, args.p2p_result_timeout),
+        p2p_relay=not args.no_p2p_relay,
+        p2p_relay_max_pairs=max(1, args.p2p_relay_max_pairs),
+        p2p_relay_idle_timeout=max(10.0, args.p2p_relay_idle_timeout),
         gm_accounts=frozenset(args.gm_account),
         allow_insecure_reauth=args.allow_insecure_reauth,
     )

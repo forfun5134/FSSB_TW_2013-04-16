@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import socket
 import struct
 import unittest
 
@@ -267,6 +268,11 @@ class FakeENetStunClient(asyncio.DatagramProtocol):
         hdr = struct.pack("<IHH", cli_cid, 0x8000, 0x1234)  # our server peerID = 0
         assert self.transport is not None
         self.transport.sendto(hdr + body, addr)
+        # Track the connected client so subsequent reliable frames are validated & ACKed properly.
+        self.connect_id = cli_cid
+        self.server_addr = addr
+        self.server_peer_id = out_pid
+        self.in_seq = 0  # per-peer reliable receive sequence resets for the new ENet peer
         if addr not in self.accepted_peers:
             self.accepted_peers.append(addr)
         self._wakeup()
@@ -332,6 +338,8 @@ class P2PWireBot:
         self.enet: FakeENetStunClient | None = None
         self.host_announcements: list[str] = []
         self.last_peers: list[P2PPeerEndpoint] = []
+        self.punch_rounds: list[list[P2PPeerEndpoint]] = []
+        self.suppress_first_punch: bool = False
 
     async def open_udp(self) -> None:
         self.close()
@@ -416,25 +424,40 @@ class P2PWireBot:
             assert nm != self.char_name, "32106 must exclude the recipient itself"
             ep = P2PPeerEndpoint(nm, pub_ip, pub_port, loc_ip, loc_port)
             peers.append(ep)
-            probe = b"\x31" + struct.pack("<II", seq, 1000) + cstr(self.char_name, 14)[:14].ljust(15, b"\x00")
-            for ip, port in {(ep.pub_ip, ep.pub_port), (ep.loc_ip, ep.loc_port)}:
-                self.enet.send_raw0a(ip, port, probe)
-        if reach is None:
+        round_idx = len(self.punch_rounds)
+        self.punch_rounds.append(peers)
+        suppress = self.suppress_first_punch and round_idx == 0
+        if not suppress:
+            for ep in peers:
+                probe = b"\x31" + struct.pack("<II", seq, 1000) + cstr(self.char_name, 14)[:14].ljust(15, b"\x00")
+                targets = {(ep.pub_ip, ep.pub_port)}
+                if ep.loc_port:
+                    targets.add((ep.loc_ip, ep.loc_port))
+                for ip, port in targets:
+                    if ip and port:
+                        self.enet.send_raw0a(ip, port, probe)
+        if reach is None and not suppress:
             for ep in peers:
                 await self._punch_once(ep, seq)
         for ep in peers:
-            if reach is None:
-                cnt, rtt = 8, 8 * self.rtt_ms
+            if suppress:
+                obs_ip, obs_port, cnt, rtt = "", 0, 0, 0
+            elif reach is None:
+                # Report the endpoint we actually sent to (relay pub_port when loc_port == 0).
+                dst_port = ep.loc_port or ep.pub_port
+                dst_ip = ep.loc_ip if ep.loc_port else ep.pub_ip
+                obs_ip, obs_port, cnt, rtt = dst_ip, dst_port, 8, 8 * self.rtt_ms
             else:
                 cnt, rtt = reach.get(ep.name, (8, 8 * self.rtt_ms))
-            entries += cstr(ep.name, 15) + cstr(ep.loc_ip, 16) + struct.pack("<Hii", ep.loc_port, cnt, rtt)
+                obs_ip, obs_port = ep.loc_ip, ep.loc_port
+            entries += cstr(ep.name, 15) + cstr(obs_ip, 16) + struct.pack("<Hii", obs_port, cnt, rtt)
         self.last_peers = peers
         self.wire.send(32107, struct.pack("<Iii", seq, 16, k) + bytes(entries))
 
     async def _punch_once(self, ep: P2PPeerEndpoint, seq: int) -> None:
         """Keep sending '1' probes until 8 '2' replies arrive on the LAN/observed endpoint."""
         assert self.enet is not None
-        addr = (ep.loc_ip, ep.loc_port)
+        addr = (ep.loc_ip, ep.loc_port) if ep.loc_port else (ep.pub_ip, ep.pub_port)
         end = asyncio.get_running_loop().time() + 2.0
         while len(self.enet.punch_replies.get(addr, [])) < 8:
             probe = b"\x31" + struct.pack("<II", seq, 1000) + cstr(self.char_name, 14)[:14].ljust(15, b"\x00")
@@ -452,8 +475,9 @@ class P2PWireBot:
         assert self.enet is not None
         for pr in self.last_peers:
             pkt = b"\x61" + b"\x00" * 199  # 200B 'a' upload probe (sub_AED470)
+            ip, port = (pr.loc_ip, pr.loc_port) if pr.loc_port else (pr.pub_ip, pr.pub_port)
             for _ in range(4):
-                self.enet.send_raw0a(pr.loc_ip, pr.loc_port, pkt)
+                self.enet.send_raw0a(ip, port, pkt)
         body = b"".join(cstr(pr.name, 15) + struct.pack("<i", 16000) for pr in self.last_peers)
         self.wire.send(32109, struct.pack("<Ii", seq, len(self.last_peers)) + body)
 
@@ -1861,6 +1885,214 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(room.members), ["bob"])
         bot_a.close()
         bot_b.close()
+
+    async def test_game_tcp_result_return_and_tutorial_acks(self) -> None:
+        """M-01 (part 2): Game TCP telemetry, Result return votes (6200/7012 -> 8107),
+        Host result-timeout fallback, tutorial/AI acks (8213/8263/8802/7051/4131) and 8063 exit."""
+        self.cfg.allow_solo_start = False
+        self.cfg.p2p_result_timeout = 0.08
+        a = await self.enter_lobby("alice", char_name="AliceChar")
+        await self.await_lobby_self(a, "alice")
+        b = await self.enter_lobby("bob", char_name="BobChar")
+        await self.await_lobby_self(b, "bob")
+        await a.expect(6017)
+        a.send(8005, struct.pack("<i", 1))
+        _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+        self.assertEqual(res, 0)
+        await b.expect(8002)
+        await b.expect(8002)
+        a.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(a)
+        b.send(8005, struct.pack("<ii", 0, rno))
+        await b.expect(8006)
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        await a.expect(6017)
+        room = self.server.rooms[rno]
+
+        async def start_and_return_to_room() -> None:
+            if not room.playing:
+                a.send(6022, struct.pack("<i", 0))
+                for cl in (a, b):
+                    self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
+                self.assertTrue(room.playing)
+                self.assertEqual(room.host_account, "alice")  # chief fallback in TCP-only mode
+
+        async def resync_room_after_8107() -> None:
+            for cl, other in ((a, b), (b, a)):
+                cl.send(8023, struct.pack("<i", 0))
+                await cl.expect(8024)
+                await cl.expect(6041)
+                await cl.expect(6033)
+                cl.send(6018, struct.pack("<i", 0))
+                await self.recv_room_init(cl)
+                self.assertEqual(struct.unpack_from("<i", await other.expect(6017), 0)[0], 1)
+
+        # ---- Match 1: telemetry + tutorial/AI acks + Host timeout fallback ----
+        await start_and_return_to_room()
+        a.send(6085, struct.pack("<I", 0xCAFEBABE))
+        await asyncio.sleep(0.01)
+        self.assertEqual(room.last_seed, 0xCAFEBABE)
+        a.send(7051, struct.pack("<i", 1))
+        self.assertEqual(await a.expect(7052), b"")
+        a.send(4131, b"")
+        self.assertEqual(await a.expect(4132), struct.pack("<i", 0))
+        a.send(6028, struct.pack("<3i", 1, 2, 3))
+        a.send(6029, struct.pack("<i", 7))
+        a.send(8213, b"")
+        self.assertEqual(await a.expect(8214), struct.pack("<i", 0))
+        a.send(8263, struct.pack("<3iB", 10, 2, 0, 1))
+        self.assertEqual(await a.expect(8264), b"")
+        a.send(8802, b"")
+        self.assertEqual(await a.expect(8803), b"")
+
+        # Only Host Alice clicked button_goroom: Bob still viewing Result -> no 8107 yet.
+        a.send(6200, b"")
+        a.send(7012, struct.pack("<i", 1))
+        await asyncio.sleep(0.02)
+        self.assertTrue(room.playing)
+        self.assertIsNotNone(room.result_timer)
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.result_timer)
+        self.assertEqual(room.finish_votes, set())
+        await resync_room_after_8107()
+
+        # ---- Match 2: all players report 6200/7012 -> immediate 8107 (no timeout wait) ----
+        self.cfg.p2p_result_timeout = 5.0
+        await start_and_return_to_room()
+        a.send(7012, struct.pack("<i", 1))
+        await asyncio.sleep(0.02)
+        self.assertTrue(room.playing)
+        b.send(6200, b"")  # last in-game player done -> immediate end_room_game()
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.result_timer)
+        await resync_room_after_8107()
+
+        # ---- Match 3: Bob exits Game to Lobby via 8063 -> lone Alice pulled back via 8107 ----
+        await start_and_return_to_room()
+        b.send(8063, b"")
+        self.assertEqual(struct.unpack("<i", await b.expect(8064)), (0,))
+        self.assertEqual(self.server.online["bob"].stage, "lobby")
+        self.assertEqual(struct.unpack("<i", await a.expect(8107)), (0,))
+        self.assertEqual(self.server.online["alice"].stage, "room")
+        self.assertFalse(room.playing)
+        self.assertEqual(list(room.members), ["alice"])
+
+    async def test_stage4_symmetric_nat_udp_relay(self) -> None:
+        """M-01 (part 2): both-directions punch failure -> transparent UDP relay -> 2nd 32106/32107
+        real UDP punch via relay -> Host pre-poke + Client ENet CONNECT via relay -> in-game 0xD1
+        Composer 1101 forwarded -> relays released on 8107 match end."""
+        self.assertIsNotNone(self.server.relay)
+        self.cfg.p2p_handshake = True
+        self.cfg.allow_solo_start = False
+        self.cfg.game_duration = 0.0
+        a = await self.enter_lobby("alice", char_name="AliceChar")
+        await self.await_lobby_self(a, "alice")
+        b = await self.enter_lobby("bob", char_name="BobChar")
+        await self.await_lobby_self(b, "bob")
+        await a.expect(6017)
+        a.send(8005, struct.pack("<i", 1))
+        _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+        self.assertEqual(res, 0)
+        await b.expect(8002)
+        await b.expect(8002)
+        a.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(a)
+        b.send(8005, struct.pack("<ii", 0, rno))
+        await b.expect(8006)
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        await a.expect(6017)
+        room = self.server.rooms[rno]
+        bot_a = P2PWireBot(a, "AliceChar", rtt_ms=10)
+        bot_b = P2PWireBot(b, "BobChar", rtt_ms=20)
+        bot_a.suppress_first_punch = True
+        bot_b.suppress_first_punch = True
+        try:
+            a.send(6022, struct.pack("<i", 0))
+            seq = await bot_a.do_32100()
+            self.assertEqual(seq, await bot_b.do_32100())
+            await asyncio.gather(bot_a.do_32102_real_stun(seq), bot_b.do_32102_real_stun(seq))
+            assert bot_a.enet is not None and bot_b.enet is not None
+            a_port, b_port = bot_a.enet.local_port, bot_b.enet.local_port
+
+            # Round 1: direct punch reports 0 in BOTH directions; speed still runs on direct peers.
+            await asyncio.gather(bot_a.do_32106_32107(seq), bot_b.do_32106_32107(seq))
+            await asyncio.gather(bot_a.do_32108_32109(seq), bot_b.do_32108_32109(seq))
+            # Server elects Alice (lower RTT), allocates relay and issues round-2 32106 with relay ports.
+            await asyncio.gather(bot_a.do_32106_32107(seq), bot_b.do_32106_32107(seq))
+            self.assertEqual(len(bot_a.punch_rounds), 2)
+            self.assertEqual(len(bot_b.punch_rounds), 2)
+            relay = self.server.relay
+            assert relay is not None
+            self.assertEqual(len(relay.pairs), 1)
+            pair = relay.pairs[frozenset(("alice", "bob"))]
+            self.assertNotIn(pair.port_for("alice"), (a_port, b_port))
+            self.assertNotIn(pair.port_for("bob"), (a_port, b_port))
+            # In Bob's 32106, Alice's endpoint must be side[alice]; in Alice's 32106, Bob's = side[bob].
+            self.assertEqual((bot_b.last_peers[0].pub_ip, bot_b.last_peers[0].pub_port),
+                             ("127.0.0.1", pair.port_for("alice")))
+            self.assertEqual(bot_b.last_peers[0].loc_port, 0)
+            self.assertEqual((bot_a.last_peers[0].pub_ip, bot_a.last_peers[0].pub_port),
+                             ("127.0.0.1", pair.port_for("bob")))
+            self.assertGreaterEqual(pair.forwarded, 16)  # 8+ '1'/'2' probes actually relayed
+            # Anti-amplification: datagram from non-whitelisted IP 127.0.0.2 is dropped,
+            # cannot hijack the learned 127.0.0.1 endpoint and never reaches Alice.
+            fwd_before = pair.forwarded
+            try:
+                spoof = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                try:
+                    spoof.bind(("127.0.0.2", 0))
+                    spoof.sendto(b"\x0a\x32spoof", ("127.0.0.1", pair.port_for("alice")))
+                finally:
+                    spoof.close()
+            except OSError:
+                pass  # non-Linux loopback may not route 127.0.0.0/8; skip spoof probe
+            else:
+                await asyncio.sleep(0.05)
+                self.assertEqual(pair.forwarded, fwd_before)
+                self.assertGreaterEqual(pair.dropped, 1)
+                self.assertEqual(pair.peer_addr["bob"][0], "127.0.0.1")
+
+            # Host Alice: 32112 @4==0 -> pre-poke Bob's OBSERVED endpoint (relay side[bob]) -> 32113.
+            bob_obs = bot_a.last_peers[0]
+            await bot_a.do_32112_host(seq, peers=[(bob_obs.pub_ip, bob_obs.pub_port)])
+            # Client Bob: 32114 points at relay side[alice], real ENet handshake flows through relay.
+            ip_b, port_b = await bot_b.do_32114_32115(seq)
+            self.assertEqual((ip_b, port_b), ("127.0.0.1", pair.port_for("alice")))
+            self.assertEqual(bot_a.enet.accepted_peers, [("127.0.0.1", pair.port_for("bob"))])
+            for cl in (a, b):
+                self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
+            self.assertIsNone(room.handshake)
+            self.assertEqual(room.relays, {frozenset(("alice", "bob"))})
+            self.assertEqual(len(relay.pairs), 1)  # kept alive for the whole match
+
+            # In-game P2P: Bob sends a real 0xD1 reliable Composer 1101 login frame via relay.
+            login_frame = b"\xd1" + compose_p2p(1101, cstr("BobChar", 15) + struct.pack("<i", 1))
+            bot_b.enet.out_seq += 1
+            cmd = struct.pack(">BBHH", 0x86, 0, bot_b.enet.out_seq, len(login_frame)) + login_frame
+            bot_b.enet._send(cmd)
+            want = len(bot_a.enet.echoes) + 1
+            await bot_a.enet._wait(lambda w=want: len(bot_a.enet.echoes) >= w)
+            got_pid, got_body = decompose_p2p(bot_a.enet.echoes[-1][1:])
+            self.assertEqual(got_pid, 1101)
+            self.assertEqual(read_cstr(got_body[:15]), "BobChar")
+
+            # Both players finish Result -> 8107 -> relays released.
+            a.send(6200, b"")
+            b.send(6200, b"")
+            for cl in (a, b):
+                self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+            self.assertEqual(len(relay.pairs), 0)
+            self.assertTrue(pair.closed)
+            self.assertEqual(room.relays, set())
+        finally:
+            bot_a.close()
+            bot_b.close()
 
 
 if __name__ == "__main__":
