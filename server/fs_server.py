@@ -34,6 +34,8 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from server.protocol import (
+    CLIENT_VERSION,
+    cstr,
     TCPPacketCoder,
     ChannelInfo,
     ChannelLoad,
@@ -46,6 +48,7 @@ from server.protocol import (
     build_1024,
     build_1032,
     build_15402,
+    build_4006,
     build_40000,
     build_5002,
     build_6007_channels,
@@ -60,9 +63,13 @@ from server.protocol import (
     build_6021,
     build_6025,
     build_6033,
+    build_6039_not_found,
+    build_6039_user_info,
     build_6041,
     build_6082,
     build_6100,
+    build_6174,
+    build_6176,
     build_6122,
     build_6135,
     build_6168_no_mentor,
@@ -81,6 +88,7 @@ from server.protocol import (
     encode_plain,
     parse_32118,
     parse_5001,
+    parse_6038_query,
     parse_login_request,
     read_cstr,
 )
@@ -109,6 +117,13 @@ class ServerConfig:
     # clientoption.opt [CLIENTOPTION] m_Readybutton defaults to 0: non-masters have NO Ready
     # button and never send 15301. Requiring ready by default would deadlock stock clients.
     require_ready: bool = False
+    # Accounts allowed to use 40001 GM/debug commands (CLI --gm-account, repeatable).
+    # Empty by default: nobody can mutate level/BP/SP via 40001.
+    gm_accounts: frozenset[str] = frozenset()
+    # Allow 1023 re-auth without a matching 1004 session token/ticket from non-loopback IPs.
+    # Loopback (127.0.0.1/::1) always permits the account-name fallback for local bring-up.
+    allow_insecure_reauth: bool = False
+    redirect_ttl: float = 60.0
 
     @property
     def redirect_port(self) -> int:
@@ -116,17 +131,23 @@ class ServerConfig:
 
 
 DEFAULT_CHANNELS: tuple[ChannelInfo, ...] = (
-    ChannelInfo(channel_id=1, name="Free 1", cur_load=1, max_load=100),
+    ChannelInfo(channel_id=1, name="Free 1", cur_load=0, max_load=100),
     ChannelInfo(channel_id=2, name="Free 2", cur_load=0, max_load=100),
     ChannelInfo(channel_id=3, name="Rookie 1", cur_load=0, max_load=100, min_level=1, max_level=15),
 )
+
+# Normal-match map cycle for C->S 6040{dir +-1} (button_map_left/right, sub_81BD40 L500701).
+# Map names/stage pak numbers come from the client's string table (sub_5EAED0/sub_5EB090);
+# 6041 requires map_id != 0 (sub_81BAC0 L500326). 20/21/30/31 are observer/special variants.
+DEFAULT_ROOM_MAPS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17)
 
 
 @dataclass
 class AccountSession:
     account: str
     uid: int
-    ticket: bytes
+    ticket: bytes  # 36 hex chars + NUL -> S->C 1004 @39+8*cnt -> mgr+1527 -> C->S @151
+    session_token: bytes = b""  # 20 hex chars + NUL -> S->C 1004 @4 -> mgr+5602 -> C->S @209/@225
     chars: list[CharSummary] = field(default_factory=list)
     selected_char: int = 0
     points: int = 10000
@@ -140,12 +161,25 @@ class AccountSession:
         idx = min(max(self.selected_char, 0), len(self.chars) - 1)
         return self.chars[idx]
 
+    def select_char_by_name(self, name: str) -> bool:
+        """Sync selected slot from C->S 1003/1023 @70 (mgr+4057) when non-empty and known."""
+        if not name:
+            return False
+        for i, ch in enumerate(self.chars):
+            if ch.name == name:
+                self.selected_char = i
+                return True
+        return False
+
 
 @dataclass
 class PendingRedirect:
     account: str
     slot: str  # 'A' | 'B' | 'C'
     created: float
+    channel_id: int = 1
+    ticket: bytes = b""
+    token: bytes = b""
 
 
 @dataclass
@@ -195,6 +229,7 @@ class RoomMember:
 class GameRoom:
     room_no: int
     title: str
+    channel_id: int = 1
     max_players: int = 6
     map_id: int = 1
     password: str = ""
@@ -248,13 +283,28 @@ class GameRoom:
     def broadcast_update(self, member: RoomMember) -> None:
         self.broadcast(6017, member.update_packet())
 
+    def resize(self, max_players: int) -> bool:
+        """Apply C->S 6032 max_players (2/4/6): validate headroom and repack team slots."""
+        if max_players not in (2, 4, 6):
+            return False
+        per_team = max_players // 2
+        if self.team_count(0) > per_team or self.team_count(1) > per_team:
+            return False
+        self.max_players = max_players
+        for team, base in ((0, 0), (1, 5)):
+            for idx, m in enumerate([x for x in self.members.values() if x.team == team]):
+                m.slot = base + idx
+        return True
+
 
 class FreeStyleServer:
     def __init__(self, config: ServerConfig):
         self.cfg = config
         self.accounts: dict[str, AccountSession] = {}
         self.online: dict[str, "ClientConnection"] = {}
-        self.redirects: dict[str, PendingRedirect] = {}  # keyed by peer_ip (most recent)
+        # Per-IP FIFO of armed redirects (multiple clients behind one NAT must not overwrite
+        # each other — matched by 1004 ticket37 / session_token whenever present).
+        self.redirects: dict[str, list[PendingRedirect]] = {}
         self.channels: list[ChannelInfo] = list(DEFAULT_CHANNELS)
         self.rooms: dict[int, GameRoom] = {}
         self._next_uid = 1000
@@ -290,13 +340,33 @@ class FreeStyleServer:
         acct.peer_ip = peer_ip
         return acct
 
-    def lobby_peers(self) -> list["ClientConnection"]:
+    def lobby_peers(self, channel_id: Optional[int] = None) -> list["ClientConnection"]:
         seen: set[int] = set()
         out: list[ClientConnection] = []
         for conn in self.online.values():
             if conn.stage == "lobby" and id(conn) not in seen:
+                if channel_id is not None and conn.channel_id != channel_id:
+                    continue
                 seen.add(id(conn))
                 out.append(conn)
+        return out
+
+    def channel_population(self, channel_id: int) -> int:
+        return sum(
+            1 for conn in self.online.values()
+            if conn.channel_id == channel_id
+            and conn.stage in ("entering_channel", "lobby", "room", "game", "switching")
+        )
+
+    def live_channels(self) -> list[ChannelInfo]:
+        out: list[ChannelInfo] = []
+        for c in self.channels:
+            pop = self.channel_population(c.channel_id)
+            out.append(ChannelInfo(
+                channel_id=c.channel_id, name=c.name,
+                cur_load=min(pop, c.max_load), max_load=c.max_load,
+                min_level=c.min_level, max_level=c.max_level, is_open=c.is_open,
+            ))
         return out
 
     def find_by_char_name(self, name: str) -> Optional["ClientConnection"]:
@@ -306,12 +376,30 @@ class FreeStyleServer:
                     return conn
         return None
 
+    def find_character(self, name: str) -> tuple[AccountSession, CharSummary, Optional["ClientConnection"]] | None:
+        """DB-style character lookup for /find & button_myinfo (works for offline characters too)."""
+        online_conn = self.find_by_char_name(name)
+        if online_conn is not None and online_conn.account is not None:
+            return online_conn.account, online_conn.account.current_char(), online_conn
+        for acct in self.accounts.values():
+            for ch in acct.chars:
+                if ch.name == name:
+                    return acct, ch, self.online.get(acct.account)
+        return None
+
     # -- room helpers (docs/07) ---------------------------------------------
+
+    def broadcast_room_remove(self, room: GameRoom) -> None:
+        rm = build_8002_remove(room.room_no)
+        end = build_8002_end()
+        for peer in self.lobby_peers(room.channel_id):
+            peer.send(8002, rm)
+            peer.send(8002, end)
 
     def broadcast_room_upsert(self, room: GameRoom, subcmd: int = 2) -> None:
         pkt = build_8002_upsert(room.summary(), subcmd=subcmd)
         end = build_8002_end()
-        for peer in self.lobby_peers():
+        for peer in self.lobby_peers(room.channel_id):
             peer.send(8002, pkt)
             peer.send(8002, end)
 
@@ -322,6 +410,7 @@ class FreeStyleServer:
         room = GameRoom(
             room_no=room_no,
             title=title or f"{conn.account.current_char().name}'s Room",
+            channel_id=conn.channel_id,
             max_players=self.cfg.room_max_players,
             map_id=self.cfg.default_map,
         )
@@ -339,6 +428,8 @@ class FreeStyleServer:
         room = self.rooms.get(room_no)
         if room is None:
             return None, -1  # sub_708AE0: join(-1) -> T_MSG_MATCH_052
+        if room.channel_id != conn.channel_id:
+            return None, -1  # rooms are isolated per channel
         if room.playing:
             return None, -2  # T_MSG_MATCH_028
         team = room.pick_team()
@@ -362,11 +453,7 @@ class FreeStyleServer:
             return
         if not room.members:
             self.rooms.pop(room.room_no, None)
-            rm = build_8002_remove(room.room_no)
-            end = build_8002_end()
-            for peer in self.lobby_peers():
-                peer.send(8002, rm)
-                peer.send(8002, end)
+            self.broadcast_room_remove(room)
         else:
             room.broadcast(6017, build_6017_remove(member.char.name))
             if member.chief:
@@ -380,22 +467,73 @@ class FreeStyleServer:
             conn.send(8008, build_8008(close_res))
             LOG.info("[%s] left room %d -> 8008(%d) (back to lobby)", conn.label, room.room_no, close_res)
 
-    def arm_redirect(self, acct: AccountSession, slot: str, peer_ip: str) -> None:
+    def _prune_redirects(self, peer_ip: str) -> list[PendingRedirect]:
+        now = time.monotonic()
+        q = [r for r in self.redirects.get(peer_ip, ()) if now - r.created <= self.cfg.redirect_ttl]
+        if q:
+            self.redirects[peer_ip] = q
+        else:
+            self.redirects.pop(peer_ip, None)
+        return q
+
+    def arm_redirect(
+        self, acct: AccountSession, slot: str, peer_ip: str, channel_id: Optional[int] = None
+    ) -> None:
         acct.pending_slot = slot
         acct.peer_ip = peer_ip
-        self.redirects[peer_ip] = PendingRedirect(account=acct.account, slot=slot, created=time.monotonic())
+        q = [r for r in self._prune_redirects(peer_ip) if r.account != acct.account]
+        q.append(PendingRedirect(
+            account=acct.account, slot=slot, created=time.monotonic(),
+            channel_id=channel_id if channel_id is not None else 1,
+            ticket=acct.ticket, token=acct.session_token,
+        ))
+        self.redirects[peer_ip] = q
 
-    def peek_redirect(self, peer_ip: str) -> Optional[PendingRedirect]:
-        red = self.redirects.get(peer_ip)
-        if red is not None and time.monotonic() - red.created > 60.0:
-            del self.redirects[peer_ip]
+    def _match_redirect_index(
+        self, q: list[PendingRedirect], *, ticket: bytes = b"", token: str = "", account: str = ""
+    ) -> Optional[int]:
+        # 1) Strongest: exact 37B ticket echo (C->S 1003/1023 @151 <- S->C 1004 tail).
+        if ticket and ticket != b"\x00" * len(ticket):
+            t = read_cstr(ticket)
+            if t:
+                for i in range(len(q) - 1, -1, -1):
+                    if read_cstr(q[i].ticket) == t:
+                        return i
+                return None  # ticket was supplied but is stale/foreign: never guess another user
+        # 2) Next: exact 21B session_token echo (C->S 1003 @225 / 1023 @209 <- S->C 1004 @4).
+        if token:
+            for i in range(len(q) - 1, -1, -1):
+                if read_cstr(q[i].token) == token:
+                    return i
             return None
-        return red
+        # 3) Account-name match within this IP's armed queue (local/raw-client fallback).
+        if account:
+            for i in range(len(q) - 1, -1, -1):
+                if q[i].account == account:
+                    return i
+            return None
+        # 4) Tokenless packet (6385 is 0B by protocol): most recent armed redirect on this IP.
+        return len(q) - 1 if q else None
 
-    def pop_redirect(self, peer_ip: str) -> Optional[PendingRedirect]:
-        red = self.peek_redirect(peer_ip)
-        if red is not None:
-            del self.redirects[peer_ip]
+    def peek_redirect(
+        self, peer_ip: str, *, ticket: bytes = b"", token: str = "", account: str = ""
+    ) -> Optional[PendingRedirect]:
+        q = self._prune_redirects(peer_ip)
+        idx = self._match_redirect_index(q, ticket=ticket, token=token, account=account)
+        return q[idx] if idx is not None else None
+
+    def pop_redirect(
+        self, peer_ip: str, *, ticket: bytes = b"", token: str = "", account: str = ""
+    ) -> Optional[PendingRedirect]:
+        q = self._prune_redirects(peer_ip)
+        idx = self._match_redirect_index(q, ticket=ticket, token=token, account=account)
+        if idx is None:
+            return None
+        red = q.pop(idx)
+        if q:
+            self.redirects[peer_ip] = q
+        else:
+            self.redirects.pop(peer_ip, None)
         return red
 
     async def start(self) -> None:
@@ -580,63 +718,129 @@ class ClientConnection:
             self._close_after_flush = True
             return
         acct.pending_slot = None
+        acct.session_token = secrets.token_hex(10).upper().encode("ascii")  # 20 chars + NUL
         self.stage = "channel_select"
-        channels = [ChannelLoad(index=0, percent=10)]
+        is_gm = self._is_gm()
+        channels = [
+            ChannelLoad(index=i, percent=min(100, round(100 * c.cur_load / max(1, c.max_load))))
+            for i, c in enumerate(self.server.live_channels()[:10])
+        ]
         self.send(1004, build_1004_login(
-            account=acct.account,
+            session_token=acct.session_token,
             uid=acct.uid,
             acct_type=0,
             channels=channels,
             ticket=acct.ticket,
-            gm=0,
+            gm=1 if is_gm else 0,
         ))
-        LOG.info("[%s] login OK account=%r uid=%d", self.label, acct.account, acct.uid)
+        LOG.info("[%s] login OK account=%r uid=%d gm=%s", self.label, acct.account, acct.uid, is_gm)
+
+    def _is_gm(self) -> bool:
+        return self.account is not None and self.account.account in self.cfg.gm_accounts
+
+    def _is_loopback(self) -> bool:
+        return self.peer_ip in ("127.0.0.1", "::1", "localhost")
+
+    def _send_system(self, text: str) -> None:
+        """Layer-correct system chat: Lobby 5002 only renders chat_type 0/12; Room uses 9 (D-05)."""
+        self.send(5002, build_5002(9 if self.room is not None else 0, "System", text))
+
+    def _enter_lobby(self, acct: AccountSession, channel_id: int) -> None:
+        acct.pending_slot = None
+        self._bind_account(acct)
+        self.channel_id = channel_id
+        self.stage = "lobby"
+        self.send(1024, build_1024(0))
+        self._send_lobby_users(announce=True)
+        LOG.info("[%s] entered lobby ch=%d as %r (char=%s)",
+                 self.label, self.channel_id, acct.account, acct.current_char().name if acct.chars else None)
 
     async def on_1003(self, p: bytes) -> None:
         req = parse_login_request(1003, p)
         LOG.info(
-            "[%s] 1003 len=%d acct=%r pwfield=%r tail=%r param=%d ver=%r local_ip=%r",
-            self.label, req.raw_len, req.account_input, req.password_field,
-            req.account_tail, req.login_param, req.version_raw, req.local_ip,
+            "[%s] 1003 len=%d acct=%r char=%r token=%r param=%d ver=%r local_ip=%r",
+            self.label, req.raw_len, req.account_input, req.char_name, req.session_token,
+            req.login_param, req.version_raw, req.local_ip,
         )
-        name = req.account_tail or req.account_input or req.password_field
-        await self._do_login(name, req.version_ok)
+        if self.cfg.strict_version and not req.version_ok:
+            await self._do_login(req.account_input, req.version_ok)
+            return
+        # m_Hsserverinterlock=1 path (sub_620760 L281339): client sends 1003 (not 6385) right
+        # after connecting to Slot B/C. Match by ticket37/session_token BEFORE treating as login.
+        red = self.server.peek_redirect(
+            self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
+        )
+        if red is not None and red.slot in ("B", "C") and red.account in self.server.accounts:
+            red = self.server.pop_redirect(
+                self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
+            )
+            acct = self.server.accounts[red.account]
+            acct.select_char_by_name(req.char_name)
+            self._enter_lobby(acct, red.channel_id)
+            return
+        # Redirect expired (>redirect_ttl) while reconnecting to Slot B/C: valid own token/ticket
+        # still proves identity -> continue into lobby instead of treating as a fresh login.
+        cand = self.server.accounts.get(req.account_input)
+        if cand is not None and req.session_token and req.session_token == read_cstr(cand.session_token):
+            prev = self.server.online.get(cand.account)
+            ch_id = prev.channel_id if prev is not None else (self.channel_id or 1)
+            cand.select_char_by_name(req.char_name)
+            LOG.info("[%s] 1003 Slot B/C re-auth (redirect expired, valid token) -> lobby ch=%d", self.label, ch_id)
+            self._enter_lobby(cand, ch_id)
+            return
+        # Account name is ALWAYS @0..40 (sub_7117B0 L386118); @225 is mgr+5602 (session token).
+        await self._do_login(req.account_input, req.version_ok)
 
     async def on_1023(self, p: bytes) -> None:
         req = parse_login_request(1023, p)
-        LOG.info("[%s] 1023 len=%d acct=%r tail=%r ver_ok=%s",
-                 self.label, req.raw_len, req.account_input, req.account_tail, req.version_ok)
+        LOG.info("[%s] 1023 len=%d acct=%r char=%r token=%r ver_ok=%s",
+                 self.label, req.raw_len, req.account_input, req.char_name, req.session_token, req.version_ok)
         if self.cfg.strict_version and not req.version_ok:
             self.send(1004, build_1004_error(-11))
             self._close_after_flush = True
             return
-        red = self.server.pop_redirect(self.peer_ip)
-        # Match existing session by redirect token, non-zero ticket, or account string.
+        supplied_cred = bool(req.session_token) or (
+            req.ticket37 != b"\x00" * 37 and bool(read_cstr(req.ticket37))
+        )
+        red = self.server.pop_redirect(
+            self.peer_ip, ticket=req.ticket37, token=req.session_token, account=req.account_input
+        )
         acct = self.server.accounts.get(red.account) if red else None
-        if acct is None:
-            for cand in self.server.accounts.values():
-                if req.ticket != b"\x00" * 37 and cand.ticket == read_cstr(req.ticket).encode("ascii", "ignore"):
-                    acct = cand
-                    break
-        name = req.account_tail or req.account_input
-        if acct is None and name:
-            acct = self.server.accounts.get(name)
-        if acct is not None and red is not None:
-            self._bind_account(acct)
-            slot = red.slot
-            acct.pending_slot = None
-            if slot == "A":
-                # sub_5F2D40 path runs in Lobby/Shop/Room layers -> Lobby 1004 is 8B;
-                # if client is in Channel layer (620DF0 fallback) 20B is expected.
-                # Both Channel(20B) and Lobby(8B) read {i32 0, u32 flag} first; Lobby stops at 8B,
-                # so 20B Channel format satisfies BOTH readers without over-read!
-                # Client pops back to Channel (layer 14, sub_620DF0), NOT Lobby: do not mark
-                # as lobby or lobby_peers() would broadcast 6017/8002/5002 to the char screen.
-                self.stage = "channel_select"
-                self.send(1004, build_1004_channel(flag5712=0, mode=0, flag5713=0))
-                LOG.info("[%s] re-auth (Slot A) OK -> 1004 Channel (20B), back to char select", self.label)
+        if acct is not None and req.account_input and req.account_input != acct.account:
+            LOG.warning("[%s] 1023 token belongs to %r but @0 acct=%r -> 1004(-1)",
+                        self.label, acct.account, req.account_input)
+            self.send(1004, build_1004_error(-1))
+            self._close_after_flush = True
+            return
+        if acct is None and not supplied_cred and (self._is_loopback() or self.cfg.allow_insecure_reauth):
+            acct = self.server.accounts.get(req.account_input)
+        if acct is None and req.account_input in self.server.accounts and supplied_cred:
+            # Redirect expired (>60s) but client still holds a valid ticket/token for itself.
+            cand = self.server.accounts[req.account_input]
+            if read_cstr(cand.ticket) == read_cstr(req.ticket37) or (
+                req.session_token and read_cstr(cand.session_token) == req.session_token
+            ):
+                acct = cand
+        if acct is not None:
+            if not self._bind_account(acct):
+                self.send(1004, build_1004_error(-2))
+                self._close_after_flush = True
                 return
-        await self._do_login(name or (acct.account if acct else ""), req.version_ok)
+            acct.select_char_by_name(req.char_name)
+            slot = red.slot if red else "A"
+            acct.pending_slot = None
+            if slot in ("B", "C"):
+                self._enter_lobby(acct, red.channel_id if red else self.channel_id)
+                return
+            # Client pops back to Channel (layer 14, sub_620DF0). 20B satisfies both the
+            # 20B Channel reader and the 8B Lobby reader ({i32 0, u32 flag}).
+            self.stage = "channel_select"
+            self.send(1004, build_1004_channel(flag5712=0, mode=0, flag5713=0))
+            LOG.info("[%s] re-auth (Slot A) OK -> 1004 Channel (20B), back to char select", self.label)
+            return
+        LOG.warning("[%s] 1023 re-auth rejected (no valid token/ticket/redirect) -> 1004(-1)", self.label)
+        self.send(1004, build_1004_error(-1))
+        self._close_after_flush = True
 
     async def on_15001(self, p: bytes) -> None:
         # sub_728EC0 (L395637): mgr+1416 (41B account) is at @86; version @0..16 when present.
@@ -646,11 +850,37 @@ class ClientConnection:
         await self._do_login(acct_name, ver_ok)
 
     async def on_1031(self, p: bytes) -> None:
-        """Create-character request (sub_620B10, 0x00620B10, L281396): 172B, name @70 char[15]."""
+        """1031 (172B, sub_620B10 L281396): create-char on Channel, OR Slot C re-auth when m_Hsserverinterlock=1.
+
+        sub_6208C0 L281366: on Slot C reconnect with m_Hsserverinterlock!=0 the client sends
+        1031 {@0 i32, @4 acct[41], @45 i32, @49 char[21], @70 char_name[15], @85 pw[33],
+        @118 ticket37[37], @155 ver[17]} on a FRESH connection (self.account is None) and waits
+        for **1024{0}** (base-layer sub_5EB290 L256678), NOT 1032.
+        """
         name = read_cstr(p[70:85]).strip() if len(p) >= 85 else ""
         acct = self.account
         if acct is None:
-            self.send(1032, build_1032(-1))
+            if self.cfg.strict_version and p[155:171] != CLIENT_VERSION:
+                self.send(1024, build_1024(-11))
+                self._close_after_flush = True
+                return
+            account_name = read_cstr(p[4:45]) if len(p) >= 45 else ""
+            ticket = p[118:155] if len(p) >= 155 else b""
+            red = self.server.pop_redirect(self.peer_ip, ticket=ticket, account=account_name)
+            if red is not None and red.account in self.server.accounts:
+                bound = self.server.accounts[red.account]
+                bound.select_char_by_name(name)
+                LOG.info("[%s] 1031 Slot C re-auth as %r -> 1024(0)", self.label, bound.account)
+                self._enter_lobby(bound, red.channel_id)
+                return
+            if (self._is_loopback() or self.cfg.allow_insecure_reauth) and account_name in self.server.accounts:
+                bound = self.server.accounts[account_name]
+                bound.select_char_by_name(name)
+                self._enter_lobby(bound, self.channel_id or 1)
+                return
+            LOG.warning("[%s] 1031 re-auth rejected (acct=%r) -> 1024(-1)", self.label, account_name)
+            self.send(1024, build_1024(-1))
+            self._close_after_flush = True
             return
         if not name:
             self.send(1032, build_1032(-2))
@@ -688,13 +918,16 @@ class ClientConnection:
         acct = self.account or self.server.get_or_create_account("guest_char", self.peer_ip)
         self.account = acct
         req_slot = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else -1
-        slot = 0 if req_slot < 0 else req_slot
+        # sub_61E880 L280482..280556: client inserts at key (wire_slot + 1) and next sends
+        # (next_slot - 1). So req_slot=-1 -> chars[0], req_slot=0 -> chars[1], req_slot=1 -> chars[2],
+        # and 6100 @4 MUST echo req_slot verbatim (echoing 0 for -1 shifts slot 0 into key 1!).
+        slot = max(0, req_slot + 1)
         ch = acct.chars[slot] if 0 <= slot < len(acct.chars) else None
         # DO NOT mutate acct.selected_char here: the client chains 6099 in the background for
         # every occupied slot and NEVER sends which slot the user clicked (6010's trailing 17B
         # are all zero, 8740 is 0B). Mutating here silently locked multi-char accounts to the
         # last fetched slot (docs/08).
-        self.send(6100, build_6100(slot, ch, trophies=acct.trophies))
+        self.send(6100, build_6100(req_slot, ch, trophies=acct.trophies))
         LOG.info("[%s] 6099 slot=%d -> 6100 (%s)", self.label, req_slot, ch.name if ch else "empty")
 
     async def on_8740(self, p: bytes) -> None:
@@ -708,17 +941,7 @@ class ClientConnection:
     async def on_6008(self, p: bytes) -> None:
         """Channel list request (sub_631400, 0x00631400, L289641): 4B {i32 tab} -> 6007."""
         tab = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
-        chans = list(self.server.channels)
-        # Reflect live lobby population on channel 1's load bar.
-        if chans:
-            chans[0] = ChannelInfo(
-                channel_id=chans[0].channel_id,
-                name=chans[0].name,
-                cur_load=max(1, len(self.server.online)),
-                max_load=chans[0].max_load,
-                min_level=chans[0].min_level,
-                max_level=chans[0].max_level,
-            )
+        chans = self.server.live_channels()
         self.send(6007, build_6007_channels(tab, chans))
         LOG.info("[%s] 6008 tab=%d -> 6007 (%d channels)", self.label, tab, len(chans))
 
@@ -742,8 +965,9 @@ class ClientConnection:
             LOG.warning("[%s] 6010 unknown/closed channel %d -> 6009(-1 T_MSG_MATCH_034)", self.label, ch_id)
             self.send(6009, build_6009(-1))
             return
-        if chan.channel_id == 1 and len(self.server.online) >= chan.max_load:
-            LOG.warning("[%s] 6010 channel %d full -> 6009(-1)", self.label, ch_id)
+        if self.server.channel_population(ch_id) >= chan.max_load:
+            LOG.warning("[%s] 6010 channel %d full (%d/%d) -> 6009(-1)",
+                        self.label, ch_id, self.server.channel_population(ch_id), chan.max_load)
             self.send(6009, build_6009(-1))
             return
         lv = acct.current_char().level
@@ -754,7 +978,7 @@ class ClientConnection:
             return
         self.channel_id = ch_id
         self.stage = "entering_channel"
-        self.server.arm_redirect(acct, "B", self.peer_ip)
+        self.server.arm_redirect(acct, "B", self.peer_ip, channel_id=ch_id)
         ch = self._current_char()
         self.send(6009, build_6009(0, ip=self.cfg.advertise_ip, port=self.cfg.redirect_port, tag=ch.name))
         LOG.info("[%s] 6010 channel=%d (%s) char=%s -> 6009 redirect Slot B %s:%d",
@@ -766,7 +990,7 @@ class ClientConnection:
         return CharSummary()
 
     def _lobby_peers(self) -> list["ClientConnection"]:
-        return self.server.lobby_peers()
+        return self.server.lobby_peers(self.channel_id)
 
     def _lobby_user_pkt(self, conn: "ClientConnection") -> bytes:
         assert conn.account is not None
@@ -811,7 +1035,9 @@ class ClientConnection:
         arg, ch_id = struct.unpack_from("<II", p, 0) if len(p) >= 8 else (0, 0)
         acct = self.account or self.server.get_or_create_account("guest_ch", self.peer_ip)
         self.account = acct
-        self.server.arm_redirect(acct, "C", self.peer_ip)
+        if ch_id:
+            self.channel_id = int(ch_id)
+        self.server.arm_redirect(acct, "C", self.peer_ip, channel_id=self.channel_id)
         self.send(9185, build_9185(0, ip=self.cfg.advertise_ip, port=self.cfg.redirect_port))
         LOG.info("[%s] 9184 arg=%d ch=%d -> 9185 redirect Slot C %s:%d",
                  self.label, arg, ch_id, self.cfg.advertise_ip, self.cfg.redirect_port)
@@ -822,29 +1048,31 @@ class ClientConnection:
 
     async def on_6081(self, p: bytes) -> None:
         if self.account is not None:
-            red = self.server.peek_redirect(self.peer_ip)
-            if red is None or red.account != self.account.account:
+            red = self.server.peek_redirect(self.peer_ip, account=self.account.account)
+            if red is None:
                 # Leaving Lobby/Room back to Slot A (sub_5F2D40 -> C->S 1023).
-                self.server.arm_redirect(self.account, "A", self.peer_ip)
+                self.server.arm_redirect(self.account, "A", self.peer_ip, channel_id=self.channel_id)
         self.send(6082, build_6082(1))
         self.stage = "switching"
         self._close_after_flush = True
         LOG.info("[%s] 6081 -> 6082(1); awaiting client reconnect", self.label)
 
     async def on_6385(self, p: bytes) -> None:
+        # 6385 is 0B (sub_624070): no token on the wire, so match most recent redirect for this IP.
         red = self.server.pop_redirect(self.peer_ip)
         if red is not None and red.account in self.server.accounts:
-            acct = self.server.accounts[red.account]
-            acct.pending_slot = None
-            self._bind_account(acct)
-        elif self.account is None:
-            # Permissive bring-up: allow direct 6385 on a game listener without prior login.
-            self._bind_account(self.server.get_or_create_account(f"guest{self.peer_port}", self.peer_ip))
-        self.stage = "lobby"
-        self.send(1024, build_1024(0))
-        self._send_lobby_users(announce=True)
-        LOG.info("[%s] 6385 -> 1024(0) + 6017 (entered lobby as %r)",
-                 self.label, self.account.account if self.account else None)
+            self._enter_lobby(self.server.accounts[red.account], red.channel_id)
+            return
+        if self.account is None:
+            if not (self._is_loopback() or self.cfg.allow_insecure_reauth):
+                LOG.warning("[%s] 6385 without armed redirect rejected -> 1024(-1)", self.label)
+                self.send(1024, build_1024(-1))
+                self._close_after_flush = True
+                return
+            acct = self.server.get_or_create_account(f"guest{self.peer_port}", self.peer_ip)
+        else:
+            acct = self.account
+        self._enter_lobby(acct, self.channel_id)
 
     async def on_6016(self, p: bytes) -> None:
         self._send_lobby_users()
@@ -860,7 +1088,7 @@ class ClientConnection:
         if chat_type == 3:
             dst = self.server.find_by_char_name(target)
             if dst is None:
-                self.send(5002, build_5002(0, "System", f"Player '{target}' is not online."))
+                self._send_system(f"Player '{target}' is not online.")
                 LOG.info("[%s] whisper %s -> %s (offline): %s", self.label, sender, target, text)
                 return
             pkt = build_5002(3, sender, text)
@@ -886,8 +1114,7 @@ class ClientConnection:
                      self.label, self.room.room_no, me.team if me else None, sender, text)
         elif chat_type == 2:
             # Club chat (sub_825E40 L506258 / Lobby): club system is not implemented.
-            self.send(5002, build_5002(9 if self.room is not None else 0,
-                                       "System", "Club chat is not available on this server."))
+            self._send_system("Club chat is not available on this server.")
             LOG.info("[%s] chat[type=2 club] %s: %s (club unsupported)", self.label, sender, text)
         elif chat_type == 0:
             pkt = build_5002(0, sender, text)
@@ -904,6 +1131,11 @@ class ClientConnection:
             return
         op, arg, arg2 = struct.unpack_from("<iii", p, 0)
         acct = self.account
+        if not self._is_gm():
+            LOG.warning("[%s] 40001 GM op=%d denied (account=%r not in gm_accounts)",
+                        self.label, op, acct.account if acct else None)
+            self.send(40000, build_40000(op, 0, 0))
+            return
         res, val = 1, arg
         if acct is not None:
             if op == 1:
@@ -962,7 +1194,10 @@ class ClientConnection:
         filt = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
         arg = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
         dir_flag = struct.unpack_from("<i", p, 8)[0] if len(p) >= 12 else 1
-        rooms = sorted(self.server.rooms.values(), key=lambda r: r.room_no)
+        rooms = sorted(
+            (r for r in self.server.rooms.values() if r.channel_id == self.channel_id),
+            key=lambda r: r.room_no,
+        )
         page_size = 10
         if filt == 0:
             # Page-number mode (client a2=5): @4 is the target page index.
@@ -1133,6 +1368,10 @@ class ClientConnection:
         if self.room is not None:
             self.server.leave_room(self, notify_self=True, close_res=0)
         else:
+            # Kicked players were already removed server-side (notify_self=False) after 4006;
+            # their own 8007/4001 arrives here -> send the single 8008(0) that pops Room UI.
+            if self.stage in ("room", "game"):
+                self.stage = "lobby"
             self.send(8008, build_8008(0))
 
     async def on_8007(self, p: bytes) -> None:
@@ -1143,14 +1382,175 @@ class ClientConnection:
         """Leave room companion packet (sub_8123D0, 8B {is_mode5, 0}) -> 4002/8008 share sub_81AE40."""
         self._leave_current_room()
 
+    def _room_chief_only(self, action: str) -> Optional[GameRoom]:
+        room = self.room
+        me = self._room_member()
+        if room is None or me is None:
+            return None
+        if not me.chief:
+            self._send_system(f"Only the room master can {action}.")
+            return None
+        if room.playing:
+            self._send_system("Cannot change settings while the game is in progress.")
+            return None
+        return room
+
+    async def on_6040(self, p: bytes) -> None:
+        """Map prev/next (sub_82DAF0 L508281; button_map_left=-1 / right=+1, L500701): 4B {i32 dir}.
+
+        Payload is a DIRECTION, not a map_id! Cycle DEFAULT_ROOM_MAPS and broadcast 6041{map_id}.
+        """
+        room = self._room_chief_only("change the map")
+        if room is None:
+            return
+        delta = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 1
+        step = 1 if delta >= 0 else -1
+        maps = DEFAULT_ROOM_MAPS
+        idx = maps.index(room.map_id) if room.map_id in maps else (-step)
+        room.map_id = maps[(idx + step) % len(maps)]
+        room.broadcast(6041, build_6041(room.map_id))
+        self.server.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("[%s] 6040 dir=%d -> room %d map_id=%d (6041)", self.label, delta, room.room_no, room.map_id)
+
+    async def on_6032(self, p: bytes) -> None:
+        """Room mode/size change (sub_8127A0 L496453 / sub_8126A0 L496432): 8B or 16B.
+
+        16B: {i32 1 @0, i32 game_type @4 (mgr+4740, 16->0), i32 sub_mode @8, i32 max_players @12}
+             where max_players is 2 (1v1), 4 (2v2), or 6 (3v3) (sub_82D530 L508245..508274).
+        8B:  {i32 0 @0, i32 arg @4}.
+        """
+        room = self._room_chief_only("change the room mode")
+        if room is None:
+            return
+        kind = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        new_size = None
+        if kind == 1 and len(p) >= 16:
+            cand = struct.unpack_from("<i", p, 12)[0]
+            if cand in (2, 4, 6):
+                new_size = cand
+        elif len(p) >= 8:
+            cand = struct.unpack_from("<i", p, 4)[0]
+            if cand in (2, 4, 6):
+                new_size = cand
+        if new_size is not None:
+            if not room.resize(new_size):
+                self._send_system(f"Cannot switch to {new_size // 2}v{new_size // 2}: too many players on a team.")
+                return
+            for m in list(room.members.values()):
+                m.ready = False
+                room.broadcast_update(m)
+        room.broadcast(6033, build_6033(max_players=room.max_players))
+        room.broadcast(8024, build_8024(
+            room_no=room.room_no, title=room.title, password=room.password,
+            max_players=room.max_players, map_id=room.map_id,
+        ))
+        self.server.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("[%s] 6032 (%dB) -> room %d max_players=%d", self.label, len(p), room.room_no, room.max_players)
+
+    async def on_6031(self, p: bytes) -> None:
+        """Mode-change confirmation/refresh (sub_8125D0 L496412, 4B {i32 1}): resend 6033 + 8024."""
+        if self.room is not None:
+            self._send_room_settings(self.room)
+            LOG.info("[%s] 6031 -> resend 8024+6041+6033 (room %d)", self.label, self.room.room_no)
+
+    async def on_6173(self, p: bytes) -> None:
+        """Change room title (sub_81BD40 L501110, 33B char[33]) -> broadcast 6176 (33B) + 8002(2)."""
+        room = self._room_chief_only("change the room title")
+        if room is None:
+            return
+        title = read_cstr(cstr(read_cstr(p[:33]), 33)).strip()
+        if not title or title == room.title:
+            return
+        room.title = title
+        room.broadcast(6176, build_6176(title))
+        self.server.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("[%s] 6173 -> room %d title=%r (6176)", self.label, room.room_no, title)
+
+    async def on_6175(self, p: bytes) -> None:
+        """Change club-team name (button_changeteamname, L501045, 33B) -> broadcast 6174 (41B)."""
+        room = self._room_chief_only("change the team name")
+        if room is None:
+            return
+        title = read_cstr(cstr(read_cstr(p[:33]), 33)).strip()
+        if not title:
+            return
+        room.broadcast(6174, build_6174(title, v20=-1))
+        LOG.info("[%s] 6175 -> room %d team title=%r (6174)", self.label, room.room_no, title)
+
     async def on_4003(self, p: bytes) -> None:
-        LOG.info("[%s] 4003 room invite (%dB)", self.label, len(p))
+        """Room /invite <name> (sub_825E40 L506129): 16B {u8 mode @0, char[15] target @1}.
+
+        Friend-system invite popup (3505/3506) is not implemented; deliver the room number
+        to the invitee as a whisper (5002 type=3) and confirm to the inviter.
+        """
+        target = read_cstr(p[1:16]) if len(p) >= 16 else ""
+        sender = self._current_char().name
+        dst = self.server.find_by_char_name(target)
+        if self.room is None or not dst:
+            self._send_system(f"/invite: player '{target}' is not available.")
+            return
+        if dst.channel_id != self.channel_id or dst.stage != "lobby":
+            self._send_system(f"/invite: '{target}' is not in this channel's lobby.")
+            return
+        rno = self.room.room_no
+        dst.send(5002, build_5002(3, sender, f"[Invite] Join room #{rno} in channel {self.channel_id}!"))
+        self._send_system(f"Invited '{target}' to room #{rno}.")
+        LOG.info("[%s] 4003 invite %s -> room %d (whisper notification)", self.label, target, rno)
 
     async def on_5503(self, p: bytes) -> None:
-        LOG.info("[%s] 5503 room kick request (%dB)", self.label, len(p))
+        """Room /kick <name> (sub_825E40 L506192, 15B char[15]) -> broadcast 4006 (30B, sub_8306A0).
+
+        Client 4006 handler makes the kicked player send 8007/4001 itself. We remove the member
+        server-side with notify_self=False so Lobby never receives a duplicate 8008.
+        """
+        room = self._room_chief_only("kick players")
+        if room is None:
+            return
+        target_name = read_cstr(p[:15]) if len(p) >= 15 else ""
+        chief_name = self._current_char().name
+        victim = next((m for m in room.members.values() if m.char.name == target_name), None)
+        if victim is None or victim.conn is self:
+            self._send_system(f"/kick: '{target_name}' is not in this room.")
+            return
+        victim_conn = victim.conn
+        room.broadcast(4006, build_4006(chief_name, target_name))
+        self.server.leave_room(victim_conn, notify_self=False)
+        LOG.info("[%s] 5503 kick %s from room %d -> 4006 broadcast", self.label, target_name, room.room_no)
 
     async def on_6038(self, p: bytes) -> None:
-        LOG.info("[%s] 6038 friend find (%dB)", self.label, len(p))
+        """User-info / /find query (sub_711E40 L386203; /find at L380886 & L506042).
+
+        Wire: {u16 sub @0, char[15] name @2} (17B for sub=0; sub=1/5/10 put i32 a3 at @2, name at @6).
+        Lobby S->C 6039 handler is sub_7188B0: @0=0 -> T_MSG_FRIEND_007 popup; @0=1 -> open
+        CInterfaceLayer_UserInfo card (sub_870320). In Room, 6039 is set-map (sub_81BAC0 reads i32!),
+        so Room queries MUST be answered via 5002 type=9 system chat, never 6039.
+        """
+        sub, target, _a3, _a4 = parse_6038_query(p)
+        in_lobby = self.room is None and self.stage == "lobby"
+        if sub != 0:
+            # sub 1/2/5/10 are friend/block/achievement requests (CInterfaceLayer_UserInfo tabs).
+            self._send_system(f"Info query type {sub} for '{target}' is not supported yet.")
+            return
+        found = self.server.find_character(target) if target else None
+        if found is None:
+            if in_lobby:
+                self.send(6039, build_6039_not_found())
+            else:
+                self._send_system(f"/find: '{target}' does not exist.")
+        else:
+            acct, ch, dst = found
+            if in_lobby:
+                self.send(6039, build_6039_user_info(
+                    ch.name, level=ch.level, online=1 if dst is not None else 0,
+                    uid=acct.uid, sp=acct.cash, bp=acct.points,
+                ))
+            if dst is not None:
+                loc = f"Room #{dst.room.room_no}" if dst.room else "Lobby"
+                self._send_system(f"/find: {ch.name} (Lv.{ch.level}) is in Channel {dst.channel_id} ({loc}).")
+            else:
+                self._send_system(f"/find: {ch.name} (Lv.{ch.level}) is offline.")
+        LOG.info("[%s] 6038 sub=%d target=%r -> %s", self.label, sub, target,
+                 "not found" if found is None else f"lv={found[1].level} online={found[2] is not None}")
 
     async def on_8080(self, p: bytes) -> None:
         key = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
@@ -1203,6 +1603,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--require-ready", action="store_true",
                     help="also require all non-master players to send 15301 Ready before 6022 "
                          "(only use when clientoption.opt sets m_Readybutton=1)")
+    ap.add_argument("--gm-account", action="append", default=[], metavar="ACCOUNT",
+                    help="allow ACCOUNT to use 40001 GM commands (repeatable; default: none)")
+    ap.add_argument("--allow-insecure-reauth", action="store_true",
+                    help="allow 1023/6385 re-auth without a matching 1004 token from non-loopback IPs")
+    ap.add_argument("--redirect-ttl", type=float, default=60.0, metavar="SEC",
+                    help="armed redirect entry lifetime in seconds (default: 60.0)")
     ap.add_argument("-v", "--verbose", action="store_true", help="debug-level packet logging")
     return ap
 
@@ -1236,6 +1642,9 @@ def main(argv: Optional[list[str]] = None) -> None:
         default_map=args.map_id,
         allow_solo_start=not args.no_solo_start,
         require_ready=args.require_ready,
+        redirect_ttl=args.redirect_ttl,
+        gm_accounts=frozenset(args.gm_account),
+        allow_insecure_reauth=args.allow_insecure_reauth,
     )
     try:
         asyncio.run(_amain(cfg))

@@ -9,23 +9,25 @@
 
 | TCP ID | 方向 | 長度 | Payload / 處理函式 | 作用 | 信心度 |
 |---:|---|---:|---|---|---|
-| `32100` | S->C | 12 | `{u32 a@0, u32 b@4, u32 net_type@8}` → `sub_AEF150` (`0x00AEF150`, L836226) | 設定 P2P 網路後端 | 已驗證 |
-| `32101` | C->S | 12 | 非 Host（`mgr+276` 非本人）回覆 | 確認後端設定 | 已驗證 |
+| `32100` | S->C | 12 | `{u32 seq@0, u32 arg@4, u32 net_type@8}` → `sub_83D060` (L514650) → `sub_AEF150` (`0x00AEF150`, L836226) | 僅存參數（`mgr+276=seq`、`mgr+560=arg`、`mgr+552=net_type`），印 `T_MSG_NET_002`，尚未建 socket | 已驗證 |
+| `32101` | C->S | 12 | `{seq, 0, mgr[139](mgr+556)}`（`sub_83D060` L514723） | **所有玩家（含 Host）皆回覆**，確認後端設定 | 已驗證 |
 | `32102` | S->C | 42 | `{u32 flag@0, char[16] ip@4, …, u16 port@40}` → `sub_AEE230` (`0x00AEE230`, L835823) | 指示建立/連接 P2P session | 已驗證 |
 | `32103` | C->S | 5 / 53 | 非 Host 回覆 | 回報 P2P 連線結果 | 部分 |
 | `32106` | S->C | 0 | — | 狀態切換 | 部分 |
 | `32107` | C->S | 4 / 12 | `sub_AEF630` 等 | 狀態回報 | 部分 |
-| `32108` | S->C | 8 | `sub_AEE8E0` (`0x00AEE8E0`, L835965) | Host 相關狀態通知 | 部分 |
-| `32109` | C->S | 4 / 8 | `sub_AEFA40` 等 | Host 回覆 | 部分 |
-| `32110` | S->C | 213 | — | 節點資訊同步 | 部分 |
-| `32112` | S->C | 54 | `{u32@0, u32@4, …, char[16]@10, …, u16@52}` → `sub_AEECC0` (`0x00AEECC0`, L836082) | NAT 打洞（NAT punch）指示 | 部分* |
+| `32108` | S->C | 8 | `{u32 seq, u32 arg→mgr+532}` → `sub_83DB10` → `sub_AEE8E0` (`0x00AEE8E0`, L835965) | **Client 啟動**：`sub_AEBDD0(role=1/3/5, port=0, mgr+168)` 啟動 worker 執行緒綁 ephemeral UDP 並探測外網位址；`mgr+284=4` | 已驗證 |
+| `32109` | C->S | 4 / 8 | `sub_AEFA40` 等（`32108` seq 不符時 `sub_83DB10` 回 4B `{0}`） | P2P 狀態回覆 | 部分 |
+| `32110` | S->C | 213 | `{u32 seq, i32 host_missing@4, char[15] host_name@8}` + 10×`{char[15], i32}` → `sub_83DC70` → `sub_AF0000` | 指定 Host 名稱與節點資訊同步 | 已驗證 |
+| `32112` | S->C | **44** | `{u32 seq@0, i32 nat_flag@4, u16 port@8, char[16] ip@10, u16 port2@26, 4×i32@28..40}` → `sub_83E120` (L515174) | **`@4==0` → `sub_AEEA20`（一般對戰 Host 啟動點：`role=2/4/6`，`mgr+464=1`，`mgr+284=5`）**；`@4!=0` → `sub_AEECC0` (`0x00AEECC0`, L836082) NAT 打洞；seq 不符回 `32113` 10B | 已驗證* |
 | `32113` | C->S | 10 | 字串 `"GoldenBall : %d, 3sce : %d\n"` | 偵錯回報 | 已驗證 |
 | `32114` | S->C | 42 | — | 中繼/連線參數 | 部分 |
 | `32115` / `32117` | C->S | 8 / 12 | — | 中繼狀態回覆 | 部分 |
 
 \* `sub_AEECC0` 在 Hex-Rays 中標記 `local variable allocation has failed, the output may be wrong!`，欄位解讀需搭配 `objdump`，不可單獨信任 `.c`。
 
-### `mgr+552` 後端類型（`sub_AEF150` 於 `0x00AEF1E1` 寫入）
+> **D-01 結案補充（二輪 `objdump` 全掃）**：`0x11B5ED8` 經 150 處參照確認為 **Replay 錄影單例**（`CReplayDataHandle`），與 P2P 無關；`6025` 只讀 `@0 i32 res` 負責切場景。真正的 P2P 單例為 **`FSGameStartProcessMgr`（`0x11B1930`，getter `sub_808D30` L492509）**，所有 socket 都由 **`sub_AEBDD0`（L835039）以 `beginthreadex(sub_AEB500)`** 建立，呼叫點即上表的 `32108`（Client）與 `32112 @4==0`（Host）。完整順序見 [08 章 §2.1](08-audit-gaps-and-hardcoding.md)。
+
+### `mgr+552` 後端類型（`sub_AEF150` 於 `0x00AEF246` 寫入）
 
 `sub_AEB500`（`0x00AEB500`, L834793，plugin factory）依 `net_type` 建立 plugin：
 

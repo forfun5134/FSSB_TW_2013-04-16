@@ -48,6 +48,7 @@ __all__ = [
     "build_1024",
     "build_1032",
     "build_15402",
+    "build_4006",
     "build_40000",
     "build_5002",
     "build_6007_channels",
@@ -59,12 +60,18 @@ __all__ = [
     "build_6017_remove",
     "build_6017_add_user",
     "build_6017_update_room_user",
+    "build_6017_update_lobby_user",
+    "build_6039_not_found",
+    "build_6039_user_info",
+    "parse_6038_query",
     "build_6021",
     "build_6025",
     "build_6033",
     "build_6041",
     "build_6082",
     "build_6100",
+    "build_6174",
+    "build_6176",
     "build_6122",
     "build_6135",
     "build_6168_no_mentor",
@@ -245,17 +252,52 @@ class RoomSummary:
 
 @dataclass
 class LoginRequest:
+    """C->S 1003 (246B) / 1023 (230B) — layout verified from sub_7117B0 (L386118..386155)
+    and sub_5F5330 (L261527..261561). Both share the exact same first 205 bytes:
+
+      @0   char[41] account        <- mgr+1416
+      @41  u32                     <- mgr+3860
+      @45  char[21] sub_field      <- mgr+3864
+      @66  u32                     <- mgr+4052
+      @70  char[15] char_name      <- mgr+4057 (currently selected character's name!)
+      @85  char[33] password       <- mgr+1457 (mgr+1416 + 41)
+      @118 char[33] sub_field2     <- mgr+3613 (mgr+1416 + 2197)
+      @151 char[37] ticket37       <- mgr+1527 (echoes S->C 1004's trailing 37B ticket!)
+      @188 char[17] version        <- "A187FC0631150D53"
+      [1003 only] @205 char[16] local_ip, @221 u32 <- u8(mgr+5600)
+      [1003] @225 / [1023] @209 char[21] session_token <- mgr+5602 via sub_5A7E70
+             (echoes S->C 1004 @4..24! NOT the account name unless the server put it there.)
+    """
+
     pid: int
     version_ok: bool
     version_raw: bytes
     account_input: str
-    password_field: str
+    sub_field: str
     login_param: int
-    server_addr: str
-    ticket: bytes
+    char_name: str
+    password: str
+    ticket37: bytes
     local_ip: str | None
-    account_tail: str
+    session_token: str
     raw_len: int
+
+    # Backward-compatible aliases for older callers.
+    @property
+    def password_field(self) -> str:
+        return self.sub_field
+
+    @property
+    def server_addr(self) -> str:
+        return self.char_name
+
+    @property
+    def ticket(self) -> bytes:
+        return self.ticket37
+
+    @property
+    def account_tail(self) -> str:
+        return self.session_token
 
 
 # ---------------------------------------------------------------------------
@@ -273,7 +315,7 @@ def build_1004_error(code: int, message: bytes | str = b"") -> bytes:
 
 
 def build_1004_login(
-    account: str,
+    session_token: bytes | str,
     uid: int,
     acct_type: int = 0,
     flag1: int = 0,
@@ -282,12 +324,19 @@ def build_1004_login(
     ticket: bytes | None = None,
     gm: int = 0,
 ) -> bytes:
-    """Login-layer success (sub_72AF20, L396590..396621): length = 77 + 8*cnt.
+    """Login-layer success (sub_72AF20, 0x0072AF20, L396590..396621): length = 77 + 8*cnt.
 
-    Constraints enforced by the client:
-      - acct_type must be < 4 (sub_5B86A0)
-      - flag1 stored only if 1..99; flag2 stored only if 1..2
-      - channel index < 10 (sub_5A3000); load percentages normalized if sum > 100
+    Layout:
+      @0   i32 0
+      @4   char[21] session_token -> sub_5A7EA0(mgr, Source) -> mgr+5602 (echoed back in
+           C->S 1003 @225 / 1023 @209 via sub_5A7E70). Max 20 non-NUL bytes!
+      @25  u32 uid -> sub_B25CB0
+      @29  u32 acct_type (< 4, sub_5B86A0)
+      @33  u8 flag1 (stored to mgr+3857 only if 1..99)
+      @34  u8 flag2 (stored to mgr+3858 only if 1..2)
+      @35  i32 channel_cnt (<= 10), then cnt x {u32 index, u32 percent} (sub_5A3000)
+      @39+8*cnt char[37] ticket -> mgr+1527 (echoed back in C->S 1003/1023 @151..187!)
+      @76+8*cnt u8 gm (== 1 -> sub_603800().SetOwningNode(1))
     """
     if not (0 <= acct_type < 4):
         raise ValueError("acct_type must be 0..3")
@@ -295,7 +344,7 @@ def build_1004_login(
         raise ValueError("at most 10 channel load entries")
     tk = cstr(ticket if ticket is not None else os.urandom(18).hex().upper(), 37)
     out = bytearray(struct.pack("<i", 0))
-    out += cstr(account, 21)
+    out += cstr(session_token, 21)
     out += struct.pack("<IIBBI", uid & 0xFFFFFFFF, acct_type, flag1 & 0xFF, flag2 & 0xFF, len(channels))
     for ch in channels:
         out += struct.pack("<II", ch.index & 0xFFFFFFFF, ch.percent & 0xFFFFFFFF)
@@ -375,9 +424,12 @@ def build_6100(
     """Character-slot entry reply to C->S 6099 (sub_61E880, 0x0061E880, L280439).
 
     - res != 0: 4B {i32 res}
-    - empty slot (char is None or state1 > 1): 16B {0, slot0, state0, state1(default 2)}
+    - @4 `slot` MUST echo the C->S 6099 request value verbatim (-1 on first request):
+      sub_61E880 L280482..280488 computes `v19 = wire_slot + 1` as the 0-based slot key, and
+      L280556 sends `next_slot - 1` on the next iteration (so req -1/0/1 -> chars[0/1/2]).
+    - empty slot (char is None or state1 > 1): 16B {0, req_slot, state0, state1(default 2)}
     - occupied (state1 <= 1): (83 + 4*n)B:
-        @0 res=0, @4 slot0, @8 state0, @12 state1(0 or 1),
+        @0 res=0, @4 req_slot, @8 state0, @12 state1(0 or 1),
         @16 char[15] name, @31..66 10 x i32:
             [4]=level, [5]=0, [6]=0, [7]=0, [8]=char_type(1..5), [9]=face,
             [10]=height, [11]=0, [12]=0, [13]=trophies
@@ -539,6 +591,32 @@ def build_6017_update_room_user(
         struct.pack("<ii", 2, team)
         + cstr(name, 15)
         + struct.pack("<iiHHii", chief, 1 if ready else 0, 0, 0, club_logo, slot)
+    )
+
+
+def build_6017_update_lobby_user(
+    name: str,
+    uid: int = 0,
+    chief: int = 0,
+    ready: int = 0,
+    club_logo: int = -1,
+    slot: int = 0,
+    pos_xy: tuple[int, int] = (0, 0),
+) -> bytes:
+    """Lobby/ObserverSystem op=2 lightweight update (sub_B0BE80, 0x00B0BE80, case 2 at L848232): 47B.
+
+    DIFFERENT from Room's 43B op=2! Lobby reads five i32 after the name:
+      @0 i32 2, @4 i32 uid (m[4]), @8 char[15] name,
+      @23 i32 chief (m[184]), @27 i32 ready (m[176]), @31 i32 club_logo (m[12]),
+      @35 i32 slot (m[174]), @39 i32 m[230], @43 i32 m[231].
+    Only updates an already-present user (sub_5A8980 lookup); ignored if absent.
+    The 2013 TW client has no walkable-lobby movement C->S packet: court-side avatars are
+    stationary CObserverSystem actors, so @39/@43 stay static unless a server event moves them.
+    """
+    return (
+        struct.pack("<ii", 2, uid)
+        + cstr(name, 15)
+        + struct.pack("<iiiiii", chief, 1 if ready else 0, club_logo, slot, pos_xy[0], pos_xy[1])
     )
 
 
@@ -718,7 +796,7 @@ def build_9185(res: int = 0, ip: str = "127.0.0.1", port: int = 10001) -> bytes:
 
 
 def parse_login_request(pid: int, payload: bytes) -> LoginRequest:
-    """Parse C->S 1003 (246/226B) or 1023 (230/232B) — docs/02 §3."""
+    """Parse C->S 1003 (246B) or 1023 (230B) — sub_7117B0 L386118..386155 / docs/02 §3."""
     if pid not in (1003, 1023):
         raise ValueError(f"not a 1003/1023 packet: {pid}")
     if len(payload) < 205:
@@ -732,12 +810,13 @@ def parse_login_request(pid: int, payload: bytes) -> LoginRequest:
         version_ok=(version_raw == CLIENT_VERSION),
         version_raw=version_raw,
         account_input=read_cstr(payload[0:41]),
-        password_field=read_cstr(payload[45:66]),
+        sub_field=read_cstr(payload[45:66]),
         login_param=struct.unpack_from("<I", payload, 41)[0],
-        server_addr=read_cstr(payload[70:85]),
-        ticket=bytes(payload[151:188]),
+        char_name=read_cstr(payload[70:85]),
+        password=read_cstr(payload[85:118]),
+        ticket37=bytes(payload[151:188]),
         local_ip=local_ip,
-        account_tail=read_cstr(tail[:21]),
+        session_token=read_cstr(tail[:21]),
         raw_len=len(payload),
     )
 
@@ -747,6 +826,111 @@ def parse_32118(payload: bytes) -> tuple[int, int, int]:
     if len(payload) < 10:
         raise ValueError(f"short 32118 payload: {len(payload)}")
     return struct.unpack_from("<HII", payload, 0)
+
+
+def build_4006(kicker: str, target: str) -> bytes:
+    """Room kick notification (sub_8306A0, 0x008306A0, L509359): 30B {char[15] kicker, char[15] target}.
+
+    If target == mgr+4057, the kicked client sets room+1893=1 and automatically sends
+    8007 (sub_8124F0) or 4001 (sub_8123D0) to leave; others print T_MSG_MATCH_006.
+    NEVER send 8008 proactively to the kicked client (Lobby has no 8008 handler — a second
+    8008 after its own 8007 would arrive in Lobby and be dropped).
+    """
+    return cstr(kicker, 15) + cstr(target, 15)
+
+
+def build_6039_not_found() -> bytes:
+    """Lobby /find result 'not found' (sub_7188B0, 0x007188B0, L388582): 1B {u8 0} -> T_MSG_FRIEND_007.
+
+    WARNING: PID 6039 in the Room layer is bound to sub_81BAC0 (set map), NOT /find!
+    Only send this to clients in the Lobby layer.
+    """
+    return b"\x00"
+
+
+def parse_6038_query(p: bytes) -> tuple[int, str, int, int]:
+    """Parse C->S 6038 user-info / friend query (sub_711E40, 0x00711E40, L386203; /find at L506042).
+
+    @0 is a **u16** sub-type (NOT u8 + pad):
+      - sub in (1, 10): 25B {u16 sub @0, i32 a3 @2, char[15] name @6, i32 a4 @21}
+      - sub == 5:       21B {u16 sub @0, i32 a3 @2, char[15] name @6}
+      - else (0, ...):  17B {u16 sub @0, char[15] name @2}
+    `/find <name>` (Lobby sub_702D30 L380886 / Room sub_825E40 L506042, `_WORD v418[8]`)
+    and `button_myinfo` (L376567) both send sub=0 -> 17B (`v419 - v418 = 0x6A51 - 0x6A40`).
+    """
+    sub = struct.unpack_from("<H", p, 0)[0] if len(p) >= 2 else 0
+    if sub in (1, 5, 10) and len(p) >= 21:
+        a3 = struct.unpack_from("<i", p, 2)[0]
+        name = read_cstr(p[6:21])
+        a4 = struct.unpack_from("<i", p, 21)[0] if sub in (1, 10) and len(p) >= 25 else 0
+        return sub, name, a3, a4
+    return sub, read_cstr(p[2:17]), 0, 0
+
+
+def build_6039_user_info(
+    name: str,
+    *,
+    level: int = 1,
+    online: int = 1,
+    club: str = "",
+    uid: int = 0,
+    stats22: Sequence[int] | None = None,
+    sp: int = 0,
+    bp: int = 0,
+) -> bytes:
+    """Lobby S->C 6039 player-info card (sub_7188B0 L388612 -> CInterfaceLayer_UserInfo::sub_870320 L537427).
+
+    Layout for @1 u16 sub == 0 (echo of C->S 6038 sub=0), has_club=0, 0 badges -> 193B:
+      @0   u8  1 (open CInterfaceLayer_UserInfo window 32)
+      @1   u16 0 (sub-type echo; 1/2/10 select achievement/season tabs instead)
+      @3   char[15] name
+      @18  i32 m+332 (uid)
+      @22  u16 has_club = 0 (if 1: extra u16 + char[41] + u16 = 45B before club name)
+      @24  char[17] club name (m+267)
+      @41  u16 m+284, @43 u16 m+286
+      @45  u16 badge_cnt = 0 (n x i32 follows when > 0)
+      @47  u16 online (m+300; 0 renders T_INFO_DATA_061 'offline' and disables action buttons!)
+      @49  22 x i32 (m+340..424: win/loss pairs; all MUST be >= 0: UI computes 100*w/(w+l) when w != 0)
+      @137 u16 m+312
+      @139 u16 level (m+302; > 10 shows full match records on other players' cards)
+      @141 i32 m+428
+      @145 u16 m+314
+      @147 i32 m+456, @151 i32 m+460 (play-time sec / total; UI clamps m+460<=0 to 1)
+      @155 u16 m+316
+      @157 6 x i32 (m+980..1000)
+      @181 i32 m+304 (sp), @185 i32 m+308 (bp), @189 i32 m+320
+    """
+    if stats22 is None:
+        stats22 = (0,) * 22
+    if len(stats22) != 22 or any(int(x) < 0 for x in stats22):
+        raise ValueError("stats22 must be 22 non-negative ints (sub_870320 win-rate idiv guard)")
+    p = bytearray(193)
+    struct.pack_into("<BH", p, 0, 1, 0)
+    p[3:18] = cstr(name, 15)
+    struct.pack_into("<iH", p, 18, uid, 0)
+    p[24:41] = cstr(club, 17)
+    struct.pack_into("<HHHH", p, 41, 0, 0, 0, 1 if online else 0)
+    struct.pack_into("<22i", p, 49, *(int(x) for x in stats22))
+    struct.pack_into("<HHiHiHH", p, 137, 0, max(0, min(65535, level)), 0, 0, 0, 0, 0)
+    struct.pack_into("<6i", p, 157, 0, 0, 0, 0, 0, 0)
+    struct.pack_into("<iii", p, 181, max(0, sp), max(0, bp), 0)
+    return bytes(p)
+
+
+def build_6174(title: str, v20: int = -1, v18: int = 0) -> bytes:
+    """Club/team-name change broadcast (sub_83B980, 0x0083B980, L513933): 41B.
+
+    Prints T_MSG_MATCH_054; updates textinput_roomtitle only when v20 != -1.
+    """
+    return struct.pack("<ii", v20, v18) + cstr(title, 33)
+
+
+def build_6176(title: str) -> bytes:
+    """Room title change broadcast for C->S 6173 (sub_83BB30, 0x0083BB30, L513988): 33B char[33].
+
+    Prints T_MSG_MATCH_054 and updates room+1751 title.
+    """
+    return cstr(title, 33)
 
 
 def build_40000(op: int, res: int = 1, value: int = 0) -> bytes:

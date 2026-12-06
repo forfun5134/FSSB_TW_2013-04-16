@@ -16,10 +16,13 @@ from server.protocol import (
     TCPPacketCoder,
     CharSummary,
     build_handshake_11,
+    build_6017_update_lobby_user,
+    build_6039_user_info,
     cstr,
     decode_plain_header,
     encode_plain,
     parse_handshake_11,
+    parse_6038_query,
     read_cstr,
 )
 
@@ -83,18 +86,47 @@ class WireClient:
             self.writer = None
 
 
-def build_1003(account: str, password: str = "pw", version: bytes = CLIENT_VERSION) -> bytes:
-    """sub_5F5330 (0x005F5330, L261502): 246B layout."""
-    p = bytearray(246)
+def _fill_login_205(
+    p: bytearray, account: str, password: str = "pw", version: bytes = CLIENT_VERSION,
+    char_name: str = "", ticket37: bytes = b"",
+) -> None:
+    """Shared first 205B of 1003/1023 (sub_7117B0 L386118..386126)."""
     p[0:41] = cstr(account, 41)
     struct.pack_into("<I", p, 41, 1)
-    p[45:66] = cstr(password, 21)
-    p[70:85] = cstr("127.0.0.1", 15)
-    p[151:188] = cstr("", 37)
+    p[70:85] = cstr(char_name, 15)       # mgr+4057 selected character name
+    p[85:118] = cstr(password, 33)       # mgr+1457 password
+    p[151:188] = cstr(ticket37, 37)      # mgr+1527 (echo of S->C 1004 trailing 37B)
     p[188:204] = version.ljust(16, b"\x00")[:16]
+
+
+def build_1003(
+    account: str, password: str = "pw", version: bytes = CLIENT_VERSION,
+    char_name: str = "", ticket37: bytes = b"", session_token: bytes | str = b"",
+) -> bytes:
+    """sub_5F5330 (0x005F5330, L261502) / sub_7117B0: 246B layout."""
+    p = bytearray(246)
+    _fill_login_205(p, account, password, version, char_name, ticket37)
     p[205:221] = cstr("127.0.0.1", 16)
-    p[225:246] = cstr(account, 21)
+    p[225:246] = cstr(session_token, 21)  # mgr+5602 (echo of S->C 1004 @4..24)
     return bytes(p)
+
+
+def build_1023(
+    account: str, password: str = "pw", version: bytes = CLIENT_VERSION,
+    char_name: str = "", ticket37: bytes = b"", session_token: bytes | str = b"",
+) -> bytes:
+    """sub_7117B0 (a2=0): 230B layout (no local_ip; session_token at @209)."""
+    p = bytearray(230)
+    _fill_login_205(p, account, password, version, char_name, ticket37)
+    p[209:230] = cstr(session_token, 21)
+    return bytes(p)
+
+
+def parse_1004_credentials(p: bytes) -> tuple[bytes, bytes]:
+    """Extract (session_token[21B], ticket37[37B]) echoed by the real client on reconnect."""
+    cnt = struct.unpack_from("<I", p, 35)[0]
+    off = 39 + 8 * cnt
+    return p[4:25], p[off:off + 37]
 
 
 class SmokeTest(unittest.IsolatedAsyncioTestCase):
@@ -129,22 +161,27 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ip, "127.0.0.1")
         return nxt
 
-    async def channel_to_redirect(self, c: WireClient, account: str) -> tuple[str, int]:
+    async def channel_to_redirect(self, c: WireClient, account: str, ch_id: int = 1) -> tuple[str, int]:
         """Real client Channel -> ChannelList -> 6009 Slot B redirect chain (docs/06)."""
         # Channel OnShow: 6134 -> 6135 -> 6099{-1} -> 6100
         c.send(6134, b"")
         p = await c.expect(6135)
         self.assertEqual(len(p), 16)
         char_cnt, can_create, acct_lv, _ = struct.unpack("<iiii", p)
-        self.assertEqual(char_cnt, 1)
-        self.assertEqual(can_create, 1)
-        c.send(6099, struct.pack("<i", -1))
-        p = await c.expect(6100)
-        res, slot0, st0, st1 = struct.unpack_from("<iiii", p, 0)
-        self.assertEqual((res, slot0, st1), (0, 0, 1))
-        self.assertEqual(len(p), 83)  # 0 items -> 83 + 4*0
-        char_type = struct.unpack_from("<i", p, 47)[0]
-        self.assertIn(char_type, range(1, 6))
+        self.assertGreaterEqual(char_cnt, 1)
+        self.assertEqual(can_create, 1 if char_cnt < 3 else 0)
+        # Real client chains 6099{-1} then 6099{0..} until char_cnt slots are loaded.
+        expected_names = [ch.name for ch in self.server.accounts[account].chars]
+        for i in range(char_cnt):
+            req_slot = i - 1  # -1 -> slot 0, 0 -> slot 1, 1 -> slot 2 (sub_61E880 L280488)
+            c.send(6099, struct.pack("<i", req_slot))
+            p = await c.expect(6100)
+            res, slot0, st0, st1 = struct.unpack_from("<iiii", p, 0)
+            self.assertEqual((res, slot0, st1), (0, req_slot, 1))  # @4 echoes req_slot verbatim
+            self.assertEqual(read_cstr(p[16:31]), expected_names[i])
+            self.assertEqual(len(p), 83)  # 0 items -> 83 + 4*0
+            char_type = struct.unpack_from("<i", p, 47)[0]
+            self.assertIn(char_type, range(1, 6))
 
         # button_multiplay: optional 8740 (0B, no reply), then ChannelList OnShow: 6008 -> 6007
         c.send(8740, b"")
@@ -154,9 +191,9 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(tab, 0)
         self.assertEqual(nch, 3)
         self.assertEqual(len(p), 8 + 78 * nch)
-        ch_id = struct.unpack_from("<i", p, 8)[0]
-        max_load = struct.unpack_from("<i", p, 8 + 49)[0]
-        is_open = p[8 + 63]
+        entry_off = next(8 + 78 * i for i in range(nch) if struct.unpack_from("<i", p, 8 + 78 * i)[0] == ch_id)
+        max_load = struct.unpack_from("<i", p, entry_off + 49)[0]
+        is_open = p[entry_off + 63]
         self.assertGreater(max_load, 0)
         self.assertNotEqual(is_open, 0)
 
@@ -173,11 +210,13 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         port, = struct.unpack_from("<I", p, 35)
         return ip, port
 
-    async def enter_lobby(self, account: str, port: int | None = None) -> WireClient:
+    async def enter_lobby(self, account: str, port: int | None = None, char_name: str | None = None) -> WireClient:
         c = await self.new_client(port)
         c.send(1003, build_1003(account))
         p = await c.expect(1004)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
+        if char_name is not None:
+            self.server.accounts[account].chars[0] = CharSummary(char_id=1, name=char_name, level=10)
         ip, redir_port = await self.channel_to_redirect(c, account)
         lobby = await self.do_switch(c, ip, redir_port)
         lobby.send(6385, b"")
@@ -224,12 +263,15 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         c.send(1003, build_1003("smoke_acct"))
         p = await c.expect(1004)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
-        self.assertEqual(len(p), 85)  # 77 + 8*1 channel load entry
+        self.assertEqual(len(p), 101)  # 77 + 8*3 channel load entries
         uid, acct_type, flag1, flag2, cnt = struct.unpack_from("<IIBBI", p, 25)
         self.assertGreater(uid, 0)
         self.assertLess(acct_type, 4)
-        self.assertEqual(cnt, 1)
-        self.assertEqual(read_cstr(p[4:25]), "smoke_acct")
+        self.assertEqual(cnt, 3)
+        token21, ticket37 = parse_1004_credentials(p)
+        self.assertEqual(read_cstr(token21), self.server.accounts["smoke_acct"].session_token.decode())
+        self.assertNotEqual(read_cstr(token21), "smoke_acct")  # @4 is session token, NOT account
+        self.assertEqual(read_cstr(ticket37), self.server.accounts["smoke_acct"].ticket.decode())
 
         ip, port = await self.channel_to_redirect(c, "smoke_acct")
         self.assertEqual(port, self.cfg.port)
@@ -275,7 +317,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def test_channel_9184_slot_c_and_back_to_slot_a(self) -> None:
         c = await self.new_client()
         c.send(1003, build_1003("chan_acct"))
-        await c.expect(1004)
+        p1004 = await c.expect(1004)
+        token21, ticket37 = parse_1004_credentials(p1004)
 
         # Request channel (9184) -> 24B Slot C redirect
         c.send(9184, struct.pack("<II", 1, 0))
@@ -294,12 +337,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
 
         # Leave lobby back to Slot A: 6121->6122->6081->6082, then client sends 1023
         back = await self.do_switch(lobby, ip, port)
-        req1023 = bytearray(230)
-        req1023[0:41] = cstr("chan_acct", 41)
-        req1023[151:188] = cstr("", 37)
-        req1023[188:204] = CLIENT_VERSION
-        req1023[209:230] = cstr("chan_acct", 21)
-        back.send(1023, bytes(req1023))
+        back.send(1023, build_1023("chan_acct", char_name="TestPlayer",
+                                   ticket37=ticket37, session_token=token21))
         p = await back.expect(1004)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
         # 20B Channel format also satisfies the 8B Lobby reader ({i32 0, u32 flag}).
@@ -359,9 +398,14 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         # Regression (docs/08): background 6099 chain fetch must NOT overwrite selected_char.
         acct = self.server.accounts["err_acct"]
         acct.selected_char = 0
+        got_names = []
         for slot_arg in (-1, 0):
             ok.send(6099, struct.pack("<i", slot_arg))
-            self.assertGreaterEqual(len(await ok.expect(6100)), 83)
+            pl = await ok.expect(6100)
+            self.assertGreaterEqual(len(pl), 83)
+            self.assertEqual(struct.unpack_from("<i", pl, 4)[0], slot_arg)
+            got_names.append(read_cstr(pl[16:31]))
+        self.assertEqual(got_names, ["TestPlayer", "Second"])
         self.assertEqual(acct.selected_char, 0)
 
     async def test_multi_client_lobby_presence_chat_and_gm(self) -> None:
@@ -411,7 +455,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(read_cstr(p[5:20]), "BobChar")
             self.assertEqual(p[24:29], b"psst\x00")
 
-        # GM command: level change (op=1 -> 12B reply) and BP change (op=4 -> 12B reply)
+        # GM command without --gm-account is denied (res=0, level unchanged)
+        a.send(40001, struct.pack("<iii", 1, 45, -1))
+        self.assertEqual(struct.unpack("<iii", await a.expect(40000)), (1, 0, 0))
+        self.assertEqual(self.server.accounts["alice"].chars[0].level, 1)
+        # Grant GM to alice: level change (op=1 -> 12B reply) and BP change (op=4 -> 12B reply)
+        self.cfg.gm_accounts = self.cfg.gm_accounts | {"alice"}
         a.send(40001, struct.pack("<iii", 1, 45, -1))
         p = await a.expect(40000)
         self.assertEqual(struct.unpack("<iii", p), (1, 1, 45))
@@ -677,6 +726,224 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         frames = await a.collect_until(6017, stop_op=4)
         rooms_back = [struct.unpack_from("<i", pl, 4)[0] for pid, pl in frames if pid == 8002 and len(pl) == 101]
         self.assertEqual(rooms_back, list(range(1, 11)))
+
+    async def test_redirect_token_isolation_and_char_sync(self) -> None:
+        # Two accounts on the SAME IP arm redirects back-to-back before either reconnects.
+        ca = await self.new_client()
+        ca.send(1003, build_1003("alice"))
+        tok_a, tkt_a = parse_1004_credentials(await ca.expect(1004))
+        ipa, porta = await self.channel_to_redirect(ca, "alice")
+
+        cb = await self.new_client()
+        cb.send(1003, build_1003("bob"))
+        tok_b, tkt_b = parse_1004_credentials(await cb.expect(1004))
+        # Give Bob a second character so we can verify 1023 @70 char_name selection sync.
+        req1031 = bytearray(172)
+        req1031[70:85] = cstr("BobAlt", 15)
+        cb.send(1031, bytes(req1031))
+        self.assertEqual(struct.unpack("<i", await cb.expect(1032)), (0,))
+        self.server.accounts["bob"].selected_char = 0
+        ipb, portb = await self.channel_to_redirect(cb, "bob")
+        self.assertEqual(len(self.server.redirects["127.0.0.1"]), 2)
+
+        # Forged/stale token on 1023 must be rejected (-1) even from loopback.
+        evil = await self.new_client()
+        evil.send(1023, build_1023("alice", ticket37=b"X" * 36, session_token=b"F" * 20))
+        self.assertEqual(struct.unpack("<i", await evil.expect(1004)), (-1,))
+        self.assertEqual(len(self.server.redirects["127.0.0.1"]), 2)  # did not consume queue
+
+        # Alice reconnects FIRST (not the most recent redirect!) using m_Hsserverinterlock=1's
+        # 1003-to-Slot-B path (sub_620760 L281339) -> must bind ALICE, not Bob, and enter Lobby.
+        la = await self.do_switch(ca, ipa, porta)
+        la.send(1003, build_1003("alice", ticket37=tkt_a, session_token=tok_a))
+        self.assertEqual(struct.unpack("<i", await la.expect(1024)), (0,))
+        self.assertEqual(self.server.online["alice"].peer_port, la.writer.get_extra_info("sockname")[1])
+        await self.await_lobby_self(la, "alice")
+
+        # Bob first consumes Slot B (6385 -> 1024), then leaves back to Slot A (6121 -> 6081)
+        # and reconnects via 1023 carrying @70="BobAlt" -> selected_char syncs to slot 1.
+        lb = await self.do_switch(cb, ipb, portb)
+        lb.send(6385, b"")
+        self.assertEqual(struct.unpack("<i", await lb.expect(1024)), (0,))
+        await self.await_lobby_self(lb, "bob")
+        back_b = await self.do_switch(lb, ipb, portb)  # sends 6121 -> 6122{1} -> 6081 -> 6082{1}
+        back_b.send(1023, build_1023("bob", char_name="BobAlt", ticket37=tkt_b, session_token=tok_b))
+        self.assertEqual(struct.unpack_from("<i", await back_b.expect(1004), 0)[0], 0)
+        self.assertEqual(self.server.accounts["bob"].selected_char, 1)
+        self.assertEqual(self.server.accounts["bob"].current_char().name, "BobAlt")
+
+        # Slot C with m_Hsserverinterlock=1: sub_6208C0 -> sub_620B10 sends 1031 (172B) on the
+        # fresh Slot C connection and expects 1024{0} (not 1032).
+        cc = await self.new_client()
+        cc.send(1003, build_1003("carol"))
+        _, tkt_c = parse_1004_credentials(await cc.expect(1004))
+        cc.send(9184, struct.pack("<II", 1, 0))
+        p9185 = await cc.expect(9185)
+        ipc = read_cstr(p9185[4:20])
+        portc = struct.unpack_from("<I", p9185, 20)[0]
+        lc = await self.do_switch(cc, ipc, portc)
+        req1031 = bytearray(172)
+        req1031[4:45] = cstr("carol", 41)
+        req1031[70:85] = cstr(self.server.accounts["carol"].chars[0].name, 15)
+        req1031[118:155] = cstr(tkt_c, 37)
+        req1031[155:171] = CLIENT_VERSION
+        lc.send(1031, bytes(req1031))
+        self.assertEqual(struct.unpack("<i", await lc.expect(1024)), (0,))
+        await self.await_lobby_self(lc, "carol")
+
+        # Slot B re-auth after the PendingRedirect TTL expires: valid own 1004 token still
+        # continues into the lobby instead of being treated as a brand-new login.
+        acct_c = self.server.accounts["carol"]
+        self.server.arm_redirect(acct_c, "B", "127.0.0.1", channel_id=1)
+        for red in self.server.redirects["127.0.0.1"]:
+            red.created -= self.cfg.redirect_ttl + 10.0
+        lb = await self.do_switch(lc, "127.0.0.1", self.cfg.port)
+        req_b = bytearray(build_1003("carol"))
+        req_b[151:188] = cstr(acct_c.ticket, 37)
+        req_b[225:246] = acct_c.session_token
+        lb.send(1003, bytes(req_b))
+        self.assertEqual(struct.unpack("<i", await lb.expect(1024)), (0,))
+        await self.await_lobby_self(lb, "carol")
+
+    async def test_channel_isolation_room_settings_and_kick(self) -> None:
+        # Alice & Bob in channel 1; Carol in channel 2.
+        a = await self.enter_lobby("alice")
+        await self.await_lobby_self(a, "alice")
+        b0 = await self.new_client()
+        b0.send(1003, build_1003("bob"))
+        await b0.expect(1004)
+        self.server.accounts["bob"].chars[0] = CharSummary(char_id=1, name="BobChar", level=10)
+        ip, port = await self.channel_to_redirect(b0, "bob", ch_id=1)
+        b = await self.do_switch(b0, ip, port)
+        b.send(6385, b"")
+        await b.expect(1024)
+        await self.await_lobby_self(b, "bob")
+        await a.expect(6017)  # Bob join in ch1
+
+        c0 = await self.new_client()
+        c0.send(1003, build_1003("carol"))
+        await c0.expect(1004)
+        self.server.accounts["carol"].chars[0] = CharSummary(char_id=1, name="CarolChar", level=10)
+        ipc, portc = await self.channel_to_redirect(c0, "carol", ch_id=2)
+        cc = await self.do_switch(c0, ipc, portc)
+        cc.send(6385, b"")
+        await cc.expect(1024)
+        await self.await_lobby_self(cc, "carol")
+        self.assertEqual(self.server.channel_population(1), 2)
+        self.assertEqual(self.server.channel_population(2), 1)
+
+        # Alice creates room in ch1 -> Bob gets 8002(1), Carol (ch2) must NOT.
+        a.send(8005, struct.pack("<i", 1))
+        _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+        self.assertEqual(res, 0)
+        self.assertEqual(struct.unpack_from("<ii", await b.expect(8002), 0), (1, rno))
+        await b.expect(8002)  # end
+        # Carol's 8001 in ch2 sees 0 rooms, and joining ch1's room_no is rejected (-1).
+        cc.send(8001, struct.pack("<iii", 0, 0, 1))
+        frames = await cc.collect_until(6017, stop_op=4)
+        self.assertFalse(any(pid == 8002 and len(pl) == 101 for pid, pl in frames))
+        cc.send(8005, struct.pack("<ii", 0, rno))
+        self.assertEqual(struct.unpack("<iiiB", await cc.expect(8006)), (0, -1, 0, 0))
+
+        a.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(a)
+        b.send(8005, struct.pack("<ii", 0, rno))
+        self.assertEqual(struct.unpack("<iiiB", await b.expect(8006)), (0, 0, rno, 0))
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        await a.expect(6017)  # Bob join op=1
+
+        # Non-chief Bob cannot change map or title -> gets 5002 system denial; state unchanged.
+        b.send(6040, struct.pack("<i", 1))
+        self.assertEqual(struct.unpack_from("<i", await b.expect(5002), 0)[0], 9)
+        self.assertEqual(self.server.rooms[rno].map_id, 1)
+        b.send(6173, cstr("Hacked", 33))
+        self.assertEqual(struct.unpack_from("<i", await b.expect(5002), 0)[0], 9)
+        self.assertNotEqual(self.server.rooms[rno].title, "Hacked")
+
+        # Chief Alice: 6040{+1} -> 6041{2}; 6040{-1} -> 6041{1}
+        a.send(6040, struct.pack("<i", 1))
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(6041)), (2,))
+        a.send(6040, struct.pack("<i", -1))
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(6041)), (1,))
+
+        # Chief Alice: 6173 title -> both get 6176 (33B)
+        a.send(6173, cstr("Finals 1v1", 33))
+        for cl in (a, b):
+            self.assertEqual(read_cstr(await cl.expect(6176)), "Finals 1v1")
+
+        # Chief Alice: 6032{1,0,0,2} -> 1v1: each gets 6017 op=2 (x2) + 6033(2) + 8024(@86==2)
+        a.send(6032, struct.pack("<4i", 1, 0, 0, 2))
+        for cl in (a, b):
+            await cl.expect(6017)
+            await cl.expect(6017)
+            p6033 = await cl.expect(6033)
+            self.assertEqual(struct.unpack_from("<i", p6033, 12)[0], 2)
+            p8024 = await cl.expect(8024)
+            self.assertEqual(struct.unpack_from("<i", p8024, 86)[0], 2)
+
+        # Room now full (2/2): Dave in ch1 lobby gets -6 on join.
+        d = await self.enter_lobby("dave", char_name="DaveChar")
+        await self.await_lobby_self(d, "dave")
+        d.send(8005, struct.pack("<ii", 0, rno))
+        self.assertEqual(struct.unpack("<iiiB", await d.expect(8006)), (0, -6, 0, 0))
+
+        # /find wire layout is 17B {u16 sub=0 @0, char[15] name @2} (sub_711E40 / L506042).
+        q_find = struct.pack("<H", 0) + cstr("CarolChar", 15)
+        self.assertEqual(parse_6038_query(q_find), (0, "CarolChar", 0, 0))
+        self.assertEqual(parse_6038_query(struct.pack("<Hi", 1, 7) + cstr("DaveChar", 15) + struct.pack("<i", 9)),
+                         (1, "DaveChar", 7, 9))
+        # /find from Room: 5002 type=9 system message (never 6039 — Room 6039 sets map!).
+        b.send(6038, q_find)
+        pf = await b.expect(5002)
+        self.assertIn(b"Channel 2", pf[24:])
+        # /find from Lobby for an online player: 193B 6039{1, 0, ...} UserInfo card + 5002 location.
+        d.send(6038, q_find)
+        card = await d.expect(6039)
+        self.assertEqual(len(card), 193)
+        self.assertEqual(struct.unpack_from("<BH", card, 0), (1, 0))
+        self.assertEqual(read_cstr(card[3:18]), "CarolChar")
+        self.assertEqual(struct.unpack_from("<H", card, 47)[0], 1)   # online flag (m+300)
+        self.assertEqual(struct.unpack_from("<H", card, 139)[0], 10)  # level (m+302)
+        pfd = await d.expect(5002)
+        self.assertEqual(struct.unpack_from("<i", pfd, 0)[0], 0)      # Lobby system = type 0
+        self.assertIn(b"Channel 2", pfd[24:])
+        # /find missing in Lobby: 1B 6039{0} -> T_MSG_FRIEND_007 popup.
+        d.send(6038, struct.pack("<H", 0) + cstr("NoSuchChar", 15))
+        self.assertEqual(await d.expect(6039), b"\x00")
+        # Pure builders: Lobby 6017 op=2 is 47B (Room op=2 is 43B).
+        lu = build_6017_update_lobby_user("DaveChar", uid=3, club_logo=-1, slot=0, pos_xy=(120, 340))
+        self.assertEqual(len(lu), 47)
+        self.assertEqual(struct.unpack_from("<ii", lu, 39), (120, 340))
+        self.assertEqual(len(build_6039_user_info("X", level=45)), 193)
+        with self.assertRaises(ValueError):
+            build_6039_user_info("X", stats22=(0,) * 21 + (-1,))
+
+        # Cross-channel /invite to CarolChar (ch2) is denied for inviter.
+        a.send(4003, b"\x00" + cstr("CarolChar", 15))
+        pden = await a.expect(5002)
+        self.assertEqual(struct.unpack_from("<i", pden, 0)[0], 9)
+
+        # /invite Dave (in ch1 lobby) -> Dave gets whisper (type=3) with room number.
+        a.send(4003, b"\x00" + cstr("DaveChar", 15))
+        pw = await d.expect(5002)
+        self.assertEqual(struct.unpack_from("<i", pw, 0)[0], 3)
+        self.assertIn(f"#{rno}".encode(), pw[24:])
+        self.assertEqual(struct.unpack_from("<i", await a.expect(5002), 0)[0], 9)
+
+        # /kick BobChar: both receive 4006{kicker, target}; Alice gets 6017 op=3 (no chief change).
+        a.send(5503, cstr("BobChar", 15))
+        for cl in (a, b):
+            pk = await cl.expect(4006)
+            self.assertEqual((read_cstr(pk[:15]), read_cstr(pk[15:30])), ("TestPlayer", "BobChar"))
+        self.assertEqual(struct.unpack_from("<i", await a.expect(6017), 0)[0], 3)
+        # Bob's real client auto-sends 8007 upon 4006 -> exactly ONE 8008{0}, stage back to lobby.
+        b.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await b.expect(8008)), (0,))
+        self.assertIsNone(self.server.online["bob"].room)
+        self.assertEqual(self.server.online["bob"].stage, "lobby")
 
     async def test_split_port_mode(self) -> None:
         await self.server.stop()

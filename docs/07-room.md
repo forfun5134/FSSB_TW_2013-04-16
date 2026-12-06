@@ -209,6 +209,8 @@ Room 的 `Process_RoomUserList`（日誌檔 `RoomUserList.log`）與 Lobby 的 `
 | `@57` / `@61` | `m[7]` / `m[8]` | `face`（例：`2`）／身高 cm（例：`180`；L497458 除以 100.0 作為模型縮放） |
 | `@126+4n` | `m[12]` (`iClubLogo`) | `<= 0` 走安全的 `sub_90CC30` 模型分支（L497431） |
 | `@130+4n` | `m[174]` (`iSlotNum`) | **房間槽位編號**（決定站在左／右哪個位置與 Ready sprite） |
+| `@134+4n` / `@138+4n` | `m[230]` / `m[231]` | 大廳／觀察者座標欄位（Room 未用來走動；舊文件誤植 `@130/@134`，已更正） |
+| `@142+4n` / `@146+4n` | `m[248]` / `m[249]` | 額外道具查詢（`m[248] <= 0` 跳過 `sub_8F5E60`，安全填 0） |
 
 ### 槽位編號規則（`sub_83B8A0`, `0x0083B8A0`, L513915）
 
@@ -234,10 +236,21 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
 - 斜線指令（僅記錄／轉發，不進一般聊天）：
   | 指令 | C->S PID | 長度 | 發送行 |
   |---|---:|---:|---:|
-  | `/find <name>` | `6038` | 21B `{u8 0, char[15] name, ...}` | L506046 |
+  | `/find <name>` | `6038` | **17B** `{u16 0 @0, char[15] name @2}`（`_WORD v418[8]`） | L506046 |
   | `/invite <name>` | `4003` | 16B `{u8 mode(0/1/2), char[15] name}` | L506129 |
   | `/kick <name>` | `5503` | 15B `char[15] name` | L506192 |
   | `/rt <name>` | `40002` | 15B `char[15] name` | L506226 |
+
+  伺服器對應回覆（已實作）：`/find` 在 Room 回 `5002 type=9`（**不可回 `6039`**，見 5.2）；`/invite` 對同頻道大廳目標送 `5002 type=3` 悄悄話附房號；`/kick` 由房長觸發廣播 **`4006`（30B `{char[15] kicker, char[15] target}`，`sub_8306A0`）**，被踢客戶端收到後會**自行送 `8007`**，伺服器先以 `notify_self=False` 移除並對同房廣播 `6017 op=3`，待其 `8007` 到達才回**單一 `8008{0}`**（Lobby 沒有 `8008` handler，提前推送會被吞掉導致重送時狀態錯亂）。
+
+### 房長房內設定變更（二輪補齊，僅房長且未開局）
+
+| C->S | Wire layout | 客戶端發送點 | 伺服器廣播 |
+|---:|---|---|---|
+| `6040` | 4B `{i32 dir}`（**`-1` / `+1` 方向，非 map_id**） | `sub_82DAF0`（L508281）← `button_map_left/right`（L500701） | `6041{map_id}`（於 `(1..8, 10..17)` 循環）＋ 同頻道大廳 `8002(2)` |
+| `6031` / `6032` | `6031` 4B `{1}`；`6032` 16B `{1, game_type, sub_mode, max_players @12 ∈ {2,4,6}}` | `sub_82DBC0` / `sub_82D530`（L508245）→ `sub_8126A0`/`8127A0` | 檢查每隊人數 ≤ `max_players/2` → 重排槽位、清 Ready → `6017 op=2`×N ＋ `6033` ＋ `8024`（`@86` 更新）＋ 大廳 `8002(2)` |
+| `6173` | 33B `char[33] title` | `sub_81BD40`（L501110） | `6176`（33B，`sub_83BB30` → `textinput_roomtitle`）＋ 大廳 `8002(2)` |
+| `6175` | 33B `char[33] team_title` | L501045（`button_changeteamname`，需 `mgr+4824!=0`） | `6174`（41B `{i32, i32 v20, char[33]}`，`sub_83B980`，`T_MSG_MATCH_054`） |
 
 ### 換隊（`6020 → 6021` + `6017 op=2`）
 
@@ -297,13 +310,13 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
      - `128` → 練習模式（logic `v102` / UI `v106`）；
      - 其他（`0` 一般對戰）→ **`CLogicLayer_GamePlayGround`**（logic `v103`，OnInit `sub_A13DD0`, `0x00A13DD0`, L734918）與 Game UI（`v105`）。
   2. **L499082**：寫入 `start.log`：`S2C_STARTGAME_REQ\t6025\tProcess_StartGame\tLogicLayer Start`。
-  3. **L499087–499138**（僅 `dword_11B69A8` = `m_Replay != 0` 時）：設定 P2P／錄影管理器 `dword_11B5ED8`（`sub_A00C90`, `0x00A00C90`, L725222），以 `mgr+4756` 呼叫 `sub_A02D90`（L726243）設定球場，並逐一將房間玩家結構交給 `sub_A023C0`（L726005）。`sub_A13B60`（L734886）亦在 `m_Replay != 0` 時寫入錄影時間戳——**一般對戰不執行此段**。
-  4. `sub_A13DD0` / `sub_A14500`（Game OnInit/OnShow）本身**不發送任何 TCP 封包**；**一般對戰下 `dword_11B5ED8` 的 Host/Client 啟動位置尚未從反編譯碼定位**（見 [08 章 §2](08-audit-gaps-and-hardcoding.md)）。
+  3. **L499087–499138**（僅 `dword_11B69A8` = `m_Replay != 0` 時）：設定 **Replay 錄影單例** `0x11B5ED8`（`sub_A00C90`, `0x00A00C90`, L725222，寫 `+268` 錄影旗標；`sub_A00AA0` 建構 `CReplayDataHandle` 於 `+264`），以 `mgr+4756` 呼叫 `sub_A02D90`（L726243）記錄球場，並將房間玩家交給 `sub_A023C0`（L726005）——**純錄影功能，一般對戰不執行此段**。
+  4. **D-01 已結案（見 [08 章 §2.1](08-audit-gaps-and-hardcoding.md)）**：`6025` 本身只讀 `@0 i32 res`；`sub_A13DD0` / `sub_A14500`（Game OnInit/OnShow）不發送任何 TCP 封包。一般對戰的 P2P 建立在 `6025` **之前**，由 **`FSGameStartProcessMgr`（`0x11B1930`）** 完成：`32100`（全員回 `32101`）→ `32110` 指定 Host → Host 收 **`32112 @4==0` → `sub_83E120` → `sub_AEEA20` → `sub_AEBDD0(role=2/6)` → `beginthreadex(sub_AEB500)`** 建立 RakNet/ENet Server；Client 收 `32108`（`role=1/5`）啟動並回報位址，再收 `32102` / `32112 @4!=0` 連線或打洞，全員就緒後伺服器才送 `6025{0}`。
 
 ### 移交給 Stage 4 的待辦項目
 
-`6025{0}` 之後，客戶端已離開 `CInterfaceLayer_Room`，後續通訊分為：
-1. **P2P 控制通道（走主 TCP `32100..32117`）**：指定 Host（`32108`）、下發節點位址（`32102`/`32110`）、NAT 打洞（`32112`），見 [03 — P2P 傳輸層](03-p2p-transport.md)。
+目前 `fs_server.py` 在 `6022` 直接回 `6025{0}`（單人／無 P2P 冒煙測試捷徑）；正式多人對戰必須先在 Room 階段完成 `32100..32112` 交握再送 `6025{0}`。`6025{0}` 之後客戶端離開 `CInterfaceLayer_Room`，後續通訊分為：
+1. **P2P 控制通道（走主 TCP `32100..32117`，應在 `6025` 前完成主體）**：後端設定（`32100→32101`）、指定 Host（`32110`）、啟動 Host（`32112 @4==0`）與 Client（`32108`）、下發節點位址（`32102`）、NAT 打洞（`32112 @4!=0`），見 [03 — P2P 傳輸層](03-p2p-transport.md) 與 [08 章 §2.1](08-audit-gaps-and-hardcoding.md)。
 2. **Game 層 TCP 封包**：客戶端在 `0x986C80..0x99F5A0` 區段會發送 `6197`（4B）、`8213`（0B）、`8263`（13B）、`8802`（0B）等（目前 `fs_server.py` 會以 `UNHANDLED` 記錄，便於實機對照）。
 3. **P2P 球局訊息（modified ENet / RakNet，Reliable ch0）**：`1101`（UserLogin 完整角色與能力同步）、`1102`（UserLogout）、`1103`（UserRequest）、`6602`（開球）、`1000/6501`（移動）、`1007`（投籃）、`6601`（結算），見 [05 — P2P 球局訊息協定](05-p2p-game-protocol.md)。
    比賽結算後伺服器需將 `room.playing` 重設為 `False` 並讓玩家回到 Room（或 Lobby），即可再次使用本章的房間狀態機。
