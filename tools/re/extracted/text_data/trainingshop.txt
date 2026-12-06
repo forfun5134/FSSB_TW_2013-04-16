@@ -1,0 +1,97 @@
+TrainingNo	Name	Comment
+0	�t�װV�m I	�t��+1
+1	�t�װV�m II	�t��+1
+2	�t�װV�m III	�t��+1
+3	�t�װV�m IV	�t��+1
+4	�t�װV�m V	�t��+1
+5	�u���O�V�m I	�u���O+1
+6	�u���O�V�m II	�u���O+1
+7	�u���O�V�m III	�u���O+1
+8	�u���O�V�m IV	�u���O+1
+9	�u���O�V�m V	�u���O+1
+10	�ļ��O�V�m I	�ļ��O+1
+11	�ļ��O�V�m II	�ļ��O+1
+12	�ļ��O�V�m III	�ļ��O+1
+13	�ļ��O�V�m IV	�ļ��O+1
+14	�ļ��O�V�m V	�ļ��O+1
+15	�ǲy�V�m I	�ǲy+1
+16	�ǲy�V�m II	�ǲy+1
+17	�ǲy�V�m III	�ǲy+1
+18	�ǲy�V�m IV	�ǲy+1
+19	�ǲy�V�m V	�ǲy+1
+20	�B�y�V�m I	�B�y+1
+21	�B�y�V�m II	�B�y+1
+22	�B�y�V�m III	�B�y+1
+23	�B�y�V�m IV	�B�y+1
+24	�B�y�V�m V	�B�y+1
+25	�x�O�y�V�m I	�x�O�y+1
+26	�x�O�y�V�m II	�x�O�y+1
+27	�x�O�y�V�m III	�x�O�y+1
+28	�x�O�y�V�m IV	�x�O�y+1
+29	�x�O�y�V�m V	�x�O�y+1
+30	����V�m I	����+1
+31	����V�m II	����+1
+32	����V�m III	����+1
+33	����V�m IV	����+1
+34	����V�m V	����+1
+35	�ۺI�V�m I	�ۺI+1
+36	�ۺI�V�m II	�ۺI+1
+37	�ۺI�V�m III	�ۺI+1
+38	�ۺI�V�m IV	�ۺI+1
+39	�ۺI�V�m V	�ۺI+1
+40	���Z�����x �V�m I	���Z�����x+1
+41	���Z�����x �V�m II	���Z�����x+1
+42	���Z�����x �V�m III	���Z�����x+1
+43	���Z�����x �V�m IV	���Z�����x+1
+44	���Z�����x �V�m V	���Z�����x+1
+45	�T���y �V�m I	�T���y+1
+46	�T���y �V�m II	�T���y+1
+47	�T���y �V�m III	�T���y+1
+48	�T���y �V�m IV	�T���y+1
+49	�T���y �V�m V	�T���y+1
+50	���x/�W�x �V�m I	���x/�W�x+1
+51	���x/�W�x �V�m II	���x/�W�x+1
+52	���x/�W�x �V�m III	���x/�W�x+1
+53	���x/�W�x �V�m IV	���x/�W�x+1
+54	���x/�W�x �V�m V	���x/�W�x+1
+55	�x�U���x�V�m I	�x�U���x+1
+56	�x�U���x�V�m II	�x�U���x+1
+57	�x�U���x�V�m III	�x�U���x+1
+58	�x�U���x�V�m IV	�x�U���x+1
+59	�x�U���x�V�m V	�x�U���x+1
+60	�t�ױj�ưV�m I	�t��+2�B�ļ��O-2
+61	�t�ױj�ưV�m II	�t��+2�B�ļ��O-2
+62	�t�ױj�ưV�m III	�t��+2�B�ļ��O-2
+63	�B�y�j�ưV�m I	�B�y+2�B�x�O�y-2
+64	�B�y�j�ưV�m II	�B�y+2�B�x�O�y-2
+65	�B�y�j�ưV�m III	�B�y+2�B�x�O�y-2
+66	�ۺI�j�ưV�m I	�ۺI+2�B����-2
+67	�ۺI�j�ưV�m II	�ۺI+2�B����-2
+68	�ۺI�j�ưV�m? III	�ۺI+2�B����-2
+69	�T���y�j�ưV�m I	�T���y+2�B�x�U���x-2
+70	�T���y�j�ưV�m II	�T���y+2�B�x�U���x-2
+71	�T���y�j�ưV�m III	�T���y+2�B�x�U���x-2
+72	�ǲy�j�ưV�m I	�ǲy+2�B�u���O-2
+73	�ǲy�j�ưV�m II	�ǲy+2�B�u���O-2
+74	�ǲy�j�ưV�m III	�ǲy+2�B�u���O-2
+75	����j�ưV�m I	����+2�B���Z�����x-2
+76	����j�ưV�m II	����+2�B���Z�����x-2
+77	����j�ưV�m III	����+2�B���Z�����x-2
+78	�T���y�j�ưV�m I	�T���y+2�B���x/�a�y�W�x-2
+79	�T���y�j�ưV�m II	�T���y+2�B���x/�a�y�W�x-2
+80	�T���y�j�ưV�m III	�T���y+2�B���x/�a�y�W�x-2
+81	�u���O�j�ưV�m I	�u���O+2�B�t��-2
+82	�u���O�j�ưV�m II	�u���O+�B�t��-2
+83	�u���O�j�ưV�m III	�u���O+2�B�t��-2
+84	�ļ��O�j�ưV�m I	�ļ��O+2�B�ǲy-2
+85	�ļ��O�j�ưV�m II	�ļ��O+2�B�ǲy-2
+86	�ļ��O�j�ưV�m III	�ļ��O+2�B�ǲy-2
+87	�x�O�y�j�ưV�m I	�x�O�y+2�B�B�y-2
+88	�x�O�y�j�ưV�m II	�x�O�y+2�B�B�y-2
+90	�x�O�y�j�ưV�mIII	����+2�B�ۺI-2
+91	����j�ưV�m I	����+2�B�ۺI-2
+92	����j�ưV�m II	����+2�B�ۺI-2
+93	����j�ưV�m III	�x�U���x+2�B�T���y-2
+94	�x�U���x�j�ưV�m I	�x�U���x+2�B�T���y-2
+89	�x�U���x�j�ưV�m II	�x�O�y+2�B�B�y-2
+95	�x�U���x�j�ưV�m III	�x�U���x+2�B�T���y-2

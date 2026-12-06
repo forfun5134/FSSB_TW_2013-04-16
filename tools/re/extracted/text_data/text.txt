@@ -1,0 +1,4102 @@
+CodeName	CodeText
+T_DESC_CHAR_001	(���)��åD�n�O�t�d���y�P�~�u��������m�C �Y�F�쵥��15�A�i�ন���y���(PG)�αo�����(SG)
+T_DESC_CHAR_002	(���W)���W�O�Q�ΰ��j�j��������u�աA�t�d�b�x�U�o���P���u����m�C
+T_DESC_CHAR_003	(�e�W)�e�W�O�H���Ū��i���O����ǡA�ר�ժ����Z�����x�C �F�쵥��15�ɡA�i�ন�j�e�W(PF)�Τp�e�W(SF)�C
+T_DESC_CHAR_004	�����P�魫�d��̷Ӧ�m�۰ʳ]�w�C
+T_DESC_CHAR_005	�̷өʧO�M�w���⪺�髬�A�]�ʧO���P�A�C���i��ɯ�O�|���ҰϧO�C 
+T_DESC_CHAR_006	�̷Ө����m�P�ʧO�i��ܪ������d��|���P�C�H�ۨ��������P�A��O�ȷ|�W�ɩΤU���C
+T_DESC_CHAR_007	�H�۽��⪺���P�A�~���]�|�����P���ܤơA�����|�v�T�C���C
+T_DESC_CHAR_008	�Τ��ɫ���o���C���f���A�i�H�ʶR�󬯪��A���C
+T_DESC_CMD_001	/find �b���B /�M��b�� - �M�䪱�a�C
+T_DESC_CMD_002	/go �y�����X�B/�����i�J�y��-��J�y�����X�A�K�i�H�����i�J�Ӳy���C
+T_DESC_CMD_003	/h�B /help�B/���O�d�� - �i�H�d�ߩҦ����ֳt���O�C
+T_DESC_CMD_004	/invite �b���B /�ܽ� - �ܽЪ��a�i�J�C��(�u��b�C���Ǥ��ϥ�)
+T_DESC_CMD_005	<���i> �Q�n�d�ߧֳt���O�i��J /h�B /help �B /���O�d�ߡC
+T_DESC_CMD_006	CMD_006
+T_INFO_CAMERA_001	end
+T_INFO_CAMERA_002	action
+T_INFO_CAMERA_003	press
+T_INFO_CAMERA_004	side
+T_INFO_CAMERA_005	end high
+T_INFO_CAMERA_006	end wide
+T_INFO_CAMERA_007	�ۥѵ���
+T_INFO_CAMERA_008	End & Rotate
+T_INFO_CAMERA_009	Top
+T_DESC_SKILL_001	�H360���ਭ��}��訾�u���B�y�޳N �C
+T_DESC_SKILL_002	�Ť����x�A���a��i�H���t�s���U�Ӱʧ@�I
+T_DESC_SKILL_003	�I���x�ءA�������x�C
+T_DESC_SKILL_004	�W�V�x�ذ��ת��j�l�u����A�ਭ���x�C
+T_DESC_SKILL_005	�b�x�U�Z�ù�誺���u�A�u�����W�~�㦳���޳N�I
+T_DESC_SKILL_006	�b�Ť�360�װj������x�I
+T_DESC_SKILL_007	��򥻪����x��j�O���������x�C
+T_DESC_SKILL_008	��򥻪����x��j�O��������x�C
+T_DESC_SKILL_009	�i�H���P���}�e�������u�I
+T_DESC_SKILL_010	���U���ͥd�쪺���n�ޯ�C
+T_DESC_SKILL_011	���u���ۤv����m�Ӥ����Q���ˡA�d��޳N���@�I
+T_DESC_SKILL_012	��y�Ǩ��x����A����y�����ͫ�[���x]���A�N�i�H���x�B�D�x...�N�y�e�J�x�ءA�U�١G��lley-oops- 
+T_DESC_SKILL_013	�ϥί�U�B�y�ʧ@�C
+T_DESC_SKILL_014	�a�y�W�x�����x�����ʧ@�A�b�Ť����y��V�t�@��V���x�C �i�y�v��@��W�x�άO���x�C�C
+T_DESC_SKILL_015	�a�y�W�x�����x�����ʧ@�A�M��b�Ť����ܤ�V���t�@��N�y��i�x�ءC���u�̥�����C���𪺸`���~��צ��o�Ӳy�C
+T_DESC_SKILL_016	�a�y�W�x�����x�����ʧ@�A�M��b�Ť��N�y�ǵ����͡C
+T_DESC_SKILL_017	����y�y�L�祴�u�_�������޳N�A�O���Y�x�y���򥻰ʧ@�C 
+T_DESC_SKILL_018	���F���ܷm�x�O�y���n��m�A�Ψ�����׹�Ⲿ�ʪ��޳N�A�i�H�b�i��ʧ@���P�ɲ��ʡC
+T_DESC_SKILL_019	�y�u���x�ؤ���A�Ť���_�y�Ӫ������x���޳N�C�ϥλP�Ĥ@�ɶ����x�ۦP�A����ݨ�ƲĤ@�ɶ�����޳N�C
+T_DESC_SKILL_020	�⥴���x�ةάO�x�O��u�X�Ӫ��y�b�Ť������ɮg���x���޳N�C�u���b�����x�O�y�����p�U�~�i�o�ʡA���\�v��@���x�O�y�C�C
+T_DESC_SKILL_021	�y�u���x�ؤ���A�N�u�X�Ӫ��y�Τ⼷�X�h�A�B��n���ܡA�������x�O�y�����|����ۤv�Y�W��άO���ͪ���C
+T_DESC_SKILL_022	�H�W�j���u�ʰ_�������x�ءA�b�Ť����d���ɶ��ܪ��A���p�b�Ť�����@��Ӯ𪺵��ޡC
+T_DESC_SKILL_023	�T���u�~�ֳt���X��I
+T_DESC_SKILL_024	�H�O�H�L�k�m�H���t�׸���C
+T_DESC_SKILL_025	���x��A���a�i���t�s���U�@�Ӱʧ@�C
+T_DESC_SKILL_026	�������׹����x���|�������ר��u�ʧ@�A �a�������x�j�j�����O�C
+T_DESC_SKILL_027	�������׹����x���|�������ת���ʧ@�A�v�T�����x�R���v�C
+T_DESC_SKILL_028	���W²����A��������x�A���x�Ỵ�P�����a�C
+T_DESC_SKILL_029	�Τ�ʻ\��⪺���x�P�ɧ�y�m���C�����\�v��@�����C�C
+T_DESC_SKILL_030	���L���u�A�����x��~
+T_DESC_SKILL_031	��������P�ɧ�X�T���y�I�������ǲ߫���������~��ϥX�C
+T_DESC_SKILL_032	��������P�ɧ��x�C���M������|�Q�\����A���R���v��@�몺���x�Ӫ��C�C�ݻP�x�ئ��@�w���Z���A�~�i�H�ϥΡC
+T_DESC_SKILL_033	���x�����լ��ण���n�I�۫H����y�a�I
+T_DESC_SKILL_034	�o�ذʧ@�b���x�����A�i�H�O���u�̺�i���_���Ӥ����p��ʪ��I
+T_DESC_SKILL_035	���|�����ê�����x�A�i�H����a���C�����x���R���v�C
+T_DESC_SKILL_036	�i�󸨦a��ֳt�s����U�@�Ӱʧ@�I
+T_DESC_SKILL_037	�u�Υk����x�C
+T_DESC_SKILL_038	���⧹�������^�ӡA�u�Υk��ӧ�y������覡�C
+T_DESC_SKILL_039	���ת��ӱ��A���H�L�k�۫H�o�O���W���ʧ@�C 
+T_DESC_SKILL_040	�ۧC����̰ʤ��u���������ʡA���׹��i�𨾦u�޳N�C
+T_DESC_SKILL_041	���i���ǲy�A�i���w�ǲy���͡C
+T_DESC_SKILL_042	�i�����ͦb��i�����y�C
+T_DESC_SKILL_043	��⻴�P���x�U���x�C
+T_DESC_SKILL_044	���ߧ�A�P���������ۦP�A���M������|�Q�\������i�y�v���C�C���x�ظ���ɤ~�i�ϥΡC
+T_DESC_SKILL_045	�������y�A���֪��m�츨�a���y�C 
+T_DESC_SKILL_046	�ӱ��a����{�}�˰h�B�y�C�O�����Զ}�P���u�̪��Z���H�T�O�Ŷ����B�y�޳N�A�O�~�u�g�⪺���Ƨ޳N�C
+T_DESC_SKILL_047	�������ʧ@�B�y�C
+T_DESC_SKILL_048	���˱a�y�W�x�����x�A�����q�Ť��ϥ�Alley-Oops�U��ǲy�C
+T_DESC_SKILL_049	�ϥ�F��O�ҵo�����x�A�ϥ�D�䵴�藍�|�o�����x�C
+T_DESC_SKILL_050	�������ʧ@�j�O�B�y�C
+T_DESC_SKILL_051	�j�O�B�y�ɨϥΰ��ʧ@�A���Ϥ�V���t����ʫᰵ��y���ǳơC
+T_DESC_SKILL_052	���˱a�y�W�x���o�o�����x�C
+T_DESC_SKILL_053	�@�y�ɿ��̸g�`�ϥΪ��ʧ@�A�i�H���O�Ҧ����x�Φ����򥻡C
+T_DESC_SKILL_054	�ϥγ���M���g�b�����x�C
+T_DESC_SKILL_055	Alley-Oops�j�������x�C
+T_DESC_SKILL_056	�@�䩹��B�y�@��L�H�C�L�H�����פj�A�]��������}��誺�K�����u�C
+T_DESC_SKILL_057	����½�u�m�y�C
+T_DESC_SKILL_058	���}���W�ǲ��[�I���U�Q���x�I
+T_DESC_SKILL_059	�ǲy���ʧ@�C
+T_DESC_SKILL_060	�̤j���ת��u��,��y�`�`����x�ؤ�!!
+T_DESC_SKILL_061	�@�ضi�������x�ۦ��C
+T_DESC_SKILL_062	�b���Z���_���Ӥ@�Ӻ}�G�����x�C
+T_DESC_SKILL_063	�̨��t���X��A���a�ɪ��������u�C
+T_DESC_SKILL_064	�ֳt���ۺI�ӷm���誺�y�C
+T_DESC_SKILL_065	�ֳt������洫�B�y�L�H�I
+T_DESC_SKILL_066	������}���u�᪽���T�ϡI
+T_DESC_SKILL_067	�|�Q���ʧ@�O���y��ê��M�Χޥ��I
+T_DESC_SKILL_068	�Τ���x���ɥN�w�����A���\���x���ɥN�Y�N���{�C
+T_DESC_SKILL_069	������ʨð��ֳt�����ʧ@���F���M����x�A���P���ϰ�ʧ@���Ƥ��P�C
+T_DESC_SKILL_070	���X�������W���ʧ@���t���x�I
+T_DESC_SKILL_071	�k�ⰵ�X�D�x�ʧ@�ᥴ�O���x�C
+T_DESC_SKILL_072	�̤j���ת��u��,��y�`�`����x�ؤ�!!
+T_DESC_SKILL_073	�b�Ť���U����M�ᦩ�x�A���H�����Ө��C
+T_DESC_SKILL_074	���S���չL�ν��\���x�H
+T_DESC_SKILL_075	�L�i�D�窺���Z�����x�ʧ@�C
+T_DESC_SKILL_076	���W�j�O���j����A�g�`�����H����½�C
+T_DESC_SKILL_077	���t���ۺI�O�H�����Ө��C
+T_DESC_SKILL_078	�ֳt�������ܦV�B�y�L�H�I
+T_DESC_SKILL_079	���k����B�y�L�H�C
+T_DESC_SKILL_080	�ֳt��U�B�y��½�u�L�H�C
+T_DESC_SKILL_081	�ڷm�I�o���O�ǳW�A�o�OFreestyle�C
+T_DESC_SKILL_082	�H�����@�y�A���t���x�A�����u�����L�p�i�I�C
+T_DESC_SKILL_083	�j�Ӧ��O���m�x�O�ʧ@�A�ۦa�t�ק֡C
+T_DESC_SKILL_084	���D�Ҧ������u�̭��������U�h�a�I
+T_DESC_SKILL_085	����N����M�u�X��A�ֳt�ӻ��������x�I
+T_DESC_SKILL_086	�D�`�ֳt�ӻ��P���b�x�U���x�I
+T_DESC_SKILL_087	���ݭn�_�����ֳt��y!
+T_DESC_SKILL_088	�W�Ū�360���ਭ�a�y�W�x�I
+T_DESC_SKILL_089	�W���R�Ť�360���ਭ��U�������x�I
+T_DESC_SKILL_090	�Ӯ𪺭��D�ਭ�A�ݬݹ��p��u�����A�I
+T_DESC_SKILL_091	��M����a�_�����x�I
+T_DESC_SKILL_092	�u�n��i�y���򫺶ճ��L�ҿסI
+T_DESC_SKILL_093	��������ģ�ña�y�W�x!
+T_DESC_SKILL_094	�Ť��a�y180���ਭ���x�I
+T_DESC_SKILL_095	�����L�񪺰��ʧ@����ֳt��}!!
+T_DESC_SKILL_096	�b�E�P���I�������ƪ��ޥ��I
+T_DESC_SKILL_097	�ݲM���F�A�o�۵���i�H��������f�b�I
+T_DESC_SKILL_098	��������ģ�ña�y�W�x!
+T_DESC_SKILL_099	���Χ���ݦb���̡A���P���X��a�I
+T_DESC_SKILL_100	�ä��O�@�몺�Įg���x, �ӬO�����k���_��Q�Τ�ê�����ӧ�y.
+T_DESC_SKILL_101	�ιB�y��}�Ӭ�L�u�ƫ�i��ֳt�W�x �n���y�x�@�w�Z���~�i�H�ϥ�.
+T_DESC_SKILL_102	�j�O����B��γ�⻴������y. �n���y�x�@�w���Z���~�i�H�ϥ�.
+T_DESC_SKILL_103	���}! �o�O�ڪ��y��! 
+T_DESC_SKILL_104	���˧��x�άO�W�x���P�ɧ�y�ǵ����͡A�b���ʤ��e�i�H��ܭn�ǲy������
+T_DESC_SKILL_105	�u�n�O��������⪺�ܡA�o�ضǲy�O�򥻪��ޥ�.
+T_DESC_SKILL_106	�b�{�ר��u���P�ɡA�H�̧֪��t�ױN�y��X�C
+T_DESC_SKILL_107	�@�بϤ��W�i�H�ֳt�\��񨭨��u���ޯ�
+T_DESC_SKILL_108	���x�Ԫ��q���}�l
+T_DESC_SKILL_109	�u�}! �o�O�ڪ��y�I
+T_DESC_SKILL_110	�p�G�O������⪺�ܵo�y�O�򥻪���.
+T_DESC_SKILL_111	�V��B�y�᭫�s�B�y��}
+T_DESC_SKILL_112	SKILL_112
+T_DESC_SKILL_113	�b�ۧC���u�ɩ����k���ʡA������y������}
+T_DESC_SKILL_114	���˭n���x�y�M��ǲy������
+T_DESC_SKILL_115	���˧��x���ܴ��Ϥ�V�i��
+T_DESC_SKILL_116	--
+T_DESC_SKILL_117	����w�g����F!��SENCE�@�I������N��1����a.
+T_DESC_SKILL_118	�x���U�S�H���ɫ᫦����~!�u���ʧ@�֪��H�~�i�H��
+T_DESC_SKILL_119	���ʧ@����@�b������,�ڴN�O�L�H��!
+T_DESC_SKILL_120	SKILL_120
+T_DESC_SKILL_121	SKILL_121
+T_DESC_SKILL_122	SKILL_122
+T_DESC_SKILL_123	SKILL_123
+T_DESC_SKILL_124	SKILL_124
+T_DESC_SKILL_125	SKILL_125
+T_DESC_SKILL_126	SKILL_126
+T_DESC_SKILL_127	SKILL_127
+T_DESC_SKILL_128	SKILL_128
+T_DESC_SKILL_129	SKILL_129
+T_DESC_SKILL_130	SKILL_130
+T_DESC_SKILL_200	SKILL_200
+T_DESC_SKILL_201	SKILL_201
+T_MSG_LOGOUTVSLOBBY	LOGOUTVSLOBBY
+T_MSG_FIRSTENTERLOBBY	FIRSTENTERLOBBY
+T_MSG_LEVELUPFORGIFT	LEVELUPFORGIFT
+T_MSG_ACCPETMARRYMSG	ACCPETMARRYMSG
+T_MSG_ACCPETMARRYMSG2	ACCPETMARRYMSG2
+T_MSG_ACCPETTEACHERMSG	ACCPETTEACHERMSG
+T_MSG_ACCPETTEACHERMSG2	ACCPETTEACHERMSG2
+T_INFO_BLANK	--
+T_INFO_TEACHERSUC	TEACHERSUC
+T_INFO_MARRYSUC	MARRYSUC
+T_INFO_HUSBANDRELATIONSHIP	HUSBANDRELATIONSHIP
+T_INFO_WIFERELATIONSHIP	WIFERELATIONSHIP
+T_INFO_NOTMARRY	NOTMARRY
+T_INFO_TEACHERRELATIONSHIP	TEACHERRELATIONSHIP
+T_INFO_STUDENTRELATIONSHIP	STUDENTRELATIONSHIP
+T_INFO_NOTEACHANDSTU	NOTEACHANDSTU
+T_INFO_REQUIRMSGSENDED	REQUIRMSGSENDED
+T_INFO_MRRYERROR01	MRRYERROR01
+T_INFO_MRRYERROR02	MRRYERROR02
+T_INFO_MRRYERROR03	MRRYERROR03
+T_INFO_MRRYERROR04	MRRYERROR04
+T_INFO_MRRYERROR05	MRRYERROR05
+T_INFO_MRRYERROR06	MRRYERROR06
+T_INFO_MRRYERROR07	MRRYERROR07
+T_INFO_MRRYERROR08	MRRYERROR08
+T_INFO_MRRYERROR09	MRRYERROR09
+T_INFO_MRRYERROR10	MRRYERROR10
+T_INFO_MRRYERROR11_1	MRRYERROR11_1
+T_INFO_MRRYERROR11_2	MRRYERROR11_2
+T_INFO_MRRYERROR12_1	MRRYERROR12_1
+T_INFO_MRRYERROR12_2	MRRYERROR12_2
+T_INFO_MRRYERROR13	MRRYERROR13
+T_INFO_MRRYERROR14	MRRYERROR14
+T_INFO_MRRYERROR15	MRRYERROR15
+T_INFO_MRRYERROR16	MRRYERROR16
+T_INFO_MRRYERROR17	MRRYERROR17
+T_INFO_MRRYERROR18	MRRYERROR18
+T_INFO_DIVORCESUC	DIVORCESUC
+T_INFO_DIVORCESUC2	DIVORCESUC2
+T_INFO_DIVORCEERROR_1	DIVORCEERROR_1
+T_INFO_REQDIVORCEMSG	REQDIVORCEMSG
+T_INFO_GOREPLAY	GOREPLAY
+T_INFO_CHAT_001	Good move!
+T_INFO_CHAT_002	Good job!
+T_INFO_CHAT_003	Good pass!
+T_INFO_CHAT_004	Nice assist!
+T_INFO_CHAT_005	Nice play!
+T_INFO_CHAT_006	Nice pass!!
+T_INFO_CHAT_007	�}�G!!
+T_INFO_CHAT_008	Nice pass!!
+T_INFO_CHAT_009	�藍�_
+T_INFO_CHAT_010	Box out!
+T_INFO_CHAT_011	Back court!
+T_INFO_CHAT_012	Sorry
+T_INFO_CHAT_013	��p
+T_INFO_CHAT_014	Pass!
+T_INFO_CHAT_020	��>%s> %s
+T_INFO_CLUB_001	���� : %s
+T_INFO_CLUB_002	�йΤ�� : %d.%d.%d
+T_INFO_CLUB_003	�Ӥ� : %d��
+T_INFO_CLUB_004	�Ӳv : %.1f (%d�W)
+T_INFO_CLUB_005	�H�� : %d�H
+T_INFO_CLUB_006	�������� : %d
+T_INFO_CLUB_007	�[�J��k - �L�k�[�J
+T_INFO_CLUB_008	�[�J��k - �T�{��[�J
+T_INFO_CLUB_009	�[�J��k - �ߨ�[�J
+T_INFO_CLUB_010	%d�H
+T_INFO_CLUB_011	%d.%d.%d
+T_INFO_CLUB_012	����
+T_INFO_CLUB_013	����
+T_INFO_CLUB_014	�޲z��
+T_INFO_CLUB_015	����
+T_INFO_CLUB_016	�y������ : %d�H
+T_INFO_CLUB_017	�̤j�H�� : %d�H
+T_INFO_CLUB_018	�y������ : %s
+T_INFO_CLUB_019	�H��H :
+T_INFO_CLUB_020	�Ѿl�ɶ� :
+T_INFO_CLUB_021	%d��
+T_INFO_CLUB_022	�ӧQ
+T_INFO_CLUB_023	����
+T_INFO_CLUB_024	�Ӳv
+T_INFO_CLUB_025	�o��
+T_INFO_CLUB_026	�L�k�[�J
+T_INFO_CLUB_027	�T�{��[�J 
+T_INFO_CLUB_028	�ߨ�[�J
+T_INFO_CLUB_029	%d�W / %d�W  
+T_INFO_DATA_001	           %s Lv. %d
+T_INFO_DATA_002	%d �� - %d �I��
+T_INFO_DATA_003	%d �� - %d  �C���f��
+T_INFO_DATA_004	%d �ɶ� - %d �I��
+T_INFO_DATA_005	%d �ɶ� - %d �C���f��
+T_INFO_DATA_006	%d �s��
+T_INFO_DATA_007	��%d �W
+T_INFO_DATA_008	��%d ��
+T_INFO_DATA_009	%d ��
+T_INFO_DATA_010	%d �I��
+T_INFO_DATA_011	%d �C���f�� 
+T_INFO_DATA_012	%d �C���f�� / %d �I�� 
+T_INFO_DATA_013	%d cm ( %d kg)
+T_INFO_DATA_014	�ѤU%d ��
+T_INFO_DATA_015	%d�~ %d�� �u��
+T_INFO_DATA_016	%d�~ %d�� �{�b
+T_INFO_DATA_017	��%d�p�� %d��
+T_INFO_DATA_018	��%d�W
+T_INFO_DATA_019	��%s %d�W
+T_INFO_DATA_020	%s (%d�s��)
+T_INFO_DATA_021	%s (lv. %d)
+T_INFO_DATA_022	%s (lv.%d)
+T_INFO_DATA_023	%s : %s
+T_INFO_DATA_024	%s(Lv%d)
+T_INFO_DATA_025	(%s>%s:) %s
+T_INFO_DATA_026	%d �� %d �� ( %d%% )
+T_INFO_DATA_027	��%d�W
+T_INFO_DATA_028	+%d�C���f��
+T_INFO_DATA_029	+�T���y	
+T_INFO_DATA_030	+�g���
+T_INFO_DATA_031	+�x�U���x
+T_INFO_DATA_032	+�t��
+T_INFO_DATA_033	+���x/�W�x
+T_INFO_DATA_034	+�B�y
+T_INFO_DATA_035	+�x�O�y 
+T_INFO_DATA_036	+�ļ��O
+T_INFO_DATA_037	+���Z�����x
+T_INFO_DATA_038	+����
+T_INFO_DATA_039	+�ۺI
+T_INFO_DATA_040	+�u���O 
+T_INFO_DATA_041	+�ǲy
+T_INFO_DATA_042	+�C���f��
+T_INFO_DATA_043	1 on 1
+T_INFO_DATA_044	1:1 �ӧQ����
+T_INFO_DATA_045	1�H�y���M��
+T_INFO_DATA_046	2 on 2
+T_INFO_DATA_047	2�H�y���M�� 
+T_INFO_DATA_048	2���R���v
+T_INFO_DATA_049	3 on 3
+T_INFO_DATA_050	3�H�y���M��
+T_INFO_DATA_051	3��
+T_INFO_DATA_052	3���R���v
+T_INFO_DATA_053	�T���y +%d
+T_INFO_DATA_054	���
+T_INFO_DATA_055	��� / Lv. %d
+T_INFO_DATA_056	�g���
+T_INFO_DATA_057	�g��� +%d
+T_INFO_DATA_058	�g���+%d%%
+T_INFO_DATA_059	�x�U���x +%d
+T_INFO_DATA_060	���
+T_INFO_DATA_061	�k
+T_INFO_DATA_062	�k�l 1
+T_INFO_DATA_063	�k�l 2
+T_INFO_DATA_064	�k�l 3
+T_INFO_DATA_065	�t�� +%d
+T_INFO_DATA_066	�۵�
+T_INFO_DATA_067	���x/�W�x +%d
+T_INFO_DATA_068	�B�y +%d
+T_INFO_DATA_069	�o��
+T_INFO_DATA_070	����� : %s Lv. %d
+T_INFO_DATA_071	����� : Lv. %d
+T_INFO_DATA_072	�s��
+T_INFO_DATA_073	�s���p�� �Ʀ�]
+T_INFO_DATA_074	�s���p�� �s����
+T_INFO_DATA_075	�s���p�� �`�Ʀ�]
+T_INFO_DATA_076	�x�O�y
+T_INFO_DATA_077	�x�O�y +%d
+T_INFO_DATA_079	�j�p��
+T_INFO_DATA_080	�j�p�� �Ʀ�] 
+T_INFO_DATA_081	�j�p�� �s���� 
+T_INFO_DATA_082	�j�p�� �`�Ʀ�]
+T_INFO_DATA_083	�ļ��O +%d
+T_INFO_DATA_084	�L����
+T_INFO_DATA_085	�L���� - %d �I��
+T_INFO_DATA_086	�L���� - %d �C���f��
+T_INFO_DATA_087	���Z�����x  +%d
+T_INFO_DATA_088	���y %d�C���f��
+T_INFO_DATA_089	����
+T_INFO_DATA_090	���� +%d
+T_INFO_DATA_092	����
+T_INFO_DATA_094	�ʧO
+T_INFO_DATA_095	���W
+T_INFO_DATA_096	���W / Lv. %d
+T_INFO_DATA_097	���ݲy��
+T_INFO_DATA_098	�]�W�L�W
+T_INFO_DATA_099	�o�����
+T_INFO_DATA_100	�o����� / Lv. %d
+T_INFO_DATA_101	���x�R���v
+T_INFO_DATA_102	�o�����
+T_INFO_DATA_103	�p�e�W
+T_INFO_DATA_104	�p�e�W / Lv. %d
+T_INFO_DATA_105	���@
+T_INFO_DATA_106	���� 1
+T_INFO_DATA_107	���� 2
+T_INFO_DATA_108	���� 3
+T_INFO_DATA_109	���� 4
+T_INFO_DATA_110	�ۺI
+T_INFO_DATA_111	�ۺI +%d
+T_INFO_DATA_112	��
+T_INFO_DATA_113	��Ӥ���
+T_INFO_DATA_114	�u�� 1:1 ��Ӥ���
+T_INFO_DATA_115	�u�� 2���R���v
+T_INFO_DATA_116	�u�� 3���R���v
+T_INFO_DATA_117	�u�� 3���R���v
+T_INFO_DATA_118	�u�� �o��
+T_INFO_DATA_119	�u�� �x�O
+T_INFO_DATA_120	�u�� ����
+T_INFO_DATA_121	�u�� �ۺI
+T_INFO_DATA_122	�u�� ��Ӥ���
+T_INFO_DATA_123	�u�� �U��
+T_INFO_DATA_124	�u�� �����o��
+T_INFO_DATA_125	�u�� �����x�O
+T_INFO_DATA_126	�u�� ��������
+T_INFO_DATA_127	�u�� �����ۺI
+T_INFO_DATA_128	�u�� �����U�\ 
+T_INFO_DATA_129	�u�� ���ɮɶ� 
+T_INFO_DATA_130	�u�� POG
+T_INFO_DATA_131	�u�ɾ��Z
+T_INFO_DATA_132	�����
+T_INFO_DATA_133	���i
+T_INFO_DATA_134	�ʧ@
+T_INFO_DATA_135	�z��
+T_INFO_DATA_136	�U��
+T_INFO_DATA_137	���u����
+T_INFO_DATA_138	�k
+T_INFO_DATA_139	�k�l 1
+T_INFO_DATA_140	�k�l 2
+T_INFO_DATA_141	�z�� 
+T_INFO_DATA_142	�I��1
+T_INFO_DATA_143	�����P�p��
+T_INFO_DATA_144	�����P�p�� �Ʀ�]
+T_INFO_DATA_145	�����P�p�� �s���� 
+T_INFO_DATA_146	�����P�p�� �`�ƦW 
+T_INFO_DATA_147	�u��
+T_INFO_DATA_148	�y�Z
+T_INFO_DATA_149	�ۥ�
+T_INFO_DATA_150	����
+T_INFO_DATA_151	����z��
+T_INFO_DATA_152	�����u�� 
+T_INFO_DATA_153	�����u�� 
+T_INFO_DATA_154	�u���O +%d
+T_INFO_DATA_155	���`
+T_INFO_DATA_156	�I��
+T_INFO_DATA_157	�֭p1:1�ӳ�
+T_INFO_DATA_158	�֭p�T���y
+T_INFO_DATA_159	�֭p�o��
+T_INFO_DATA_160	�֭p�x�O�y
+T_INFO_DATA_161	�֭p����
+T_INFO_DATA_162	�֭p�ۺI
+T_INFO_DATA_163	�֭p�`�o�� 
+T_INFO_DATA_164	�u�� MVP
+T_INFO_DATA_165	�֭p�U��
+T_INFO_DATA_166	�֭p�X���� 
+T_INFO_DATA_167	POG�`��
+T_INFO_DATA_168	�I��3
+T_INFO_DATA_169	�j�e�W
+T_INFO_DATA_170	�j�e�W / Lv. %d
+T_INFO_DATA_171	�ǲy
+T_INFO_DATA_172	�ǲy +%d
+T_INFO_DATA_174	�e�J�����y��
+T_INFO_DATA_175	�����o��
+T_INFO_DATA_176	�����x�O�y
+T_INFO_DATA_177	��������
+T_INFO_DATA_178	�����ۺI
+T_INFO_DATA_179	�����U��
+T_INFO_DATA_180	�e�W
+T_INFO_DATA_181	�e�W  / Lv. %d
+T_INFO_DATA_182	�C���f��
+T_INFO_DATA_183	�C���f�� +%d
+T_INFO_DATA_184	�C���f��  +%d%%
+T_INFO_DATA_185	���y���
+T_INFO_DATA_186	���y��� / Lv. %d
+T_INFO_DATA_187	����
+T_INFO_DATA_188	����
+T_INFO_DATA_189	���ɮɶ�
+T_INFO_DATA_190	�ਭ���x
+T_INFO_DATA_191	����1
+T_INFO_DATA_192	����2
+T_INFO_DATA_193	����3
+T_INFO_DATA_194	�b�� 
+T_INFO_DATA_195	����̦h�T���y��
+T_INFO_DATA_196	������ɳ̦h�o��
+T_INFO_DATA_197	������ɳ̦h�x�O�y
+T_INFO_DATA_198	������ɳ̦h����
+T_INFO_DATA_199	������ɳ̦h�ۺI
+T_INFO_DATA_200	������ɳ̦h�U��
+T_INFO_DATA_201	��u���ɳ̦h�T���y��
+T_INFO_DATA_202	��u���ɳ̦h�o��
+T_INFO_DATA_203	��u���ɳ̦h����
+T_INFO_DATA_204	��u���ɳ̦h�ۺI
+T_INFO_DATA_205	��u���ɳ̦h�U��
+T_INFO_DATA_206	������ɳ̦h�T���y��
+T_INFO_DATA_207	������ɳ̦h�o��
+T_INFO_DATA_208	������ɳ̦h�x�O�y
+T_INFO_DATA_209	������ɳ̦h����
+T_INFO_DATA_210	������ɳ̦h�ۺI
+T_INFO_DATA_211	������ɳ̦h�U��
+T_INFO_DATA_212	��u���ɳ̦h�T���y��
+T_INFO_DATA_213	��u���ɳ̦h�o��
+T_INFO_DATA_214	��u���ɳ̦h�x�O�y
+T_INFO_DATA_215	��u���ɳ̦h����
+T_INFO_DATA_216	��u���ɳ̦h�ۺI
+T_INFO_DATA_217	��u���ɳ̦h�U��
+T_INFO_DATA_218	�ثe�T���y�o�� %d ��
+T_INFO_DATA_219	�ثe�o�� %d ��
+T_INFO_DATA_220	�ثe�x�O�y %d ��
+T_INFO_DATA_221	�ثe���� %d ��
+T_INFO_DATA_222	�ثe�ۺI %d ��
+T_INFO_DATA_223	�ثe�U�� %d ��
+T_INFO_DATA_224	�ֶ�
+T_INFO_DATA_225	�I��2
+T_INFO_DATA_226	cm
+T_INFO_DATA_227	kg
+T_INFO_DATA_228	Lv.%d
+T_INFO_DATA_229	POG ����
+T_INFO_DATA_230	Ver 0.85
+T_INFO_DATA_231	5�s�ӥH�W
+T_INFO_DATA_232	POG���O
+T_INFO_DATA_233	%s - %s - %s
+T_INFO_DATA_234	�ۦP�W�D
+T_INFO_DATA_235	�C����
+T_INFO_DATA_236	���P�W�D
+T_INFO_DATA_237	���ݤ�
+T_INFO_DATA_238	����
+T_INFO_DATA_239	�����i�J
+T_INFO_DATA_240	���n��
+T_INFO_DATA_241	���n����
+T_INFO_DATA_242	�M��
+T_INFO_DATA_243	�ܽ�
+T_INFO_DATA_244	help
+T_INFO_DATA_245	go
+T_INFO_DATA_246	find
+T_INFO_DATA_247	invite
+T_INFO_DATA_248	�ثe�W�D
+T_INFO_DATA_249	%.1f %%
+T_INFO_DATA_250	%d ��
+T_INFO_DATA_251	%d ��
+T_INFO_DATA_252	%d �� - %d �I��
+T_INFO_DATA_253	%d �� - %d �C���f��
+T_INFO_DATA_254	%d �� %d �p�� - %d �I��
+T_INFO_DATA_255	%d �� %d �p�� - %d �C���f��
+T_INFO_DATA_256	%d ��
+T_INFO_DATA_257	%.1f ��
+T_INFO_DATA_258	%.1f ��
+T_INFO_DATA_259	%.1f ��
+T_INFO_DATA_260	�y�Z(%d)
+T_INFO_DATA_261	���`(%d)
+T_INFO_DATA_262	�ֶ�(%d)
+T_INFO_DATA_263	Extra
+T_INFO_DATA_264	�i�H��ܰl�[��O
+T_INFO_DATA_265	�t�� +%d(�I��)
+T_INFO_DATA_266	�t�� +%d(�C���f��)
+T_INFO_DATA_267	�u�� +%d(�I��)
+T_INFO_DATA_268	�u�� +%d(�C���f��)
+T_INFO_DATA_269	�ļ��O +%d(�I��)
+T_INFO_DATA_270	�ļ��O +%d(�C���f��)
+T_INFO_DATA_271	�ǲy +%d(�I��)
+T_INFO_DATA_272	�ǲy +%d(�C���f��)
+T_INFO_DATA_273	�B�y +%d(�I��)
+T_INFO_DATA_274	�B�y +%d(�C���f��)
+T_INFO_DATA_275	�x�O�y +%d(�I��)
+T_INFO_DATA_276	�x�O�y +%d(�C���f��)
+T_INFO_DATA_277	���� +%d(�I��)
+T_INFO_DATA_278	���� +%d(�C���f��)
+T_INFO_DATA_279	�ۺI +%d(�I��)
+T_INFO_DATA_280	�ۺI +%d(�C���f��)
+T_INFO_DATA_281	���Z�����x +%d(�I��)
+T_INFO_DATA_282	���Z�����x +%d(�C���f��)
+T_INFO_DATA_283	�T���y +%d(�I��)
+T_INFO_DATA_284	�T���y +%d(�C���f��)
+T_INFO_DATA_285	���x/�W�x +%d(�I��)
+T_INFO_DATA_286	���x/�W�x +%d(�C���f��)
+T_INFO_DATA_287	�x�U���x +%d(�I��)
+T_INFO_DATA_288	�x�U���x +%d(�C���f��)
+T_INFO_DATA_289	%d%% �g��ȼW�[
+T_INFO_DATA_290	%d%% �C���f���W�[
+T_INFO_DATA_291	�`�X
+T_INFO_DATA_292	���y�C���f��
+T_INFO_DATA_293	%d��
+T_INFO_DATA_297	��A�y��
+T_INFO_DATA_298	�@��A��
+T_INFO_DATA_299	%d �I��
+T_INFO_DATA_300	%d�p��
+T_INFO_DATA_302	? �� ? �� ( ?%% )
+T_INFO_DATA_303	? ��
+T_INFO_DATA_304	? %%
+T_INFO_DATA_305	? ��
+T_INFO_DATA_306	? ��
+T_INFO_DATA_307	? ��
+T_INFO_DATA_313	����4
+T_INFO_DATA_314	��B��
+T_INFO_DATA_315	����5
+T_INFO_DATA_316	���� 2
+T_INFO_DATA_317	���W
+T_INFO_DATA_318	�e�W
+T_INFO_DATA_319	���
+T_INFO_DATA_320	�j�e�W
+T_INFO_DATA_321	�p�e�W
+T_INFO_DATA_322	���y���
+T_INFO_DATA_323	�o�����
+T_INFO_DATA_324	����:%d SP
+T_INFO_DATA_325	����:%d BP
+T_INFO_DATA_326	������O�ιD��
+T_INFO_DATA_327	%d �~ %d �� �u
+T_INFO_DATA_328	�Ʀ� �D��
+T_INFO_DATA_329	%d�W��%d�W
+T_INFO_DATA_330	%d�W
+T_INFO_DATA_331	Free Style
+T_INFO_DATA_332	%d��
+T_INFO_DATA_333	 +5,000�C���f��
+T_INFO_DATA_334	 +10,000�C���f��
+T_INFO_DATA_335	+35,000�C���f��
+T_INFO_DATA_336	 +%d �C���f��
+T_INFO_DATA_337	+30,000�C���f��
+T_INFO_DATA_338	 +30,000�C���f��
+T_INFO_DATA_339	DATA_339
+T_INFO_DATA_340	DATA_340
+T_INFO_DATA_341	+10,000�C���f��
+T_INFO_DATA_342	+15,000�C���f��
+T_INFO_DATA_343	 +35,000�C���f��
+T_INFO_DATA_355	�u��¾�~
+T_INFO_DATA_360	- %d
+T_INFO_DATA_361	+ %d
+T_INFO_DATA_362	AAA
+T_INFO_DATA_363	AA
+T_INFO_DATA_364	A
+T_INFO_DATA_365	B
+T_INFO_DATA_366	C
+T_INFO_DATA_367	D
+T_INFO_DATA_368	F
+T_INFO_DATA_369	(%d��%d��)
+T_INFO_DATA_370	�@����
+T_INFO_DATA_371	�D�@����
+T_INFO_DATA_372	(Club:%s) %s
+T_INFO_DATA_373	%s:%s
+T_INFO_DATA_374	old school
+T_INFO_DATA_375	sky lounge
+T_INFO_DATA_376	�@���K��
+T_INFO_DATA_377	#0%d
+T_INFO_DATA_378	#%d
+T_INFO_DATA_379	4 on 4
+T_INFO_DATA_380	5 on 5
+T_INFO_DATA_381	%02d�� %d��
+T_INFO_DATA_382	%d�� %02d��
+T_INFO_DATA_383	%02d�� %02d��
+T_INFO_DATA_384	%d�� %d��
+T_INFO_DATA_385	%d %%
+T_INFO_DATA_386	Lv.%d
+T_INFO_DATA_387	Event : %s, DeltaV : (%f, %f, %f)\n
+T_INFO_DATA_388	�ժ�
+T_INFO_DATA_389	�C�s
+T_INFO_DATA_390	h
+T_INFO_DATA_391	%d �ɶ�
+T_INFO_DATA_392	���@��O��
+T_INFO_DATA_393	Cage
+T_INFO_DATA_394	Rekers
+T_INFO_DATA_395	EXTRA
+T_INFO_DATA_396	s
+T_INFO_DATA_397	S
+T_INFO_DATA_398	DATA_398
+T_INFO_DATA_399	�s��
+T_INFO_DATA_400	friend 
+T_INFO_DATA_401	5on5
+T_INFO_DATA_402	re
+T_INFO_DATA_403	�^��
+T_INFO_DATA_404	�I�� : %d    �C���f�� : %d
+T_INFO_DATA_405	c
+T_INFO_DATA_406	DATA_406
+T_INFO_DATA_407	DATA_407
+T_INFO_DATA_408	DATA_408
+T_INFO_DATA_409	DATA_409
+T_INFO_DATA_410	DATA_410
+T_INFO_DATA_411	DATA_411
+T_INFO_DATA_412	DATA_412
+T_INFO_DATA_413	DATA_413
+T_INFO_DATA_414	DATA_414
+T_INFO_DATA_415	DATA_415
+T_INFO_DATA_416	DATA_416
+T_INFO_DATA_417	DATA_417
+T_INFO_DATA_418	DATA_418
+T_INFO_DATA_419	VERY EASY
+T_INFO_DATA_420	EASY
+T_INFO_DATA_421	MEDIUM
+T_INFO_DATA_422	HARD
+T_INFO_DATA_423	VERY HARD
+T_INFO_DATA_424	Exp:%d, Point:%d
+T_INFO_DATA_425	DATA_425
+T_INFO_DATA_426	DATA_426
+T_INFO_DATA_427	DATA_427
+T_INFO_DATA_428	DATA_428
+T_INFO_DATA_429	DATA_429
+T_INFO_DATA_430	DATA_430
+T_INFO_DATA_431	DATA_431
+T_INFO_DATA_432	DATA_432
+T_INFO_DATA_433	DATA_433
+T_INFO_DATA_434	DATA_434
+T_INFO_DATA_435	DATA_435
+T_INFO_DATA_436	DATA_436
+T_INFO_DATA_437	DATA_437
+T_INFO_DATA_438	DATA_438
+T_INFO_DATA_439	%s
+T_INFO_DATA_440	DATA_440
+T_INFO_DATA_441	DATA_441
+T_INFO_DATA_442	DATA_442
+T_INFO_DATA_443	DATA_443
+T_INFO_DATA_444	DATA_444
+T_INFO_DATA_445	DATA_445
+T_INFO_DATA_446	DATA_446
+T_INFO_DATA_447	DATA_447
+T_INFO_DATA_448	DATA_448
+T_INFO_DATA_449	DATA_449
+T_INFO_DATA_450	DATA_450
+T_INFO_DATA_451	DATA_451
+T_INFO_DATA_452	DATA_452
+T_INFO_DATA_453	DATA_453
+T_INFO_DATA_454	DATA_454
+T_INFO_DATA_455	DATA_455
+T_INFO_DATA_456	DATA_456
+T_INFO_DATA_457	DATA_457
+T_INFO_DATA_458	DATA_458
+T_INFO_DATA_459	DATA_459
+T_INFO_DATA_460	DATA_460
+T_INFO_DATA_461	DATA_461
+T_INFO_DATA_462	DATA_462
+T_INFO_DATA_463	DATA_463
+T_INFO_DATA_464	DATA_464
+T_INFO_DATA_465	DATA_465
+T_INFO_DATA_466	DATA_466
+T_INFO_DATA_467	DATA_467
+T_INFO_DATA_468	DATA_468
+T_INFO_DATA_469	DATA_469
+T_INFO_DATA_470	DATA_470
+T_INFO_DATA_471	DATA_471
+T_INFO_DATA_472	DATA_472
+T_INFO_DATA_473	DATA_473
+T_INFO_DATA_474	DATA_474
+T_INFO_DATA_475	DATA_475
+T_INFO_DATA_476	DATA_476
+T_INFO_DATA_477	DATA_477
+T_INFO_DATA_478	DATA_478
+T_INFO_DATA_479	DATA_479
+T_INFO_DATA_480	DATA_480
+T_INFO_DATA_481	DATA_481
+T_INFO_DATA_482	DATA_482
+T_INFO_DATA_483	DATA_483
+T_INFO_DATA_484	DATA_484
+T_INFO_DATA_485	DATA_485
+T_INFO_DATA_486	DATA_486
+T_INFO_DATA_487	DATA_487
+T_INFO_DATA_488	DATA_488
+T_INFO_DATA_489	DATA_489
+T_INFO_DATA_490	DATA_490
+T_INFO_DATA_491	DATA_491
+T_INFO_DATA_492	DATA_492
+T_INFO_DATA_493	DATA_493
+T_INFO_DATA_494	DATA_494
+T_INFO_DATA_495	DATA_495
+T_INFO_DATA_496	�A���� 
+T_INFO_DATA_497	�X�@�Ҧ� 
+T_INFO_DATA_498	DATA_498
+T_INFO_DATA_499	DATA_499
+T_INFO_DATA_500	%d ����
+T_INFO_DATA_501	%d �C���f���� %d ����
+T_INFO_DATA_502	%d �I�Ʃ� %d ����
+T_INFO_DATA_503	%d �C���f���� %d �I�Ʃ� %d ����
+T_INFO_DATA_504	�`�p�A�����u��3��
+T_INFO_DATA_505	�`�p�A�����u��3��
+T_INFO_DATA_506	%d �p�� - %d ����
+T_INFO_DATA_507	%d �� - %d ����
+T_INFO_DATA_508	%d �� %d �p�� - %d ����
+T_INFO_DATA_509	%d �� - %d ����
+T_INFO_DATA_510	%d ����
+T_INFO_DATA_511	DATA_511
+T_INFO_DATA_512	DATA_512
+T_INFO_DATA_513	DATA_513
+T_INFO_DATA_514	+35,000�C���f��
+T_INFO_DATA_515	����6
+T_INFO_DATA_516	����7
+T_INFO_DATA_517	DATA_517
+T_INFO_DATA_518	�������
+T_INFO_DATA_519	����ܯS��NPC
+T_INFO_DATA_520	����ܤ@��NPC
+T_INFO_DATA_521	���������
+T_INFO_DATA_522	�ж�
+T_INFO_DATA_523	�j�U
+T_INFO_DATA_524	���H
+T_INFO_DATA_525	���H�Ѱ�
+T_INFO_DATA_526	����8
+T_INFO_DATA_527	���t��v��
+T_INFO_DATA_528	��v���t�סG%d
+T_INFO_DATA_529	�ɵP 
+T_INFO_DATA_530	�ȵP 
+T_INFO_DATA_531	���P 
+T_INFO_DATA_532	�ժ��P 
+T_INFO_DATA_533	�p�۵P 
+T_INFO_DATA_534	�ɹF�P 
+T_INFO_DATA_535	��溿�P 
+T_INFO_DATA_536	�ڦ̭X�P 
+T_INFO_DATA_537	�����ޯ��I�� : %d
+T_INFO_DATA_538	�ϥΧޯ��I�� : %d
+T_INFO_DATA_539	�ޯ��I�� : %d
+T_INFO_DATA_540	�W�A : %s   
+T_INFO_DATA_541	DATA_541
+T_INFO_DATA_542	DATA_542
+T_INFO_DATA_543	DATA_543
+T_INFO_DATA_544	(%d��%d��)%d�s��
+T_INFO_DATA_545	�����[��
+T_INFO_DATA_546	���i�[��
+T_INFO_DATA_547	�����o��(����)
+T_INFO_DATA_548	�����o��(�ɶ���)
+T_INFO_DATA_549	�����o��(���ƨ�)
+T_INFO_DATA_550	�����U��(����)
+T_INFO_DATA_551	�����U��(�ɶ���)
+T_INFO_DATA_552	�����U��(���ƨ�)
+T_INFO_DATA_553	�����x�O(����)
+T_INFO_DATA_554	�����x�O(�ɶ���)
+T_INFO_DATA_555	�����x�O(���ƨ�)
+T_INFO_DATA_556	�����ʪ�(����)
+T_INFO_DATA_557	�����ʪ�(�ɶ���)
+T_INFO_DATA_558	�����ʪ�(���ƨ�)
+T_INFO_DATA_559	�����ۺI(����)
+T_INFO_DATA_560	�����ۺI(�ɶ���)
+T_INFO_DATA_561	�����ۺI(���ƨ�)
+T_INFO_DATA_562	����:
+T_INFO_DATA_563	�� %d%% Discount
+T_INFO_DATA_564	%d SP
+T_INFO_DATA_565	%d BP
+T_INFO_DATA_566	?
+T_INFO_DATA_567	<�Ť��˹�>
+T_INFO_DATA_568	<�v��>
+T_INFO_DATA_569	<�W��>
+T_INFO_DATA_570	<�Ǥl>
+T_INFO_DATA_571	<�c�l>
+T_INFO_DATA_572	<���@>
+T_INFO_DATA_573	<����>
+T_INFO_DATA_574	<����>
+T_INFO_DATA_575	<�v���˹�>
+T_INFO_DATA_576	<�y���W�ݸ˹�>
+T_INFO_DATA_577	<�y���U�ݸ˹�>
+T_INFO_DATA_578	<�W���˹�>
+T_INFO_DATA_579	<�I���˹�>
+T_INFO_DATA_580	<�ⳡ�˹�>
+T_INFO_DATA_581	<�⹢>
+T_INFO_DATA_582	<�U���˹�>
+T_INFO_DATA_583	<UP1>
+T_INFO_DATA_584	<UP2>
+T_INFO_DATA_585	��o���y
+T_INFO_DATA_586	�u�Ӧ^��(8�j)
+T_INFO_DATA_587	�u�Ӧ^��(16�j)
+T_INFO_DATA_588	�u�Ӧ^��(32�j)
+T_INFO_DATA_589	�u�Ӧ^��(64�j)
+T_INFO_DATA_590	�u�Ӧ^��(128�j)
+T_INFO_DATA_591	�u�Ӧ^��(256�j)
+T_INFO_DATA_592	%d ���y�L����
+T_INFO_DATA_593	DATA_593
+T_INFO_DATA_594	Platinum Plus�d��
+T_INFO_DATA_595	Gold Plus�d��
+T_INFO_DATA_596	Silver Plus�d��
+T_INFO_DATA_597	Normal Plus�d��
+T_INFO_DATA_598	Event Plus�d��
+T_INFO_DATA_599	%s (%d ��)
+T_INFO_DATA_600	%s (%d ��)
+T_INFO_DATA_601	%s (%d �p��)
+T_INFO_DATA_602	Plus�d�� �D��
+T_INFO_DATA_603	��O�ȹD��(�M��or�ӧO)
+T_INFO_DATA_604	�M�˯�O��
+T_INFO_DATA_605	�ӧO��O��
+T_INFO_DATA_606	�W���O��
+T_INFO_DATA_607	�Ǥl��O��
+T_INFO_DATA_608	�c�l��O��
+T_INFO_DATA_609	%6d SP / %6d BP
+T_INFO_DATA_610	�˳�
+T_INFO_DATA_611	�Ѱ�
+T_INFO_DATA_612	�ӧO��O�ȹD��
+T_INFO_DATA_613	(���ܤ�r�T�{)
+T_INFO_DATA_614	�u�չD��
+T_INFO_DATA_615	�ӧO��O��('���§��'����i�T�{��O��)
+T_INFO_DATA_616	%d ��
+T_INFO_DATA_617	%d �p��
+T_INFO_DATA_618	%d ����
+T_INFO_DATA_619	DATA_619
+T_INFO_DATA_620	�Ѿl�ɶ��G %d ��
+T_INFO_DATA_621	�Ѿl�ɶ��G %d �p��
+T_INFO_DATA_622	�Ѿl�ɶ��G %d ����
+T_INFO_DATA_623	DATA_623
+T_INFO_DATA_624	%d�� - %d SP
+T_INFO_DATA_625	%d�� - %d BP
+T_INFO_DATA_626	%d�� - %d Trophy
+T_INFO_DATA_627	�L�ʧ@�C
+T_INFO_DATA_628	�ʧ@��줣���A�L�k�~��˳ưʧ@�C
+T_INFO_DATA_629	�ܫ°ʧ@�����n�˳ƤW���������@�ӡC
+T_INFO_DATA_630	�I�Ƥ����A�L�k�ʶR�ʧ@�C
+T_INFO_DATA_631	BP�����A�L�k�ʶR�ʧ@�C
+T_INFO_DATA_632	���פ����A�L�k�ʶR�ʧ@�C
+T_INFO_DATA_633	��L��J
+T_INFO_DATA_634	�ܫ�
+T_INFO_DATA_635	�u���DJ
+T_INFO_DATA_636	�έp2��(����Ȱ��~)
+T_INFO_DATA_637	��������
+T_INFO_DATA_638	2���y(����Ȱ��~)
+T_INFO_DATA_639	3���y(����Ȱ��~)
+T_INFO_DATA_640	�έp3���y(����Ȱ��~)
+T_INFO_DATA_641	�έp2���y
+T_INFO_DATA_642	2���y
+T_INFO_DATA_643	2���y���\�v(����Ȱ��~)
+T_INFO_DATA_644	3���y���\�v(����Ȱ��~)
+T_INFO_DATA_645	ShowTime
+T_INFO_DATA_646	�ҽk
+T_INFO_DATA_647	3���y�j��
+T_INFO_DATA_648	���ʱj��
+T_INFO_DATA_649	���Z���j��
+T_INFO_DATA_650	�x�O�y�j��
+T_INFO_DATA_651	��Z���j��
+T_INFO_DATA_652	�B�y�j��
+T_INFO_DATA_653	�i��j��
+T_INFO_DATA_654	�ʪ��j��
+T_INFO_DATA_655	(%s -> %s)%s���a�w�g����%s�C(+ %d)
+T_INFO_DATA_656	%s���a�w�g�F�� %s�C (+ %d)
+T_INFO_DATA_657	S
+T_INFO_DATA_658	SS
+T_INFO_DATA_659	SSS
+T_INFO_DATA_670	�u���O %d
+T_INFO_DATA_671	�ļ��O %d
+T_INFO_DATA_672	�ǲy %d
+T_INFO_DATA_673	�B�y %d
+T_INFO_DATA_674	�x�O %d
+T_INFO_DATA_675	�ʪ� %d
+T_INFO_DATA_676	�ۺI %d
+T_INFO_DATA_677	���Z�� %d
+T_INFO_DATA_678	3���y %d
+T_INFO_DATA_679	���x/�W�x %d
+T_INFO_DATA_680	�x�U %d
+T_INFO_DATA_681	�t�� %d
+T_INFO_DATA_682	��ܥ���
+T_INFO_DATA_683	������x�y
+T_INFO_DATA_684	�Ҥ����
+T_INFO_DATA_685	3on3
+T_INFO_DATA_686	
+T_INFO_DATA_687	
+T_INFO_DATA_688	%s���ж�
+T_INFO_DATA_689	
+T_INFO_DATA_690	
+T_INFO_DATA_691	
+T_INFO_DATA_692	
+T_INFO_DATA_693	DATA_693
+T_INFO_DATA_694	DATA_694
+T_INFO_DATA_695	
+T_INFO_DATA_696	
+T_INFO_DATA_697	
+T_INFO_DATA_698	
+T_INFO_DATA_699	DATA_699
+T_INFO_DATA_700	DATA_700
+T_INFO_SPECIALSHOP_001	SPECIALSHOP_001
+T_INFO_SPECIALSHOP_002	SPECIALSHOP_002
+T_INFO_SPECIALSHOP_003	SPECIALSHOP_003
+T_INFO_SPECIALSHOP_004	SPECIALSHOP_004
+T_INFO_SPECIALSHOP_005	SPECIALSHOP_005
+T_INFO_STYLE_05	���� 5
+T_INFO_STYLE_06	���� 6
+T_INFO_STYLE_07	���� 7
+T_INFO_STYLE_08	���� 8
+T_INFO_MISSION_2POINT	2Point
+T_INFO_MISSION_3POINT	3Point
+T_INFO_MISSION_REBOUND	Rebound
+T_INFO_MISSION_STEAL	Steal
+T_INFO_MISSION_ASSIST	Assist
+T_INFO_MISSION_BLOCK	Block
+T_INFO_MISSION_WIN	Win
+T_INFO_IME_001	�^��
+T_INFO_IME_002	������J�k
+T_INFO_IME_003	�s�`��
+T_INFO_IME_004	�`��
+T_INFO_IME_005	�s�ܾe
+T_INFO_IME_006	�ܾe
+T_INFO_IME_007	�L����
+T_INFO_IME_008	�t��
+T_INFO_IME_009	�s�t��
+T_INFO_IME_010	�j��
+T_INFO_IME_011	��C
+T_INFO_STAT_NEW_001	�t��
+T_INFO_STAT_NEW_002	�u���O
+T_INFO_STAT_NEW_003	�ļ��O
+T_INFO_STAT_NEW_004	�ǲy
+T_INFO_STAT_NEW_005	�B�y
+T_INFO_STAT_NEW_006	�x�O�y
+T_INFO_STAT_NEW_007	����
+T_INFO_STAT_NEW_008	�ۺI
+T_INFO_STAT_NEW_009	���Z�����x
+T_INFO_STAT_NEW_010	3���y
+T_INFO_STAT_NEW_011	���x/�W�x
+T_INFO_STAT_NEW_012	�x�U���x
+T_INFO_STAT_001	�t��
+T_INFO_STAT_002	���D�O
+T_INFO_STAT_003	�ļ��O
+T_INFO_STAT_004	�ǲy
+T_INFO_STAT_005	�B�y
+T_INFO_STAT_006	�x�O�y
+T_INFO_STAT_007	����
+T_INFO_STAT_008	�ۺI
+T_INFO_STAT_009	���Z�����x
+T_INFO_STAT_010	3���y
+T_INFO_STAT_011	�����B�y
+T_INFO_STAT_012	�x�U��y
+T_INFO_STAT_013	��O
+T_INFO_STAT_014	��_�O
+T_INFO_STAT_015	STAT_015
+T_INFO_STAT_016	STAT_016
+T_INFO_STAT_017	STAT_017
+T_INFO_STAT_018	STAT_018
+T_INFO_STAT_019	STAT_019
+T_INFO_STAT_020	STAT_020
+T_INFO_STAT_021	STAT_021
+T_INFO_STAT_022	STAT_022
+T_INFO_STAT_023	STAT_023
+T_INFO_STAT_024	STAT_024
+T_INFO_STAT_025	STAT_025
+T_INFO_STAT_026	STAT_026
+T_INFO_STAT_027	STAT_027
+T_INFO_STAT_028	STAT_028
+T_INFO_STAT_029	STAT_029
+T_INFO_STAT_030	STAT_030
+T_INFO_STAT_031	�Ҧ�
+T_INFO_MAP_001	���[�D���y��
+T_INFO_MAP_002	�j�޳�
+T_INFO_MAP_003	�u�~�ϲy��
+T_INFO_MAP_004	�K��
+T_INFO_MAP_005	���������y��
+T_INFO_MAP_006	��a��
+T_INFO_MAP_007	��H��
+T_INFO_MAP_008	�����}�U
+T_INFO_MAP_009	�ѥx�]��
+T_INFO_MAP_010	�͹F�����j�D
+T_INFO_MAP_011	���H�X�Y
+T_INFO_MAP_012	��Ѯc
+T_INFO_MAP_013	���h�Q�ȴ�
+T_INFO_MAP_014	--
+T_INFO_MAP_015	--
+T_INFO_MAP_016	--
+T_INFO_MAP_017	--
+T_INFO_MAP_018	--
+T_INFO_MAP_019	--
+T_INFO_MAP_020	--
+T_INFO_MAP_021	�s�K�P��
+T_INFO_MAP_022	MAP_022
+T_INFO_MAP_023	MAP_023
+T_INFO_MAP_024	MAP_024
+T_INFO_MAP_025	MAP_025
+T_INFO_MAP_026	MAP_026
+T_INFO_MAP_027	MAP_027
+T_INFO_MAP_028	MAP_028
+T_INFO_MAP_029	MAP_029
+T_INFO_MAP_030	MAP_030
+T_INFO_MASK_001	MASK_001
+T_INFO_MASK_002	?
+T_INFO_PRM_001	PRM_001
+T_INFO_PRM_002	PRM_002
+T_INFO_PRM_003	PRM_003
+T_INFO_PRM_004	PRM_004
+T_INFO_PRM_005	PRM_005
+T_INFO_ROOM_001	�ޯೣ�ǳƦn�F��?Baby? 
+T_INFO_ROOM_002	�ӳ������a�A�s��]�w��I
+T_INFO_ROOM_003	���w��ۧڷN�ѱj�P���ӤH�D�q�̡I
+T_INFO_ROOM_004	�}�lFreeStyle�I
+T_INFO_ROOM_005	�����ǲy���B�ͽжi�ӧa�I
+T_INFO_ROOM_006	YO~Man ���ɮɭԭ����𮧮ɶ��O�H
+T_INFO_ROOM_007	It's time for the big show~
+T_INFO_ROOM_008	What's up, man?  �֤@�I�i�ӧa�I
+T_INFO_ROOM_009	YO~ ���~���藍��h���I
+T_INFO_ROOM_010	�n���n���������C��
+T_INFO_ROOM_011	�U��s��.�w����{.
+T_INFO_ROOM_012	����u�C��ӭt
+T_INFO_ROOM_013	�b�ŬX�����ҤU�m��
+T_INFO_SYS_001	<���i> %s
+T_INFO_SYS_002	<���i>�e�����ɱj��h�X�B�@ : -%d exp, -%d �C���f��
+T_INFO_LVINFO_01	Lv %s %s
+T_INFO_LVINFO_02	Lv %d %s
+T_INFO_EMPTY_SLOT	
+T_INFO_TOT_001	�y�u%d
+T_INFO_TOT_002	�ѥ[�ӽ� : %d�W
+T_INFO_POPUP_USERINFO_01	%s (%d Cm Lv. %d)
+T_INFO_LOBBY_USERINFO_01	%s (Lv. %d)
+T_INFO_ADULT	ADULT
+T_INFO_UNDERAGE_NORMAL	UNDERAGE_NORMAL
+T_INFO_UNDERAGE_HALF	UNDERAGE_HALF
+T_INFO_UNDERAGE_ZERO	UNDERAGE_ZERO
+T_INFO_REPORT_TYPE_0	REPORT_TYPE_0
+T_INFO_REPORT_TYPE_1	REPORT_TYPE_1
+T_INFO_REPORT_TYPE_2	REPORT_TYPE_2
+T_INFO_REPORT_TYPE_3	REPORT_TYPE_3
+T_INFO_REPORT_TYPE_4	REPORT_TYPE_4
+T_INFO_REPORT_TYPE_5	REPORT_TYPE_5
+T_INFO_CHANGE_CHARACTER_01	�ܧ󨤦��A�������������D��(�ʧO�D��B�M�ιD��)�N�L�k�˳ơA�T�w�n�ܧ�ܡH
+T_INFO_CHANGE_CHARACTER_02	CHANGE_CHARACTER_02
+T_INFO_CHANGE_CHARACTER_03	CHANGE_CHARACTER_03
+T_INFO_CHANGE_CHARACTER_04	�ܧ󨤦��A�������������D��(�ʧO�D��B�M�ιD��)�N�L�k�˳ơA�T�w�n�ܧ�ܡH���p�٬O�n�ܧ󪺸ܡA�Цb��줤��J�u�ܧ󨤦�v�C
+T_INFO_CHANGE_CHARACTER_05	CHANGE_CHARACTER_05
+T_INFO_CHANGE_CHARACTER_06	�����~���S������M�ιD��C
+T_INFO_CHANGE_CHARACTER_07	�ܧ󨤦�
+T_INFO_CHANGE_CHARACTER_08	
+T_MSG_NOROOMOWNER_00	NOROOMOWNER_00
+T_MSG_REPORT_SUCCESS	REPORT_SUCCESS
+T_MSG_REPORT_FAIL_00	REPORT_FAIL_00
+T_MSG_CHAR_001	�Х��гy�s����C
+T_MSG_CHAR_002	�I��[�гy����]�гy�s������C
+T_MSG_CHAR_003	�|���гy����I
+T_MSG_CHAR_004	�п�J�|���b��
+T_MSG_CHAR_005	�K�X�ܧ�  "%s"  
+T_MSG_CHAR_006	�п�J�K�X 
+T_MSG_CHAR_007	���Ū��������~�i�H�Ыطs����A���ʶR�s�������άO�R���J��������I
+T_MSG_CHAR_008	��ܷs����m�e������o�g��ȻP�C���f���A�n�O�d��ܦ�m�ܡH
+T_MSG_CHAR_009	�ХH���t�Ů檺�^��B�Ʀr�B����إ߼ʺ١A�w�Q���U���ʺ٤���ϥΡC 
+T_MSG_CHAR_010	�|���b�����~�A�Э��s��J�I
+T_MSG_CHAR_011	�|���b���ȯ��J7�Ӧr
+T_MSG_CHAR_012	�o�Ӽʺ٤w�Q�ϥΡA�Э��s��J�䥦�ʺ١I
+T_MSG_CHAR_013	�ʺ٭��ϥέ^��B�Ʀr�B����C
+T_MSG_CHAR_014	�п�J����ʺ١I
+T_MSG_CHAR_015	�Ө���w�R��
+T_MSG_CHAR_016	�R�����⥢�ѡI
+T_MSG_CHAR_017	�R�������A�Ө���֦����D��M�޳N�]�|�����A �T�w�n�R������ܡH 
+T_MSG_CHAR_018	�u�A�Τw��ܪ���O�ȿﶵ 
+T_MSG_CHAR_019	�N�y�Ϊ�¾��汵����L���a��~�i�H�R������
+T_MSG_CHAR_020	�b���ܧ󥢱�.
+T_MSG_CHAR_021	CHAR_021
+T_MSG_CHAR_022	CHAR_022
+T_MSG_CHAR_023	�o�{�P�H�U���⪺�W�r�ۦP������, �����n�ܧ󨤦⪺�W�r�~�i�H�ѻP�C��.
+T_MSG_CHAR_024	�i�H�ܧ󨤦⪺�W��.
+T_MSG_CHAR_025	�b���W�D���Y������15�H�W������s�u��, �N�|���O�ȻP����, �J��]�w������14.
+T_MSG_CHAR_026	�����򥻨����.
+T_MSG_CHAR_027	����EXTRA�����.
+T_MSG_CHAR_028	�����u��bEXTRA����Ѥ��i�H���X������, �Х��ʶREXTRA�����.
+T_MSG_CHAR_029	�n�b�гy�Ө����? ����Y�R������h�|�ܧ󬰤@�먤���.
+T_MSG_CHAR_030	�����⬰EXTRA�Ѫ�����, �Y�R������A�Ө���ҫ������Ҧ��D��Χޯ�|����, �Ө���Ѥ]�|�ܧ󬰤@�먤���, �T�w�n�R���������?
+T_MSG_CHAR_031	�o�ͤ��i�������~.
+T_MSG_CHAR_032	CHAR_032
+T_MSG_CHAR_033	CHAR_033
+T_MSG_CHAR_034	CHAR_034
+T_MSG_CHAR_035	CHAR_035
+T_MSG_CHAR_036	CHAR_036
+T_MSG_CHAR_037	CHAR_037
+T_MSG_CHAR_038	CHAR_038
+T_MSG_CHAR_039	CHAR_039
+T_MSG_CHAR_040	CHAR_040
+T_MSG_CHAR_041	CHAR_041
+T_MSG_CHAR_042	CHAR_042
+T_MSG_CHAR_043	CHAR_043
+T_MSG_CHAR_044	����W�٤��i�ϥθT��y��
+T_MSG_CHAR_045	�L�k�ϥίS���Ÿ�
+T_MSG_CHAR_046	�b�����LLv16�H�W����L�k��
+T_MSG_CHAR_047	
+T_MSG_CHAT_001	�ǰe��%s �������ܥ��ѡI
+T_MSG_CHAT_002	�����ܹ�H  \"/�b���W�� \"���覡��J�Y�i�C 
+T_MSG_CHAT_003	�z�w���ƿ�J�F5���A�еy�ԦA��J
+T_MSG_CHAT_004	<���i> �N��ܵ����ഫ���ڪ��y���Ҧ�
+T_MSG_CHAT_005	<���i> �N��ܵ����ഫ���Ҧ��Ҧ�
+T_MSG_CHAT_006	�H�~�W�覡�i���Ѫ��ܡA%d�������N����o�ܡC
+T_MSG_CHAT_007	CHAT_007
+T_MSG_CHAT_008	CHAT_008
+T_MSG_CHIEF_001	�Ǫ��n�D�e���Ǫ��v��, �n�����Ǫ��v����?
+T_MSG_LUCKYITEM	LUCKYITEM
+T_MSG_ITEM_SEARCHNULL	ITEM_SEARCHNULL
+T_MSG_CREATE_CHARACTER	CREATE_CHARACTER
+T_MSG_CLUB_001	���߱z�A%s�y���Хߧ���
+T_MSG_CLUB_002	�w���ۦP�W�٪��y���s�b
+T_MSG_CLUB_003	�y���W�٤���]�t�S����r�Τ�����r
+T_MSG_CLUB_004	�C���f�������A�Х߲y����10000�I�C���f��
+T_MSG_CLUB_005	�y���Хߥ���
+T_MSG_CLUB_006	�w���\�[�J%s�y��
+T_MSG_CLUB_007	�w�V%s�y�����X�[�J�ӽФF
+T_MSG_CLUB_008	%s�y���ثe�L�k�[�J
+T_MSG_CLUB_009	���\�h�X�C
+T_MSG_CLUB_010	�������i�h�X�A�L�y���|���ɥi�R��
+T_MSG_CLUB_011	�Y�R���y���A�Ѿl���y�����~�|�H�y���@�_�����C�z���n�R���y����?
+T_MSG_CLUB_012	%s�y���w�R��
+T_MSG_CLUB_013	���b���ݥ[�J%s�y��
+T_MSG_CLUB_014	���[�J����y��
+T_MSG_CLUB_015	�z�w�[�J��L�y���F�A���[�J�y�������A�U�~�i�Х߲y��
+T_MSG_CLUB_016	�аݱz�n�h�X%s�y����?
+T_MSG_CLUB_017	<�q��> %s�w�W�u
+T_MSG_CLUB_018	�����n��
+T_MSG_CLUB_019	�ݺ޲z�̽T�{�~�i�[�J
+T_MSG_CLUB_020	�L���޲z�̽T�{�����ӽХ[�J
+T_MSG_CLUB_021	���A�����s�[�J��
+T_MSG_CLUB_022	�y�������ɥ����n�[�J�y���~�i�i��A�Х[�J�y��
+T_MSG_CLUB_023	�D���ݲy�����y�����i�i�J
+T_MSG_CLUB_024	�[�J�T�{����
+T_MSG_CLUB_025	�y�������Ƥw���A�L�k�A�����s���[�J��
+T_MSG_CLUB_026	�޲z���v���ᤩ����
+T_MSG_CLUB_027	�F���u��]�w��3�H�C
+T_MSG_CLUB_028	�Y�n�Х߱M�ݲy���ݹC���f��10000�I
+T_MSG_CLUB_029	�п�J�y���W��
+T_MSG_CLUB_030	%s���Q�ܽбz�[�J�����A�аݱz�n�ѥ[��?
+T_MSG_CLUB_031	��5000�I�ơC
+T_MSG_CLUB_032	�ɮ׭��128*128 PNG�ɮ�
+T_MSG_CLUB_033	<���i> �S���[�J�Ѽֳ�
+T_MSG_CLUB_034	�S���i�i�J���y���C
+T_MSG_CLUB_035	�u��i�J�ۦP�y�����إߪ��y���C
+T_MSG_CLUB_036	���󤣲šA�L�k�i�J�C
+T_MSG_CLUB_037	���󤣲šA�L�k�إߡC
+T_MSG_CLUB_038	���b�M���ⶤ��C
+T_MSG_CLUB_039	�S���i�i����ɪ�����C
+T_MSG_CLUB_040	�u���[�J�y���~�i�H�i�J�y���W�D�C�Х[�J�y���C
+T_MSG_CLUB_041	�ثe���O�W�D�}��ɶ�.
+T_MSG_CLUB_042	�O�_�T�{�n�Ѵ��y�ΡH
+T_MSG_CLUB_043	%s �y�Τw�g�Ѵ��C
+T_MSG_CLUB_044	���ݥ[�J %s�y�ΡC
+T_MSG_CLUB_045	¾�~���ŦX�ζ��������]���L�k�i�J�ӹζ��ж�..
+T_MSG_CLUB_046	�L�k�i�J�|���[�J���y��������ж�..
+T_MSG_CLUB_047	�D���ݲy�Ωж��C
+T_MSG_CLUB_048	�ثe���O�y���W�D�}��ɶ�.
+T_MSG_CLUB_049	�]�w�g�[�J�y�ΦӵL�k�[��.
+T_MSG_CLUB_050	<���i> �S���[�J�Ѽֳ�
+T_MSG_CLUB_051	�\�i��[�J�C
+T_MSG_CLUB_052	�L�k�[�J�C
+T_MSG_CLUB_053	�޲z���\�i��[�J�C
+T_MSG_CLUB_054	�ثe�|���V�y�δ��X�ӽХ[�J.
+T_MSG_CLUB_055	�����F�ӽХ[�J.
+T_MSG_CLUB_056	�]��L��], �S���[�J��y��.
+T_MSG_CLUB_057	�[�J�y�Υ���.
+T_MSG_CLUB_058	�y�ΦW�٭ק異�ѡC
+T_MSG_CLUB_059	�y�ιD�㪺�ϥάO�Ѳy�κ޲z���ӨM�w���C
+T_MSG_CLUB_060	�Ыئۤv���y�λݭn��O�C���f��10000�I
+T_MSG_CLUB_061	�w�h�X�y��.
+T_MSG_CLUB_062	�h�X�y�Υ���.
+T_MSG_CLUB_063	�ܧ�᪺�y�ΦW�ٵL�k�b�ק�C
+T_MSG_CLUB_064	���H�[�J�y�Ϋh�L�k�Ѵ��Ӳy��.
+T_MSG_CLUB_065	�A���w�����a�����Ϊ���A��¾��N�|���^�@��
+T_MSG_CLUB_066	�нm������w�y�η|�������šC
+T_MSG_CLUB_067	�F���L�k���y�η|�����šC
+T_MSG_CLUB_068	�q�y�αj��h�X.
+T_MSG_CLUB_069	CLUB_069
+T_MSG_CLUB_070	�I���h�|�s�������.
+T_MSG_CLUB_071	�y���ɶ}�_�䶡���L�k�ϥθӥ\��.
+T_MSG_CLUB_072	�n�[�J%s�y�ζ�?
+T_MSG_CLUB_073	�T�w�n�����[�J%s�y�ζ�?
+T_MSG_CLUB_074	�T�w�n�h�X%s�y�ζ�?
+T_MSG_CLUB_075	�h�X%s�y��.
+T_MSG_CLUB_076	�ثe���ӽХ[�J%s�y�Ϊ����A.
+T_MSG_CLUB_077	�ثe�õL���ݥ[�J�Ѽֳ������a
+T_MSG_CLUB_078	�����M�βy�A
+T_MSG_CLUB_079	�[�J�y�Ϋ�, 24�p�ɤ�����h�X�y��.
+T_MSG_CLUB_080	�w�����ӽХ[�J�y��.
+T_MSG_CLUB_081	CLUB_081
+T_MSG_CLUB_082	�ڵ��[�J�y�Ϊ��ӽ�.
+T_MSG_CLUB_083	CLUB_083
+T_MSG_CLUB_084	CLUB_084
+T_MSG_CLUB_085	CLUB_085
+T_MSG_CLUB_086	CLUB_086
+T_MSG_CLUB_087	CLUB_087
+T_MSG_CLUB_088	CLUB_088
+T_MSG_CLUB_089	CLUB_089
+T_MSG_CLUB_090	CLUB_090
+T_MSG_CLUB_091	CLUB_091
+T_MSG_CLUB_092	CLUB_092
+T_MSG_CLUB_093	CLUB_093
+T_MSG_CLUB_094	CLUB_094
+T_MSG_CLUB_095	CLUB_095
+T_MSG_CLUBCHAT	(Club:%s) %s
+T_MSG_CURSE_001	�]���������e, �ɭP�T���ǰe����.
+T_MSG_CURSE_002	�]���������e, �ɭP�ܧ�y���W�٥���.
+T_MSG_CONNECTTIMEOUT	CONNECTTIMEOUT
+T_MSG_SPECIALTEAM_001	SPECIALTEAM_001
+T_MSG_SPECIALTEAM_002	SPECIALTEAM_002
+T_MSG_SPECIALTEAM_003	SPECIALTEAM_003
+T_MSG_SPECIALTEAM_004	SPECIALTEAM_004
+T_MSG_SPECIALTEAM_005	SPECIALTEAM_005
+T_MSG_SPECIALTEAM_006	SPECIALTEAM_006
+T_MSG_SPECIALTEAM_007	SPECIALTEAM_007
+T_MSG_SPECIALTEAM_008	SPECIALTEAM_008
+T_MSG_SPECIALTEAM_009	SPECIALTEAM_009
+T_MSG_SPECIALTEAM_010	SPECIALTEAM_010
+T_MSG_SPECIALTEAM_011	SPECIALTEAM_011
+T_MSG_SPECIALTEAM_012	SPECIALTEAM_012
+T_MSG_SPECIALTEAM_013	SPECIALTEAM_013
+T_MSG_SPECIALTEAM_014	SPECIALTEAM_014
+T_MSG_SPECIALTEAM_015	SPECIALTEAM_015
+T_MSG_SPECIALTEAM_016	SPECIALTEAM_016
+T_MSG_SPECIALTEAM_017	SPECIALTEAM_017
+T_MSG_SPECIALTEAM_018	SPECIALTEAM_018
+T_MSG_SPECIALTEAM_019	SPECIALTEAM_019
+T_MSG_SPECIALTEAM_020	SPECIALTEAM_020
+T_MSG_SPECIALTEAM_021	SPECIALTEAM_021
+T_MSG_SPECIALTEAM_022	SPECIALTEAM_022
+T_MSG_SPECIALTEAM_023	SPECIALTEAM_023
+T_MSG_SPECIALTEAM_024	SPECIALTEAM_024
+T_MSG_SPECIALTEAM_025	SPECIALTEAM_025
+T_MSG_SPECIALTEAM_026	SPECIALTEAM_026
+T_MSG_SPECIALTEAM_027	SPECIALTEAM_027
+T_MSG_SPECIALTEAM_028	SPECIALTEAM_028
+T_MSG_SPECIALTEAM_029	SPECIALTEAM_029
+T_MSG_SPECIALTEAM_030	SPECIALTEAM_030
+T_MSG_SPECIALTEAM_031	SPECIALTEAM_031
+T_MSG_SPECIALTEAM_032	SPECIALTEAM_032
+T_MSG_SPECIALTEAM_033	SPECIALTEAM_033
+T_MSG_SPECIALTEAM_034	SPECIALTEAM_034
+T_MSG_SPECIALTEAM_035	SPECIALTEAM_035
+T_MSG_SPECIALTEAM_036	SPECIALTEAM_036
+T_MSG_SPECIALTEAM_037	SPECIALTEAM_037
+T_MSG_SPECIALTEAM_038	SPECIALTEAM_038
+T_MSG_SPECIALTEAM_039	SPECIALTEAM_039
+T_MSG_SPECIALTEAM_040	SPECIALTEAM_040
+T_MSG_SPECIALTEAM_041	SPECIALTEAM_041
+T_MSG_SPECIALTEAM_042	SPECIALTEAM_042
+T_MSG_SPECIALTEAM_043	SPECIALTEAM_043
+T_MSG_SPECIALTEAM_044	SPECIALTEAM_044
+T_MSG_SPECIALTEAM_045	SPECIALTEAM_045
+T_MSG_SPECIALTEAM_046	SPECIALTEAM_046
+T_MSG_SPECIALTEAM_047	SPECIALTEAM_047
+T_MSG_FRIENDLYMATCH_01	�H�u�ͽ��ɡv�i�檺���ɥu�|��o50%���g��ȩM�I�ơB�W�n�ȡF�Ӥ��ɬ��������Z�B�����ä��|�d�U�A�]���|�M�ί����ĪG(���|���)
+T_MSG_GAMEMODE_01	�ܧ�C���Ҧ���, �i�H�i��X�@�Ҧ�.
+T_MSG_GAMEMODE_02	
+T_MSG_GAMEMSG_01	�d����ڡ�O�@�s���@. �@�}�l�n���A�̴X����?
+T_MSG_GAMEMSG_02	����, �n���ڭ̷��M�n��~ ���L�ڭ̤]��²��O!
+T_MSG_HACK_001	?%s �չϨϥΥ~���n��A�C���N�����C%s���g��ȩM�C���f���w��֤F�C
+T_MSG_HACK_002	<����> �ϥΥ~���n�骺�g�@ : -%d exp, -%d �C���f��
+T_MSG_HACK_003	HACK_003
+T_MSG_ARENA_001	���߱z�C�]���ⵥ�Ŵ��ɡA�z�i�e����U�@���W�D�C\n ���ʨ�󰪵����W�D�A���ܱz����O�ƨ��֩w�C
+T_MSG_ARENA_002	ARENA_002
+T_MSG_SLEEP_USER	�@�q�ɶ��S����J��r���ܡA�N�|�۰ʲ���j�U�C
+T_MSG_MAILBOX_USETIME1	MAILBOX_USETIME1
+T_MSG_MAILBOX_USETIME2	MAILBOX_USETIME2
+T_MSG_MAILBOX_USETIME3	MAILBOX_USETIME3
+T_MSG_MAILBOX_USETIME4	MAILBOX_USETIME4
+T_MSG_MAILBOX_USETIME5	MAILBOX_USETIME5
+T_MSG_MAILBOX_SPINVITE	MAILBOX_SPINVITE
+T_EVENT_777_01	[�F��777���ʥ���!]
+T_EVENT_777_02	���ߧA! ���\����777���ʥ���.
+T_EVENT_777_03	�Цb���ʭ�����������~!
+T_EVENT_CHILD	*�ൣ�`����* �ذe�s�����D��(10��), �Цb�ڪ��D�㤤�T�{.
+T_EVENT_CHRISTMAS_001	�t�ϸ`�����֬���! �Ҧ������ĪG�|�B�~��o+10%%���u�f.
+T_EVENT_CHRISTMAS_002	(���ʴ��� : 12/20 ~ 12/31)
+T_EVENT_CLUB_01	[FS�y�ζ}���������]
+T_EVENT_CLUB_02	���ߧA! �]�ѥ[FS�y�ζ}�񬡰�
+T_EVENT_CLUB_03	��o�F300�I��.
+T_EVENT_COLORPWR	�۰ʰѻP��color power����.
+T_EVENT_DUM1	** Dum and dum���� **
+T_EVENT_DUM2	Dum and dum����
+T_EVENT_FRIEND_01	*���a�P���ˤH��I�F10000�I��*
+T_EVENT_FSMISSION_01	[Free Style����]
+T_EVENT_FSMISSION_02	�F���FFS Mission.
+T_EVENT_FSMISSION_03	�Цb�x�������ʺ������ѥ[.
+T_EVENT_FSTIME_01	[FS Time!����]
+T_EVENT_FSTIME_02	����FS Time %d���q.
+T_EVENT_FSTIME_03	��I�F�����I��%d�I!
+T_EVENT_LEAGUE	����FS�ΦX�y�ɤ��ӧQ, �b�@�g���^�A�Ψ�g���+50%���u�f.
+T_EVENT_LEVEL_01	�F��%d����!��I�F%d�I��.
+T_EVENT_LEVEL_02	���߹F���ؼе���8.
+T_EVENT_LEVEL_03	���ߧA~!!�]�F�쵥��3����o�D��. �Ш쬡�ʭ����T�{.
+T_EVENT_TYPE_ITEM	���ߡI���°ѻP���ʡA§���w�g�o�e���z�I
+T_EVENT_TYPE_POINT	���ߡI���°ѻP���ʡA�N�e %d �n�����z�I
+T_EVENT_TYPE_UNION_01	�P�°ѻP���ʡI���ߧA��o���ʼ��y�A���y�O %d �n���A���y�w�o���A��§�����A�Ъ`�N�d���I
+T_EVENT_TYPE_UNION_02	TYPE_UNION_02
+T_EVENT_LEVEL_07	���ߡI�z�w��o�s�Ш��⪺�����D��C
+T_EVENT_LEVELUP_01	[�s�[�J + ����PLUS����]\n \n���߱z�C\n�F�� %d���šA�۰ʰѥ[�s�[�J+����PLUS���ʡC
+T_EVENT_LEVELUP_02	[��E�� LEVEL UP ����] ���߱z~�F�� LEVEL UP ���ʡC�z�N�i��o���ʹD��C�ЦܹC����²�T§���c�d�ݡC
+T_EVENT_LEVELUP_03	���ߡI���°ѻP���ʡA§���w�g�o�e���z�I
+T_EVENT_LOGIN_01	LOGIN_01
+T_EVENT_MATCH_01	�ɨ��a! 5vs5������.
+T_EVENT_MATCH_02	����.
+T_EVENT_MATCH_03	�F��%d��, ��o%d�I��.
+T_EVENT_MEMBER_01	[��}1000�U�|����������]
+T_EVENT_NOTICE_01	�Цb�x���W�I���״I��§����.
+T_EVENT_STYLEUP	���ߧA, �A�bStyle up!! ���ʤ�����, ��o�F2�U�I��!!
+T_EVENT_TAEGEUK_01	[�����ӷ��X]
+T_EVENT_TAEGEUK_02	��I�F�ӷ��X�ϥ�.
+T_EVENT_TATOO	*���篾������* �ذe�F�s�����D��(25��), �Цb�ڪ��D�㤤�T�{.
+T_EVENT_WORLDCUP_01	[�ڷQ���|���u~!]
+T_EVENT_WORLDCUP_02	��������N���諸���{
+T_EVENT_RYAN_01	���ߧA, �i�Ŭ��G���L, ��I�F2000�I��, �Цb�x���T�{.
+T_EVENT_RYAN_02	���ߧA, �i�Ŭ��@���L, ��I�F�u���D��, �Цb�x���T�{.
+T_EVENT_RYAN_03	���ߧA, �i�Ŭ��U�h, ��I�F���u�D��, �Цb�x���T�{.
+T_EVENT_RYAN_04	���ߧA, �i�Ŭ����h, ��I�F�@����D��, �Цb�x���T�{.
+T_EVENT_RYAN_05	���ߧA�h��, ��I�F�M�˹D��, �Цb�x���T�{.
+T_EVENT_YUKGYEJANG_01	"�i�������״�����"�������N��, ��I�F2000�I��, �Цb���ʺ����T�{.
+T_EVENT_YUKGYEJANG_02	"�i�������״�����"�������K�[�ը���, ��I�F�˹��D��, �Цb���ʺ����T�{.
+T_EVENT_YUKGYEJANG_03	"�i�������״�����"�������[��, ��I�F�v���D��, �Цb���ʺ����T�{.
+T_EVENT_YUKGYEJANG_04	"�i�������״�����"�������F�����״�, ��I�F�M�˹D��, �Цb���ʺ����T�{.
+T_EVENT_NEWBIE	[�s�[�J�P�߬���]\n�z�w�F���s�[�J���ȡC\n�Цܺ��������ʱM�ϰѻP����~�I\n�ЧO�ѤF���˵��z���B��~�I
+T_EVENT_NEWBIE_002	�z�w�F���s�[�J���ȡA�i��o�D��C�Ц�§�����T�{�C
+T_EVENT_DUMNDUM_001	�z�b�u�n§�����e���ʡv�������\�ʶR�F %s \n*�]�ŦX���ʸ��A�i��o %d �C���f��
+T_EVENT_DUMNDUM_002	�z�b�u�n§�����e���ʡv�������\�ʶR�D�� \n*�]�ŦX���ʸ��A�i��o %d �C���f��
+T_EVENT_DUMNDUM_003	�z�b�u�n§�����e���ʡv�����o�e§���� %s \n*�]�ŦX���ʸ��A�i��o %d �C���f��
+T_EVENT_DUMNDUM_004	�z�b�u�n§�����e���ʡv�����ʶR������� \n*�]�ŦX���ʸ��A�i��o %d �C���f��
+T_EVENT_BATTERY_01	���ߧA~�I STEP�ɵ��C�A�i��o4�ӯ�O�ȤW��1��C
+T_EVENT_BATTERY_02	STEP LV %d���ϥιD��C
+T_EVENT_BATTERY_03	STEP LV�ɵ��C
+T_EVENT_PRESENT_01	�̾�STEP LV����F����O�ȥi���u�f�C
+T_EVENT_PRESENT_02	���� ID�b��X�b���ഫ��A�i�ܹC�����T�{§���c�C
+T_EVENT_PRESENT_03	%s ���a %s ���ߧA��o���~�C
+T_EVENT_PRESENT_04	����STEP3���ܡA��O�ȫK�L�k�~��W�ɡC���z�C���r��~�I
+T_EVENT_PARAN_NEW	PARAN_NEW
+T_EVENT_HANAFOS_NEW	HANAFOS_NEW
+T_EVENT_RECORDSTEP_01	���߱z�C�F�����Ȭ��ʡC\n�ѩ�z�F�����ȡA�i��o�ӽШ�C\n�ԲӨƶ��Цܬ��ʺ����d�ߡC
+T_EVENT_RECORDSTEP_02	�ѩ�z�F�����ȡA�i��o�ӽШ�C
+T_EVENT_RECORDSTEP_03	�ԲӨƶ��Цܬ��ʺ����d�ߡC
+T_EVENT_ERROR_01	���ʰT�����~ (code: %d)
+T_EVENT_RECORD_POINT	RECORD_POINT
+T_EVENT_RECORD_TITLE	YEAH BABY !! YOU GOT IT !!
+T_EVENT_RECORD_MISSIONS	�z�w���\�F���U�C���ȡC
+T_EVENT_RECORD_PRESENT	�z�w���\����U�C���y�C
+T_EVENT_RECORD_INFO1	�Ц�§���c�T�{����!!
+T_EVENT_RECORD_INFO2	�z�ثe�w�g���� %d/%d�����ʡC
+T_EVENT_RECORD_INFO3	�z�ثe�w�g���� %d�����ʡC
+T_EVENT_RECORD_2POINT	�C1��2���y�R��%d��
+T_EVENT_RECORD_3POINT	�C1��3���y�R��%d��
+T_EVENT_RECORD_ASSIST	�C1�����ɧU�𦨥\%d��
+T_EVENT_RECORD_STEAL	�C1�����ɧۺI���\%d��
+T_EVENT_RECORD_BLOCK	�C1�����ɤ��禨�\%d��
+T_EVENT_RECORD_REBOUND	�C1�������x�O�y���\%d��
+T_EVENT_TYPE_WEB	���߱z�F�����ʥ��ȡC\n�Цܬ��ʺ����T�{���ʪ����y�C
+T_EVENT_RECORD_WIN	%���ӧQ���\
+T_EVENT_TYPE_FSBALL	���ʼ��y�w�o�e��§�����A�Ыe���T�{!
+T_EVENT_TYPE_UNION_02	�z��o%d�n���I���ʼ��y�w�o�e��§�����A�Ыe���T�{�I
+T_EVENT_TYPE_UNION_03	����%d�F���I�z�N��o%d�n���C���y�D��w�o�e��§�����A�Ыe���T�{�I
+T_EVENT_TYPE_UNION_04	����%d�F���I�z�N��o%d�n���C���y�D��w�o�e��§�����A�Ыe���T�{�I
+T_EVENT_TYPE_CASH_01	TYPE_CASH_01
+T_EVENT_TOT_01	[TOP�A���ɬ��ʻ���] ���߱z�I�ѥ[TOP�A���ɡA��o�F%d�C���f���C
+T_EVENT_TOT_02	[TOP�A���ɼ�������] ���߱z�I��oTOP�A���ɼ���%d���C���F�o�e�����A�Эק勵�T���p���覡���ӤH�����C
+T_EVENT_KOR_FIRE_01	KOR_FIRE_01
+T_EVENT_KOR_FIRE_02	KOR_FIRE_02
+T_EVENT_KOR_FIRE_03	KOR_FIRE_03
+T_EVENT_KOR_FIRE_NOTICE	KOR_FIRE_NOTICE
+T_EVENT_NHN_LEVEL_01	NHN_LEVEL_01
+T_EVENT_NHN_LEVEL_02	NHN_LEVEL_02
+T_EVENT_KOR_VIPGIFT_01	�u��|���n�J�����ذe \n �w�ﭫ�s�^��FS, �������w��N�ذe�p§�����z�A���I��[�T�{]���Y�i����C
+T_EVENT_KOR_VIPGIFT_02	�w���\�ذe�Xvip �D��(�ɶ���-10�� , %d �w�ذe����)�C\n�P�±z�ѻP�����ʡC
+T_EVENT_KOR_VIPGIFT_03	�w���\�ذe�Xvip �D��(�ɶ���-10��)�C\n�P�±z�ѻP�����ʡC
+T_EVENT_SPECIALAVATAR_SUPPLY	SPECIALAVATAR_SUPPLY
+T_EVENT_TESTSVR_POINT	TESTSVR_POINT
+T_EVENT_VS_ATTENDANCE_01	�w��Ө�Free Style�s��~!\n�ثe�s���}�����ʥ��i������A�Цܼs�����M��쬡��NPC�A�Y�i����S�O§����C
+T_EVENT_VS_ATTENDANCE_02	%s ���⪺[§����]�|����}�G�x�@�ӡC�n�O�Q�n����L���⦬�쪺�ܡA���I��'����'����A�ýХH�Q�n����§����������W�u�C�n�{�b�����ܡH
+T_EVENT_VS_ATTENDANCE_03	�P�§A�ѥ[���ʡC�D��w�g�H§�������覡�ذe�F�C�D��i�ܹC���j�U�W��§�����T�{�C
+T_EVENT_VS_ATTENDANCE_04	�s�����ʥ��b�i������A�֥h�䬡��NPC�a�I
+T_EVENT_VS_ATTENDANCE_05	�w��o�s���X�u§�A�֥h�T�{�A��§�����a�I�X�u���ʴ����u�i�ѥ[�@�^�X
+T_EVENT_VS_ATTENDANCE_BOY_01	§���@�ѥu���@���I
+T_EVENT_VS_ATTENDANCE_BOY_02	�w�g����O�I
+T_EVENT_VS_ATTENDANCE_BOY_03	������n�o�˩O~�o��ȤH�I
+T_EVENT_VS_ATTENDANCE_BOY_04	�Цۧڶq�O�@�I~
+T_EVENT_VS_ATTENDANCE_BOY_05	�ثe�L�i�椤�����ʡI
+T_EVENT_VS_ATTENDANCE_BOY_06	�N���S��!!�٤�����!!
+T_EVENT_VS_ATTENDANCE_BOY_07	�٤���!!�u�O�ФH���å�I
+T_EVENT_VS_ATTENDANCE_BOY_08	���I�ФH�ڡI
+T_EVENT_VS_ATTENDANCE_BOY_09	�ثe�L�i�椤�����ʡI
+T_EVENT_VS_ATTENDANCE_BOY_10	���D�F�A�ڻ����D�F�I�I
+T_EVENT_VS_ATTENDANCE_BOY_11	�A�Q�n��
+T_EVENT_VS_ATTENDANCE_BOY_12	�ݨӧA�O�Ĥ@���ӳo�̡H�ֹL�ӧa�I
+T_EVENT_POPUP_COMP_001	���ߡI���°ѻP���ʡA§���w�g�o�e���z�I
+T_EVENT_POPUP_COMP_002	POPUP_COMP_002
+T_EVENT_POPUP_COMP_003	�t��FreeStyle %d BP�F. �P�ª��a�ѻP����.
+T_EVENT_POPUP_COMP_004	POPUP_COMP_004
+T_EVENT_POPUP_COMP_005	POPUP_COMP_005
+T_EVENT_POPUP_COMP_006	%d���߹F���^�ƥؼ�! �t���� %s ���⪺ [§���c]�D��. �p�G�n�H��L���⦬�����ܡA���I�� '����' ���A�H�Ө������C�{�b�n�����?
+T_EVENT_POPUP_COMP_007	POPUP_COMP_007
+T_EVENT_POPUP_COMP_008	POPUP_COMP_008
+T_EVENT_POPUP_COMP_009	POPUP_COMP_009
+T_EVENT_POPUP_COMP_010	POPUP_COMP_010
+T_EVENT_POPUP_COMP_011	POPUP_COMP_011
+T_EVENT_POPUP_COMP_012	POPUP_COMP_012
+T_EVENT_POPUP_COMP_013	POPUP_COMP_013
+T_EVENT_POPUP_COMP_014	POPUP_COMP_014
+T_EVENT_POPUP_COMP_015	POPUP_COMP_015
+T_EVENT_POPUP_COMP_016	POPUP_COMP_016
+T_EVENT_POPUP_COMP_017	POPUP_COMP_017
+T_EVENT_POPUP_COMP_018	POPUP_COMP_018
+T_EVENT_POPUP_COMP_019	POPUP_COMP_019
+T_EVENT_POPUP_COMP_020	POPUP_COMP_020
+T_EVENT_POPUP_COMP_021	POPUP_COMP_021
+T_EVENT_POPUP_COMP_022	POPUP_COMP_022
+T_EVENT_POPUP_COMP_023	�ʶR�s�S�����⪺�P��§�w�g�e�F. �Ыe�� [�����нm�d] �T�{!
+T_EVENT_POPUP_COMP_024	�s�S�������ʶR���ʤ�. �{�b�ʶR��C�O����,�i�H��o�H���нm�d Lv.3 3�i,�t�e�� [�����нm�d].
+T_EVENT_POPUP_COMP_025	�s�S�������ʶR���ʤ�. �{�b�ʶR��C�O����,�i�H��o�H���нm�d Lv.3 3�i,�t�e�� [�����нm�d].
+T_EVENT_POPUP_COMP_026	����F�ʶR�s�S��������§���I�Ш�[�ڪ�§��]���T�{�I
+T_EVENT_POPUP_COMP_027	
+T_EVENT_POPUP_COMP_028	
+T_EVENT_POPUP_COMP_029	
+T_EVENT_POPUP_COMP_030	
+T_EVENT_POPUP_COMP_031	
+T_EVENT_POPUP_COMP_032	
+T_EVENT_POPUP_COMP_033	
+T_EVENT_POPUP_COMP_034	
+T_EVENT_POPUP_COMP_035	
+T_EVENT_RANDOMCARDSYSTEM_01	���ߧA!!
+T_EVENT_RANDOMCARDSYSTEM_02	���%s�F 
+T_EVENT_RANDOMCARDSYSTEM_03	§���w�g�o�e���z�I
+T_EVENT_REWARD_SEASON	< FS �դO�j�ԩu��N %d �^�Ƭ���>
+T_EVENT_REWARD_NOTICE	�ذe§�����դO�j�Ԥ��u�q���A.
+T_EVENT_REWARD_PEROID	%d �������
+T_EVENT_REWARD_NUMBER	%d ��
+T_EVENT_REWARD_INFINITY	�L����D��
+T_EVENT_REWARD_NOTICE2	%s �t���ܨ��⪺ [§���c]. �p�G�n�H��L���⦬�����ܡA���I�� '����'���, �H�Ө�����. �{�b�n������?
+T_EVENT_REWARD_NOTICE3	�ӹD�㰨�W�t��.
+T_EVENT_REWARD_STEP	- %d ���q§�� -
+T_EVENT_NEWUSER_POPUP	�u�߷P�ª��a�^��FreeStyle.\n���F�w�缾�aFS�ǳƤF�S�O§��.\n�{�b�I��[�T�{]��,��[§���c]�T�{�a!
+T_EVENT_COMEBACKUSER_POPUP	�D�`�P�ª��a���s�^��FreeStyle\n���F�w�缾�aFS�ǳƤF�S�O§��.\n�{�b�I��[�T�{]����,�|���W�e�쨤�⨭�W.\n�p�n�H��L���⦬����,���I��[����]���,���s�������n�J
+T_EVENT_LOGIN_POPUP	FS �ɵ��e����
+T_EVENT_LVUP_POPUP	���ŤW�ɡI���ߧA�I���A�o�Ӥɵ�§�@�����C
+T_EVENT_PLAYCOUNT_POPUP	�w�g�F�����w�����ơA�N�i��o§���C
+T_EVENT_PLAYCOUNT_POPUP_01	�^�Ƭ��ʤw�����I���U�u�T�{��v��N�|�t�e�D�㵹�Ө���C�p�G�n����L�������D�㪺�ܡA�Х����U�u�����v���ܥt�~������C�O�_�n�{�b�����O�H
+T_MSG_DEL_CONFIRM_01	DEL_CONFIRM_01
+T_MSG_FRIEND_001	���a%s�ܽбz�n���ܦn�ͦW�椤�C
+T_MSG_FRIEND_002	�]�����a%s�H�Ϊ��a %s ���n�ͦW��w�g�B���A�ҥH�L�k�n����n�ͪ��W�椤�C
+T_MSG_FRIEND_003	�O�_�n�ܽЪ��a-%s �n����z���n�ͦW�椤�H
+T_MSG_FRIEND_004	���a-%s�ܽбz�n���ܦn�ͦW�椤�C
+T_MSG_FRIEND_005	�w�q�n�ͦW�椤�R�����a-%s�C
+T_MSG_FRIEND_006	�z�T�w�n�N���a-%s�q�z���n�ͲM�椤�R���H
+T_MSG_FRIEND_007	�ثe�|���n�J�Τ��s�b���b���C
+T_MSG_FRIEND_008	�п�J�z�n�M�䪺���a���b���C
+T_MSG_FRIEND_009	�u��ܵn�����n�ͪ����W��C
+T_MSG_FRIEND_010	�w�ǰe²�T�����a-%s�C
+T_MSG_FRIEND_011	���a -%s ���s�b�A�L�k�ǰe²�T�C
+T_MSG_FRIEND_012	���a-%s��²�T�c�w�g���F�A�ҥH�L�k�ǰe²�T�C
+T_MSG_FRIEND_013	�п�J����²�T�����a�b���I
+T_MSG_FRIEND_014	�п�J�z�n�ǰe��²�T���e�I
+T_MSG_FRIEND_015	�п�J²�T�����D�I
+T_MSG_FRIEND_016	<�q��> %s�w�W�u
+T_MSG_FRIEND_017	����
+T_MSG_FRIEND_018	/re, /���� - ���H�K�y�覡�^�жǰe�K�y���H
+T_MSG_FRIEND_019	/friend ID, /�n�� ID - �n���ΧR���n��
+T_MSG_FRIEND_020	�n��
+T_MSG_FRIEND_021	�n���n��
+T_MSG_FRIEND_022	����J�n�n�����n�ͦW��
+T_MSG_FRIEND_023	���i�N�ۤv�[�J��n�ͤ�
+T_MSG_FRIEND_024	�L���ϥΪ̡C�ЦA�T�{
+T_MSG_FRIEND_025	/friend ID, /�n��ID - �n���n��
+T_MSG_FRIEND_026	�p��z�s��
+T_MSG_LOVE_001	LOVE_001
+T_MSG_GACHA_001	�ʶR�Fcapsule figure�D��.
+T_MSG_GACHA_002	�Цb�u�ڪ��D��v���@�T�{
+T_MSG_GACHA_003	�]��SP����
+T_MSG_GACHA_004	�L�k�ʶRcapsule figure �D��.
+T_MSG_GACHA_005	%s�Q�⤤�F!
+T_MSG_GACHA_006	���o�F���w�D��!!
+T_MSG_GACHA_007	���o�F���w�D��!!
+T_MSG_GACHA_008	����.
+T_MSG_GACHA_009	����.
+T_MSG_GACHA_010	Free Star capsule figure��%d��
+T_MSG_GACHA_011	-
+T_MSG_GACHA_012	�L�骺�^��,���˦�ʭx�Ϊ� capsule figure�� 2��! �Q�Φ�ʤO�q�s�y�������^��!
+T_MSG_GACHA_013	Free Star���V�|���k�l��,�����T���k�x�Ϊ�capsule figure�� 3��! �ϥζW�j��Tag Power!
+T_MSG_GACHA_014	�� 4���O�H�����o�v�i���o30�إH�W���D�㪺�uVariety capsule figure�v!  ��ثe����զX�}���D��}�l�P���a�檺����O�ȱo�D�㬰��U���U�˳���!
+T_MSG_GACHA_015	�� 5���D�D�O���k�g���H�uHaluka�v! ��_��Haluka�O�i�W�V��ثe���Premium�D�㪺��O��!�ӧa!�j�a���Ӧ���Haluka�a!(*�k�ʤH���]�i����Haluka)
+T_MSG_GACHA_016	 --
+T_MSG_GACHA_017	 --
+T_MSG_HEIGHT_001	�S������L�k����e§�C
+T_MSG_HS_001	�ثe���b�����L�C��, �N�{������. (Error Code = %x)
+T_MSG_HS_002	�w�ˤF���~���ɮ�, �Э��s�w�˵{��. (Error Code = %x)
+T_MSG_HS_003	�b�q�������d������Debugger, �е���Debugger�᭫�s����. (Error Code = %x)
+T_MSG_HS_004	�����HAdmin�v������, �����{��. (Error Code = %x)
+T_MSG_HS_005	�H�ۿĩʼҦ�����{����, �����{��. (Error Code = %x)
+T_MSG_HS_006	�b�Ȫ����X�ʵ{���L�k���`Ū��. �Э��s�}�������. (Error Code = %x)
+T_MSG_HS_007	�L�k�s��HackShield update���A��, �y��Э��s����. (Error Code = %x)
+T_MSG_HS_008	�W�LHack Shield update�ɶ�, �еy�ԦA��. (Error Code = %x)
+T_MSG_HS_009	���b�\��o�Ͱ��D. (Error Code = %x)�����{��.
+T_MSG_HS_010	Hack Shield��l�Ƥ�.
+T_MSG_HS_011	���污�����~, �����C��.
+T_MSG_HS_012	�]�H�U����m���o�{��Hacking Tool�A�]���C���פ�C%s (Code =%x)
+T_MSG_HS_013	������æ���Speed Hack���ʧ@.
+T_MSG_HS_014	�o�ͤF��{����Debuging�ʧ@. (Code = %x) �����{��.
+T_MSG_HS_015	������æ�Macro�\�઺�ʧ@. (Code = %x)�����{��.
+T_MSG_HS_016	�]�b�H�U��m�W�����챵Ĳ�O���骺�ʧ@, �ӵ����{��. %s (Code = %x)
+T_MSG_HS_017	������æ��۰ʽm�\�\�઺�ʧ@. (Code = %x) �����{��.
+T_MSG_HS_018	�b�Ȫ����X�ʵ{���L�k���`Ū��. (Code = %x) �����{��.
+T_MSG_HS_019	������æ���O�@��ƶi��Hooking���ʧ@, (Code=%x)�����{��.
+T_MSG_HS_020	������æ��N�T���W�i��Hooking���ʧ@. (Code = %x)�����{��.
+T_MSG_HS_021	�������Hackshield�ɮק@��y���欰. (Code = %x)�����{��.
+T_MSG_HS_022	������HackShield Engine����y. (Code = %x)�����{��.
+T_MSG_HS_023	�b�D�{����, HackShield�L�k���`�B�@.
+T_MSG_HS_024	�D�{���Ҷǰe���ʥ]�������`.
+T_MSG_HS_025	�D�{���������ɳQ�}��.
+T_MSG_HS_026	�L�k���R�D�{�����^���T��.
+T_MSG_HS_027	�������HackShield Module����y. (Code = %x)�����{��.
+T_MSG_HS_028	Hackshield�X�ʪ�l�ƿ��~. �Э��s�Ұʨt��.
+T_MSG_HS_029	�PHackshield�M���A���^���ɶ��W�L,�C������.
+T_MSG_HS_030	�]�~���{��,�����C��.�лP���߻��ԫȪA�����pô.
+T_MSG_HS_031	HS_031
+T_MSG_HS_032	HS_032
+T_MSG_HS_033	HS_033
+T_MSG_HS_034	�C�����b�i�椤�C(Code = %x) ���ƹC���A�L�k����C
+T_MSG_HS_035	�b�D�{����, HackShield�L�k���`�B�@. (Code = %x)
+T_MSG_HS_036	FreeStyle.exe �ɮפw�Q��ʡA�C���s�u���ѡC\n�ثe�i�����f�r���P�V�A�жi�槹�㱽�r�{����A���s�ҰʡC
+T_MSG_ITEM_001	�ʧO���šA�L�k�ʶR�k�ʥΪ��~�C
+T_MSG_ITEM_002	�ʧO���šA�L�k�լ�C
+T_MSG_ITEM_003	���өʪ��~�L�k�X��C 
+T_MSG_ITEM_004	�������~�ʶR�C
+T_MSG_ITEM_005	�ʧO���šA�L�k�ʶR�k�ʥΪ��~�C 
+T_MSG_ITEM_006	�ʧO���šA�L�k�լ�C 
+T_MSG_ITEM_007	�T�w�n�ʶR�H�W�ҿ�ܪ����~��? 
+T_MSG_ITEM_008	�ʶR���\�C
+T_MSG_ITEM_009	�C���f�������A�L�k�ʶR�޳N�C
+T_MSG_ITEM_010	�C���f�������A�L�k�ʶR�D��C
+T_MSG_ITEM_011	�Ƿ|�F%s�C
+T_MSG_ITEM_012	�˳�%s���e�A�Х��˳�%s�C
+T_MSG_ITEM_013	�ʶR%s���\�C 
+T_MSG_ITEM_014	���%s�C
+T_MSG_ITEM_015	�T�w�n���%s��?
+T_MSG_ITEM_016	�X��%s�i��o%d�C���f���C�T�w�n�X���?  
+T_MSG_ITEM_017	�X��%s���\�C 
+T_MSG_ITEM_018	��%s���e�������ǲ�%s�C
+T_MSG_ITEM_019	�z�w�g�Ƿ|�F�ثe�Ҧ����޳N�A�b�U����s�e�кɶq�o����O�a�I
+T_MSG_ITEM_020	���ť��F�зǡA�L�k�ʶR�D��C
+T_MSG_ITEM_021	�����ʶR�����C 
+T_MSG_ITEM_022	�����ʶR99�ӥH�W������C
+T_MSG_ITEM_023	�z���Ѿl�I�Ƥ����A�L�k�ʶR�޳N�C
+T_MSG_ITEM_024	�z���Ѿl�I�Ƥ����A�L�k�ʶR�ӹD��C
+T_MSG_ITEM_025	�w�g�N§���e��%s�C
+T_MSG_ITEM_026	���a -%s ���s�b�A�L�k�ǰe§���C
+T_MSG_ITEM_027	�]������§�������a��§���c�w���A�ҥH�L�k�����z��§���C
+T_MSG_ITEM_028	�z�ҿ�ܪ��D�㤣�ŦX�z�����šA�ҥH�L�k�ʶR�C
+T_MSG_ITEM_029	�z�ҿ�ܪ����~�M����§�������a�ʧO���P�A�ҥH�L�k�N§���e�X�C
+T_MSG_ITEM_030	�ثe�t�Φ��L���ҥH�L�k�N§���e�X�C�еy��A�դ@���C
+T_MSG_ITEM_031	�z���I�Ƥ����A�L�k�ʶR���~�C
+T_MSG_ITEM_032	�z���I�Ƥ����A�L�k�ذe§���C
+T_MSG_ITEM_033	�I��[����§��]�s��A���~�|�۰ʷs�W�ܧڪ����~�椤�C
+T_MSG_ITEM_034	�����w�g���������~�A�Цb�ڪ����~�椤�A�T�{�@���C
+T_MSG_ITEM_035	�L�k�ذe§�����ۤv�I
+T_MSG_ITEM_036	�L�k�ǰe²�T���ۤv�I
+T_MSG_ITEM_037	�w�N%s§���e��%s�F
+T_MSG_ITEM_038	�T���c�w���C�Х��M�ŰT���c��~�i�A�����T��
+T_MSG_ITEM_039	§���c�w���C�Х��M�Ÿ̪��c��~�i�b����§��
+T_MSG_ITEM_040	�̭������٥�������§���A�u���n�R����?
+T_MSG_ITEM_041	��������§�����������~
+T_MSG_ITEM_042	%s�ثe�����A���ڵ��T�������A�A�G�L�k�ǰe�T��
+T_MSG_ITEM_043	ITEM_043
+T_MSG_ITEM_045	�Х���"�D��ӫ�"���ʶR"����Ыإ]"��A�Ыإt�@�Ө���C
+T_MSG_ITEM_046	�y�����~�����n���[�J�y���~�i�ʶR
+T_MSG_ITEM_047	�z�w�ʶR(�X�R)�ޯ����F
+T_MSG_ITEM_048	�y�����~���ϥάO�Ѳy���޲z�̩ҨM�w
+T_MSG_ITEM_049	�z�֦�15�檺�ޯ�]�A�]�������ʶR�]�X�i�^�ޯ�]�C
+T_MSG_ITEM_050	�����~�u�b�[�����@�~�i�ʶR�A�дN���FREESTYLE�[�����@
+T_MSG_ITEM_051	�ϥΧ�§�����ت�15��ޯ�]��~�i�ʶR�s���ޯ�]�C
+T_MSG_ITEM_052	�����~�u�b�[�����@�~�i�ذe�A�дN���FREESTYLE�[�����@
+T_MSG_ITEM_053	�]�w����15�檺�ޯ����A�]���L�k�����ذe�C�Цb�{�����ޯ����ϥδ���������A�����ذe�C
+T_MSG_ITEM_054	�z�����ϥΧ�§������15��ޯ�]�C
+T_MSG_ITEM_055	��줣���A�L�k�A��J�ޯ����A�Цܰө����ʶR�ޯ�]�]���X�R�ޯ����C
+T_MSG_ITEM_056	�w��%s �D��H��~�i�i�J�Ӥj�U.
+T_MSG_ITEM_057	�e§�����H, �ثe�ҨϥΪ��ޯ�Ѫ��ϥδ��������~�i�H���^§��.
+T_MSG_ITEM_058	�y���w�g�֦������A�C
+T_MSG_ITEM_059	������L�k�ϥΦ��A��
+T_MSG_ITEM_060	�L�k�ʶR�S������C
+T_MSG_ITEM_061	������L�k�ϥΦ��A��
+T_MSG_ITEM_062	�L�k�ذe����������C
+T_MSG_ITEM_063	�ϥ�%s ����C����C��u��ϥ�1�^�C(�y�ιD���ʶR�u��b�x�������FS�y�ΰӫ��ʶR�C)
+T_MSG_ITEM_064	�z�|���ʶR�p��z, �z�i�H��D��ө��ʶR�p��z.
+T_MSG_ITEM_065	����OFS�y�αM�Υ\��A�[�J�y�Ϋ�~�i�H�ϥΡC
+T_MSG_ITEM_069	�����ܧ󧹲�.
+T_MSG_ITEM_070	�z�ҿ�ܪ������P��������ۦP, �ܧ󨭰�����I��T�{��.
+T_MSG_ITEM_071	�T�w�n�⨤�⪺�����ܧ󬰩ҿ�ܪ�������?
+T_MSG_ITEM_072	�C�Ӹ}�⪺�ޯ�ѳ̤j�ϥμƶq��15��, �нT�{���ʶR.
+T_MSG_ITEM_073	�z�ҿ�ܤ��D�㤤���]�t�����ʶR���D��.
+T_MSG_ITEM_074	�z�ҿ�ܤ��D�㤤 %s
+T_MSG_ITEM_075	�L�k�ʶR�D��.
+T_MSG_ITEM_076	�z�ҿ�ܤ��D�㤤 %s
+T_MSG_ITEM_077	�]�D�㵥�ŭ���񨤦ⵥ�Ű��G�L�k�ʶR
+T_MSG_ITEM_078	���ɸg����u�f +30% (4�g)
+T_MSG_ITEM_079	���ɸg����u�f +30% (4�g)
+T_MSG_ITEM_080	�Ҧ���O�� +2 �u�f (4�g)
+T_MSG_ITEM_081	���K�k�ıM�θ˹��A�� (4�g)
+T_MSG_ITEM_082	�I��10000 (���W��I)
+T_MSG_ITEM_083	���K�k�ıM�ί��� 3�� (���W��I)
+T_MSG_ITEM_084	�c�l��O�� ��1 +3 (4�g)
+T_MSG_ITEM_085	�I��5000 (���W��I)
+T_MSG_ITEM_086	�W�ŷs�H�M�θ˹��A��(4�g)
+T_MSG_ITEM_087	�W�ŷs�H�M�θ˹����� 3��(���W��I)
+T_MSG_ITEM_088	�@���٫���ѥ_��������. �@���ٳѤU %d��.
+T_MSG_ITEM_089	��������p�ʶR���O�ȷ| +1
+T_MSG_ITEM_090	%s �D�㪺�ϥήɶ����.
+T_MSG_ITEM_091	�]��訤�⪺���ŤӧC�A�L�k�e§��.
+T_MSG_ITEM_092	�n�Χ��Х߮ɩ���o��15000�I�ƫ�, �~��ϥ�§���\��.
+T_MSG_ITEM_093	���~���s�b�C
+T_MSG_ITEM_094	��w��A����Ϊ��~�L�k�R�������C�t�~�A�]�L�k�Ѱ���w�C
+T_MSG_ITEM_095	�p�G�S���i�J���w���ƦW�A�L�k�ذe�����~�C
+T_MSG_ITEM_096	���פ����A�L�k�ʶR�ޯ�C
+T_MSG_ITEM_097	���פ����A�L�k�ʶR���~�C
+T_MSG_ITEM_098	���פ����A�L�k�ʶR���~�C
+T_MSG_ITEM_099	�`�p�A�����u�Ӧ��Ƥ����C
+T_MSG_ITEM_100	��訤�ⵥ�ŧC�� %d�A�ҥH�L�k�ذe�o��§���C
+T_MSG_ITEM_101	ITEM_101
+T_MSG_ITEM_102	ITEM_102
+T_MSG_ITEM_103	ITEM_103
+T_MSG_ITEM_104	ITEM_104
+T_MSG_ITEM_105	ITEM_105
+T_MSG_ITEM_106	�������ϥε{���A�C���N����i��
+T_MSG_ITEM_107	ITEM_107
+T_MSG_ITEM_108	�ثe���b�ϥΨ�L��VIP�]
+T_MSG_ITEM_109	�ثe���b�ϥαj�ƤO�q���ɩΤO�q���ɪ��D��
+T_MSG_ITEM_110	ITEM_110
+T_MSG_ITEM_111	�ޯ��I�Ƥ����C
+T_MSG_ITEM_112	ITEM_112
+T_MSG_ITEM_113	ITEM_113
+T_MSG_ITEM_114	���Ť����A�L�k�ʶR
+T_MSG_ITEM_115	ITEM_115
+T_MSG_ITEM_116	ITEM_116
+T_MSG_ITEM_117	ITEM_117
+T_MSG_ITEM_118	ITEM_118
+T_MSG_ITEM_119	ITEM_119
+T_MSG_ITEM_120	ITEM_120
+T_MSG_ITEM_121	�P���e���⪺���ũΦ�m���šA�L�k�ʶR�C
+T_MSG_ITEM_122	�P�Ө����m���šA�L�k�ذe§���C
+T_MSG_ITEM_123	��m���šA�L�k�˳ơC
+T_MSG_ITEM_124	��O�ȳ]�w�����i�b�ʶR�e�Ѿ\�D�㻡����y�C
+T_MSG_ITEM_125	��O�ȳ]�w�b§����������i��
+T_MSG_ITEM_126	�i��ڪ��D�㤤�T�{
+T_MSG_NEWGIFT	NEWGIFT
+T_MSG_NEWGIFT_01	NEWGIFT_01
+T_MSG_NEWGIFT_02	NEWGIFT_02
+T_MSG_ITEMALLBUY_001	�S���T�{�n�ʶR���D��.
+T_MSG_ITEMALLBUY_002	�y�ιD��u��b�����W�ʶR.
+T_MSG_ITEMALLBUY_003	�w�ʶR�F���D��.
+T_MSG_SHOUT_001	�ϥμs���D��. �ݩR�����O %d�� .
+T_MSG_SHOUT_002	�S���˳Ƥ����s���D��
+T_MSG_SHOUT_003	�w�g�ϥμs���D��F. �Y�n�A�ϥνе� %d��.
+T_MSG_SHOUT_004	�ݩR�H���w��. �Щ�ݩR�H��20�W�H�U�ɨϥ�.
+T_MSG_SHOUT_005	�]���}�T�� �ϥμs������
+T_MSG_SHOUT_006	�s���ϥΥ���
+T_MSG_SHOUT_007	%s: %s - �ݩR�H�� %d�W
+T_MSG_SHOUT_S	/s 
+T_MSG_SHOUT_F12	/# 
+T_MSG_SHOUT_F11	/$ 
+T_MSG_SHOUT_F10	/% 
+T_MSG_SHOUT_008	�s���ѤU�ƶq%d��. ���U�ֳt��F12���ܥi�ϥμs��.
+T_MSG_SHOUT_009	�s���ƶq����.
+T_MSG_SHOUT_010	����s���ѤU�ƶq%d��.���U�ֳt��F11���ܥi�ϥμs��.
+T_MSG_SHOUT_011	����s���ƶq����.
+T_MSG_SHOUT_012	���s���ѤU�ƶq%d��. ���U�ֳt��F10���ܥi�ϥμs��.
+T_MSG_SHOUT_013	�s���ƶq����.
+T_MSG_SHOUT_014	���s�ϥμs���ѤU %d��.
+T_MSG_SHOUT_015	���s�ϥά���s���ѤU %d��.
+T_MSG_SHOUT_016	���s�ϥξ��s���ѤU %d��.
+T_MSG_SHOUT_017	SHOUT_017
+T_MSG_SHOUT_018	SHOUT_018
+T_MSG_SHOUT_019	SHOUT_019
+T_MSG_SHOUT_020	SHOUT_020
+T_MSG_SHOUT_021	SHOUT_021
+T_MSG_SHOUT_022	SHOUT_022
+T_MSG_SHOUT_023	SHOUT_023
+T_MSG_SHOUT_024	SHOUT_024
+T_MSG_SHOUT_025	SHOUT_025
+T_MSG_SHOUT_026	SHOUT_026
+T_MSG_SHOUT_027	SHOUT_027
+T_MSG_SHOUT_028	SHOUT_028
+T_MSG_SHOUT_029	SHOUT_029
+T_MSG_SHOUT_030	SHOUT_030
+T_MSG_SHOUT_031	SHOUT_031
+T_MSG_SHOUT_032	SHOUT_032
+T_MSG_SHOUT_F9	SHOUT_F9
+T_MSG_SHOUT_F8	SHOUT_F8
+T_MSG_SETITEM_001	[%s �D��M���u�f]
+T_MSG_SETITEM_002	%s ��O�� +%d�F.
+T_MSG_SETITEM_003	[�`�N]
+T_MSG_SETITEM_004	�Y�M�˱��󤣥R�� �ӮĪG�|����.
+T_MSG_SETITEM_005	[%s �D��M�˱��󥼥R��]
+T_MSG_SETITEM_006	�]�M�˱��󤣥R�� �u�f�ĪG����.
+T_MSG_SETITEM_007	[�M�˹D������ܧ�]
+T_MSG_SETITEM_008	�]�˳Ƥ��D���ܧ� �M�˹D��ĪG %s ��O�� + %d
+T_MSG_SETITEM_009	��
+T_MSG_SETITEM_010	 %s ��O�� + %d
+T_MSG_SETITEM_011	�ܧ�.
+T_MSG_TREASURE_001	�i��o%d�C�����C
+T_MSG_TREASURE_002	�q����U�l���� %d�I��.
+T_MSG_TREASURE_003	���O�_�������}���ɶ�.
+T_MSG_TREASURE_ANGPAO	TREASURE_ANGPAO
+T_MSG_TREASURE_004	TREASURE_004
+T_MSG_TREASURE_005	TREASURE_005
+T_MSG_TREASURE_006	TREASURE_006
+T_MSG_TREASURE_007	TREASURE_007
+T_MSG_TREASURE_008	���ߧA���VIP�D��%d�ѡC���U�T�{��A�Y�i�e������W�D�e���C
+T_MSG_RENAME_001	�ʶR�F�ܧ�W�r�D��.
+T_MSG_RENAME_002	�ܧ󬰦p�W���W�r. �άO����.
+T_MSG_RENAME_003	�ܧ󪺨���W�r�L�k�A���ץ�.
+T_MSG_RENAME_004	�ܧ󬰦p�W���W�r.
+T_MSG_RENAME_005	�W�r�n����2�Ӧr. �^��4�Ӧr.
+T_MSG_RENAME_006	�b���ܧ󥢱�.
+T_MSG_RENAME_007	RENAME_007
+T_MSG_LOAD_001	���b�U���C���a��...
+T_MSG_LOAD_002	���b�U���C������...
+T_MSG_LOAD_003	���b�U���C������...
+T_MSG_LOAD_004	���b�U���C���ƭ�...
+T_MSG_LOAD_005	���b�U���I�����֩M����....
+T_MSG_LOAD_006	���b�U������...
+T_MSG_LOAD_007	���b�U������ʵe
+T_MSG_MATCH_001	�C�����b�}�l�A�˼�  %d��
+T_MSG_MATCH_002	%s�h�X�C���A%s�Q���g��ȩM�C���f��
+T_MSG_MATCH_003	%s�ܽбz��%d�y���A�P�N�[�J�ܡH
+T_MSG_MATCH_004	%s�ܽбz�� %d ���A�P�N�[�J�ܡH
+T_MSG_MATCH_005	%s�h�X�W�D�C
+T_MSG_MATCH_006	�Ǫ���%s �h���C
+T_MSG_MATCH_007	��m�ܧ�%s 
+T_MSG_MATCH_008	%s ���ڵ����
+T_MSG_MATCH_009	%s ���������
+T_MSG_MATCH_010	�Y3���������'�ڵ����' �A�t�αN�|�۰ʶ}���I
+T_MSG_MATCH_011	3����۰ʤJ���C���I
+T_MSG_MATCH_012	�C���Y�N����I
+T_MSG_MATCH_013	�T�w�n�����C���ܡH
+T_MSG_MATCH_014	���b���ݨ�L���a...
+T_MSG_MATCH_015	���b���ݨ�L���a�s�u... 
+T_MSG_MATCH_016	�ӽй�ԥ��ѡC
+T_MSG_MATCH_017	�ѩ󵥯ŭ���A�L�k�J���I
+T_MSG_MATCH_018	���Ť��ŦX�A�L�k�i�J���W�D�C
+T_MSG_MATCH_019	�Q�Ǫ��j���h���C 
+T_MSG_MATCH_020	�Ѱ��K�X�A�������}���y���C 
+T_MSG_MATCH_021	���y������O�P�ڤ�y���۷��A�i�w���Ԫp�|�ܿE�P�C 
+T_MSG_MATCH_022	���y������O�B��z�աA�w���ڤ�i���o�ӧQ�C 
+T_MSG_MATCH_023	���y������O�B�󵴹�z�աA�ڤ�ӧQ�b���C 
+T_MSG_MATCH_024	�ȶ��n�D�פ���ɡI
+T_MSG_MATCH_025	���b�ӽлP�����... 
+T_MSG_MATCH_026	���ӽй�ԡC 
+T_MSG_MATCH_027	����A�i�J�Q�j��h�X���y���I
+T_MSG_MATCH_028	����A�i�J�Q�j��h�X���y���I
+T_MSG_MATCH_029	�D���n�D�פ�C���I
+T_MSG_MATCH_030	���q3:3 ���ɤ���� 
+T_MSG_MATCH_031	�Y���ѹF5�s�ӥH�W���y���A�i��o50%���l�[�C���f���M�g��ȡC
+T_MSG_MATCH_032	�Y���ѳB���u�ժ��y���A�i��o50%���l�[�C���f���M�g��ȡC
+T_MSG_MATCH_033	�Y���ѵ����u�ժ�����A�i��o100%���l�[�C���f���M�g��ȡC
+T_MSG_MATCH_034	���W�D�H�Ƥw���A�L�k�n�J�C
+T_MSG_MATCH_035	�����O�u��b���ݫǤ��ϥΡC
+T_MSG_MATCH_036	�z�����h�X���ݫǡA�~��ǰe�����ܵ����a- %s�I
+T_MSG_MATCH_037	�]���ŭ���A�ҥH�L�k�i�J�C
+T_MSG_MATCH_038	�y���w���A�L�k�i�J�C
+T_MSG_MATCH_039	�п�J�y�����X�C
+T_MSG_MATCH_040	�L�k�ǰe�ܽаT���C
+T_MSG_MATCH_041	�п�J�z�n�ܽЪ����a���ʺ١C
+T_MSG_MATCH_042	�z���ܽЪ����a�ثe���b�i��C���A�ҥH�L�k�i�J�z���y���C
+T_MSG_MATCH_043	�H�Ƥw�g�B���A�L�k�i�J�C
+T_MSG_MATCH_044	�S���o�Ӳy���C
+T_MSG_MATCH_045	�S���o�Ӷ���y���C
+T_MSG_MATCH_046	�����O�u��b�j�U���ϥΡC
+T_MSG_MATCH_049	<���i> �A���bFree Style���w���@�i��C���A���ߧA�i�H�b�C�@���y�ɫ���o�C���f��200%%���j��ߡC��鬡�ʷq�д��ݡC
+T_MSG_MATCH_050	<���i> �bFREESTYLE�[�����@���F�i�B�~��o�g��ȩM�C���f���A�٥i��o�U�غ��@�M�Ϊ��~���h���u�f��A�дN��ܥ[�����@�C��鬡�ʷq�д��ݡC
+T_MSG_MATCH_051	�z�n�v�X%s��?
+T_MSG_MATCH_052	�Ӳy���w�B��
+T_MSG_MATCH_053	�]�Q�n���b�T��ؿ��W,�L�k�J��..
+T_MSG_MATCH_054	�ж��W�r %s���\�ܧ�.
+T_MSG_MATCH_055	�]LEFT SIDE�����ݨD�פ�C��.
+T_MSG_MATCH_056	�]RIGHT SIDE�����ݨD�פ�C��.
+T_MSG_MATCH_057	���O�P���Ӻ��@.
+T_MSG_MATCH_058	�b�s���W�D��,�L�k�ϥ��X�v�\��.
+T_MSG_MATCH_059	��ܦ۰ʶ���ɡA�N�i�H�M����Ӳv���Z�̱��񪺶���i���ԡC
+T_MSG_MATCH_060	15�������������٨S�}�l�i�檺�ܡA�ж��N�|�۰������C
+T_MSG_MATCH_061	�аݲ{�b�n�e����D���ܡH
+T_MSG_MATCH_062	%s�i�J��ж��F�C
+T_MSG_MATCH_063	���b�j�M�i�i���Ԫ�����C
+T_MSG_MATCH_064	�j�M��i��Ԫ�����A���ʨ��ԩж��C
+T_MSG_MATCH_065	��Ԩ���������ݾ����C
+T_MSG_MATCH_066	���A�������D�L�k���`�i�J�C
+T_MSG_MATCH_067	���ɥ��ѥ����s�i��C�����]�w���j�׶��A�~����k��ֶi���ԡC
+T_MSG_MATCH_068	�s�����|���䴩���\��C
+T_MSG_MATCH_069	MATCH_069
+T_MSG_MATCH_070	MATCH_070
+T_MSG_MATCH_071	
+T_MSG_MATCH_072	���b�j�M����C
+T_MSG_MATCH_073	MATCH_073
+T_MSG_MATCH_074	MATCH_074
+T_MSG_MATCH_075	�������ѡC
+T_MSG_MATCH_076	�{�b�������ɪ��ܡA�|�����B�~�B�@�C\n�u���n�����ܡH
+T_MSG_MATCH_077	�Y�Ϩ�������ԡA�]���|�D���B�@�C
+T_MSG_MATCH_078	%d����N�۰ʷj�M���ɶ���C
+T_MSG_MATCH_079	�Ъ��w�������ɡC
+T_MSG_MATCH_080	�ն����\�C
+T_MSG_MATCH_081	
+T_MSG_CHALLENGE_01	���ӽЬD�ԤF�C�аݭn���\�ܡH
+T_MSG_CHALLENGE_02	�D�Ԯ�
+T_MSG_CHALLENGE_03	%s����V%s�ӽЬD�ԡC
+T_MSG_CHALLENGE_04	%s�M�L������V%s�M�L������ӽЬD�ԡC
+T_MSG_CHALLENGE_05	%s����\%s����D�ԡC
+T_MSG_CHALLENGE_06	%s������\%s������D�ԡC
+T_MSG_CHALLENGE_07	%s����ڵ�%s����D�ԡC
+T_MSG_CHALLENGE_08	%s������ڵ�%s������D�ԡC
+T_MSG_CHALLENGE_09	%s����V%s����i��D�Ԩ���o�ӧQ�C
+T_MSG_CHALLENGE_10	%s����V%s����i��D�Ԧ��o�ѥ_�F�C
+T_MSG_CHALLENGE_11	%s�M�L������V%s�M�L������i��D�Ԩ���o�ӧQ�F�C
+T_MSG_CHALLENGE_12	%s�M�L������V%s�M�L������i��D�Ԧ��o�ѥ_�F�C
+T_MSG_CHALLENGE_13	CHALLENGE_13
+T_MSG_CHALLENGE_14	CHALLENGE_14
+T_MSG_CHALLENGE_15	CHALLENGE_15
+T_MSG_CHALLENGE_16	CHALLENGE_16
+T_MSG_RELAX_001	�z�٨S���ʶR�Ȱ��D��A�Ш�ӫ��ʶR�C
+T_MSG_RELAX_002	�ϥΤF�Ȱ��D��C
+T_MSG_RELAX_003	�w�g�����a�ϥμȰ��D��A�Цb�����Ȱ������᭫�s�ϥ�!
+T_MSG_RELAX_004	�]���o�ͥ��������~�A�L�k�ϥμȩw�D��!
+T_MSG_RELAX_005	�A�ثe��%d�ӼȰ��D��
+T_MSG_RELAX_006	�z������w�g�ϥιL�Ȱ��D��!
+T_MSG_RELAX_007	�`�N:�o�ӹD��u��b�b���Ҧ��U�ϥ�!
+T_MSG_RELAX_008	�ϥΤF�Ȱ��D��A�p�G���ɤw�g�����A�h�����Ȱ����|�ͮ�
+T_MSG_MENTOR_001	MENTOR_001
+T_MSG_MENTOR_002	MENTOR_002
+T_MSG_MENTOR_003	MENTOR_003
+T_MSG_MENTOR_004	MENTOR_004
+T_MSG_MENTOR_005	MENTOR_005
+T_MSG_MENTOR_006	MENTOR_006
+T_MSG_MENTOR_007	MENTOR_007
+T_MSG_MENTOR_008	MENTOR_008
+T_MSG_MENTOR_009	MENTOR_009
+T_MSG_MENTOR_010	MENTOR_010
+T_MSG_MENTOR_011	MENTOR_011
+T_MSG_MINIGAME_001	�i�J�U�@�����ɤ��e���m�ߤ@�U�a.
+T_MSG_MINIGAME_002	���ڬݬݧA����O!
+T_MSG_MINIGAME_003	�פU3���y�ݬݧa, �n�\���窺�ܤ@�w�n��'D'��.
+T_MSG_MINIGAME_004	�n�\���窺�ܤ@�w�n��'D'��.
+T_MSG_MINIGAME_005	�����n, ���o�u�O�}�l�Ӥw.
+T_MSG_MINIGAME_006	�b����y���e��'D', �T�{�ݬݬO���O�b����, �n�A�Ӷ�?
+T_MSG_MINIGAME_007	�ٻݭn�@�ǽm��, �n�A�Ӷ�?
+T_MSG_MINIGAME_008	�����믫, ���n���y�F, �b����y���e��'D'.
+T_MSG_MINIGAME_009	�Ǫ�������, �b�h�m�ݬݧa!
+T_MSG_MINIGAME_010	����, �{�b��3�ӤH��ݬݧa!
+T_MSG_MINIGAME_011	����? ��谵��������? �A�լݬ�..
+T_MSG_MINIGAME_012	���n�Ӳ֤F, �{�b��|�ӤH��ݬݧa!
+T_MSG_MINIGAME_013	�A���ڦ^�Q�_�ӥH�e���کO, ���O���ɪ��ڤ�A�j�h�F!
+T_MSG_MINIGAME_014	�u�n, �̫�, ��I5�ӤH, �լݬݧA�������O�a.
+T_MSG_MINIGAME_015	����? ��谵��������? �A�լݬ�..
+T_MSG_MINIGAME_016	�F�`! �ڱq�ӨS�ݹL�o�ػ\���窺�Ѥ~! �Ʊ�H���٦����|��A����.
+T_MSG_TRANSFORMERS_001	TRANSFORMERS_001
+T_MSG_TRANSFORMERS_002	TRANSFORMERS_002
+T_MSG_TRANSFORMERS_003	TRANSFORMERS_003
+T_MSG_TRANSFORMERS_004	TRANSFORMERS_004
+T_MSG_TRANSFORMERS_005	TRANSFORMERS_005
+T_MSG_TRANSFORMERS_006	TRANSFORMERS_006
+T_MSG_TRANSFORMERS_007	TRANSFORMERS_007
+T_MSG_TRANSFORMERS_008	TRANSFORMERS_008
+T_MSG_TRANSFORMERS_009	TRANSFORMERS_009
+T_MSG_TRANSFORMERS_010	TRANSFORMERS_010
+T_MSG_TRANSFORMERS_011	TRANSFORMERS_011
+T_MSG_TRANSFORMERS_012	TRANSFORMERS_012
+T_MSG_TRANSFORMERS_013	TRANSFORMERS_013
+T_MSG_TRANSFORMERS_014	TRANSFORMERS_014
+T_MSG_TRANSFORMERS_015	TRANSFORMERS_015
+T_MSG_TRANSFORMERS_016	TRANSFORMERS_016
+T_MSG_TRANSFORMERS_017	TRANSFORMERS_017
+T_MSG_TRANSFORMERS_018	TRANSFORMERS_018
+T_MSG_TRANSFORMERS_019	TRANSFORMERS_019
+T_MSG_TRANSFORMERS_020	TRANSFORMERS_020
+T_MSG_TRANSFORMERS_021	TRANSFORMERS_021
+T_MSG_TRANSFORMERS_022	TRANSFORMERS_022
+T_MSG_TRANSFORMERS_023	TRANSFORMERS_023
+T_MSG_TRANSFORMERS_024	TRANSFORMERS_024
+T_MSG_TRANSFORMERS_025	TRANSFORMERS_025
+T_MSG_TRANSFORMERS_026	TRANSFORMERS_026
+T_MSG_THRONE_001	THRONE_001
+T_MSG_THRONE_002	THRONE_002
+T_MSG_THRONE_003	THRONE_003
+T_MSG_THRONE_004	THRONE_004
+T_MSG_THRONE_005	THRONE_005
+T_MSG_THRONE_006	THRONE_006
+T_MSG_THRONE_007	THRONE_007
+T_MSG_THRONE_008	THRONE_008
+T_MSG_THRONE_009	THRONE_009
+T_MSG_THRONE_010	THRONE_010
+T_MSG_THRONE_011	THRONE_011
+T_MSG_THRONE_012	THRONE_012
+T_MSG_NET_001	�����T����J���o�Ϳ��~�C 
+T_MSG_NET_002	�����]�m��...
+T_MSG_NET_003	���еn�J�A�е����C���᭫�s�n�J�C 
+T_MSG_NET_004	�n�J���ѡC
+T_MSG_NET_005	�������ŦX�A�n�J���ѡC 
+T_MSG_NET_006	�L�k�s�u���A���A�Y�N�����C���C 
+T_MSG_NET_007	�P���A���s�����_�A�Y�N�����C���C
+T_MSG_NET_008	�]���~���{�Ҹ�T�ӵn�J���ѡA�Э��s�n�J�C 
+T_MSG_NET_009	�L�k�s�u�������A���A�Y�N�����C���C 
+T_MSG_NET_010	�s�u���\�I
+T_MSG_NET_011	�s�u���ѡI
+T_MSG_NET_012	�]����IP���D�A�L�k����C���C 
+T_MSG_NET_013	NET_013
+T_MSG_NET_014	NET_014
+T_MSG_NET_015	NET_015
+T_MSG_NET_025	��L���a�S���^��
+T_MSG_NET_029	NET_029
+T_MSG_NET_030	���b�T�{����... %s
+T_MSG_NET_031	�����T�{���T
+T_MSG_NET_033	NET_033
+T_MSG_NET_041	NET_041
+T_MSG_NET_042	NET_042
+T_MSG_NET_043	Ū��DB�����ƥ��ѡC
+T_MSG_NET_044	NET_044
+T_MSG_NET_045	NET_045
+T_MSG_NET_046	NET_046
+T_MSG_NET_047	NET_047
+T_MSG_NET_048	NET_048
+T_MSG_NET_049	
+T_MSG_ERROR_001	ERROR_001
+T_MSG_PRM_001	PRM_001
+T_MSG_PRM_002	PRM_002
+T_MSG_PRM_003	PRM_003
+T_MSG_PRM_004	PRM_004
+T_MSG_SET_001	�����Ҧ�/���ù��Ҧ����ܧ�N�M�Ω�U���ҰʹC���ɡC
+T_MSG_LEAGUE_001	�ثe���O�W�D�}��ɶ�
+T_MSG_LEAGUE_002	�]���󤣲ŦX, �L�k�s�u.
+T_MSG_LEAGUE_003	%d�����W�D�N����.
+T_MSG_LEAGUE_004	�L�W�D���.
+T_MSG_LEAGUE_005	�i�J�W�D�ɨS���˳Ʃξ֦����w�D��A�]���L�k�J��
+T_MSG_LEAGUE_006	���⪺�ʧO���šA�]���L�k�i�J���W�D.
+T_MSG_LEAGUE_007	�S�����W������A�L�k�i�J���W�D.
+T_MSG_LEAGUE_008	�L�k�i��1:1 ��Ԫ��W�D
+T_MSG_LEAGUE_009	�L�k�i��2:2 ��Ԫ��W�D.
+T_MSG_LEAGUE_010	�L�k�i��3:3 ��Ԫ��W�D.
+T_MSG_LEAGUE_011	���C���W�D���w�@��@����
+T_MSG_LEAGUE_012	�]¾�~���ŦX�A�L�k�J��
+T_MSG_LEAGUE_013	�]�Ӳv���ŦX�A�L�k�J��
+T_MSG_LEAGUE_014	�]POG���ŦX�A�L�k�J��
+T_MSG_LEAGUE_015	�]���O�y�Φ����ҥH�L�k�J��
+T_MSG_LEAGUE_016	�]���O�ݩ󥻦����ʪ��y��, �ҥH�L�k�J��
+T_MSG_LEAGUE_017	�]�y�ε��Ť����ӵL�k�i�J���W�D
+T_MSG_LEAGUE_018	�]�y�Ϊ��u�ɳӧQ���Ƥ��ŦӵL�k�i�J���W�D
+T_MSG_LEAGUE_019	�]�y�Ϊ��ӧQ�I�Ƥ��ŦӵL�k�i�J���W�D
+T_MSG_LEAGUE_020	�]�y�Ϊ��Ӳv���ŦX�ӵL�k�i�J���W�D
+T_MSG_LEAGUE_021	���Ť��ŦX�A�L�k�i�J���W�D
+T_MSG_LEAGUE_022	LEAGUE_022
+T_MSG_LEAGUE_023	LEAGUE_023
+T_MSG_SCHARITEM_001	����A�O�S������M�Φ�A, �u��e���S������.
+T_MSG_SCHARITEM_002	SCHARITEM_002
+T_MSG_SCHARITEM_003	SCHARITEM_003
+T_MSG_SCHARITEM_004	
+T_MSG_TUTORIAL_000	TUTORIAL_000
+T_MSG_TUTORIAL_001	�w��Ө�FreeStyle���Y�x�y! �A�|�z�L�o�V�m�Ҧ��i�H�Ǩ�̰򥻪��ާ@��k�M�����޳N�譱������
+T_MSG_TUTORIAL_002	FreeStyle�O�b��D�W�H�ۼH���`��, �ּ֪����x�y, �N�⤣���D�W�h�]�O�ܧ֥i�H�Ƿ|, �ӥB�]�i�H���t�X�U�ثӮ𪺫���, ���N�O���Y�x�y!
+T_MSG_TUTORIAL_003	�g�L�o���V�m, �A�]�i�H�����@�ӤF���_��Free Styler, ����ڭ̶}�l�a?
+T_MSG_TUTORIAL_004	�i�H��C���ܧ����.
+T_MSG_TUTORIAL_005	�{�b�N�Ǭݬݧ����ɪ��ާ@�a?
+T_MSG_TUTORIAL_006	�ǲy�OS��, �ǲy��H�O�۰ʷ|�P�_.
+T_MSG_TUTORIAL_007	��y, D��, �y���}�⪺�ɶ��I�O�۰ʷ|�վ㪺.
+T_MSG_TUTORIAL_008	��}, A��, �׶}�e�誺��H�ӫe�i, �i�H������ ����ӫ��w��V
+T_MSG_TUTORIAL_009	Back down, ��W���¦V�������V��@�_��, �έI���פU���, �C�C�e�i���޳N.
+T_MSG_TUTORIAL_010	���@�d��, ����W��N�i�H, ���F�������ͪ��B�y�Χ�y���짫ê, �פU��⪺�e�i.
+T_MSG_TUTORIAL_011	�����ɪ��ާ@�����N�즹����, �{�b�N�ǲߤ@�U���m�ɪ��ާ@�a.
+T_MSG_TUTORIAL_012	�ۺI, S��, �m��誺�y���޳N.
+T_MSG_TUTORIAL_013	�x�O�y, D��, ���_�Ө÷m�U�S���i�x���y.
+T_MSG_TUTORIAL_014	��y�o��, A��, �b�Q�n��y����譱�e�|����, ���C��誺���\�v.
+T_MSG_TUTORIAL_015	�ۧC���u, ���UW�䪺���A�U����, �O��ê��貾�ʪ��޳N.
+T_MSG_TUTORIAL_016	�x�U�d��, �P�ۧC���u�ۦP, ���UW�䪺���p�U����, �O���ک����x�O�y����m.
+T_MSG_TUTORIAL_017	���m�ާ@�����N�즹����, �̫�O�ǲߨϥΧޯ઺�ާ@��k, �U¾�~�����ݪ����P���ޯ�.
+T_MSG_TUTORIAL_018	�����ɭԸ����n���O���ʧ@, �e�W���ޯतDouble clutch, �ڭ̲{�b�N�ӾǬݬݧa! �δ¦V��ت���V��P�u�ҡv���y��, �N�|�{�׹��ӧ�y! ����, ���g�a!
+T_MSG_TUTORIAL_019	�C�ӧޯ঳�U�۱M�ݪ����O, �{�b�N�ǫ�ê��ޯ�, ��i���ֳt�ǲy�n�F, �˦۶ǲy����Q���E�䦳�ҹ��������a.
+T_MSG_TUTORIAL_020	�C�ӧޯ঳�U�۱M�ݪ����O. �{�b�N�ЧA���W��Hook shot, ���U�¦V��ت��Ϥ�V�����A�U��D��.
+T_MSG_TUTORIAL_021	�ܦn~!  �Ҧ��V�m�w�g�����F�A�{�b�}�l�A�]�O�@�W�ǥX��Free styler, �~�����ܦh�B�͸��v���̦b���A! ���֥X�h�b���Y�W�n�n���@���a!
+T_MSG_TUTORIAL_REWARD	TUTORIAL_REWARD
+T_MSG_UPDATE	�����\��|���}��C
+T_URL_NOTICE	NOTICE
+T_URL_VSLOBBY_NOTICE1	http://fs.wasabii.com.tw/01_Notice/inGame/list.aspx
+T_URL_VSLOBBY_NOTICE2	http://fs.wasabii.com.tw/01_Notice/inGame/list.aspx
+T_URL_VSLOBBY_NOTICE3	http://fs.wasabii.com.tw/01_Notice/inGame/list.aspx
+T_MSG_FOLLOW_001	�]�w�����H���A�C
+T_MSG_FOLLOW_002	���H�w�Ѱ��C
+T_MSG_FOLLOW_003	���s�b������C
+T_MSG_FOLLOW_004	�������ӻ��F�C
+T_MSG_NOTICE_001	<�i��> �o�̬OFreestyle �u����@.  �u����@���F�g���, �I���u�f�~�٦����@�M���u�f�D�� �Ш�D��ө�.
+T_MSG_NOTICE_002	<�i��>  Freestyle�i�H�b�Ҧ����@�̨ϥ�. ��F�u����@�|�����g���, �I���u�f�P�U�غ��@�M�ιD�㵥�U���U�˪��u�f.�Ш���񪺺��@.
+T_MSG_NOTICE_003	<�i��> �񧹳o����|��I��X�ϥ�.
+T_MSG_NOTICE_004	%d �ɶ��W�L�F. Freestyle�O����ϥήa.
+T_MSG_NOTICE_005	%d ��I�I��.
+T_MSG_NOTICE_006	<�i��> �o�̬OFreestyle�[�����@. �U�غ��@�u�f�u��b�u����@�̨ϥ�.
+T_MSG_NOTICE_007	<�i��>  Freestyle�i�H�b�Ҧ����@�̨ϥ�. ��F�u����@�|�����g���, �I���u�f�P�U�غ��@�M�ιD�㵥�U���U�˪��u�f.
+T_MSG_NOTICE_008	NOTICE_008
+T_MSG_NOTICE_009	NOTICE_009
+T_MSG_NOTICE_010	�п�J����W�٩Ωж��W�١C
+T_MSG_NOTICE_011	�����~���S������M�ιD��C
+T_MSG_NOTICE_012	�ثe���[%s]�j�U���C
+T_MSG_NOTICE_013	NOTICE_013
+T_MSG_NOTICE_014	NOTICE_014
+T_MSG_NOTICE_015	NOTICE_015
+T_MSG_ENTH_001	ENTH_001
+T_MSG_ENTH_002	ENTH_002
+T_MSG_ENTH_003	ENTH_003
+T_MSG_ENTH_004	ENTH_004
+T_MSG_ENTH_005	ENTH_005
+T_MSG_ENTH_006	ENTH_006
+T_MSG_ENTH_007	ENTH_007
+T_MSG_ENTH_008	ENTH_008
+T_MSG_ENTH_009	ENTH_009
+T_MSG_ENTH_010	ENTH_010
+T_MSG_ENTH_011	ENTH_011
+T_MSG_ENTH_012	ENTH_012
+T_MSG_ENTH_013	ENTH_013
+T_MSG_GM_001	GM_001
+T_MSG_GM_002	GM_002
+T_MSG_GM_003	GM_003
+T_MSG_GM_004	GM_004
+T_MSG_GM_005	GM_005
+T_MSG_GM_006	GM_006
+T_MSG_GM_007	GM_007
+T_MSG_GM_008	GM_008
+T_MSG_OBSERVE_001	�[�Ԩt�εo�Ͱ��D�A�L�k�[�ԡC
+T_MSG_OBSERVE_002	�{�b�ëD�C���i�椤�A�L�k�[�ԡC
+T_MSG_OBSERVE_003	���ɳѾl�ɶ��ӵu�A�L�k�[�ԡC
+T_MSG_OBSERVE_004	�L�k�i�J�A���ɩж����[��
+T_MSG_OBSERVE_005	�[�Է����L�k�i�殨���� 
+T_MSG_NEWBIEUI_001	�{�b�O�b�u�ƫe����y 
+T_MSG_NEWBIEUI_002	���x�ؤ�V���U��V����몺�ܡA�|��X��í�w���y�I 
+T_MSG_NEWBIEUI_003	�I���x�ا�y���ܡA�|��X���\�v�C���y�ڡI
+T_MSG_NEWBIEUI_004	�b�x�O����y�����\�v�ܧC�I 
+T_MSG_NEWBIEUI_005	�b�ӻ����Z����y�F�I 
+T_MSG_NEWBIEUI_006	�e�W�n��3���ӫj�j�F�I 
+T_MSG_NEWBIEUI_007	���W�O�M�Y�x�U��!���Z���N�浹�ڭ�!
+T_MSG_NEWBIEUI_008	�p�G�S�����B�y��V���ת��ܡA�i��|�^�ˡC
+T_MSG_NEWBIEUI_009	�e�����u�ƭ����ܡA�L�k�a�y�W�x�I 
+T_MSG_UI_ALLOW_USERINFO	UI_ALLOW_USERINFO
+T_MSG_CRASH_ERROR	????? ??!
+T_MSG_CRASH_PRE_ERROR	????? ?????? ??? ???????.\r\n????? JCE? ?????????
+T_MSG_CRASH_POST_ERROR	??? ?????.\r\n??? ??? ?? ??? ?????.
+T_MSG_SENDPAPERALL	SENDPAPERALL
+T_MSG_SENDPAPERALL_ERROR	SENDPAPERALL_ERROR
+T_MSG_KICKALL	KICKALL
+T_MSG_KICKALL_ERROR	KICKALL_ERROR
+T_MSG_CHANGEENTRANCEPW	CHANGEENTRANCEPW
+T_MSG_CHANGEENTRANCEPW_ERROR	CHANGEENTRANCEPW_ERROR
+T_MSG_SCORESYSTEM	���ƨ�
+T_MSG_TIMESYSTEM	�ɶ���
+T_FORM_SCORESYSTEM_3ON3	%d��
+T_FORM_SCORESYSTEM_5ON5	%d(%d)��
+T_FORM_TIMESYSTEM	%d��
+T_FORM_REMAIN_SCORE	%d��:%d��
+T_FORM_TARGET_SCORE	%d�� WIN
+T_URL_PAY_JCG	PAY_JCG
+T_URL_PAY_NHN	PAY_NHN
+T_URL_PAY_GAMEKISS	PAY_GAMEKISS
+T_TUTO_MSG_01	�惡���䪺�����O��¦��ﶵ��]�w��'����]�w', �Y�ܧ�F����]�w, �h�����P��ګ���|���i�ण�P.
+T_TUTO_PRO_101	FREE STYLE�O�b���Y�W�A��ۼH�����`���A�ּ֨ɨ����x�y�A�����D�������W�h�]���i�H²��Ǫ��x�y�A�u��b�Q�������۫Ӯ�[�խ��檺�x�y��!
+T_TUTO_PRO_102	�����V�m��A�]�i�H�O�u����FREE STYLER��A���n�}�l�o?
+T_TUTO_CAM_101	�ܧ�����N�i�H���̨Ϊ��C�����סC
+T_TUTO_CAM_202	��V���ܧ�����ӧ�ݬݳ̨Ϊ����קa�C
+T_TUTO_ATT_121	�i�D�A��ê�������k : ��è㦳�ֳt���}�{�P���T�ǲy�A�H�ΰ��T���y�R�����u�I�C
+T_TUTO_ATT_122	��ìO�i�H���T�ǲy�����ɪ������A�åi�Χֳt���}�{�Z�æu�ơA�L�H���u�ɡA�i��~�u��T���y���Բ��C
+T_TUTO_ATT_111	�i�D�A�e�W��������k : �e�W���u�I�O�����u���O��í�w���Z����y����O�C
+T_TUTO_ATT_112	�e�W�Q�Υ����u���O�A�b�B�y�θT�Ϥ���y�W���۸��������\�v�A�����M�ݩ�e�W��������k�C
+T_TUTO_ATT_101	�i�D�A���W��������k : ���W�㦳�������u�ջP����V���񨭷i����O�A�x�U��y����O�i�H�����W�O���V���u�áC
+T_TUTO_ATT_102	���W�b�x�U�㦳���˩ʪ��O�q�A���M�\���窺�ɾ����I������A���O���\�v�D�`���� : ���L�b��y�ɥ��Ѫ��ܡA�|�����m�x�O�����|�A�]�����n�H�K��y����n�C
+T_TUTO_PASS_101	�{�b�ЧA���������ɻݭn���򥻰ʧ@�C
+T_TUTO_PASS_102	����V��i�H���ʷQ�n����V�A�Q�Τ�V��߬ݬݱ��U�Ӫ��y�a�C
+T_TUTO_PASS_105	�ܦn~�I�N�O�o�˰աC ���A�F�Ѧ����ǲy�a? �ǲy�O���۲y�����A�U���US�N�|�o���o!
+T_TUTO_PASS_1051	�j���m4~5���߲y����N���۶ǲy���m�ߦn��?
+T_TUTO_PASS_106	�߰_�y�H����нm�߶ǲy.
+T_TUTO_PASS_108	���~�I�ǲy�ܼF�`�C~�I���۳o��n�����ǲy�ޥ����{�b�~�X�{��~!
+T_TUTO_PASS_111	�ǲy�P�n��������A�S�O�ЧA�ž׶ǲy����k�A�ž׶ǲy�O�N���y���H����ǲy�ɡA���|������ʧ@�A�ܶ������y��������C
+T_TUTO_PASS_1111	���F������{�O�̧֭n�Ǫ��A�ҥH�n���I�Ƿ|��C�ϥΤ�k�O��@��ǲy���˫�S��A���ޯഡ�Ѹ̦��ˤW�ž׶ǲy�A�~�i�H�o�ʳ�C
+T_TUTO_PASS_1112	�ϥΤ�k�M�@��ǲy�@��,�N�Q�� [�ǲy(��S)]��Y�i. �ޯ�ѤW�����n��J���ɶǲy,�o�I�����n�`�N.
+T_TUTO_PASS_112	�θ��������F�Ѷ�?�ڵ��A�ž׶ǲy�A�A�N�լݬݧa�C
+T_TUTO_PASS_114	�O���O��@��ǲy���@�ˡA���y���ɭԤ��|��? ���������ž׶ǲy�a?
+T_TUTO_PASS_117	���F������������{�A�ž׶ǲy�O���ݪ��ޯध���A�O�o�O�b�ޯੱ�̭n�R���Ĥ@�ӧޯ�A�n�O�o��C 
+T_TUTO_PASS_2061	��!����Ǥӻ��աC�]�����y���H�`�|������A�߲y����ǲy���m�ߡA�A��4~5���a�C
+T_TUTO_PASS_2151	��!����b�ӻ����a��ǲy�աC�]�����y���H�`�|������A�O���O��@��ǲy���@�ˡH���y���ɭԤ��|���H ���������ž׶ǲy�a
+T_TUTO_SHOOT_101	�ЧA������y����k�A�u�Ȫ����UD�䪺�ܬO����y�A���[�N�i�H��y�C
+T_TUTO_SHOOT_102	�ڶǲy���A�A�n���n��y�ݬ�?
+T_TUTO_SHOOT_1044	���ا�y�ǽT�׷|�ܧC�C��y�ɬݥ����A���n����V��A��D��|����n��C
+T_TUTO_SHOOT_1043	�Z���ӻ��F��~!�Z���V����y���ǽT�׷|�V�C�A�O����C
+T_TUTO_SHOOT_1045	�{�b�o�ӧ�y���ʧ@�����N�ܤ�í�a? �V��í����y�ǽT�׷|�V�C�A�չϬݥ�����y�C
+T_TUTO_SHOOT_1046	�b�x�y�O�᭱�չϧ�y���ܡA�񥿱`���_�ӧ��x�ʧ@�|�ܤ�í�A��y�ɭn�T�{�T�Ϥ]�ܭ��n!
+T_TUTO_SHOOT_1041	�ܦn!�{�b�o�ӧ�y�ܧ����C
+T_TUTO_SHOOT_105	�A���D NICE PASS��? ���y�ɦ��ɷ|�X��NICE PASS���n���Ať��NICE PASS���ܡA��y���v�|�j�T�W�ɡA��y�����\�v�]�|�ܰ���C
+T_TUTO_SHOOT_1051	�ڶǲy���A�A�n���n�յۥX�� NICE PASS���ɭԧ�y?���а��T���a�C
+T_TUTO_SHOOT_1082	��y���ڡA�ڷ|�ǲy���A�C�X�{NICE PASS�N��y��C
+T_TUTO_SHOOT_1081	���O NICE PASS�o�C�ոլݥX��NICE PASS�ɧ�y�C
+T_TUTO_BREAK_101	�ϥά�}�A�i�H�׶}�u�Ʀө��i���I
+T_TUTO_BREAK_104	�ڨӸոլ�,�J�Ӭݬݧڪ��ʧ@.
+T_TUTO_BREAK_105	�ϥά�}�B�y,�N�i�H���o�˸��L�u��!
+T_TUTO_BREAK_106	�n�ոլݶܡH��}�O�� ����� ����M�w��V�A�M���A�N�n�o�C
+T_TUTO_BREAK_1092	�b���̹B�y�]�S����ΰաA���I�O�n�T�{��u�Ƥ������Z���C �Q�Q�ݧڭ��b���̹B�y���C
+T_TUTO_BREAK_1091	�B�y���ɫ�A���輲�쪺�ܡA�Ϧӷ|���Q���m���y���ϮĪG�A�ˬd�Z���򨤫פ���A�A�լݬݧa�C
+T_TUTO_BREAK_108	OK~�I�Ǫ��ܧֹ�~�I���O�ϥά�}�ʹB�y�ɡA��u�ƭ����쪺�ܦ��i��|��y�˱��A�ҥH�n�T�{��u�Ƥ������Z���M���׫�ϥΡC
+T_TUTO_SCREEN_NEW_101	���@�d��O��S�����y���������W��N�|�o�ʡC �H���@�d��i�H�O�@�P���צ��u�ƭ���C
+T_TUTO_SCREEN_NEW_1011	�����F�Ѷ�?��...���n���n��ڰ����U���@�d��?
+T_TUTO_SCREEN_NEW_102	�ڦb�u�ƭ��e���Ӯ𪺧�y�A�ҥH�Q�\����F�a?�����ڤ��n�Q�\����A���ۧڪ��u�ƭ��ϥ�W��A�α��@�d��ӫO�@�ڡC
+T_TUTO_SCREEN_NEW_103	SCREEN_NEW_103
+T_TUTO_SCREEN_NEW_104	�b�F�°�? �a��u�ƭ�����A��W���ڱ��@�d��C
+T_TUTO_SCREEN_NEW_105	�N�O���ӡI���A���@�d�쪺�֡A�b�L���u�����p�U�A�w����y���\�o�C
+T_TUTO_DEF_121	�i�D�A��ê��u�Ƥ�k�C������ìO��_�O��¾�~�b���窺��O�W���t�A�����۫ܰ����ۺI��O�C
+T_TUTO_DEF_122	��ûݭn���O�Q�ΥL���ֳt���}�{�n�ۨ��u�A�p�ݨ��観?�ءA�N�n�ֳt�ۺI��誺�y�~��C
+T_TUTO_DEF_111	�i�D�A�e�W���u�Ƥ�k�C �e�W�O���������u��A�P�ɤ]�n��t���׹�誺�D�O�o���y���ηm�x�O�y��������C 
+T_TUTO_DEF_112	�����A�]���S�x�W�|�`�`��D�O�o���y���o�ͽĬ𪺡C ���F�����K�����i��u�Ƥ��~�A�]�n�Τ���Ӫ����誺�o���C
+T_TUTO_DEF_113	�٦��n�Q�ΰ��u���O�ӸɧU�x�O�y�]�ܭ��n�C �e�W�]�n��������W�m�L�S���m�쪺�D�~��C
+T_TUTO_DEF_101	�i�D�A���W���u�Ƥ�k�C ���W���u�ƪŶ����M����b�x�U�A���O�b�o���w���Ŷ����n�P��誺����i��E�P���i���C
+T_TUTO_DEF_102	�e�W�����n���谪���n�e������x�O�y����m�A�åB���_���o�����C
+T_TUTO_DEF_103	�n�t�d�y�����x�O�y�A�ӥB�n�Q�Τ����O�Ӫ�ê�x�U����y�]�O�e�W�����ȡC
+T_TUTO_DEF_201	FREE STYLE�O 3VS3 ���x�y�C��, �Ĥ@���i��C������, �|���M���ۤv�Ӧu�ƽ�. �o�ر��p�U, �u�n���׽b�Y�Хܪ�����N�|�ܪ���²���o! �b�Y�|�ھکM��誺�Z���ӧ����C��. �b�Y�e�{����M�Ŧ��, ���ܨ���O�ۥѦ�ʪ����A, �u�ƥ����n��a��.
+
+T_TUTO_DEF_202	�o�ر��p�U�A�u�n���׽b�Y�Хܪ�����N�|�ܪ���²���o�I
+T_TUTO_STEAL_101	�b�Y�|�ھکM��誺�Z���ӧ����C��C
+T_TUTO_STEAL_102	�b�Y�e�{����M�Ŧ�ɡA���ܨ���O�ۥѦ�ʪ����A�A�u�ƥ����n��a��C
+T_TUTO_STEAL_104	��²��a?�a�񤧫�N�ۺI���@�w�|�m��y�աC�ר�O�n�m�B�y��O�j����òy�|�����۳�C�N���ڣ��˪���ðաC����~!
+T_TUTO_STEAL_1041	����~�I���D�ԩʪ������O����? �O����P�N��������...�n~���n���n��ڤ�@�U�֤���|�ۺI��?
+T_TUTO_STEAL_105	��²��F��~!�A�m�ݬݰڡC
+T_TUTO_STEAL_106	���~!������?�ɥR���U�����ۺI�������A���b������y�ά�}�ʹB�y����A����ɨϥΧۺI���ܡA���\���v�|�󰪡C�O����!
+T_TUTO_REB_101	�N���Y�Ӻ��e�̻����u�i�H�x���x�O�y�A�N�i�H�x�����ɪ��ӱѡv���F�C�����ӧQ�A�o�u���ܭ��n�A�ҥH���n���O�ΡA�����믫��!
+T_TUTO_REB_1011	�ڨӧ�y�A����x�ؤU�i�H���m�x�O�y���n��m�A�ոլݷm�x�O�y�A�x�O�y�O�y�Q�y�ؼu����D��o�ʡC
+T_TUTO_REB_1012	�H�ۼu���O�A�x�O�y����O�ȡA�i�H���x�O�y�����׷|���Ҥ��P�A�b�o�̼��m�@�U�����x�O�y���򥻷Pı�a�C
+T_TUTO_REB_1013	�ǲy���ڪ��ܡA�ڨӧ�y�A���A�N�ǵ��ڬݬݧa�C
+T_TUTO_REB_104	�ݦn�y�����x�ؤ���u����̡C�A�@��!
+T_TUTO_REB_103	�ܦn~�ܦn~!�A�ǲy����
+T_TUTO_REB_105	���?���D�x�O�y�O����F�a?�i�D�A���ӳZ¬�A�w�������x�ر��U�Ӫ��y�A�M������I�]�O�ܭ��n�C�n�O�o�A���n�ѰO��C
+T_TUTO_REB_2021	��!����b�ӻ����a��ǲy�աC�]�����y���H�`�|������A�ǲy���ڪ��ܡA�ڨӧ�y�A�ǲy���ڧa�C
+T_TUTO_BLOCK_101	����O�i�H���Ī��׹�誺��y�W����A���ۤϪ��p�G�Q��誺���ʧ@���F�A�ӥջ\���窺�ܡA�|�ܦ����L�H���u�����|�A�ҥH�n�S�O�`�N��C
+T_TUTO_BLOCK_1011	�\����O��D��A��e�����䪺�e�W�ҧ몺�y�����m�ߨӻ\�ݬݦn�F�C
+T_TUTO_BLOCK_104	�n�J�Ӭݹ�誺�ʧ@�A�~�ા�D��\���窺�ɾ��A�A�ոլݡC
+T_TUTO_BLOCK_103	�ܦn�I�ɾ��쪺�u�ǡI
+T_TUTO_BLOCK_105	���F�\����A�̦n���n����観��y�����|�A�n�ɮɨ��K����A�b��Ԫ��ɭԤ]�n�`�N����Q�L�����ʧ@���F�F�C
+T_TUTO_INT_101	�o���y�OA��C �N�O�|�_����׹���y�����u������A����y���\�v�j�T���C���޳N�C
+T_TUTO_INT_1011	�p�G�������ﰲ�ʧ@�ܦn�������⪺�ܡA�յ۸�o���y���_�ϥΡA�N�i�H���Ī����u��C���n�ոլݶ�?
+T_TUTO_INT_104	�K������̤���A�S���o���y�N�S���o�C
+T_TUTO_INT_103	Nice Defence�I�o���y�N�O���˥Ϊ��C
+T_TUTO_INT_105	���D�o���y�F�a? �u�ƮɾA�����ϥΡA�|���ܤj�����U��C
+T_TUTO_FACEUP_101	�����u�ƪ��̰򥻰ʧ@�C �b�����u�ƪ����A�U�A�K���誺�ܡA�N�i�H��ê��誺�ʦV�A�����ɤ]�|�ɭP�����C
+T_TUTO_FACEUP_1011	���M�����u�Ƭݰ_�Ӧn���O�U�઺�A�����@�ӭP�R�����I�C �b�����u�ƪ����A�U�A�}�B�|�ܯ��A�i��|�l����b�]�����C
+T_TUTO_FACEUP_1012	�d�N�o�I�A�ڱq����չϬ�}�i��A�n���n�׾׬�?�����u�ƬO��W��N�i�H�ϥΡC
+T_TUTO_FACEUP_103	�w���ڲ��ʪ��Z������A����n��l�A�M��A�����u�ƪ��ܡA�|�ɭP�ڥ��~��C
+T_TUTO_FACEUP_104	���\�o�C �����}�ʹB�y�����⪺�ɭԦp�G��w����}���g�A�A�Υ����u�ƨ��u���ܡA�N�|��e�����m���y�C
+T_TUTO_END_101	�z~�I�����Ҧ��V�m�F�C �{�b�A�]�O�W���@����Free Styler�F�C�{�b�i�H��y����ܦh�B�̤ͭ@�_��ģ�ۤv���x�y��O��C
+T_MSG_TRAINING_006	1.�վ�H���]�w�i�H�ܧ���ɼҦ��C
+T_MSG_TRAINING_007	2.���ץi�ܧ󬰤����Χx���C
+T_MSG_TRAINING_008	3.�ܧ�y�����ܡA�]�i�H�ϥΨ�L���y���C
+T_MSG_TRAINING_009	4.�i�H�ܧ�NPC��¾�~��i����ɡC
+T_MSG_TRAINING_010	5.�n�}�l�C�����ܽЫ��C���}�l��C
+T_MSG_GUIDE_01	�i��ޯ�ө����ʶR�� ���@�d��,��V�ǲy
+T_MSG_GUIDE_02	�i��ޯ�ө����ʶR�� �Ĥ@�ɶ����x,�Ť��Ա���x
+T_MSG_GUIDE_03	�i��ޯ�ө����ʶR�� �������y
+T_INFO_NPC_01	����}��
+T_INFO_NPC_02	����Q��
+T_INFO_NPC_03	�����š�
+T_INFO_NPC_04	����Q1��
+T_INFO_NPC_05	���º���
+T_INFO_NPC_06	�����J��
+T_INFO_NPC_07	������1��
+T_INFO_NPC_08	���i����
+T_INFO_NPC_09	���¨̳͡�
+T_INFO_NPC_10	���ʹ���
+T_INFO_NPC_11	���¨̳�1��
+T_INFO_NPC_12	���f�J��
+T_INFO_NPC_13	��������
+T_INFO_NPC_14	���ʹ�1��
+T_INFO_NPC_15	���ƵܯS��
+T_INFO_NPC_16	��������
+T_INFO_NPC_17	�����ܧJ��
+T_INFO_NPC_18	������1��
+T_INFO_NPC_19	���p����
+T_INFO_NPC_20	���ڧB��
+T_INFO_NPC_21	�����ܧJ1��
+T_INFO_NPC_22	�����衹
+T_INFO_NPC_23	���ڨ��¨ȡ�
+T_INFO_NPC_24	���㺿1��
+T_INFO_NPC_25	���ڨ��¨�1��
+T_INFO_NPC_26	�������
+T_INFO_NPC_27	��Ĭ�᡹
+T_INFO_NPC_28	���㺿1��
+T_INFO_NPC_29	��ù����
+T_INFO_NPC_30	���M����
+T_INFO_NPC_31	�������
+T_INFO_NPC_32	���M��1��
+T_INFO_NPC_33	�����ɡ�
+T_INFO_NPC_34	���]�Q��1��
+T_INFO_NPC_35	�����1��
+T_INFO_TUTORIALNPC_001	FS Giuli
+T_MSG_TRAINING_001	1. �п�ܭn��������.
+T_MSG_TRAINING_002	2. �i�@���a�ܧ�.
+T_MSG_TRAINING_003	3 �I��C���}�l��N�i�H�}�l.
+T_MSG_TRAINING_004	TRAINING_004
+T_MSG_TRAINING_005	Clear�U���d��,�|�o����v BP.
+T_MSG_TRAINING_014	Clear�F�Ҧ�������!
+T_MINI_MISSION_01	�⥢��y�Q�έ������y��%d�^�H�W
+T_MINI_MISSION_02	%d�����m�^�����⪺�y %d�^�H�W.
+T_MINI_MISSION_03	���誺��y,�b10�^���ݦ� %d�^�H�W������.
+T_MINI_MISSION_04	�n���\�x�O�y�@ 10�^�� %d�^�H�W.
+T_MINI_MISSION_05	�Q���ۧC���u��ê��誺��} %d�^�H�W.
+T_MINI_MISSION_06	�Q�α��@�d��,���ڭ̶��� %d�^�H�W����y���|
+T_MINI_MISSION_07	10�^�� ���\����%d�^�H�W Tip in ��y
+T_MINI_MISSION_08	�ϥαj�O�B�y,�b %d�������˦u�Ƥ� %d�^�H�W .
+T_MINI_MISSION_09	�ϥ��x�U�d��,�����x�O�y %d�^�H�W
+T_MINI_MISSION_10	�Q�Φu�Ƥ��}�b %d�������\ %d�ӪŤ��Ա���x. 
+T_MINI_MISSION_11	�ϱ����u�b %d�����ݦ��\ %d�^�H�W���T����y.
+T_MINI_MISSION_12	 %d�����g�X %d�^�H�W�������y.
+T_MINI_TRY_01_01	���ê���y�b %d�^�����\���� %d�^�H�W������a!����h�O�b����y�ɥi���U [����(��D)]��Ӱ���.�Z���M�ɶ��I�O����.
+T_MINI_TRY_01_02	�⤤�W����y�b %d�^�����\���� %d�^�H�W������a!����h�O�b����y�ɥi���U [����(��D)]��Ӱ���.�Z���M�ɶ��I�O����.
+T_MINI_TRY_01_03	��e�ê���y�b %d�^�����\���� %d�^�H�W������a!����h�O�b����y�ɥi���U [����(��D)]��Ӱ���.�Z���M�ɶ��I�O����.
+T_MINI_TRY_02_01	�n�b%d�^�����\ %d�^�H�W���x�O�y�I�x�O�y�O�y���W�x�ث���U [�x�O�y(��D)] ��N�i�H����.
+T_MINI_TRY_02_02	�n�b%d�^�����\ %d�^�H�W���x�O�y�I�x�O�y�O�y���W�x�ث���U [�x�O�y(��D)] ��N�i�H����.
+T_MINI_TRY_02_03	���L��ê��u�Ƥ�b %d�^�����\ %d�^�H�W���x�O�y�a!�x�O�y�O�y���W�x�ث���U [�x�O�y(��D)] ��N�i�H����..
+T_MINI_TRY_02_04	���L�e�ê��u�Ƥ�b %d�^�����\ %d�^�H�W���x�O�y�a!�x�O�y�O�y���W�x�ث���U [�x�O�y(��D)] ��N�i�H����..
+T_MINI_TRY_02_05	���L���W���u�Ƥ�b %d�^�����\ %d�^�H�W���x�O�y�a!�x�O�y�O�y���W�x�ث���U [�x�O�y(��D)] ��N�i�H����..
+T_MINI_TRY_03_01	�Q�n�ιB�y�i�J����ϰ쪺���W,�Q�� �ۧC���u�b %d�^������ %d�^�H�W�a! �ۧC���u�h�O���U [�ۧC���u(��W)]��Y�i.
+T_MINI_TRY_03_02	�Q�n�ιB�y�i�J����ϰ쪺���W,�Q�� �ۧC���u�b %d�^������ %d�^�H�W�a! �ۧC���u�h�O���U [�ۧC���u(��W)]��Y�i.
+T_MINI_TRY_03_03	�Q�n�ιB�y�i�J����ϰ쪺���,�Q�� �ۧC���u�b %d�^������ %d�^�H�W�a! �ۧC���u�h�O���U [�ۧC���u(��W)]��Y�i.
+T_MINI_TRY_04_01	���F���έ��i���y, �b%d�^�����U�i�� %d�^�H�W �����@�d��a! ���@�d��b�����M�u�Ƥ⤧�����U[���@�d��(��W)]��Y�i.
+T_MINI_TRY_04_02	���F���έ��i���y, �b%d�^�����U�i�� %d�^�H�W �����@�d��a! ���@�d��b�����M�u�Ƥ⤧�����U[���@�d��(��W)]��Y�i.
+T_MINI_TRY_04_03	���F���έ��i���y, �b%d�^�����U�i�� %d�^�H�W �����@�d��a! ���@�d��b�����M�u�Ƥ⤧�����U[���@�d��(��W)]��Y�i.
+T_MINI_TRY_05_01	�I���x�ث�u�X�Ӫ��y,�b %d�^���i�� %d�^�H�W�� Tip in ��y�a! Tip in ��y�O�s����U2���� [�x�O�y(��D)]��Y�i.
+T_MINI_TRY_05_02	�I���x�ث�u�X�Ӫ��y,�b %d�^���i�� %d�^�H�W�� Tip in ��y�a! Tip in ��y�O�s����U2���� [�x�O�y(��D)]��Y�i.
+T_MINI_TRY_06_01	�Q�αj�O�B�y�b %d�������� %d�^�H�W���u�Ƥ�! �j�O�B�y�O���U [backdown(��W )]�䪺���p�U�A���U���k��Y�i.
+T_MINI_TRY_07_01	�Q���x�U�d��, %d�^������ %d�^�H�W���x�O�y! �x�U�d��O���U [�x�U�d��(��W)]��Y�i.
+T_MINI_TRY_08_01	��}�u�Ƥ�H��,�b %d�����D�� %d�^�H�W���Ť��Ա���x�a!�Ť��Ա���x�b����ϰ줤�Ⲿ�ʤ�V�µ��x�O��,�s����U�⦸ [��y(��D)] ��Y�i.
+T_MINI_TRY_09_01	����W����y 5�^�� %d�^! ����y�ɫ��U[��y �u��(��A)] ��N�i�H��ê��y.����H�V�i�V���ĪG.
+T_MINI_TRY_09_02	����e�ê���y 5�^�� %d�^! ����y�ɫ��U[��y �u��(��A)] ��N�i�H��ê��y.����H�V�i�V���ĪG.
+T_MINI_TRY_09_03	�����ê���y 5�^�� %d�^! ����y�ɫ��U[��y �u��(��A)] ��N�i�H��ê��y.����H�V�i�V���ĪG.
+T_MINI_TRY_10_01	�϶}�u�ƪ����u��A %d�������\ %d�^�H�W���T����y!�M�������۶ǲy�ΧQ�αj�O�B�y���ӥ϶}�u��.
+T_MINI_TRY_11_01	 %d�^�� %d�^�H�W�⥢��y�Q�έ������y�ӧ��!�������y�b����y�����U [�������y(��S)]��Y�i.
+T_MINI_TRY_11_02	 %d�^�� %d�^�H�W�⥢��y�Q�έ������y�ӧ��!�������y�b����y�����U [�������y(��S)]��Y�i.
+T_MINI_TRY_11_03	�M���W�v�����b %d�^���⥢��y�Q�έ������y��� %d�^�H�W!�������y�O�b ����y���Q�� [�������y(��S)]��Y�i.
+T_MINI_TRY_11_04	�M�e���v�����b %d�^���⥢��y�Q�έ������y��� %d�^�H�W!�������y�O�b ����y���Q�� [�������y(��S)]��Y�i.
+T_MINI_TRY_11_05	�M����v�����b %d�^���⥢��y�Q�έ������y��� %d�^�H�W!�������y�O�b ����y���Q�� [�������y(��S)]��Y�i.
+T_MINI_TRY_12_01	�ոէ�����⪺�y�b %d�����\���� %d�^���ۺI!�ۺI�i�ϥ� [�ۺI(��S)]��.�����V�i�V���ĪG.
+T_MINI_TRY_13_01	�ոլݥ϶}�u�Ƥ⪺���u�b %d�����\%d�^�H�W������y! �ǥѶ��������ǲy�αj�O�B�y�ӥ϶}�u�Ƥ�.
+T_MSG_TRAINING_060	Nice����! �W�������ɶ��I.
+T_MSG_TRAINING_061	����ݹ�n�Z���M�ɶ��I�~�|���\. �ݦn������b��y�����@�����i�����Y�i.
+T_MSG_TRAINING_062	�����n, �����n! Nice�x�O�y!
+T_MSG_TRAINING_063	�S�����y.�b�y���a�e�n���x�O�y 
+T_MSG_TRAINING_064	��!�y�Q�m���F. ��X��n���x�O�y����m,�����L�k���x�O�y ���� point.
+T_MSG_TRAINING_065	Nice ���u!�W�Ϊ� �ۧC���u.
+T_MSG_TRAINING_066	�Q���ۧC���u������i�J����a��.
+T_MSG_TRAINING_067	�����n������i�J����a��! �Q���ۧC���u��K�۹���, �i�H���ɹB�y����H�o��Turn Over.
+T_MSG_TRAINING_068	�����n������i�J����a��! �Q���ۧC���u��K�۹���, �i�H���ɹB�y����H�o��Turn Over.
+T_MSG_TRAINING_069	�ܦn! �ܴΪ����@�d��.
+T_MSG_TRAINING_070	���F�������M�u�Ƥ⤣�۳{, �Q�α��@�d��Ӱ����.
+T_MSG_TRAINING_071	���F�������M�u�Ƥ⤣�۳{, �Q�α��@�d��Ӱ����.
+T_MSG_TRAINING_072	Nice Tip in! �ܦn!
+T_MSG_TRAINING_073	[�x�O�y(��D)]�פU�s��2��.��J�L�C�Υu��J�@���]���|����,�n�p�ߤ~��.
+T_MSG_TRAINING_074	�����F�y. Tip in�O�y���b�x�ث�U�Ӫ��ɭ�,�s����U2�� [�x�O�y(��D)] ��Y�i.
+T_MSG_TRAINING_075	��n��m�ùw���n�ɶ��I�H��i�� Tip in ��y.
+T_MSG_TRAINING_076	�s����U�⦸[�x�O�y(��D)]�ӧ���y.
+T_MSG_TRAINING_077	Nice! ���n�ѰO���Ӧ�m!
+T_MSG_TRAINING_078	�ܥi��!�b��M�ߤF�ѹ��P�ۤv����m.
+T_MSG_TRAINING_079	Nice ���u! �O�ѤF���P�A���Z��.
+T_MSG_TRAINING_080	�h�Q�Q���P�A��������m.�����V�i�V���ĪG.
+T_MSG_TRAINING_081	Nice Catch! �O�ѤF���Z��!
+T_MSG_TRAINING_082	�`�N�Q�M�y�������Z���M�ɶ��I!����u���۵�!
+T_MSG_TRAINING_083	�Q�έ������y�ӧ������y���m��. �y�b�a���W�ɫ��U [�������y(��S)]�ӧ���y.
+T_MSG_TRAINING_084	�����F�y,�b���m���y���e�Q�έ������y�ӧ���y�~��.
+T_MSG_TRAINING_085	�ߤF! �o�˯ӶO�ɶ�,���w�g��y�����F
+T_MSG_TRAINING_086	Nice ��y! �O�ѤF���϶}���u����k
+T_MSG_TRAINING_087	�h�ϥιB�y�ζǲy.�b���u�����ΤU�L�k���`��y.
+T_MSG_TRAINING_088	��y�����դ�í�w,�ҥH�y���|�i�x.�⨭��V���x�ا�y,�o�˦��\�v�N�|��
+T_MSG_TRAINING_089	�b3�I�u������y. �{�b�}�l�i��3���y����y�V�m!
+T_MSG_TRAINING_090	��y����m�L��.�Z���V��,���\�v�N�V�C
+T_MSG_TRAINING_091	�S���S��! Nice �B�y!�N�O�o�Ӽˤl!
+T_MSG_TRAINING_092	������? ���F���Q�u�Ƥ�����,�ݭn������
+T_MSG_TRAINING_093	��m���O�ܦn. �O�b����ϰ�ϥΪ�.�ҿת�����a�ϬO�x�O�U��l���u����.
+T_MSG_TRAINING_094	���k���U������Ӿާ@
+T_MSG_TRAINING_095	�Q�u�Ƥ�`�F. �Q��backdown�ά�}�B�y�i�J����a��.
+T_MSG_TRAINING_096	Nice!Nice! ��誺�Ť��Ա���x�W�g.
+T_MSG_TRAINING_097	��!�n�i��. ��y�����a�M�ɶ��I�D�`���n.�O�ѰO
+T_MSG_TRAINING_098	�Q�u�Ƥ�`�F.�Q��[��}�B�y(��A)]�i���ʨ��x�O�U.
+T_MSG_TRAINING_099	Nice�ۺI!�O�ѤF�o�Pı
+T_MSG_TRAINING_100	�ۺI���P��誺�Z���M�ɶ��I�D�`���n. �n��`�N�ݻP��誺�Z���M�ʧ@
+T_MSG_TRAINING_101	���ȥ���.
+T_MSG_TRAINING_102	training 102
+T_MSG_TRAINING_103	TRAINING_103
+T_MSG_WEBITEM_001	WEBITEM_001
+T_EP_TITLE	TITLE
+T_EP_TEXT	�ާ@�C�Ӽ@�������w���H��,�̷Ӽ@���i�J�U�@�Ӷ��q���Ҧ�
+T_EP_CHAR_01	���������
+T_EP_CHAR_02	�����ڡ�
+T_EP_CHAR_03	�������贵��
+T_EP_CHAR_04	���졹
+T_EP_CHAR_05	��������
+T_EP_CHAR_06	�����Q��
+T_EP_CHAR_07	��������
+T_EP_CHAR_08	�����ܼw��
+T_EP_CHAR_09	����š�
+T_EP_CHAR_10	����Q��
+T_EP_CHAR_11	���ȷ桹
+T_EP_CHAR_12	��ù����
+T_EP_CHAR_13	�����R����
+T_EP_CHAR_14	�������
+T_EP_CHAR_15	��Sandy��
+T_EP_CHAR_16	��Helga ��
+T_EP_CHAR_17	���콬��
+T_EP_CHAR_18	��ù����
+T_EP_CHAR_19	��Kyria��
+T_EP_CHAR_20	����������
+T_EP_CHAR_21	��korzy��
+T_EP_CHAR_22	����S��
+T_EP_1_TITLE	�ƥ�G�����
+T_EP_1_TEXT	���F�ѥ[N.Y���x���D�쪺���v�W�Ĥ@�� 3�� 3���@�ɤj�| -FSBB-,���b��z�Q�����������.�L���R�B�|�p��O?
+T_EP_1_TITLE_S1	�Ĥ@���q�G�ѤW���U�����N
+T_EP_1_TITLE_S2	�ĤG���q: Freezing Flame
+T_EP_1_TITLE_S3	�ĤT���q�G�¦��s����
+T_EP_1_TITLE_S4	�ĥ|���q�G��ù���F�i��
+T_EP_1_TITLE_S5	�Ĥ����q�G���ͪ����N
+T_EP_1_TITLE_S6	�Ĥ����q�G����������
+T_EP_2_TITLE	2_TITLE
+T_EP_2_TEXT	2_TEXT
+T_EP_2_TITLE_S1	2_TITLE_S1
+T_EP_2_TITLE_S2	2_TITLE_S2
+T_EP_2_TITLE_S3	2_TITLE_S3
+T_EP_2_TITLE_S4	2_TITLE_S4
+T_EP_2_TITLE_S5	2_TITLE_S5
+T_EP_3_TITLE	3_TITLE
+T_EP_3_TEXT	3_TEXT
+T_EP_3_TITLE_S1	3_TITLE_S1
+T_EP_3_TITLE_S2	3_TITLE_S2
+T_EP_3_TITLE_S3	3_TITLE_S3
+T_EP_3_TITLE_S4	3_TITLE_S4
+T_EP_3_TITLE_S5	3_TITLE_S5
+T_EP_1_TEXT_S1_01	���ɪ���l�֨�F�A"������w�w��"�P��D�`�����w�A\n�]���L�ٻݭn��W�����~��զ��@�Ӷ���A�N�b�o�ӮɭԡA\n"�����"�b����ť��F�@�ӶǻD�A
+T_EP_1_TEXT_S1_02	�۰��[�D���U���x�y���A���@�W�@��@�޳N�D�`���W���k�l�A\n���D�O�ǻ�����"����"�C\n����"����"�A�ǻ��L�b3�~�e�F���F100���L�ѳ��������A\n�u�n�O���D���H�S���@�Ӥ��q�ت��A
+T_EP_1_TEXT_S1_03	�o�ɦ���������B�X�F�@�ӷQ�k�A�ڷQ����ڲզ��@�Ӷ���A
+T_EP_1_TEXT_S1_04	���L�{�b�ڥu�Q��o�Ӷǻ�����"����"�@�����U�C
+T_EP_1_TEXT_S2_01	�ǻ�����D���PHighhland Hawk������ �~�M���O�L�A\n�b���o��Ʊ��и���������A�߲z���Mı�o�ܥi��
+T_EP_1_TEXT_S2_02	���O����o�ˮ��O�ɶ��U�h�F�A�J�M�S��k�����ڡA\n�������ӥh��t�@�즨���A���N�OFreezing flame�A
+T_EP_1_TEXT_S2_03	���F���ɧڥ����n�h���L�����ڪ������~��C
+T_EP_1_TEXT_S3_01	����Hiphoop�Ųy���x�D�쪺�T��T�x�y�j�� FSBB\n�p�G�Q�n���W�N�������զ��@�ӤT�H������\n�ӥB����a�ϯ�����ɪ�����u���T���C
+T_EP_1_TEXT_S3_02	���M�w�gFreezing flam���W�j�e�W�����贵�[�J�F�����������\n���O����A�٬O�ʤ֤@�줤�W�����C
+T_EP_1_TEXT_S3_03	�N�b�o�ɦ����贵���X�F�@��D�`�F�`�����W�A�`�`�X�S�b���[�D���U���x�y��\n���D�����ӤH�N�O�ǻ���������?
+T_EP_1_TEXT_S3_04	1_TEXT_S3_04
+T_EP_1_TEXT_S4_01	��ݭn�ĤT�즨����������A�@���b�дo�䤣�쨺��̨Φ���"����"\n�L�@���{�����ެO�ֳ��S���H��L�X�A�����ڪ�������"���W"
+T_EP_1_TEXT_S4_02	���O�b�䤣��"����"�����p�U�A�u��̾a"�����贵"�z�S������
+T_EP_1_TEXT_S4_03	�h��"�¦��s����"���y���A�h�M�䨺��ܼF�`��"���W"
+T_EP_1_TEXT_S5_01	���F�M��A�X��"���W"�e��"�¦��s����"���y������������H
+T_EP_1_TEXT_S5_02	�ܥi���b�o�̨èS�����A�X���H��A���O�t�H�N�~���O�A�b�o�䤤�J��F���줧�e��������M������
+T_EP_1_TEXT_S5_03	�o�Ӫ��ڸ򤧫e���L�������@�ˡA\n�εۻ{�u�������ݵۦ���������ɡA�S���N�O�L�F\n�L�N�O���Ӷǻ���"����"
+T_EP_1_TEXT_S6_01	Freezing flame�����贵 �ͺ�\nHighhland Hawk���� �d���\n�o���W�j�e�W���W�A���w�g�[�J�F�����������A
+T_EP_1_TEXT_S6_02	���U�ӥu�ѤU���W�o�Ӱʧ@�F�A�u�n����b�����j�ɤU���Q��o�a�x�A�N�i�H�e��FSSB�@�ɤj�|�F\n���O�A�b�i����ɫe��������٬O���Y�ǰ��D
+T_EP_1_TEXT_S6_03	���M���������������O�רs�O�@�ӭ�Хߪ�����A�䤤���ζ��믫�èS����ӫإ߰_�ӡA
+T_EP_1_TEXT_S6_04	�]���j�a�b���o�Ӱ��D�U�ۦb���V�O
+T_EP_2_TEXT_S1_01	2_TEXT_S1_01
+T_EP_2_TEXT_S1_02	2_TEXT_S1_02
+T_EP_2_TEXT_S1_03	2_TEXT_S1_03
+T_EP_2_TEXT_S2_01	2_TEXT_S2_01
+T_EP_2_TEXT_S2_02	2_TEXT_S2_02
+T_EP_2_TEXT_S3_01	2_TEXT_S3_01
+T_EP_2_TEXT_S3_02	2_TEXT_S3_02
+T_EP_2_TEXT_S3_03	2_TEXT_S3_03
+T_EP_2_TEXT_S4_01	2_TEXT_S4_01
+T_EP_2_TEXT_S4_02	2_TEXT_S4_02
+T_EP_2_TEXT_S4_03	2_TEXT_S4_03
+T_EP_2_TEXT_S5_01	2_TEXT_S5_01
+T_EP_2_TEXT_S5_02	2_TEXT_S5_02
+T_EP_2_TEXT_S5_03	2_TEXT_S5_03
+T_EP_3_TEXT_S1_01	3_TEXT_S1_01
+T_EP_3_TEXT_S1_02	3_TEXT_S1_02
+T_EP_3_TEXT_S1_03	3_TEXT_S1_03
+T_EP_3_TEXT_S2_01	3_TEXT_S2_01
+T_EP_3_TEXT_S2_02	3_TEXT_S2_02
+T_EP_3_TEXT_S3_01	3_TEXT_S3_01
+T_EP_3_TEXT_S3_02	3_TEXT_S3_02
+T_EP_3_TEXT_S3_03	3_TEXT_S3_03
+T_EP_3_TEXT_S4_01	3_TEXT_S4_01
+T_EP_3_TEXT_S4_02	3_TEXT_S4_02
+T_EP_3_TEXT_S4_03	3_TEXT_S4_03
+T_EP_3_TEXT_S5_01	3_TEXT_S5_01
+T_EP_3_TEXT_S5_02	3_TEXT_S5_02
+T_EP_3_TEXT_S5_03	3_TEXT_S5_03
+T_EP_1_S1_B01	�ڥ��b��A�A�A�N�O���ڶܡH
+T_EP_1_S1_B02	�A�O��?
+T_EP_1_S1_B03	�ڬO������C������E�w�w��
+T_EP_1_S1_B04	�@�I�ҥH�O�H�A��ڦ��ƻ�Ʊ��H���D�O�Q�n��ڬ��|�H
+T_EP_1_S1_B05	�S�ƻ�I�ڥu�O�Q�n��A���x�y��@��I
+T_EP_1_S1_B06	�i�O...���M�O�Ӧ��N�䪺��ĳ...��p�A�ڹ��x�y...
+T_EP_1_S1_B07	���n�N��!
+T_EP_1_S1_B08	!?
+T_EP_1_S1_B09	���n�N��,��,�{�b�ܿ���.
+T_EP_1_S1_B10	���M��ť�L�ǻD,�ڥi�O��A�䪺�ܨ��W.
+T_EP_1_S1_B11	���޵o�ͤ����,���ݭn���A�ѥ[����
+T_EP_1_S1_B12	�n�a�I�n�a�I�A�]��O����H��...�i�O�A���ȨS��k�o�˪�²�浪���A���n�D��I
+T_EP_1_S1_A01	�ڥu�O�n�_�Q�n�ݧA�@���...\n�A�u���O���Ӫ��ڶ�?
+T_EP_1_S1_A02	...���Ӫ��ڹ�,���M�����D�O��˪�����, \n�ڪ��W�r���T�O����.
+T_EP_1_S1_A03	�n�a...
+T_EP_1_S1_A04	�y�ǻD�G�u�O�u��...�z
+T_EP_1_S1_A05	���n�N�� ���Z�F.
+T_EP_1_S1_A06	�ڤ��O���L�ܡI�ڨS��k�F��A���n�����ǡC
+T_EP_1_S1_A07	......
+T_EP_1_S2_B01	�A�N�O�����贵?
+T_EP_1_S2_B02	��?�A�O��?
+T_EP_1_S2_B03	��?�ڧ䪺�����贵�O�W�j����D���.. \n�i�O.. �A���ˤl...
+T_EP_1_S2_B04	��p,�A�ݧA�@��, �A�u���O�����贵?
+T_EP_1_S2_B05	�A�O���̨Ӫ�!?��ڰ�����!?
+T_EP_1_S2_B06	�ڪ��W�r�s�����.��A���M�O���F�n�ն���.
+T_EP_1_S2_B07	FSBB...\n�p�G�A�O�ڧ䪺�����贵,�A�@�w���D�a?
+T_EP_1_S2_B08	FS......\n��,�ڨӰݧA.
+T_EP_1_S2_B09	ԣ
+T_EP_1_S2_B10	�p�G�O������, \n�ڬ۫H�A�]�|���۷�����O,�p��?
+T_EP_1_S2_B11	�����Ӥ��|���A����a?
+T_EP_1_S2_B12	���n����. \n����,�n���n�����@�@?���ڬݬݧA����O..
+T_EP_1_S2_B13	�ڪ��N��]�p��. \n�ڤ]�Q���I�ݨ�. Freezing Flame���u��O..
+T_EP_1_S2_A01	�Ǩ��O�u��. \n�u���S���i�H�D�窺�a��.
+T_EP_1_S2_A02	......
+T_EP_1_S2_A03	�ҥH,�p��?\n���w�ڪ���O��?
+T_EP_1_S2_A04	�i�H����,�Q��A�ն�..
+T_EP_1_S2_A05	���A�ݪ��i���O�ڪ�����
+T_EP_1_S2_A06	���M,�ڬ۫H
+T_EP_1_S2_A07	���A�O
+T_EP_1_S2_A08	�A�{���o�O����?
+T_EP_1_S2_A09	....... \n...�ܦn��.�A�o�å�.
+T_EP_1_S2_A10	�n�a.�M�A�b�@�_���Ӥ��|�L��.
+T_EP_1_S2_A11	�z,����!\n �H��h�h����, �����贵.
+T_EP_1_S3_B01	��F,��ڭ̦�����ƶ�?
+T_EP_1_S3_B02	�o��ƻP���D�L��,�z�N���n�b�G����
+T_EP_1_S3_B03	�i�c.
+T_EP_1_S3_B04	�����贵, �A��,���M�ڵ��F�ڪ��ШD..
+T_EP_1_S3_B05	���S���?
+T_EP_1_S3_B06	!?
+T_EP_1_S3_B07	~~~�Q�n��˶�? \n�����H�F
+T_EP_1_S3_B08	����?
+T_EP_1_S3_B09	�n�n�Q�Q.�Q�Q�ڬ�����S����A�̲ն�, \n�J�ӷQ�@�w��Q��.
+T_EP_1_S3_B10	......
+T_EP_1_S3_B11	�]���L�̮z?
+T_EP_1_S3_B12	����!?.
+T_EP_1_S3_B13	�n��...���M�ܷS�H��,���]�O�n���|.�C\n����Q���D,���ڴN���A���D�a.�ӥB�|�h���ߴv.\n����� �F�Ѷ�?
+T_EP_1_S3_B14	���M!\n�N���@�ܴΪ��m�߹�H�a. �o�˫ܤ���...
+T_EP_1_S3_B15	��Ӧp���r.
+T_EP_1_S3_B16	�m�߹�H��,�`ı�o�֤F�Ǥ���,
+T_EP_1_S3_B17	�����贵,��򻡳o�򬽪���.
+T_EP_1_S3_B18	����,����,�n���x�y���a...���n�ѤF��!
+T_EP_1_S3_A01	���F�S����?
+T_EP_1_S3_A02	��
+T_EP_1_S3_A03	�i�O,�]���դF���n�����ǨƱ�.
+T_EP_1_S3_A04	�S��,�����n�ɧ֧�줤�W. \n�o���~�� 2on2���m�ߪ���...
+T_EP_1_S3_A05	�A����H��?
+T_EP_1_S3_A06	��,�]�����L�L...
+T_EP_1_S3_A07	�b���ǳå뤤,�n�����@�Ӥ��������W. \n�n������?
+T_EP_1_S3_A08	���ǳå�?
+T_EP_1_S3_A09	��診�ǳå�r.. �¦��s��������.
+T_EP_1_S3_A10	�z,�W�r�u��..
+T_EP_1_S3_A11	���ǳå�O�̧C����. \n�W�������������å�.
+T_EP_1_S3_A12	��..���n����.
+T_EP_1_S4_B01	�ҥH,�쩳���? \n ť��F�S��? �������өM�ܮz���ڭ̤���..?
+T_EP_1_S4_B02	����,�S���O���������z..
+T_EP_1_S4_B03	�A,�H���W?�ӻ��ݨӮ�������.
+T_EP_1_S4_B04	�G�M, ���F�n�ѥ[FSBB���T�ʤ@�ӤH. \n�ҥH�Q������?
+T_EP_1_S4_B05	��,�Q�o�{�F��?
+T_EP_1_S4_B06	�O�~�|,�ڤ��O�ӫ���, \n�ڬO�Ӵ���. �n�T�w�ڪ��O�ЬO�_���~
+T_EP_1_S4_B07	���ݭn�Ǥf,�ӧa!
+T_EP_1_S4_B08	�ڷ|���ݵ�.�O���ڥ���!
+T_EP_1_S4_A01	�G�M,�����贵. \n�٦����줽�D.�u�O�������y��.
+T_EP_1_S4_A02	��,����.
+T_EP_1_S4_A03	�����贵�ն����z��,�ڲש�F�ѤF. \n���M���O����,���O�A�����ɸ̦��Y�تF��.
+T_EP_1_S4_A04	��򻡪�,���M������,���O���l�ޤH����O.. \n�`���ܦ���.�H��A�Ӥ�@��a.
+T_EP_1_S4_A05	�n,�U���A��!
+T_EP_1_S4_A06	...�i�O,�p��r?�H\n�ڭ̪����W��ɡH
+T_EP_1_S4_A07	�o...
+T_EP_1_S4_A08	......
+T_EP_1_S4_A09	�L...�O���ڤ��O�ܡH
+T_EP_1_S4_A10	����I�H\n�������D�O�����Ӫ���?
+T_EP_1_S4_A11	������b�o��...
+T_EP_1_S5_B01	�A�N�O����.
+T_EP_1_S5_B02	......
+T_EP_1_S5_B03	�q���������ť���L. \nť���J��~�V��a? ���o��?\n���[�e����O�ǻ�?
+T_EP_1_S5_B04	�����贵!
+T_EP_1_S5_B05	�ܿ��, �u��. \n��}�F�~�V�]�S��k��ģ.
+T_EP_1_S5_B06	......
+T_EP_1_S5_B07	�i�O,�쩳�O���^��?\n���O����x�y�F��?
+T_EP_1_S5_B08	�ڨS�����, �u�O�~�V�ӥH. \n��ۧa,�����. ���D�O�Q�Ӭݧڪ�����.
+T_EP_1_S5_B09	��,����??
+T_EP_1_S5_B10	�u��...�ڮ��ȯu�����J�F�~�V.\n�S�Q��ۤv����S��. \n�p�B�B�S�O�Q�����W���å�. 1�� 1.
+T_EP_1_S5_B11	��������j�r?\n�ϥ�,�A�]�O�ӫeNBA�y��,\n �γ\�O�{��¾�~�y���]���@�w��.
+T_EP_1_S5_B12	���޹�H�O���O�M�~�y��,�骺�ƹ�L�k����.\n�i�O���O�o��
+T_EP_1_S5_B13	�ӫ�򻡩O,���O����...�O�ؿ鱼���Pı....\n���O�۰d,�O�o�{�F�ۤv������..
+T_EP_1_S5_B14	��...
+T_EP_1_S5_B15	�i�O,�M�A���ɪ��ɭ�,�S���F�s���Pı.
+T_EP_1_S5_B16	�s���Pı?
+T_EP_1_S5_B17	���¦��s���������W�����L�a?\n�u�A�����ɤ����۬Y���F��v....\n�ڤ]���o�˪��Pı.�@�w���Y�ؤO�q.
+T_EP_1_S5_B18	�ڤ��ѬO�Q�ӦA���T�w���O����.
+T_EP_1_S5_B19	�S�n 1on1 ���ӭt��?
+T_EP_1_S5_B20	��,�W���ܹ藍�_.���ѬO�ӯu��. \n�Ϊ̧A�̨�Ӥ@�_��ڤ@�Ӥ��ɤ]�i�H.
+T_EP_1_S5_B21	�A������...�A�ڭ̬O���O?�I�H
+T_EP_1_S5_B22	�A�N�O�����贵�a?\n��ť���F.���T�O�n���e��.�A�Ӥ�@���a.
+T_EP_1_S5_B23	�n���I\n�o�۫H�ߡB�O�u����.
+T_EP_1_S5_B24	���@�U,�����贵!
+T_EP_1_S5_B25	���F!?
+T_EP_1_S5_B26	����,����,�u��...�o���u���|�o����O��?
+T_EP_1_S5_B27	���G�ڬO�L�k�O��.\n�o���Ҧ����O�q�ɤ]�\�̵M�|���A����.
+T_EP_1_S5_B28	���..ť�_�ӹ��O���e�����Ǥf..
+T_EP_1_S5_B29	��F,�i�O��,���ӬO���|�o�ͨ��بƱ�.\n�����D������,���ѤO�q����¶�ۧڪ����� \n�ڦ��o�طPı...
+T_EP_1_S5_B30	���ݭn�x��,�� �}�l�a!
+T_EP_1_S5_A01	�o..�N�O����..
+T_EP_1_S5_A02	.....
+T_EP_1_S5_A03	��F.
+T_EP_1_S5_A04	��F.. 2�~�F�a? \n 2�~���ťը̵M��o���o�ع�O..�W��H..
+T_EP_1_S5_A05	���L�F�a,���ެO�������,��F�N�O��F. \n...�i�O,�G�u�ܼF�`,�o�Pı..
+T_EP_1_S5_A06	�ܪ��ɶ��ڳ��ѤF�o�Pı. \n�گu�����J�F�~�V.
+T_EP_1_S5_A07	�A�ѤF����,������?
+T_EP_1_S5_A08	����..
+T_EP_1_S5_A09	��,��F. \n�ϥ�,�A���ڷQ��F���n���Ʊ�.����.
+T_EP_1_S5_A10	���,���M�ۤv�@�ӤH�H�K�U�M�w.
+T_EP_1_S5_A11	�H�ᦳ�����?
+T_EP_1_S5_A12	�ڥi�H����A���n���¶�?
+T_EP_1_S5_A13	����?
+T_EP_1_S5_A14	�A���ڷQ��F���n���Ʊ�,����. \n�A��, ���b�䤤�W��a?
+T_EP_1_S5_A15	!!
+T_EP_1_S5_A16	!?
+T_EP_1_S5_A17	�ڦ��@�ӤH,���S���Q�n�[�J? \n���M�̪�̵M�|���J�~�V, \n���O�u�n�N��y�N��J�A��
+T_EP_1_S5_A18	�y�Ѱ�,���M��L�h��...�z
+T_EP_1_S5_A19	��,���M�w���,����!
+T_EP_1_S5_A20	......
+T_EP_1_S5_A21	���@�U,���D�A�Q�Ϲ�?
+T_EP_1_S5_A22	��..�H�K�A��.
+T_EP_1_S5_A23	�M�w!\n�H��h����!�����贵,����!
+T_EP_1_S5_A24	�y�w�g���F 3�W.�p�B�S�D�`�z�Q,�N�o��..�z
+T_EP_1_S6_B01	�S������,���D.�٦������贵.
+T_EP_1_S6_B02	�O�A�s�ڤ��D�F. \n�s�ڦ����.�ڭ̬O�B�Ͱ�.
+T_EP_1_S6_B03	������,�ѵ��A�F,���D... �����... \n...�ڡH �A�H\n�ܲ���..
+T_EP_1_S6_B04	��F,�O����������s�έ�,�Цh����.
+T_EP_1_S6_B05	��, ��...\n ��F,���ѬO����Ʊ���?�����
+T_EP_1_S6_B06	����..\n��ڤS��n,�ڷQ���ӽT�{.
+T_EP_1_S6_B07	�T�{����?
+T_EP_1_S6_B08	�ڪ��K no.1�O���@��
+T_EP_1_S6_B09	!!
+T_EP_1_S6_B10	���w�Q��a?
+T_EP_1_S6_B11	��ӬO�u��.
+T_EP_1_S6_B12	�Υ��O�@�ԧa. \n�ڦ��F�԰�������
+T_EP_1_S6_B13	���D�F,�N�Ӥ�a
+T_EP_1_S6_A01	......
+T_EP_1_S6_A02	Ĺ�F!
+T_EP_1_S6_A03	��, ��ӬO�o��
+T_EP_1_S6_A04	�O�ܴΪ�����. \n �A�̬O�ܴΪ�����.
+T_EP_1_S6_A05	�A,�ڷQ�_�ӤF,�A�O����? \n����Ĺ���F�F
+T_EP_1_S6_A06	�����O�ڪ��O�q
+T_EP_1_S6_A07	�����O�Q�n�i�J����,�i�O�ӥثe�ӬݬO�S���Ӻ�.\n�Ѽֳ����ɴN�����,���q�U�y����}�l��a...
+T_EP_1_S6_A08	���W�F
+T_EP_1_S6_A09	�n�Q�A�ݤ@��. \n���M,���|�骺.
+T_EP_1_S6_A10	�ڤ]�O.
+T_EP_1_S6_A11	�ӧa,�N�o���~�򨫤U�h!�p�G�i�H,�p�G�O�ڭ�
+T_EP_1_S6_A12	��,��F,�H�ᦳ�ܦh�W�j���å�... \n���|�]���鱼�F�N���F�a?
+T_EP_1_S6_A13	�w�g�S�ƤF. \n�ӥB���A��,�ڬ۫H�@�w�|�ܱj.
+T_EP_1_S6_A14	�z,�W�N��!\n���ֳ��]�X�ӤF!
+T_EP_1_S6_A15	��˰�~ �ܦnť��.���藍�|�N.�٥R���F�����O..
+T_EP_1_S6_A16	������, \n�ҥH�Q�n���?
+T_EP_1_S6_A17	���D�F,���D�F.�H�K��.
+T_EP_1_S6_A18	��F,�ڭ̪����W�n������O?\n�n�����ɭԷ|�ݭn.
+T_EP_1_S6_A19	�N�O����,�٨S���Q�L.
+T_EP_1_S6_A20	�ڦ��Ӧn�Q�k, �����贵�M�ּ֪�..
+T_EP_1_S6_A21	���D��,���D��.
+T_EP_1_S6_A22	��˰�,�ڥ��S��k�}����.
+T_EP_1_S6_A23	�ڦ��Q�L. \n���q�L�h�N�Q��, \n' Angel Arrow���p��,�ڷQ�M��������ζH�]�ܷf..?
+T_EP_1_S6_A24	���ӭ���
+T_EP_1_S6_A25	�uPHoEnIX�v...����?
+T_EP_1_S6_A26	PHoEnIX
+T_EP_1_S6_A27	��������,�ܤ����C..
+T_EP_1_S6_A28	�Aı�o�O?�����贵?
+T_EP_1_S6_A29	��.. �n.. ����..
+T_EP_1_S6_A30	�n�a, ���N�M�w�s�uPHoEnIX�v!\n�i�O,�A���D��>\n���ެO���O������..
+T_EP_1_S6_A31	���M��,�M���|��
+T_EP_1_S6_A32	�]�S����n��.
+T_EP_1_S6_A33	�����h���Q��ù���F
+T_EP_1_S6_A34	�n!�uPHoEnIX�v Go! 
+T_EP_2_S1_B01	2_S1_B01
+T_EP_2_S1_B02	2_S1_B02
+T_EP_2_S1_B03	2_S1_B03
+T_EP_2_S1_B04	2_S1_B04
+T_EP_2_S1_B05	2_S1_B05
+T_EP_2_S1_B06	2_S1_B06
+T_EP_2_S1_B07	2_S1_B07
+T_EP_2_S1_A01	2_S1_A01
+T_EP_2_S1_A02	2_S1_A02
+T_EP_2_S1_A03	2_S1_A03
+T_EP_2_S1_A04	2_S1_A04
+T_EP_2_S1_A05	2_S1_A05
+T_EP_2_S1_A06	2_S1_A06
+T_EP_2_S1_A07	2_S1_A07
+T_EP_2_S1_A08	2_S1_A08
+T_EP_2_S1_A09	2_S1_A09
+T_EP_2_S1_A10	2_S1_A10
+T_EP_2_S1_A11	2_S1_A11
+T_EP_2_S1_A12	2_S1_A12
+T_EP_2_S1_A13	2_S1_A13
+T_EP_2_S1_A14	2_S1_A14
+T_EP_2_S1_A15	2_S1_A15
+T_EP_2_S1_A16	2_S1_A16
+T_EP_2_S1_A17	2_S1_A17
+T_EP_2_S1_A18	2_S1_A18
+T_EP_2_S1_A19	2_S1_A19
+T_EP_2_S1_A19_1	2_S1_A19_1
+T_EP_2_S1_A20	2_S1_A20
+T_EP_2_S1_A21	2_S1_A21
+T_EP_2_S1_A22	2_S1_A22
+T_EP_2_S1_A23	2_S1_A23
+T_EP_2_S1_A24	2_S1_A24
+T_EP_2_S1_A25	2_S1_A25
+T_EP_2_S1_A26	2_S1_A26
+T_EP_2_S1_A27	2_S1_A27
+T_EP_2_S1_A28	2_S1_A28
+T_EP_2_S2_B01	2_S2_B01
+T_EP_2_S2_B02	2_S2_B02
+T_EP_2_S2_B03	2_S2_B03
+T_EP_2_S2_B04	2_S2_B04
+T_EP_2_S2_B05	2_S2_B05
+T_EP_2_S2_B05_1	2_S2_B05_1
+T_EP_2_S2_B06	2_S2_B06
+T_EP_2_S2_B07	2_S2_B07
+T_EP_2_S2_B07_1	2_S2_B07_1
+T_EP_2_S2_B08	2_S2_B08
+T_EP_2_S2_B09	2_S2_B09
+T_EP_2_S2_B10	2_S2_B10
+T_EP_2_S2_B11	2_S2_B11
+T_EP_2_S2_B12	2_S2_B12
+T_EP_2_S2_B13	2_S2_B13
+T_EP_2_S2_B14	2_S2_B14
+T_EP_2_S2_B15	2_S2_B15
+T_EP_2_S2_B16	2_S2_B16
+T_EP_2_S2_B17	2_S2_B17
+T_EP_2_S2_B18	2_S2_B18
+T_EP_2_S2_B19	2_S2_B19
+T_EP_2_S2_B20	2_S2_B20
+T_EP_2_S2_B21	2_S2_B21
+T_EP_2_S2_B22	2_S2_B22
+T_EP_2_S2_A01	2_S2_A01
+T_EP_2_S2_A02	2_S2_A02
+T_EP_2_S2_A03	2_S2_A03
+T_EP_2_S2_A04	2_S2_A04
+T_EP_2_S2_A05	2_S2_A05
+T_EP_2_S2_A06	2_S2_A06
+T_EP_2_S2_A07	2_S2_A07
+T_EP_2_S2_A08	2_S2_A08
+T_EP_2_S2_A09	2_S2_A09
+T_EP_2_S3_B01	2_S3_B01
+T_EP_2_S3_B02	2_S3_B02
+T_EP_2_S3_B03	2_S3_B03
+T_EP_2_S3_B04	2_S3_B04
+T_EP_2_S3_B05	2_S3_B05
+T_EP_2_S3_B06	2_S3_B06
+T_EP_2_S3_B07	2_S3_B07
+T_EP_2_S3_B08	2_S3_B08
+T_EP_2_S3_B09	2_S3_B09
+T_EP_2_S3_B10	2_S3_B10
+T_EP_2_S3_B11	2_S3_B11
+T_EP_2_S3_B12	2_S3_B12
+T_EP_2_S3_B13	2_S3_B13
+T_EP_2_S3_A01	2_S3_A01
+T_EP_2_S3_A02	2_S3_A02
+T_EP_2_S3_A03	2_S3_A03
+T_EP_2_S3_A04	2_S3_A04
+T_EP_2_S3_A05	2_S3_A05
+T_EP_2_S3_A06	2_S3_A06
+T_EP_2_S3_A07	2_S3_A07
+T_EP_2_S3_A08	2_S3_A08
+T_EP_2_S3_A09	2_S3_A09
+T_EP_2_S3_A10	2_S3_A10
+T_EP_2_S3_A11	2_S3_A11
+T_EP_2_S3_A12	2_S3_A12
+T_EP_2_S3_A13	2_S3_A13
+T_EP_2_S3_A14	2_S3_A14
+T_EP_2_S3_A15	2_S3_A15
+T_EP_2_S3_A16	2_S3_A16
+T_EP_2_S3_A17	2_S3_A17
+T_EP_2_S3_A18	2_S3_A18
+T_EP_2_S3_A19	2_S3_A19
+T_EP_2_S3_A20	2_S3_A20
+T_EP_2_S3_A21	2_S3_A21
+T_EP_2_S3_A22	2_S3_A22
+T_EP_2_S4_B01	2_S4_B01
+T_EP_2_S4_B02	2_S4_B02
+T_EP_2_S4_B03	2_S4_B03
+T_EP_2_S4_B04	2_S4_B04
+T_EP_2_S4_B05	2_S4_B05
+T_EP_2_S4_B06	2_S4_B06
+T_EP_2_S4_B07	2_S4_B07
+T_EP_2_S4_B08	2_S4_B08
+T_EP_2_S4_B09	2_S4_B09
+T_EP_2_S4_B10	2_S4_B10
+T_EP_2_S4_B11	2_S4_B11
+T_EP_2_S4_B12	2_S4_B12
+T_EP_2_S4_B13	2_S4_B13
+T_EP_2_S4_B14	2_S4_B14
+T_EP_2_S4_B15	2_S4_B15
+T_EP_2_S4_B16	2_S4_B16
+T_EP_2_S4_B17	2_S4_B17
+T_EP_2_S4_B18	2_S4_B18
+T_EP_2_S4_B19	2_S4_B19
+T_EP_2_S4_B20	2_S4_B20
+T_EP_2_S4_B21	2_S4_B21
+T_EP_2_S4_B22	2_S4_B22
+T_EP_2_S4_B23	2_S4_B23
+T_EP_2_S4_B24	2_S4_B24
+T_EP_2_S4_A01	2_S4_A01
+T_EP_2_S4_A02	2_S4_A02
+T_EP_2_S4_A03	2_S4_A03
+T_EP_2_S4_A04	2_S4_A04
+T_EP_2_S4_A05	2_S4_A05
+T_EP_2_S4_A06	2_S4_A06
+T_EP_2_S4_A07	2_S4_A07
+T_EP_2_S4_A08	2_S4_A08
+T_EP_2_S4_A09	2_S4_A09
+T_EP_2_S4_A10	2_S4_A10
+T_EP_2_S4_A11	2_S4_A11
+T_EP_2_S4_A12	2_S4_A12
+T_EP_2_S4_A13	2_S4_A13
+T_EP_2_S4_A14	2_S4_A14
+T_EP_2_S4_A15	2_S4_A15
+T_EP_2_S5_B01	2_S5_B01
+T_EP_2_S5_B02	2_S5_B02
+T_EP_2_S5_B03	2_S5_B03
+T_EP_2_S5_B04	2_S5_B04
+T_EP_2_S5_B05	2_S5_B05
+T_EP_2_S5_B06	2_S5_B06
+T_EP_2_S5_B07	2_S5_B07
+T_EP_2_S5_B08	2_S5_B08
+T_EP_2_S5_B09	2_S5_B09
+T_EP_2_S5_B10	2_S5_B10
+T_EP_2_S5_B11	2_S5_B11
+T_EP_2_S5_A01	2_S5_A01
+T_EP_2_S5_A02	2_S5_A02
+T_EP_2_S5_A03	2_S5_A03
+T_EP_2_S5_A04	2_S5_A04
+T_EP_2_S5_A05	2_S5_A05
+T_EP_2_S5_A06	2_S5_A06
+T_EP_2_S5_A07	2_S5_A07
+T_EP_2_S5_A08	2_S5_A08
+T_EP_2_S5_A09	2_S5_A09
+T_EP_2_S5_A10	2_S5_A10
+T_EP_2_S5_A11	2_S5_A11
+T_EP_2_S5_A12	2_S5_A12
+T_EP_2_S5_A13	2_S5_A13
+T_EP_2_S5_A14	2_S5_A14
+T_EP_2_S5_A15	2_S5_A15
+T_EP_2_S5_A16	2_S5_A16
+T_EP_2_S5_A17	2_S5_A17
+T_EP_2_S5_A17_1	2_S5_A17_1
+T_EP_2_S5_A18	2_S5_A18
+T_EP_2_S5_A19	2_S5_A19
+T_EP_2_S5_A20	2_S5_A20
+T_EP_2_S5_A21	2_S5_A21
+T_EP_2_S5_A22	2_S5_A22
+T_EP_2_S5_A23	2_S5_A23
+T_EP_2_S5_A24	2_S5_A24
+T_EP_2_S5_A25	2_S5_A25
+T_EP_2_S5_A26	2_S5_A26
+T_EP_2_S5_A27	2_S5_A27
+T_EP_2_S5_A28	2_S5_A28
+T_EP_3_S1_B01	3_S1_B01
+T_EP_3_S1_B02	3_S1_B02
+T_EP_3_S1_B03	3_S1_B03
+T_EP_3_S1_B04	3_S1_B04
+T_EP_3_S1_B05	3_S1_B05
+T_EP_3_S1_B06	3_S1_B06
+T_EP_3_S1_B07	3_S1_B07
+T_EP_3_S1_A01	3_S1_A01
+T_EP_3_S1_A02	3_S1_A02
+T_EP_3_S1_A03	3_S1_A03
+T_EP_3_S1_A04	3_S1_A04
+T_EP_3_S1_A05	3_S1_A05
+T_EP_3_S1_A06	3_S1_A06
+T_EP_3_S1_A07	3_S1_A07
+T_EP_3_S1_A08	3_S1_A08
+T_EP_3_S1_A09	3_S1_A09
+T_EP_3_S1_A10	3_S1_A10
+T_EP_3_S1_A11	3_S1_A11
+T_EP_3_S1_A12	3_S1_A12
+T_EP_3_S1_A13	3_S1_A13
+T_EP_3_S1_A14	3_S1_A14
+T_EP_3_S1_A15	3_S1_A15
+T_EP_3_S1_A16	3_S1_A16
+T_EP_3_S1_A17	3_S1_A17
+T_EP_3_S2_B01	3_S2_B01
+T_EP_3_S2_B02	3_S2_B02
+T_EP_3_S2_B03	3_S2_B03
+T_EP_3_S2_B04	3_S2_B04
+T_EP_3_S2_B05	3_S2_B05
+T_EP_3_S2_B06	3_S2_B06
+T_EP_3_S2_B07	3_S2_B07
+T_EP_3_S2_B08	3_S2_B08
+T_EP_3_S2_B09	3_S2_B09
+T_EP_3_S2_B10	3_S2_B10
+T_EP_3_S2_B11	3_S2_B11
+T_EP_3_S2_B12	3_S2_B12
+T_EP_3_S2_A01	3_S2_A01
+T_EP_3_S2_A02	3_S2_A02
+T_EP_3_S2_A03	3_S2_A03
+T_EP_3_S2_A04	3_S2_A04
+T_EP_3_S2_A05	3_S2_A05
+T_EP_3_S2_A06	3_S2_A06
+T_EP_3_S2_A07	3_S2_A07
+T_EP_3_S2_A08	3_S2_A08
+T_EP_3_S2_A09	3_S2_A09
+T_EP_3_S2_A10	3_S2_A10
+T_EP_3_S2_A11	3_S2_A11
+T_EP_3_S2_A12	3_S2_A12
+T_EP_3_S2_A13	3_S2_A13
+T_EP_3_S2_A14	3_S2_A14
+T_EP_3_S2_A15	3_S2_A15
+T_EP_3_S2_A16	3_S2_A16
+T_EP_3_S2_A17	3_S2_A17
+T_EP_3_S2_A18	3_S2_A18
+T_EP_3_S2_A19	3_S2_A19
+T_EP_3_S2_A20	3_S2_A20
+T_EP_3_S2_A21	3_S2_A21
+T_EP_3_S2_A22	3_S2_A22
+T_EP_3_S2_A23	3_S2_A23
+T_EP_3_S3_B01	3_S3_B01
+T_EP_3_S3_B02	3_S3_B02
+T_EP_3_S3_B03	3_S3_B03
+T_EP_3_S3_A01	3_S3_A01
+T_EP_3_S3_A02	3_S3_A02
+T_EP_3_S3_A03	3_S3_A03
+T_EP_3_S3_A04	3_S3_A04
+T_EP_3_S3_A05	3_S3_A05
+T_EP_3_S3_A06	3_S3_A06
+T_EP_3_S3_A07	3_S3_A07
+T_EP_3_S3_A08	3_S3_A08
+T_EP_3_S4_B01	3_S4_B01
+T_EP_3_S4_B02	3_S4_B02
+T_EP_3_S4_B03	3_S4_B03
+T_EP_3_S4_B04	3_S4_B04
+T_EP_3_S4_B05	3_S4_B05
+T_EP_3_S4_B06	3_S4_B06
+T_EP_3_S4_B07	3_S4_B07
+T_EP_3_S4_B08	3_S4_B08
+T_EP_3_S4_B09	3_S4_B09
+T_EP_3_S4_B10	3_S4_B10
+T_EP_3_S4_B11	3_S4_B11
+T_EP_3_S4_B12	3_S4_B12
+T_EP_3_S4_B13	3_S4_B13
+T_EP_3_S4_A01	3_S4_A01
+T_EP_3_S4_A02	3_S4_A02
+T_EP_3_S4_A03	3_S4_A03
+T_EP_3_S4_A04	3_S4_A04
+T_EP_3_S4_A05	3_S4_A05
+T_EP_3_S4_A06	3_S4_A06
+T_EP_3_S4_A07	3_S4_A07
+T_EP_3_S4_A08	3_S4_A08
+T_EP_3_S4_A09	3_S4_A09
+T_EP_3_S4_A10	3_S4_A10
+T_EP_3_S4_A11	3_S4_A11
+T_EP_3_S4_A12	3_S4_A12
+T_EP_3_S4_A13	3_S4_A13
+T_EP_3_S4_A14	3_S4_A14
+T_EP_3_S4_A15	3_S4_A15
+T_EP_3_S4_A16	3_S4_A16
+T_EP_3_S4_A17	3_S4_A17
+T_EP_3_S4_A18	3_S4_A18
+T_EP_3_S5_B01	3_S5_B01
+T_EP_3_S5_B02	3_S5_B02
+T_EP_3_S5_B03	3_S5_B03
+T_EP_3_S5_B04	3_S5_B04
+T_EP_3_S5_B05	3_S5_B05
+T_EP_3_S5_A01	3_S5_A01
+T_EP_3_S5_A02	3_S5_A02
+T_EP_3_S5_A03	3_S5_A03
+T_EP_3_S5_A04	3_S5_A04
+T_EP_3_S5_A05	3_S5_A05
+T_EP_3_S5_A06	3_S5_A06
+T_EP_3_S5_A07	3_S5_A07
+T_EP_3_S5_A08	3_S5_A08
+T_EP_3_S5_A09	3_S5_A09
+T_EP_3_S5_A10	3_S5_A10
+T_EP_3_S5_A11	3_S5_A11
+T_EP_3_S5_A12	3_S5_A12
+T_KEY_CODE_UP	��
+T_KEY_CODE_DOWN	��
+T_KEY_CODE_LEFT	��
+T_KEY_CODE_RIGHT	��
+T_KEY_CODE_NULL	�L
+T_KEY_EXPLAIN_01_1	��H�����e����.
+T_KEY_EXPLAIN_01_2	(�ܧ�����h�i�H����)
+T_KEY_EXPLAIN_02_1	��H�����Ჾ��.
+T_KEY_EXPLAIN_02_2	(�ܧ�����h�i�H����)
+T_KEY_EXPLAIN_03_1	��H����������
+T_KEY_EXPLAIN_03_2	(�ܧ�����h�i�H����)
+T_KEY_EXPLAIN_04_1	��H�����k����
+T_KEY_EXPLAIN_04_2	(�ܧ�����h�i�H����)
+T_KEY_EXPLAIN_05_1	����/��}�B�y
+T_KEY_EXPLAIN_05_2	�u��//�o���y
+T_KEY_EXPLAIN_05_3	����y/�x�O�y
+T_KEY_EXPLAIN_06_1	����/�n�D�ǲy �ǲy
+T_KEY_EXPLAIN_06_2	�u��/�ۺI
+T_KEY_EXPLAIN_06_3	����y/�������y(�ݧޯ�l)
+T_KEY_EXPLAIN_07_1	����/��y
+T_KEY_EXPLAIN_07_2	�u��/����
+T_KEY_EXPLAIN_07_3	����y/���x�O�y
+T_KEY_EXPLAIN_08_1	����/���@�d��
+T_KEY_EXPLAIN_08_2	�u��/�ۧC���u
+T_KEY_EXPLAIN_08_3	����y/�x�U�d��(�ݧޯ�)
+T_KEY_EXPLAIN_09_1	���w�ؼжǲy
+T_KEY_EXPLAIN_09_2	(�]�B�ǲy���ޯ�ݨD)
+T_KEY_EXPLAIN_10_1	���w�ؼжǲy
+T_KEY_EXPLAIN_10_2	(�]�B�ǲy���ޯ�ݨD)
+T_KEY_EXPLAIN_11_1	5:5 �����M�Ϋ��w�ǲy
+T_KEY_EXPLAIN_11_2	(�]�B�ǲy���ޯ�ݨD)
+T_KEY_EXPLAIN_12_1	5:5 �����M�Ϋ��w�ǲy
+T_KEY_EXPLAIN_12_2	(�]�B�ǲy���ޯ�ݨD)
+T_KEY_EXPLAIN_13_1	�ϥΧޯ�.
+T_KEY_EXPLAIN_13_2	(�аѦҭӧޯ઺���e)
+T_KEY_EXPLAIN_14_1	�ϥιD��.
+T_KEY_EXPLAIN_15_1	5:5 �����M�γt��B�y
+T_KEY_EXPLAIN_16_1	��� : Good Job!! Good Move! Nice Play!! 
+T_KEY_EXPLAIN_17_1	��� : Nice�ǲy! Good�U��
+T_KEY_EXPLAIN_17_2	��� : Nice�U��! Good�ǲy!
+T_KEY_EXPLAIN_18_1	��� : ��p. �藍�_.sorry
+T_KEY_EXPLAIN_19_1	��� : ���@�d��
+T_KEY_EXPLAIN_20_1	��� : �x�U�d��
+T_KEY_EXPLAIN_21_1	���:���!
+T_KEY_EXPLAIN_22_1	�Υ��Macro�ӧ�`�Ϊ��y�l
+T_KEY_EXPLAIN_22_2	�i�H�n�J.
+T_KEY_EXPLAIN_23_1	�Υ��Macro�ӧ�`�Ϊ��y�l
+T_KEY_EXPLAIN_23_2	�i�H�n�J.
+T_KEY_EXPLAIN_24_1	�Υ��Macro�ӧ�`�Ϊ��y�l
+T_KEY_EXPLAIN_24_2	�i�H�n�J.
+T_KEY_EXPLAIN_25_1	�Υ��Macro�ӧ�`�Ϊ��y�l
+T_KEY_EXPLAIN_25_2	�i�H�n�J.
+T_KEY_EXPLAIN_26_1	���ɤ��ܧ����.
+T_KEY_EXPLAIN_27_1	���.
+T_KEY_EXPLAIN_28_1	�P�P�������.
+T_KEY_EXPLAIN_29_1	����W�ХܻP
+T_KEY_EXPLAIN_29_2	��͹ϥܼХܪ��]�w�ഫ
+T_KEY_EXPLAIN_30_1	����W�ХܻP
+T_KEY_EXPLAIN_30_2	��͹ϥܼХܪ��]�w�ഫ(�f��)
+T_KEY_EXPLAIN_31_1	���w���. \n
+T_KEY_EXPLAIN_31_2	���w���.
+T_KEY_EXPLAIN_32_1	�ϥΧޯ�.
+T_KEY_EXPLAIN_32_2	(�аѦҭӧޯ઺���e)
+T_KEY_EXPLAIN_33_1	��ӹ������Y��V��L��
+T_KEY_MSG_01	�Ы��w�n�]�w����
+T_KEY_MSG_02	�����H�]�w����.�p�~��n�Q�Φ��䰵�]�w��,��ثe����]�w����N�|�Q�R��.�A�n�~��]�w��?
+T_MSG_FREECOURT_01	%s �w�g���}Free star�s��.
+T_MSG_FREECOURT_02	�D���H���i���}�y���i��C��. ���I��j�U���e�h�j�U. 
+T_MSG_FREECOURT_03	%s�w�����s���ХD.
+T_INFO_FREECOURT_01	LEFT SIDE
+T_INFO_FREECOURT_02	RIGHT SIDE
+T_INFO_CHAR_001	�u��
+T_INFO_CHAR_002	����
+T_INFO_CHAR_003	�魫
+T_INFO_CHAR_004	����
+T_INFO_SCHAR_001	�����
+T_INFO_SCHAR_002	MIAMI PHoEnIX
+T_INFO_SCHAR_003	���γt�׷P������ \n�M�Ӧۥ~�򪺾U�Q�������� ��M��.
+T_INFO_SCHAR_004	�b�̨ήɾ��ϥΪ������O \n ���M�i�H�i�{���������\�v\n�i�O�]������í�w \n,�������ݺ믫�W������
+T_INFO_SCHAR_005	SCHAR_005
+T_INFO_SCHAR_006	SCHAR_006
+T_INFO_SCHAR_007	SCHAR_007
+T_INFO_SCHAR_008	SCHAR_008
+T_INFO_SCHAR_009	SCHAR_009
+T_INFO_SCHAR_010	SCHAR_010
+T_INFO_SCHAR_011	SCHAR_011
+T_INFO_SCHAR_012	SCHAR_012
+T_INFO_MINIGAME_001	Exp : +%d, Point : +%d
+T_INFO_CHARINFO	%s (%d Cm)
+T_CMD_FOUL	FOUL
+T_CMD_FOULOUT	FOULOUT
+T_PCBANG_ERROR_01	ERROR_01
+T_PCBANG_ERROR_02	ERROR_02
+T_PCBANG_ERROR_03	ERROR_03
+T_PCBANG_ERROR_04	ERROR_04
+T_TOUR_GAMEMODE_01	�M��
+T_TOUR_GAMEMODE_02	4�j
+T_TOUR_GAMEMODE_03	8�j
+T_TOUR_GAMEMODE_04	%d�j
+T_TOUR_ERROR_01	�L�k�i�J��ԡC
+T_TOUR_ERROR_02	��Զ���w���C
+T_TOUR_ERROR_03	��Ը�ƿ��~�C
+T_TOUR_ERROR_04	��ԥu���b�߶�7�I��12�I�~�i�H�i��C
+T_TOUR_ERROR_05	TOP�A���ɵn���ɶ��O�q %d�I %d���}�l�C
+T_TOUR_ERROR_06	TOP�A���ɨ̷Ӷ��ǡA�i�H��256���ѥ[�C�ܥi���A�z���ѥ[�ӽФӿ�F�C�д��ݤU�������|
+T_TOUR_ERROR_07	�w���ۦP������W�١C
+T_TOUR_DISCOUNT_01	�y�� %d�j�ԧY�N�}�l�C
+T_TOUR_DISCOUNT_02	�y��M�ӾԧY�N�}�l�C
+T_TOUR_TEXTBAND_01	%s VS %s  Score %d : %d
+T_TOUR_NODETEXT_01	�i�椤(%d : %d%d)
+T_TOUR_NODETEXT_02	�C���ǳƤ��K
+T_TOUR_NODETEXT_03	%dm %d%ds
+T_TOUR_LOSE_01	�z�q�M���ɳQ�^�O�F�C�y��N�|��^�ж��C
+T_TOUR_LOSE_02	�z�q %d�j�ɳQ�^�O�F�C�y��N�|��^�ж��C
+T_TOUR_LOSE_03	�ܥi���A�z�b�A���ɪ��u�ӾԳQ�^�O�F�C�y��N�^��ж��C�p�G�Q�n�[�ݨ�L������ɡA�Ш�j�U�I��TOP�A�����[�ԫ��s�C
+T_TOUR_LOSE_04	�z�b�A����%d�j���Q�^�O�F�C�y��N�^��ж��C�p�G�Q�n�[�ݨ�L������ɡA�Ш�j�U�I��TOP�A�����[�ԫ��s�C
+T_TOUR_VICTORY_01	���ߡI�z��o��ԳӧQ�C
+T_TOUR_VICTORY_02	���߱z!! �bTOT(Top Of Tournament)���o�ӧQ
+T_TOUR_MYINFO_01	[�ѥ[:%d][4�j:%d][�u��:%d]
+T_TOUR_TROPHY	%d ���� 
+T_TOUR_TROPHY_2	����  : %d
+T_TOUR_CHAMPION_COUNT	�`�p�A�����u�� : %d
+T_TOUR_ENTER_ERROR_01	�Q�n�ѥ[TOP�A���ɪ��ܡA�ܤ֥����n�b�W�@�u���A���ɤ���o%d���H�W���u�ӡC
+T_TOUR_ENTER_ERROR_02	%d���ťH�W������~��ѥ[TOP�A����.
+T_TOUR_JOIN_01	TOP�A���ɰѥ[�ӽФw�g�}�l�C
+T_TOUR_JOIN_02	TOP�A���ɰѥ[�ӽФw�g�����C
+T_TOUR_JOIN_03	����! %s ����%s, %s, %s �bTop of Tournament�j�ɤ���o�u��
+T_TOUR_JOIN_04	TOP�A���ɰѥ[�ӽжZ�������u�ѤU %d���C
+T_TOUR_JOIN_05	�i�J��ƥ��`���ɤF. 
+T_TOUR_JOIN_06	�{�b %d������n���F�n��.
+T_TOUR_PROGRESS_01	TOP�A���ɹw�ɥ��b�i�椤�C
+T_TOUR_PROGRESS_02	TOP�A���ɽ��ɥ��b�i�椤�C
+T_TOUR_PROGRESS_03	TOP�A���ɷǨM�ɤ��u���ɥ��b�i�椤�C
+T_TOUR_PROGRESS_04	���� %s �� 
+T_TOUR_PROGRESS_05	�w�� %d �� 
+T_TOUR_PROGRESS_06	�u�� 
+T_TOUR_PROGRESS_07	�ǨM�� 
+T_TOUR_PROGRESS_08	�ثe���b�i���A���� %d�j�ɡC
+T_TOUR_PROGRESS_09	�P %s ���i�����, ��o�ӧQ.
+T_TOUR_PROGRESS_10	�L��ⶤ��, ���Ԧӳ�, �i�J�U�@������.
+T_TOUR_PROGRESS_11	 TOP�A���ɰѥ[�ӽж}�l�I�Z���I��ɶ��ѤU %d�� %d���C�ثe�� %d/256���ӽ�
+T_TOUR_COMPANY_01	%c�նi�椤
+T_TOUR_COMPANY_02	%c��
+T_TOUR_COMPANY_03	TOP�A�����u���ɶi�椤
+T_TOUR_COMPANY_04	TOP�A���ɷǨM�ɶi�椤
+T_TOUR_COMPANY_05	TOP�A���� %d�j�Զi�椤
+T_TOUR_REMAIN_TIME	%d�� %d��
+T_TOUR_NOTICE_01	�i�椤���A���� %d Season
+T_TOUR_NOTICE_02	�C�� %d��~%d�ɶ}��ƥ��A����.
+T_TOUR_TOOLTIP_01	���W�A���ɶ}��
+T_TOUR_TOOLTIP_02	�ѥ[ �ǳƤ�
+T_TOUR_TOOLTIP_03	%d�j�i�椤
+T_TOUR_TOOLTIP_04	�ݾ���
+T_TOUR_TOOLTIP_05	�����ѥ[�ӽ�.
+T_TOUR_FORCEOUT_WARNING	�n�j���X %s��?
+T_TOUR_FORCEOUT_MSG	%s�Q�����j���X�F.
+T_VIEW_DEFAULT	1024 * 768
+T_VIEW_WIDE	1280 * 768
+T_MSG_BOOST_01	%d
+T_MSG_FRIEND_027	�n�n���b���ߥؿ��̶�?
+T_MSG_FRIEND_028	�w�n���b���ߥؿ��̤F.
+T_MSG_FRIEND_029	�n�n���b�¦W�椤�ܡH
+T_MSG_FRIEND_030	�w�n���b�ڵ��ؿ��̤F.
+T_MSG_FRIEND_031	�q���ߥؿ����R����?
+T_MSG_FRIEND_032	�w�q���ߥؿ����R���F.
+T_MSG_FRIEND_033	�n�b�ڵ��ؿ����R����?
+T_MSG_FRIEND_034	�w�q�ڵ��ؿ����R���F.
+T_MSG_FRIEND_035	�]�n���b�ڵ��ؿ���,�L�k���ӽ�/�n��.
+T_MSG_REPLAY_01	??? ????
+T_MSG_REPLAY_02	�п�ܭ����ɮסC
+T_MSG_REPLAY_03	�L�k�����ª����������ɮסC
+T_MSG_REPLAY_04	���b���ʨ쭫���ж��C�еy�ԡC
+T_MSG_REPLAY_05	���\�}�ҭ����ɮסC
+T_MSG_REPLAY_06	REPLAY
+T_MSG_REPLAY_07	REPLAY MODE
+T_MSG_REPLAY_08	REPLAY_08
+T_MSG_REPLAY_09	REPLAY_09
+T_MSG_VL_MINIGAME_001	�C���i������A�O�L�k���ʨ��L�s���C
+T_MSG_VL_MINIGAME_002	�C���H�Ƥ����ɡA�C���N�|�����C
+T_MSG_VL_MINIGAME_003	�C�����i������C�аݭn�ѥ[�ܡH
+T_MSG_VL_MINIGAME_004	�C�����i������L�k�i�J�C
+T_MSG_VL_MINIGAME_005	�C���i�椤�O�L�k�i��ӽХ[�J���C
+T_MSG_VL_MINIGAME_006	%s�C���N�n�}�l�F�C�аݭn�ѥ[�ܡH
+T_MSG_VL_MINIGAME_007	�C���N�n�����F�C�{�b�L�k�[�J�C���C
+T_MSG_VL_MINIGAME_008	�аݭn�q���ݶ�������h�X�ܡH
+T_MSG_VL_MINIGAME_009	Loading���L�k�i�J�C
+T_MSG_VL_MINIGAME_010	�h�X���ʤp�C�����ѡC
+T_MSG_VL_MINIGAME_011	�ѥ[�H�Ƥw���C�ثe�L�k�ѻP�C���C
+T_MSG_VL_MINIGAME_012	�ѥ[�H�Ƥw�W�L�A�L�k�i�J�C
+T_MSG_VL_MINIGAME_013	�{�b�n���}���ɩж��C�аݭn�ѥ[�ܡH
+T_MSG_VL_MINIGAME_014	�{�b�S���i�H�i�J�����ʤp�C���C
+T_MSG_VL_MINIGAME_015	%d������C���N�|�}�l�C
+T_MSG_VL_MINIGAME_016	OX
+T_MSG_VL_MINIGAME_017	���g��
+T_MSG_VL_MINIGAME_018	���߿�
+T_MSG_VL_MINIGAME_019	%s �C���w�����C
+T_MSG_VL_MINIGAME_020	%s �C���i������O����i����ɪ��C
+T_MSG_VL_MINIGAME_021	%s �ѥ[�C�����O�L�k�ϥΪ��C
+T_MSG_VL_MINIGAME_022	5������N�|�������סC\n�Щ����ת���V���ʡC
+T_MSG_VL_MINIGAME_023	����F�C
+T_MSG_VL_MINIGAME_024	�����F�C
+T_MSG_VL_MINIGAME_025	�ѥ[OX�q���C�����Ҧ����a���涤�F�C\n�Цb�U�@�����|�A�ѥ[�a�I
+T_MSG_VL_MINIGAME_026	���ߧA�I.\n �b���e�X���൹OX�q���C�����u�Ӫ̡C
+T_MSG_VL_MINIGAME_027	���@�UOX�C���N�|�}�l�F�C\n�жi�J���Žu�����C
+T_MSG_VL_MINIGAME_028	O
+T_MSG_VL_MINIGAME_029	X
+T_MSG_VL_MINIGAME_030	���׬O
+T_MSG_VL_MINIGAME_031	<����ҥ��������ʤp�C��>
+T_MSG_VL_MINIGAME_032	%d:%02d, %s�C��
+T_MSG_VL_MINIGAME_033	�{�b���ɩж��õL�H�ϥΡC
+T_MSG_VL_MINIGAME_034	��w�X�y�H�F�I�Ч�k�`�̧�X�ӡC
+T_MSG_VL_MINIGAME_035	�O�k�`�̡I���ְk�a�I
+T_MSG_VL_MINIGAME_036	�аO���\�I
+T_MSG_VL_MINIGAME_037	�Q���F�C
+T_MSG_VL_MINIGAME_038	���ݨ�L�k�`�̪��аO�C
+T_MSG_VL_MINIGAME_039	�ܦ��y�H�աI�Хh��k�`�̧a�I
+T_MSG_VL_MINIGAME_040	���L�өԡI����k���a�I
+T_MSG_VL_MINIGAME_041	ĵ�i�I�����ðΪ̡I
+T_MSG_VL_MINIGAME_042	�Ĥ@�Ӱ��D
+T_MSG_VL_MINIGAME_043	�U�@�Ӱ��D�X���o�I
+T_MSG_VL_MINIGAME_044	�в��ʨ�{���O���ת��a��C
+T_MSG_VL_MINIGAME_045	�Ѿl�ɶ����h�O�I�Ч��I�i�沾�ʡI
+T_MSG_VL_MINIGAME_046	���׬OO
+T_MSG_VL_MINIGAME_047	���׬OX
+T_MSG_VL_MINIGAME_048	���ߧA�I�Ҧ����D������F�I
+T_MSG_VL_MINIGAME_049	���K �u�O�i���C�즹����C
+T_MSG_VL_MINIGAME_050	�z�L���ɼu�������i�i�J��Q�n���W�D�Y�i�ϥΡC
+T_MSG_VL_MINIGAME_051	�즹����I�b���������סC
+T_MSG_VL_MINIGAME_052	�`�@�G%d / �{�b���q�i��o�G%s
+T_MSG_VL_MINIGAME_053	�n�J��%s �C�����A���U�O�L�k�ϥΪ��C
+T_MSG_VL_MINIGAME_054	�w�g�ѥ[�����C
+T_MSG_VL_MINIGAME_055	VL_MINIGAME_055
+T_MSG_VL_MINIGAME_056	VL_MINIGAME_056
+T_MSG_VL_MINIGAME_057	VL_MINIGAME_057
+T_MSG_VL_MINIGAME_REWORD_01	�i��o%d�Ӽ��סC
+T_MSG_VL_MINIGAME_REWORD_02	�i��o%d Point�C
+T_MSG_VL_MINIGAME_REWORD_03	�i��o%d Cash�C
+T_MSG_VL_MINIGAME_REWORD_04	�i��o%s �D��C
+T_MSG_VL_MINIGAME_REWORD_05	���F%s���~�A�`�@%d�W�i��o%s�C
+T_MSG_VL_MINIGAME_REWORD_06	%s��o%s�C
+T_MSG_VL_TRANSFROM_PERPAER_TEXT	VL_TRANSFROM_PERPAER_TEXT
+T_MSG_VL_TRANSFROM_PROCESS_TEXT01	VL_TRANSFROM_PROCESS_TEXT01
+T_MSG_VL_TRANSFROM_PROCESS_TEXT02	VL_TRANSFROM_PROCESS_TEXT02
+T_MSG_VL_TRANSFROM_PROCESS_TEXT03	VL_TRANSFROM_PROCESS_TEXT03
+T_MSG_VL_TRANSFROM_PROCESS_TEXT04	VL_TRANSFROM_PROCESS_TEXT04
+T_MSG_VL_TRANSFROM_PROCESS_TEXT05	VL_TRANSFROM_PROCESS_TEXT05
+T_MSG_VL_TRANSFROM_RESULT_WINER01	VL_TRANSFROM_RESULT_WINER01
+T_MSG_VL_TRANSFROM_RESULT_WINER02	VL_TRANSFROM_RESULT_WINER02
+T_MSG_VL_TRANSFROM_RESULT_LOSTALL	VL_TRANSFROM_RESULT_LOSTALL
+T_MSG_VL_TRANSFROM_GAMESTART	VL_TRANSFROM_GAMESTART
+T_MSG_VL_SIGN_01	VL_SIGN_01
+T_MSG_VL_SIGN_02	VL_SIGN_02
+T_MSG_VL_SIGN_03	VL_SIGN_03
+T_MSG_VL_SIGN_04	VL_SIGN_04
+T_MSG_VL_SIGN_05	VL_SIGN_05
+T_MSG_DORMANCY_01	DORMANCY_01
+T_MSG_DORMANCY_02	DORMANCY_02
+T_MSG_DORMANCY_03	DORMANCY_03
+T_MSG_DORMANCY_04	DORMANCY_04
+T_MSG_DORMANCY_05	DORMANCY_05
+T_MSG_DORMANCY_06	DORMANCY_06
+T_MSG_DORMANCY_07	DORMANCY_07
+T_MSG_DORMANCY_08	DORMANCY_08
+T_MSG_DORMANCY_09	DORMANCY_09
+T_MSG_DORMANCY_10	DORMANCY_10
+T_MSG_DORMANCY_REWARD_01	DORMANCY_REWARD_01
+T_MSG_TARURS_TEAM_01	TARURS_TEAM_01
+T_MSG_XIYOUJI_TEAM_01	�w�y��C�O����! �C�P�ذe��§���U! �w�����@ ������,�@�w�n�ӳ�!
+T_MSG_LOGINEVENT_01	�I�� [�T�{]���,§���|�t���ܲ{�b������. �p�G�n�H��L����������,���I�� [����] ��᭫�s��⨤��.
+T_MSG_LOGINEVENT_02	
+T_MSG_LOGINEVENT_03	LOGINEVENT_09
+T_MSG_SWEARREPORT_01	�w���|������W�١G���|%s \n \n���a�C�Ъ`�N���ꪺ���|���a�A�N�i�ন���Q�����H�C\n(�P�Ӫ��a�@�ѥu�����|�@���C)
+T_MSG_SWEARREPORT_02	���|�����C\n���|�B�z�ݭn�X�Ѫ��@�~�ɶ��C�ЦU��@�P�����b��FS�V�O�a�C
+T_MSG_SWEARREPORT_03	�P�Ӫ��a�@�ѥu�����|�@���C(�C�ѭ��00:00���s�]�w)
+T_MSG_SWEARREPORT_04	�ثe�C�����`�A�L�k�i�����|�C�еy��b���|�C
+T_MSG_SWEARREPORT_05	�Ө���W�٤��s�b�C
+T_MSG_SWEARREPORT_06	�w�������ͥ���W�D�C 
+T_MSG_SWEARREPORT_07	���ͥ���W�D�w�}�ҡC
+T_MSG_SWEARREPORT_08	�w�����Ķ�����W�D�C 
+T_MSG_SWEARREPORT_09	�Ķ�����W�D�w�}�ҡC
+T_MSG_SWEARREPORT_10	SWEARREPORT_10
+T_MSG_SWEARREPORT_11	SWEARREPORT_11
+T_MSG_SWEARREPORT_12	SWEARREPORT_12
+T_MSG_SWEARREPORT_13	SWEARREPORT_13
+T_MSG_SWEARREPORT_14	SWEARREPORT_14
+T_MSG_FOUL_01	FOUL_01
+T_MSG_FOUL_02	FOUL_02
+T_MSG_GIVEUP_01	�D�����F�C���C
+T_MSG_GIVEUP_02	�ȶ����F�C���C
+T_MSG_FRIENDUP_01	�Ӫ��a���b��L�W�D�̡A�]���L�k���H�C
+T_MSG_FRIENDUP_02	�Ӫ��a�ثe���b���ɤ��C
+T_MSG_FRIENDUP_03	�Ӫ��a�Ҧ�󪺩ж��õL�Ŧ�A�Ϊ̬O�P�Ҵ��檺��m�ä��@�P�C
+T_MSG_FRIENDUP_04	�Ӫ��a���b�ۦP���W�D�j�U�W���ݤ��C
+T_MSG_MAXLV_CHL	���߱z�C�]���ⵥ�Ŵ��ɡA�z�i�e����U�@���W�D�C\n ���ʨ�󰪵����W�D�A���ܱz����O�ƨ��֩w�C
+T_MSG_AVOIDTEAM	�j�׶�
+T_MSG_RESEARCH	RESEARCH
+T_MSG_EXPOSE_VIP_NAME	VIP(%d�� %d�ɶ�)
+T_MSG_EXPOSE_VIP_NAME01	VIP(%d�� %d�ɶ� %d��)
+T_MSG_EXPOSE_VIP_01	�g���&�C���f�� +100%%
+T_MSG_EXPOSE_VIP_02	�����O�� +1
+T_MSG_EXPOSE_VIPPLUS_NAME	VIP+(%d�� %d�ɶ�)
+T_MSG_EXPOSE_VIPPLUS_NAME01	VIP+(%d�� %d�ɶ� %d��)
+T_MSG_EXPOSE_VIPPLUS_01	�g���&�C���f�� +150%%
+T_MSG_EXPOSE_VIPPLUS_02	�����O�� +3
+T_MSG_EXPOSE_VIPPLUS_03	�ޯ����  +4
+T_MSG_EXPOSE_VIP_NONE	VIP+(���M��)
+T_MSG_EXPOSE_VIPNONE_01	�g���&�C���f�� +150%%
+T_MSG_EXPOSE_VIPNONE_02	�����O�� +3
+T_MSG_EXPOSE_VIPNONE_03	�ޯ����  +4
+T_MSG_EXPOSE_VIPLITE_NAME	EXPOSE_VIPLITE_NAME
+T_MSG_EXPOSE_VIPLITE_NAME01	EXPOSE_VIPLITE_NAME01
+T_MSG_EXPOSE_VIPLITE_01	EXPOSE_VIPLITE_01
+T_MSG_EXPOSE_VIPLITE_02	EXPOSE_VIPLITE_02
+T_MSG_EXPOSE_POWERUP_NAME	�O�q����(%d�� %d�ɶ�)
+T_MSG_EXPOSE_POWERUP_ADDSTAT	%s + 2
+T_MSG_POWERUP_ADDEXP	POWERUP_ADDEXP
+T_MSG_POWERUP_NEEDHAVEIT	POWERUP_NEEDHAVEIT
+T_MSG_POWERUP_RANDVALUE	POWERUP_RANDVALUE
+T_MSG_EXPOSE_POWERUP_PLUS_NAME	�j�ƤO�q����(%d�� %d�ɶ�)
+T_MSG_EXPOSE_POWERUP_NONE_NAME	�j�ƤO�q����(���M��)
+T_MSG_EXPOSE_POWERUP_NONE_ADD01	��ܪ���O��1 +2
+T_MSG_EXPOSE_POWERUP_NONE_ADD02	��ܪ���O��2 +2
+T_MSG_EXPOSE_POWERUP_NONE_ADD03	��ܪ���O��3 +2
+T_MSG_EXPOSE_PREMIUM_NAME	EXPOSE_PREMIUM_NAME
+T_MSG_EXPOSE_PREMIUM_NONE_NAME	EXPOSE_PREMIUM_NONE_NAME
+T_MSG_EXPOSE_PREMIUM_NONE_ADD01	EXPOSE_PREMIUM_NONE_ADD01
+T_MSG_EXPOSE_PREMIUM_NONE_ADD02	EXPOSE_PREMIUM_NONE_ADD02
+T_MSG_EXPOSE_PREMIUM_NONE_ADD03	EXPOSE_PREMIUM_NONE_ADD03
+T_MSG_EXPOSE_TEAMWORK_UP_NAME	TeamworkUP(%d�� %d��)
+T_MSG_EXPOSE_TEAMWORK_UP_NONE	TeamworkUP(���M��)
+T_MSG_EXPOSE_TEAMWORK_UP_EXP	�Ҧ������S�w��O�W�[(�H��)
+T_MSG_EXPOSE_PCROOM_NAME	EXPOSE_PCROOM_NAME
+T_MSG_EXPOSE_PCROOM_01	EXPOSE_PCROOM_01
+T_MSG_EXPOSE_PCROOM_02	EXPOSE_PCROOM_02
+T_MSG_EXPOSE_PCROOM_03	EXPOSE_PCROOM_03
+T_MSG_EXPOSE_PCROOM_PREMIUM_NAME	EXPOSE_PCROOM_PREMIUM_NAME
+T_MSG_EXPOSE_PCROOM_PREMIUM_01	EXPOSE_PCROOM_PREMIUM_01
+T_MSG_EXPOSE_PCROOM_PREMIUM_02	EXPOSE_PCROOM_PREMIUM_02
+T_MSG_EXPOSE_PCROOM_PREMIUM_03	EXPOSE_PCROOM_PREMIUM_03
+T_MSG_EXPOSE_PCROOM_NONE	EXPOSE_PCROOM_NONE
+T_MSG_EXPOSE_PCROOM_NONE_01	EXPOSE_PCROOM_NONE_01
+T_MSG_EXPOSE_PCROOM_NONE_02	EXPOSE_PCROOM_NONE_02
+T_MSG_EXPOSE_PCROOM_NONE_03	EXPOSE_PCROOM_NONE_03
+T_MSG_NPC_CHAT_01	What?? �A������H�쩳�b������ڡH�ڤS���O���ѳq�A�ڤ]�u���L�O�@�����Ӥw~�I�L�L�I�I
+T_MSG_NPC_CHAT_02	Hey~Man? �A�b�`�ۤ���HMan~�ڭn���F�I
+T_MSG_NPC_CHAT_03	Hurry Up Man~�ګܦ�Very �����I���I�ݡI�I
+T_MSG_NPC_CHAT_04	�w��Ө�s��~�A���Q���D���Ѫ����i���e�ܡH���ަ�ɳ����I��~�I��a~
+T_MSG_NPC_CHAT_05	What UP~ Man~�I�ڬO�o�̪��j�ݩO�I�ڥi�OFree Style���x�y�N�y�ʬ���ѡI���ޤ��򳣨Ӱݧڧa�I
+T_MSG_NPC_CHAT_06	�A�O���M�F�ܡH�ڥ��b���Bing~����A�Ӱݧڧa~Man~!
+T_MSG_NPC_CHAT_07	�L�L~~�I�I
+T_MSG_QUEST_01	���Ȥw�g�b�i��F�C
+T_MSG_QUEST_02	���ȧ���
+T_MSG_QUEST_03	������
+T_MSG_QUEST_04	�S�����ȡC
+T_MSG_QUEST_05	���L�A�@�w�n�i��%d�C���H�W�~�����֩w�ڡC 
+T_MSG_QUEST_06	�аݭn���o�ӥ��ȶܡH
+T_MSG_QUEST_07	�C��`�C�P`�C����ȳo�����ȳ��O�b�����U�@�ӥ��Ȥ��e�L�k�����쪺���ȡC
+T_MSG_QUEST_08	���� %d��
+T_MSG_QUEST_09	����
+T_MSG_QUEST_10	%s %d��
+T_MSG_QUEST_11	%s %d��
+T_MSG_LEVELUP_BONUS	���ߧA�I��o%d�I�ƪ�Lv.%d����§���C
+T_MSG_QUEST_12	%s�w����C���ߧA�C
+T_MSG_QUEST_13	Point %d
+T_MSG_QUEST_14	Point
+T_MSG_QUEST_15	Cash %d
+T_MSG_QUEST_16	Cash
+T_MSG_QUEST_17	VIP PLUS
+T_MSG_QUEST_18	VIP
+T_MSG_MAX_LEVEL_01	���߹F������ STEP %d �I�I
+T_MSG_MAX_LEVEL_02	���߹F���ʳ����I�I
+T_MSG_MAX_LEVEL_03	< �ذe���� STEP %d�D�� >
+T_MSG_MAX_LEVEL_04	< �ذe�ʳ������D�� >
+T_MSG_MAX_LEVEL_05	�ֻ��ʳ��N�S���F��F�H\n�u����FS�{�b�~�n�}�l�O�C.\n�§󰪵��Ū��a��e�i�a GOGOGO�I�I
+T_MSG_MAX_LEVEL_06	�z��~�I�S�Q��A��F�o..\n���M�A�w�g�O����F�A���L�Ө�o�̴N�S���z�Ѱ��U�ӧa~\n�p�Q�����u���׵��̴N�~��KEEP GOING!
+T_MSG_MAX_LEVEL_07	FS��������I�I�F��o�̤~��O�u��FS���ʳ��I�I\n�ש󦨬��ʳ����F�I�I\n���LFS���@�ɥi�O�L�a�L�ɪ��I\n�~��FS�a�I
+T_MSG_LEVELUP_BONUS_001	�P�I�F�� &d�šI
+T_MSG_LEVELUP_BONUS_002	<�t�o�y������ %d�F���D��>
+T_MSG_LEVELUP_BONUS_003	���� %d �F���I �u���� FS�{�b�~�}�l�I�e����F�`���a�� GOGOGO�I
+T_MSG_LEVELUP_BONUS_004	�z~�I�~�M�Ĩ�o�ӵ��ŤF �K���M�w�g�F�� �W ���ⵥ�šA���i�O�o�˴N�����F~�n�����u�����׵���  KEEP GOING�I
+T_MSG_LEVELUP_BONUS_005	�԰԰ԡIFS�W����IFS�u�����̰����šIFS���@�ɥi�O�õL��ɪ��I�ӧQ�̪��ѤU�I�û���FS�I
+T_MSG_FAMEUP	���ߧA�C��o%s�A�ذe�ޯ��I��1�C
+T_MSG_COMPLETEDACHIEVEMENT	%s Achievement accomplished.
+T_MSG_COMPLETEDACHIEVEMENT_CHAT_01	<���i>��o %s �ٸ�
+T_MSG_COMPLETEDACHIEVEMENT_CHAT_02	<���i>%s �w��o %s �ٸ�
+T_MSG_COACHCARD_001	�L�k�A�h�˳Ʊнm�d. �иѰ���A��˳�.
+T_MSG_COACHCARD_002	�L�k�˳ƨ�L Lv���X���D��.
+T_MSG_COACHCARD_003	�D�нm�d.
+T_MSG_COACHCARD_004	�L���X�ܽЪ��D��.
+T_MSG_COACHCARD_005	BP����,�L�k�i��X��.
+T_MSG_COACHCARD_006	�{������,�L�k�i��X��.
+T_MSG_COACHCARD_007	Trophy����,�L�k�i��X��
+T_MSG_COACHCARD_008	�ʶR���Ť���.
+T_MSG_COACHCARD_009	�L�k�ʶR���D��.
+T_MSG_COACHCARD_010	�нm�d�X���ݭn���� %d BP. �n�i��X����?
+T_MSG_COACHCARD_011	�нm�d�X���ݭn���� %d �{��. �n�i��X����?
+T_MSG_COACHCARD_012	�нm�d�X���ݭn���� %d Trophy. �n�i��X����?
+T_MSG_COACHCARD_013	�X�����K
+T_MSG_COACHCARD_014	�X�{�F.
+T_MSG_COACHCARD_015	�нm�d�X���ݭn 3�i�d��.
+T_MSG_COACHCARD_016	�L�k�A����h���D��F.
+T_MSG_COACHCARD_017	Lv4, Lv5 ���нm�d���ⵥ�ŻݹF�� Lv 46 �~�i�˳�.
+T_MSG_COACHCARD_018	
+T_MSG_COACHCARD_019	
+T_MSG_COMPENSATION	�A���� %d�s��! ��oTrophy %d��.
+T_MSG_TOURNAMENT_001	%s�����ХD�F.
+T_MSG_TOURNAMENT_002	�A���ɦW���ܧ�F.
+T_MSG_TOURNAMENT_003	�A���ɱK�X�ܧ�F.
+T_MSG_TOURNAMENT_004	�����ܧ󧹦�.
+T_MSG_TOURNAMENT_005	�Ҷ��A���ɶ�����.
+T_MSG_TOURNAMENT_006	�����Ҷ��A���ɶ���.
+T_MSG_TOURNAMENT_007	�y�� %d�j�ԧY�N�}�l.
+T_MSG_TOURNAMENT_008	%d�j�Զ}�l�F.
+T_MSG_TOURNAMENT_009	�A���ɶi�椤.
+T_MSG_TOURNAMENT_010	%s(Season %d)�����F.
+T_MSG_TOURNAMENT_011	����n�J����.
+T_MSG_TOURNAMENT_012	%s�h�X����F.
+T_MSG_TOURNAMENT_013	�C���}�l %d���e...
+T_MSG_TOURNAMENT_014	�{�b�ѥ[�A���ɤ�. �L�k�ϥθӥ\��.
+T_MSG_TOURNAMENT_015	%s�h�X����F.\n���s���X�ܽж�?
+T_MSG_TOURNAMENT_016	�{�b�ѥ[�A���ɤ�. �n�����ѥ[�A���ɶ�?
+T_MSG_TOURNAMENT_017	%d����ѥ[��
+T_MSG_TOURNAMENT_018	�}�l %d%d:%d%d �e
+T_MSG_TOURNAMENT_019	����Ѱ��F.
+T_MSG_TOURNAMENT_020	%s������
+T_MSG_TOURNAMENT_021	Season %d
+T_MSG_TOURNAMENT_022	%s(Season %d) ���ɶ}�l�F.
+T_MSG_TOURNAMENT_023	�W�L�w�w�ѥ[����ƥӽФF�U��Season.
+T_MSG_TOURNAMENT_024	�b %d�j���^�O�F.
+T_MSG_TOURNAMENT_025	%d�j�ʯŦ��\.
+T_MSG_TOURNAMENT_026	�ǨM�ɮʯŦ��\.
+T_MSG_TOURNAMENT_027	�M�ɮʯŦ��\�F.
+T_MSG_TOURNAMENT_028	�b%s(Season %d)���o���u�ӤF.
+T_MSG_TOURNAMENT_029	�b%s(Season %d)�� %s ��o�u�ӤF.
+T_MSG_TOURNAMENT_031	���\�ӽаѥ[�F.
+T_MSG_TOURNAMENT_032	%d�j %dSeason�A���ɦ]���a�Ƥ����L�k�i��.
+T_MSG_TOURNAMENT_033	�y��M�ɧY�N�}�l.
+T_MSG_TOURNAMENT_034	�M�ɶ}�l.
+T_MSG_TOURNAMENT_035	�q�M�ɾD�^�O�F.
+T_MSG_TOURNAMENT_036	�M�ɦ��\�ʯŤF.
+T_MSG_TOURNAMENT_037	�{�b�L�k�ѥ[�A����.
+T_MSG_TOURNAMENT_038	TOURNAMENT_038
+T_MSG_TOURNAMENT_039	TOURNAMENT_039
+T_MSG_TOURNAMENT_040	TOURNAMENT_040
+T_MSG_TOURNAMENT_041	TOURNAMENT_041
+T_MSG_TOURNAMENT_042	TOURNAMENT_042
+T_MSG_TOURNAMENT_043	TOURNAMENT_043
+T_MSG_TOURNAMENT_044	TOURNAMENT_044
+T_MSG_TOURNAMENT_045	TOURNAMENT_045
+T_MSG_TOURNAMENT_046	TOURNAMENT_046
+T_MSG_TOURNAMENT_047	TOURNAMENT_047
+T_MSG_TOURNAMENT_048	�i�椤(%d��)
+T_MSG_TOURNAMENT_049	�i�椤(%d��)
+T_MSG_TOURNAMENT_050	�i�椤(%d��%d��)
+T_MSG_CAMPCOMPETION_001	�o�O�������A����. �@�몺�դO�����i�H�ǥѦP�N '�դO����'���ܽаѥ[.
+T_MSG_CAMPCOMPETION_002	�u��լۦP�դO������\.
+T_MSG_CAMPCOMPETION_003	�S���դO�����a �� �w�O���������a�L�k�ѥ[
+T_MSG_CAMPCOMPETION_004	��Ԫ��a�L�k�i���ܽ�.
+T_MSG_GROUPBATTLE_001	�� �u�ӶդO���y
+T_MSG_GROUPBATTLE_002	1) �u�ӶդOBuff(�Ҧ���O�� +1, 2�P ������)
+T_MSG_GROUPBATTLE_003	2) %d BP
+T_MSG_GROUPBATTLE_004	3) �դO���u�Ӧ��Z/�ٸ��t��
+T_MSG_GROUPBATTLE_005	<�q��>%s�դO�� %s�b %s��o���u��. %s�դO�i�H��o�������A�����u��Buff���ܤU�өu��.
+T_MSG_GROUPBATTLE_006	��ܶդO�������w����.
+T_MSG_GROUPBATTLE_007	�n��� %s �դO�ܡH
+T_MSG_GROUPBATTLE_008	%s �դO�F�A��o�[�J�դO���y %d BP�F.
+T_MSG_GROUPBATTLE_009	%s �դO�]�դO���Ƹ����L�k���.
+T_MSG_GROUPBATTLE_010	�{�b '%s'�դO�H '%d'���ĦV�� 1�W!!
+T_MSG_GROUPBATTLE_011	�{�b '%s'�դO�H '%d'���t��� '%s'�ú����� 1�W!!
+T_MSG_GROUPBATTLE_012	%s'����F '%s'�ô��ɦܲ� 1�W�F!!
+T_MSG_GROUPBATTLE_013	�u�ɶ}�l�� 5�餺�F���^�ƪ����a�N�Q�אּ�U�դO������(MVP����). �п��D�ѥ[.
+T_MSG_GROUPBATTLE_014	����U�� %d�I! �v�T�դO���Ϫ��������A���ɱN�b 3:3 MVP �W�D���i�}! �w��I���кɧְѥ[.
+T_MSG_GROUPBATTLE_015	�{�b 3:3 MVP �W�D�����b�Ҷ����F�����Ԫ��A���ɶ���! �w��I���кɧְѥ[!
+T_MSG_GROUPBATTLE_016	�i�H�v�T�դO���Ϫ������Բ{�b�b�A���ɥ��i�����! �̲׵����|�O���@���o�ӥX�O? �q�д���!
+T_MSG_GROUPBATTLE_017	���骺�����ԥ� '%s'�դO�� '%s'�y��('%s', '%s', '%s')��o�ӧQ�F!! �u�Ӷ��N�i��o�����ԳӧQ����(�ӧQBuff, �դO���� + %d��)~!!
+T_MSG_GROUPBATTLE_018	���ߧA! �b %s��o�F�ӧQ�I�Ҧ��դO�����N�i��o�u�Ӽ��y,���ܤU�Ӷ�����.�������u�Ӷ����i��o %dBP�P�W�A/�ٸ�.
+T_MSG_GROUPBATTLE_019	�������u��Buff
+T_MSG_GROUPBATTLE_020	�P ���� : 
+T_MSG_GROUPBATTLE_021	�P �ĪG : 
+T_MSG_GROUPBATTLE_022	���� + 100%
+T_MSG_GROUPBATTLE_023	�g���, BP + 100%
+T_MSG_GROUPBATTLE_024	�H10% ���v���ɵ�������o 1�Ӽ���
+T_MSG_GROUPBATTLE_025	�Ҧ���O�ȼW�[1
+T_MSG_GROUPBATTLE_026	�H10% ���v���ɵ�������o�нm�d Lv1
+T_MSG_GROUPBATTLE_027	�b���ɤ��Y�Ͽ�F, ��o��BP/�g��ȻP�ӧQ�ɤ@��
+T_MSG_GROUPBATTLE_028	�Ҧ���O�� + 1
+T_MSG_GROUPBATTLE_029	���ߧA. �Q�אּ%s �դO�������F. �q����_�ܩu�ɵ�������i�H�ѥ[�C��U�� 8�I�}�Ҫ��������A����. 
+T_MSG_GROUPBATTLE_030	%s (�ڪ��դO)
+T_MSG_GROUPBATTLE_031	�t���Ҧ��ѥ[�դO�Ԫ����� (�ڪ��D��)
+T_MSG_GROUPBATTLE_032	%s �դO
+T_MSG_GROUPBATTLE_033	���ߧA! ��o�������u��Buff�ĪG %s.
+T_MSG_GROUPBATTLE_034	����
+T_MSG_GROUPBATTLE_035	�нm�d
+T_MSG_GROUPBATTLE_036	�e�骺�����ԥ� '%s'�դO�� '%s'��('%s', '%s', '%s')��o�ӧQ�F!! ���ߧA�åB�u�Ӫ��դO�i�H��o�����ԳӧQ����(�ӧQBuff, �դO���� + %d��)~!!
+T_MSG_GROUPBATTLE_037	�դO���� + %d��
+T_MSG_GROUPBATTLE_038	
+T_MSG_GROUPNAME_001	�C�s
+T_MSG_GROUPNAME_002	�ժ�
+T_MSG_GROUPNAME_003	�ڪ��K
+T_MSG_GROUPNAME_004	���]��
+T_MSG_GROUPNAME_005	����
+T_MSG_GROUPNAME_006	�T���L�Ȭ�
+T_MSG_GROUPNAME_007	���Y�o�Ǭ�
+T_MSG_GROUPNAME_008	����M�h��
+T_MSG_GROUPNAME_009	�T���L�Ȭ�
+T_MSG_GROUPNAME_010	���Y�o�Ǭ�
+T_MSG_GROUPNAME_011	����M�h��
+T_MSG_GROUPNAME_012	GROUPNAME_012
+T_MSG_GROUPNAME_013	GROUPNAME_013
+T_MSG_GROUPNAME_014	GROUPNAME_014
+T_MSG_GROUPNAME_015	GROUPNAME_015
+T_MSG_GROUPNAME_016	GROUPNAME_016
+T_MSG_GROUPNAME_017	GROUPNAME_017
+T_MSG_GROUPNAME_018	�֮�
+T_MSG_GROUPNAME_019	AKB
+T_MSG_GROUPNAME_020	SHE
+T_MSG_GROUPRESULT_001	%d / %d
+T_MSG_GROUPRESULT_002	�S������
+T_MSG_GROUPRESULT_003	%s �դO�u��
+T_MSG_GROUPRESULT_004	�w�p�U�� %d�I
+T_MSG_GROUPRESULT_005	�u�Ӷ���
+T_MSG_GROUPRESULT_006	FS �դO�j�ԩu�� %d ���������}
+T_MSG_RESULTEX_COMMENT_001	RESULTEX_COMMENT_001
+T_MSG_RESULTEX_COMMENT_002	RESULTEX_COMMENT_002
+T_MSG_RESULTEX_COMMENT_003	RESULTEX_COMMENT_003
+T_MSG_RESULTEX_COMMENT_004	RESULTEX_COMMENT_004
+T_MSG_RESULTEX_COMMENT_005	RESULTEX_COMMENT_005
+T_MSG_RESULTEX_COMMENT_006	RESULTEX_COMMENT_006
+T_MSG_RESULTEX_COMMENT_007	RESULTEX_COMMENT_007
+T_MSG_RESULTEX_COMMENT_008	RESULTEX_COMMENT_008
+T_MSG_RESULTEX_COMMENT_009	RESULTEX_COMMENT_009
+T_MSG_RESULTEX_COMMENT_010	RESULTEX_COMMENT_010
+T_MSG_RESULTEX_COMMENT_011	RESULTEX_COMMENT_011
+T_MSG_RESULTEX_COMMENT_012	RESULTEX_COMMENT_012
+T_MSG_RESULTEX_COMMENT_013	RESULTEX_COMMENT_013
+T_MSG_RESULTEX_COMMENT_014	RESULTEX_COMMENT_014
+T_MSG_RESULTEX_COMMENT_015	RESULTEX_COMMENT_015
+T_MSG_RESULTEX_COMMENT_016	RESULTEX_COMMENT_016
+T_MSG_RESULTEX_COMMENT_017	RESULTEX_COMMENT_017
+T_MSG_RESULTEX_COMMENT_018	RESULTEX_COMMENT_018
+T_MSG_RESULTEX_COMMENT_019	RESULTEX_COMMENT_019
+T_MSG_RESULTEX_COMMENT_020	RESULTEX_COMMENT_020
+T_MSG_RESULTEX_COMMENT_021	RESULTEX_COMMENT_021
+T_MSG_RESULTEX_COMMENT_022	RESULTEX_COMMENT_022
+T_MSG_RESULTEX_COMMENT_023	RESULTEX_COMMENT_023
+T_MSG_RESULTEX_COMMENT_024	RESULTEX_COMMENT_024
+T_MSG_RESULTEX_COMMENT_025	RESULTEX_COMMENT_025
+T_MSG_RESULTEX_COMMENT_026	RESULTEX_COMMENT_026
+T_MSG_RESULTEX_COMMENT_027	RESULTEX_COMMENT_027
+T_MSG_RESULTEX_COMMENT_028	RESULTEX_COMMENT_028
+T_MSG_RESULTEX_COMMENT_029	RESULTEX_COMMENT_029
+T_MSG_RESULTEX_COMMENT_030	RESULTEX_COMMENT_030
+T_MSG_RESULTEX_COMMENT_031	RESULTEX_COMMENT_031
+T_MSG_RESULTEX_COMMENT_032	RESULTEX_COMMENT_032
+T_MSG_RESULTEX_COMMENT_033	RESULTEX_COMMENT_033
+T_MSG_RESULTEX_COMMENT_034	RESULTEX_COMMENT_034
+T_MSG_RESULTEX_COMMENT_035	RESULTEX_COMMENT_035
+T_MSG_RESULTEX_COMMENT_036	RESULTEX_COMMENT_036
+T_MSG_RESULTEX_COMMENT_037	RESULTEX_COMMENT_037
+T_MSG_RESULTEX_COMMENT_038	RESULTEX_COMMENT_038
+T_MSG_RESULTEX_COMMENT_039	RESULTEX_COMMENT_039
+T_MSG_RESULTEX_COMMENT_040	RESULTEX_COMMENT_040
+T_MSG_RESULTEX_COMMENT_041	RESULTEX_COMMENT_041
+T_MSG_RESULTEX_COMMENT_042	RESULTEX_COMMENT_042
+T_MSG_RESULTEX_COMMENT_043	RESULTEX_COMMENT_043
+T_MSG_RESULTEX_COMMENT_044	RESULTEX_COMMENT_044
+T_MSG_RESULTEX_COMMENT_045	RESULTEX_COMMENT_045
+T_MSG_RESULTEX_COMMENT_046	RESULTEX_COMMENT_046
+T_MSG_RESULTEX_COMMENT_047	RESULTEX_COMMENT_047
+T_MSG_RESULTEX_COMMENT_048	RESULTEX_COMMENT_048
+T_MSG_RESULTEX_COMMENT_049	RESULTEX_COMMENT_049
+T_MSG_RESULTEX_COMMENT_050	RESULTEX_COMMENT_050
+T_MSG_RESULTEX_COMMENT_051	RESULTEX_COMMENT_051
+T_MSG_RESULTEX_COMMENT_052	RESULTEX_COMMENT_052
+T_MSG_RESULTEX_COMMENT_053	RESULTEX_COMMENT_053
+T_MSG_RESULTEX_COMMENT_054	RESULTEX_COMMENT_054
+T_MSG_RESULTEX_COMMENT_055	RESULTEX_COMMENT_055
+T_MSG_RESULTEX_COMMENT_056	RESULTEX_COMMENT_056
+T_MSG_RESULTEX_COMMENT_057	RESULTEX_COMMENT_057
+T_MSG_RESULTEX_COMMENT_058	RESULTEX_COMMENT_058
+T_MSG_RESULTEX_COMMENT_059	RESULTEX_COMMENT_059
+T_MSG_RESULTEX_COMMENT_060	RESULTEX_COMMENT_060
+T_MSG_RESULTEX_COMMENT_061	RESULTEX_COMMENT_061
+T_MSG_RESULTEX_COMMENT_062	RESULTEX_COMMENT_062
+T_MSG_RESULTEX_COMMENT_063	RESULTEX_COMMENT_063
+T_MSG_RESULTEX_COMMENT_064	RESULTEX_COMMENT_064
+T_MSG_RESULTEX_COMMENT_065	RESULTEX_COMMENT_065
+T_MSG_RESULTEX_COMMENT_066	RESULTEX_COMMENT_066
+T_MSG_RESULTEX_COMMENT_067	RESULTEX_COMMENT_067
+T_MSG_RESULTEX_COMMENT_068	RESULTEX_COMMENT_068
+T_MSG_RESULTEX_COMMENT_069	RESULTEX_COMMENT_069
+T_MSG_RESULTEX_COMMENT_070	RESULTEX_COMMENT_070
+T_MSG_RESULTEX_COMMENT_071	RESULTEX_COMMENT_071
+T_MSG_RESULTEX_COMMENT_072	RESULTEX_COMMENT_072
+T_MSG_RESULTEX_COMMENT_073	RESULTEX_COMMENT_073
+T_MSG_RESULTEX_COMMENT_074	RESULTEX_COMMENT_074
+T_MSG_RESULTEX_COMMENT_075	RESULTEX_COMMENT_075
+T_MSG_RESULTEX_COMMENT_076	RESULTEX_COMMENT_076
+T_MSG_RESULTEX_COMMENT_077	RESULTEX_COMMENT_077
+T_MSG_RESULTEX_COMMENT_078	RESULTEX_COMMENT_078
+T_MSG_RESULTEX_COMMENT_079	RESULTEX_COMMENT_079
+T_MSG_RESULTEX_COMMENT_080	RESULTEX_COMMENT_080
+T_MSG_RESULTEX_COMMENT_081	RESULTEX_COMMENT_081
+T_MSG_RESULTEX_COMMENT_082	RESULTEX_COMMENT_082
+T_MSG_RESULTEX_COMMENT_083	RESULTEX_COMMENT_083
+T_MSG_RESULTEX_COMMENT_084	RESULTEX_COMMENT_084
+T_MSG_RESULTEX_COMMENT_085	RESULTEX_COMMENT_085
+T_MSG_RESULTEX_COMMENT_086	RESULTEX_COMMENT_086
+T_MSG_RESULTEX_COMMENT_087	RESULTEX_COMMENT_087
+T_MSG_RESULTEX_COMMENT_088	RESULTEX_COMMENT_088
+T_MSG_RESULTEX_COMMENT_089	RESULTEX_COMMENT_089
+T_MSG_RESULTEX_COMMENT_090	RESULTEX_COMMENT_090
+T_MSG_RESULTEX_COMMENT_091	RESULTEX_COMMENT_091
+T_MSG_RESULTEX_COMMENT_092	RESULTEX_COMMENT_092
+T_MSG_RESULTEX_COMMENT_093	RESULTEX_COMMENT_093
+T_MSG_RESULTEX_COMMENT_094	RESULTEX_COMMENT_094
+T_MSG_RESULTEX_COMMENT_095	RESULTEX_COMMENT_095
+T_MSG_RESULTEX_COMMENT_096	RESULTEX_COMMENT_096
+T_MSG_RESULTEX_COMMENT_097	RESULTEX_COMMENT_097
+T_MSG_RESULTEX_COMMENT_098	RESULTEX_COMMENT_098
+T_MSG_RESULTEX_COMMENT_099	RESULTEX_COMMENT_099
+T_MSG_RESULTEX_COMMENT_100	RESULTEX_COMMENT_100
+T_MSG_RESULTEX_COMMENT_101	RESULTEX_COMMENT_101
+T_MSG_RESULTEX_COMMENT_102	RESULTEX_COMMENT_102
+T_MSG_RESULTEX_COMMENT_103	RESULTEX_COMMENT_103
+T_MSG_RESULTEX_DATA_001	�{�b���ɬ���
+T_MSG_RESULTEX_DATA_002	�{�b���ɥ������
+T_MSG_RESULTEX_DATA_003	������ɤ��
+T_MSG_RESULTEX_DATA_004	�u�ɥ������
+T_MSG_RESULTEX_DATA_005	%d
+T_MSG_RESULTEX_DATA_006	 +%d
+T_MSG_RESULTEX_DATA_007	 -
+T_MSG_RESULTEX_DATA_008	���쪱�a���ӧi�F�C�ӧi�B�z�i��|��X�Ѫ��ɶ�
+T_MSG_SKILLEXPERIENCE_01	SKILLEXPERIENCE_01
+T_MSG_SKILLEXPERIENCE_02	SKILLEXPERIENCE_02
+T_MSG_SKILLEXPERIENCE_03	SKILLEXPERIENCE_03
+T_MSG_SKILLEXPERIENCE_04	SKILLEXPERIENCE_04
+T_MSG_SKILLEXPERIRNCE_05	SKILLEXPERIRNCE_05
+T_MSG_SKILLEXPERIENCE_06	SKILLEXPERIENCE_06
+T_MSG_FRAME_CHECK_01	�ثe���b�̾ڪ��a�q�����ʯ�A��X�̾A�ƪ��e��æ۰ʽվ�]�w�C
+T_MSG_FRAME_CHECK_02	�̹q���ʯ઺�۰ʷL�դw�����C
+T_MSG_PRACTICEMETHOD_01	��
+T_MSG_PRACTICEMETHOD_02	�x�O
+T_MSG_PRACTICEMETHOD_03	�ʪ�
+T_MSG_PRACTICEMETHOD_04	���x
+T_MSG_PRACTICEDETAIL_01	���x
+T_MSG_PRACTICEDETAIL_02	�W�x
+T_MSG_PRACTICEDETAIL_03	����
+T_MSG_PRACTICEROOM_ERR_01	�W�L�i���H�ƭ���A�L�k�ܴ��m�߼Ҧ��C
+T_MSG_PRACTICEROOM_ERR_02	�Ъ��PAI NPC�L�k�󴫶���C
+T_MSG_PRACTICEROOM_ERR_03	�U�������ƭ��5�H�C
+T_MSG_PRACTICEROOM_ERR_04	�ܧ󶤥�ɵo�Ϳ��~�C
+T_FORMAT_ACHIEVEMENT_COUNT	%d/%d
+T_FORMAT_DATE	%d/%d/%d
+T_FORMAT_PERCENTAGE	%d%%
+T_ACHIEVEMENT_NAME100001	Rookie
+T_ACHIEVEMENT_NAME100002	Major
+T_ACHIEVEMENT_NAME100003	MVP
+T_ACHIEVEMENT_NAME100004	Semi-Pro
+T_ACHIEVEMENT_NAME100005	Pro
+T_ACHIEVEMENT_NAME110001	�y�u�o���Ĥ@�W
+T_ACHIEVEMENT_NAME110002	�y�u�����o���Ĥ@�W
+T_ACHIEVEMENT_NAME110003	�y�u3���y�o���Ĥ@�W
+T_ACHIEVEMENT_NAME110004	�y�u2���y���\�v�Ĥ@�W
+T_ACHIEVEMENT_NAME110005	�y�u3���y���\�v�Ĥ@�W
+T_ACHIEVEMENT_NAME110006	�y�u�U��Ĥ@�W
+T_ACHIEVEMENT_NAME110007	�y�u�����U��Ĥ@�W
+T_ACHIEVEMENT_NAME110008	�y�u�x�O�y �Ĥ@�W
+T_ACHIEVEMENT_NAME110009	�y�u�����x�O�y �Ĥ@�W
+T_ACHIEVEMENT_NAME110010	�y�u�ʪ��Ĥ@�W
+T_ACHIEVEMENT_NAME110011	�y�u�����ʪ��Ĥ@�W
+T_ACHIEVEMENT_NAME110012	�y�u�ۺI�Ĥ@�W
+T_ACHIEVEMENT_NAME110013	�y�u�����ۺI�Ĥ@�W
+T_ACHIEVEMENT_NAME110014	�y�u�Ӥ��Ĥ@�W
+T_ACHIEVEMENT_NAME110015	�y�u1��1�Ӥ��Ĥ@�W
+T_ACHIEVEMENT_NAME110016	�y�uPlay Time�Ĥ@�W
+T_ACHIEVEMENT_NAME110017	�y�uPOG���ƲĤ@�W
+T_ACHIEVEMENT_NAME110018	�y�u�A���ɲĤ@�W
+T_ACHIEVEMENT_NAME121001	�`�p�o�� 100��
+T_ACHIEVEMENT_NAME121002	�`�p�o�� 1000��
+T_ACHIEVEMENT_NAME121003	�`�p�o�� 10000��
+T_ACHIEVEMENT_NAME121004	�`�p�o�� 100000��
+T_ACHIEVEMENT_NAME121005	�`�p�o�� 300000��
+T_ACHIEVEMENT_NAME121006	�`�p�o�� 800000��
+T_ACHIEVEMENT_NAME121101	�`�p3���y 100��
+T_ACHIEVEMENT_NAME121102	�`�p3���y 1000��
+T_ACHIEVEMENT_NAME121103	�`�p3���y 10000��
+T_ACHIEVEMENT_NAME121104	�`�p3���y 100000��
+T_ACHIEVEMENT_NAME121105	�`�p3���y 300000��
+T_ACHIEVEMENT_NAME121106	�`�p3���y 800000��
+T_ACHIEVEMENT_NAME121201	�`�p�U�� 50��
+T_ACHIEVEMENT_NAME121202	�`�p�U�� 500��
+T_ACHIEVEMENT_NAME121203	�`�p�U�� 5000��
+T_ACHIEVEMENT_NAME121204	�`�p�U�� 50000��
+T_ACHIEVEMENT_NAME121205	�`�p�U�� 100000��
+T_ACHIEVEMENT_NAME121206	�`�p�U�� 300000��
+T_ACHIEVEMENT_NAME121301	�`�p�x�O 50��
+T_ACHIEVEMENT_NAME121302	�`�p�x�O 500��
+T_ACHIEVEMENT_NAME121303	�`�p�x�O 5000��
+T_ACHIEVEMENT_NAME121304	�`�p�x�O 50000��
+T_ACHIEVEMENT_NAME121305	�`�p�x�O 100000��
+T_ACHIEVEMENT_NAME121306	�`�p�x�O 300000��
+T_ACHIEVEMENT_NAME121401	�`�p�ʪ� 50��
+T_ACHIEVEMENT_NAME121402	�`�p�ʪ� 500��
+T_ACHIEVEMENT_NAME121403	�`�p�ʪ� 5000��
+T_ACHIEVEMENT_NAME121404	�`�p�ʪ� 50000��
+T_ACHIEVEMENT_NAME121405	�`�p�ʪ� 100000��
+T_ACHIEVEMENT_NAME121406	�`�p�ʪ� 300000��
+T_ACHIEVEMENT_NAME121501	�`�p�ۺI 30��
+T_ACHIEVEMENT_NAME121502	�`�p�ۺI 300��
+T_ACHIEVEMENT_NAME121503	�`�p�ۺI 3000��
+T_ACHIEVEMENT_NAME121504	�`�p�ۺI 30000��
+T_ACHIEVEMENT_NAME121505	�`�p�ۺI 100000��
+T_ACHIEVEMENT_NAME121506	�`�p�ۺI 300000��
+T_ACHIEVEMENT_NAME121601	�`�p�Ӥ� 30��
+T_ACHIEVEMENT_NAME121602	�`�p�Ӥ� 300��
+T_ACHIEVEMENT_NAME121603	�`�p�Ӥ� 3000��
+T_ACHIEVEMENT_NAME121604	�`�p�Ӥ� 30000��
+T_ACHIEVEMENT_NAME121605	�`�p�Ӥ� 100000��
+T_ACHIEVEMENT_NAME121606	�`�p�Ӥ� 300000��
+T_ACHIEVEMENT_NAME121701	�`�p 1on1 10��
+T_ACHIEVEMENT_NAME121702	�`�p 1on1 100��
+T_ACHIEVEMENT_NAME121703	�`�p 1on1 1000��
+T_ACHIEVEMENT_NAME121704	�`�p 1on1 10000��
+T_ACHIEVEMENT_NAME121705	�`�p 1on1 30000��
+T_ACHIEVEMENT_NAME121706	�`�p 1on1 50000��
+T_ACHIEVEMENT_NAME121801	�`�p�C���ɶ� 60��
+T_ACHIEVEMENT_NAME121802	�`�p�C���ɶ� 600��
+T_ACHIEVEMENT_NAME121803	�`�p�C���ɶ� 6000��
+T_ACHIEVEMENT_NAME121804	�`�p�C���ɶ� 60000��
+T_ACHIEVEMENT_NAME121805	�`�p�C���ɶ� 120000��
+T_ACHIEVEMENT_NAME121806	�`�p�C���ɶ� 300000��
+T_ACHIEVEMENT_NAME121901	�`�p POG 10�^
+T_ACHIEVEMENT_NAME121902	�`�p POG 100�^
+T_ACHIEVEMENT_NAME121903	�`�p POG 1000�^
+T_ACHIEVEMENT_NAME121904	�`�p POG 10000�^
+T_ACHIEVEMENT_NAME121905	�`�p POG 30000�^
+T_ACHIEVEMENT_NAME121906	�`�p POG 50000�^
+T_ACHIEVEMENT_DESC100001	Lv 1�F��
+T_ACHIEVEMENT_DESC100002	Lv 16�F��
+T_ACHIEVEMENT_DESC100003	Lv 31�F��
+T_ACHIEVEMENT_DESC100004	Lv 45�F��
+T_ACHIEVEMENT_DESC100005	Lv 50�F��
+T_ACHIEVEMENT_DESC110001	�y�u�o���ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110002	�y�u�����o���ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110003	�y�u3���y�o���ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110004	�y�u2���y���\�v�ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110005	�y�u3���y���\�v�ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110006	�y�u�U��ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110007	�y�u�����U��ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110008	�y�u�x�O�y �ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110009	�y�u�����x�O�y �ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110010	�y�u�ʪ��ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110011	�y�u�����ʪ��ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110012	�y�u�ۺI�ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110013	�y�u�����ۺI�ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110014	�y�u�Ӥ��ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110015	�y�u1��1�Ӥ��ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110016	�y�uPlay Time�ƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110017	�y�uPOG���ƱƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC110018	�y�u�A���ɱƦW�Ĥ@�W�F��
+T_ACHIEVEMENT_DESC121001	�`�p�o�� 100�� �F��
+T_ACHIEVEMENT_DESC121002	�`�p�o�� 1000�� �F��
+T_ACHIEVEMENT_DESC121003	�`�p�o�� 10000�� �F��
+T_ACHIEVEMENT_DESC121004	�`�p�o�� 100000�� �F��
+T_ACHIEVEMENT_DESC121005	�`�p�o�� 300000�� �F��
+T_ACHIEVEMENT_DESC121006	�`�p�o�� 800000�� �F��
+T_ACHIEVEMENT_DESC121101	�`�p3���y 100�� �F��
+T_ACHIEVEMENT_DESC121102	�`�p3���y 1000�� �F��
+T_ACHIEVEMENT_DESC121103	�`�p3���y 10000�� �F��
+T_ACHIEVEMENT_DESC121104	�`�p3���y 100000�� �F��
+T_ACHIEVEMENT_DESC121105	�`�p3���y 300000�� �F��
+T_ACHIEVEMENT_DESC121106	�`�p3���y 800000�� �F��
+T_ACHIEVEMENT_DESC121201	�`�p�U�� 50�� �F��
+T_ACHIEVEMENT_DESC121202	�`�p�U�� 500�� �F��
+T_ACHIEVEMENT_DESC121203	�`�p�U�� 5000�� �F��
+T_ACHIEVEMENT_DESC121204	�`�p�U�� 50000�� �F��
+T_ACHIEVEMENT_DESC121205	�`�p�U�� 100000�� �F��
+T_ACHIEVEMENT_DESC121206	�`�p�U�� 300000�� �F��
+T_ACHIEVEMENT_DESC121301	�`�p�x�O 50�� �F��
+T_ACHIEVEMENT_DESC121302	�`�p�x�O 500�� �F��
+T_ACHIEVEMENT_DESC121303	�`�p�x�O 5000�� �F��
+T_ACHIEVEMENT_DESC121304	�`�p�x�O 50000�� �F��
+T_ACHIEVEMENT_DESC121305	�`�p�x�O 100000�� �F��
+T_ACHIEVEMENT_DESC121306	�`�p�x�O 300000�� �F��
+T_ACHIEVEMENT_DESC121401	�`�p���� 50�� �F��
+T_ACHIEVEMENT_DESC121402	�`�p���� 500�� �F��
+T_ACHIEVEMENT_DESC121403	�`�p���� 5000�� �F��
+T_ACHIEVEMENT_DESC121404	�`�p���� 50000�� �F��
+T_ACHIEVEMENT_DESC121405	�`�p���� 100000�� �F��
+T_ACHIEVEMENT_DESC121406	�`�p���� 300000�� �F��
+T_ACHIEVEMENT_DESC121501	�`�p�ۺI 30�� �F��
+T_ACHIEVEMENT_DESC121502	�`�p�ۺI 300�� �F��
+T_ACHIEVEMENT_DESC121503	�`�p�ۺI 3000�� �F��
+T_ACHIEVEMENT_DESC121504	�`�p�ۺI 30000�� �F��
+T_ACHIEVEMENT_DESC121505	�`�p�ۺI 100000�� �F��
+T_ACHIEVEMENT_DESC121506	�`�p�ۺI 300000�� �F��
+T_ACHIEVEMENT_DESC121601	�`�p�Ӥ� 30�� �F��
+T_ACHIEVEMENT_DESC121602	�`�p�Ӥ� 300�� �F��
+T_ACHIEVEMENT_DESC121603	�`�p�Ӥ� 3000�� �F��
+T_ACHIEVEMENT_DESC121604	�`�p�Ӥ� 30000�� �F��
+T_ACHIEVEMENT_DESC121605	�`�p�Ӥ� 100000�� �F��
+T_ACHIEVEMENT_DESC121606	�`�p�Ӥ� 300000�� �F��
+T_ACHIEVEMENT_DESC121701	�`�p 1on1 10�� �F��
+T_ACHIEVEMENT_DESC121702	�`�p 1on1 100�� �F��
+T_ACHIEVEMENT_DESC121703	�`�p 1on1 1000�� �F��
+T_ACHIEVEMENT_DESC121704	�`�p 1on1 10000�� �F��
+T_ACHIEVEMENT_DESC121705	�`�p 1on1 30000�� �F��
+T_ACHIEVEMENT_DESC121706	�`�p 1on1 50000�� �F��
+T_ACHIEVEMENT_DESC121801	�`�p�C���ɶ� 60���� �F��
+T_ACHIEVEMENT_DESC121802	�`�p�C���ɶ� 600���� �F��
+T_ACHIEVEMENT_DESC121803	�`�p�C���ɶ� 6000���� �F��
+T_ACHIEVEMENT_DESC121804	�`�p�C���ɶ� 60000���� �F��
+T_ACHIEVEMENT_DESC121805	�`�p�C���ɶ� 120000���� �F��
+T_ACHIEVEMENT_DESC121806	�`�p�C���ɶ� 300000���� �F��
+T_ACHIEVEMENT_DESC121901	�`�p POG 10�^ �F��
+T_ACHIEVEMENT_DESC121902	�`�p POG 100�^ �F��
+T_ACHIEVEMENT_DESC121903	�`�p POG 1000�^ �F��
+T_ACHIEVEMENT_DESC121904	�`�p POG 10000�^ �F��
+T_ACHIEVEMENT_DESC121905	�`�p POG 30000�^ �F��
+T_ACHIEVEMENT_DESC121906	�`�p POG 50000�^ �F��
+T_TITLE_NAME100001	Rookie
+T_TITLE_NAME100002	Major
+T_TITLE_NAME100003	MVP
+T_TITLE_NAME100004	Semi-Pro
+T_TITLE_NAME100005	Pro
+T_TITLE_NAME110001	�y�u�o���Ĥ@�W
+T_TITLE_NAME110002	�y�u�����o���Ĥ@�W
+T_TITLE_NAME110003	�y�u3���y�o���Ĥ@�W
+T_TITLE_NAME110004	�y�u2���y���\�v�Ĥ@�W
+T_TITLE_NAME110005	�y�u3���y���\�v�Ĥ@�W
+T_TITLE_NAME110006	�y�u�U��Ĥ@�W
+T_TITLE_NAME110007	�y�u�����U��Ĥ@�W
+T_TITLE_NAME110008	�y�u�x�O�y�Ĥ@�W
+T_TITLE_NAME110009	�y�u�����x�O�y �Ĥ@�W
+T_TITLE_NAME110010	�y�u�ʪ��Ĥ@�W
+T_TITLE_NAME110011	�y�u�����ʪ��Ĥ@�W
+T_TITLE_NAME110012	�y�u�ۺI�Ĥ@�W
+T_TITLE_NAME110013	�y�u�����ۺI�Ĥ@�W
+T_TITLE_NAME110014	�y�u�Ӥ��Ĥ@�W
+T_TITLE_NAME110015	�y�u1��1�Ӥ��Ĥ@�W
+T_TITLE_NAME110016	�y�uPlay Time�Ĥ@�W
+T_TITLE_NAME110017	�y�uPOG ���ƲĤ@�W
+T_TITLE_NAME110018	�y�u�A���ɲĤ@�W
+T_TITLE_NAME121005	�`�p�o��
+T_TITLE_NAME9121005	300000��
+T_TITLE_NAME121006	�`�p�o��
+T_TITLE_NAME9121006	800000��
+T_TITLE_NAME121105	�`�p3���y 
+T_TITLE_NAME9121105	300000��
+T_TITLE_NAME121106	�`�p3���y 
+T_TITLE_NAME9121106	800000��
+T_TITLE_NAME121205	�`�p�U�� 
+T_TITLE_NAME9121205	100000��
+T_TITLE_NAME121206	�`�p�U�� 
+T_TITLE_NAME9121206	300000��
+T_TITLE_NAME121305	�`�p�x�O 
+T_TITLE_NAME9121305	100000��
+T_TITLE_NAME121306	�`�p�x�O 
+T_TITLE_NAME9121306	300000��
+T_TITLE_NAME121405	�`�p�ʪ� 
+T_TITLE_NAME9121405	100000��
+T_TITLE_NAME121406	�`�p�ʪ� 
+T_TITLE_NAME9121406	300000��
+T_TITLE_NAME121505	�`�p�ۺI 
+T_TITLE_NAME9121505	100000��
+T_TITLE_NAME121506	�`�p�ۺI 
+T_TITLE_NAME9121506	300000��
+T_TITLE_NAME121605	�`�p�Ӥ� 
+T_TITLE_NAME9121605	100000��
+T_TITLE_NAME121606	�`�p�Ӥ� 
+T_TITLE_NAME9121606	300000��
+T_TITLE_NAME121705	�`�p 1on1 
+T_TITLE_NAME9121705	30000��
+T_TITLE_NAME121706	�`�p 1on1 
+T_TITLE_NAME9121706	50000��
+T_TITLE_NAME121805	�`�p�C���ɶ� 
+T_TITLE_NAME9121805	120000��
+T_TITLE_NAME121806	�`�p�C���ɶ� 
+T_TITLE_NAME9121806	300000��
+T_TITLE_NAME121905	�`�p POG 
+T_TITLE_NAME9121905	30000�^
+T_TITLE_NAME121906	�`�p POG 
+T_TITLE_NAME9121906	50000�^
+T_ACHIEVEMENT_NAME210001	30�o��
+T_ACHIEVEMENT_NAME210002	40�o��
+T_ACHIEVEMENT_NAME210003	50�o��
+T_ACHIEVEMENT_NAME210004	�s��20�o��
+T_ACHIEVEMENT_NAME210005	�s��30�o��
+T_ACHIEVEMENT_NAME210006	�W�x���\5��
+T_ACHIEVEMENT_NAME210007	�W�x���\10��
+T_ACHIEVEMENT_NAME210008	�W�x���\15��
+T_ACHIEVEMENT_NAME210009	�W�x�s�򦨥\5��
+T_ACHIEVEMENT_NAME210010	�W�x�s�򦨥\10��
+T_ACHIEVEMENT_NAME210011	���x���\5��
+T_ACHIEVEMENT_NAME210012	���x���\10��
+T_ACHIEVEMENT_NAME210013	���x���\15��
+T_ACHIEVEMENT_NAME210014	���x�s�򦨥\5��
+T_ACHIEVEMENT_NAME210015	���x�s�򦨥\10��
+T_ACHIEVEMENT_NAME210016	���Z���x���\5��
+T_ACHIEVEMENT_NAME210017	���Z�����\10��
+T_ACHIEVEMENT_NAME210018	���Z�����\15��
+T_ACHIEVEMENT_NAME210019	���Z���s�򦨥\5��
+T_ACHIEVEMENT_NAME210020	���Z���s�򦨥\10��
+T_ACHIEVEMENT_NAME210021	3���y���\5��
+T_ACHIEVEMENT_NAME210022	3���y���\10��
+T_ACHIEVEMENT_NAME210023	3���y���\15��
+T_ACHIEVEMENT_NAME210024	3���y�s�򦨥\5��
+T_ACHIEVEMENT_NAME210025	3���y�s�򦨥\10��
+T_ACHIEVEMENT_NAME210026	�U�𦨥\5��
+T_ACHIEVEMENT_NAME210027	�U�𦨥\10��
+T_ACHIEVEMENT_NAME210028	�U�𦨥\15��
+T_ACHIEVEMENT_NAME210029	�x�O�y���\5��
+T_ACHIEVEMENT_NAME210030	�x�O�y���\10��
+T_ACHIEVEMENT_NAME210031	�x�O�y���\15��
+T_ACHIEVEMENT_NAME210032	�x�O�y�s�򦨥\5��
+T_ACHIEVEMENT_NAME210033	�x�O�y�s�򦨥\10��
+T_ACHIEVEMENT_NAME210034	�Ӥ���?�I
+T_ACHIEVEMENT_NAME210035	�ʪ����\5��
+T_ACHIEVEMENT_NAME210036	�ʪ����\7��
+T_ACHIEVEMENT_NAME210037	�ʪ����\10��
+T_ACHIEVEMENT_NAME210038	�ۺI���\5��
+T_ACHIEVEMENT_NAME210039	�ۺI���\7��
+T_ACHIEVEMENT_NAME210040	�ۺI���\10��
+T_ACHIEVEMENT_NAME210041	���B����
+T_ACHIEVEMENT_NAME210042	���ֳz�m�F
+T_ACHIEVEMENT_NAME210043	�y��򳣶i���h�H
+T_ACHIEVEMENT_NAME210044	�x�س��n�}���F�I
+T_ACHIEVEMENT_NAME210045	�즸�o��
+T_ACHIEVEMENT_NAME210046	�즸�ӧQ
+T_ACHIEVEMENT_NAME210047	�x�U���x���\5��
+T_ACHIEVEMENT_NAME210048	�x�U���x���\10��
+T_ACHIEVEMENT_NAME210049	�x�U���x���\15��
+T_ACHIEVEMENT_NAME210050	�x�U���x�s�򦨥\5��
+T_ACHIEVEMENT_NAME210051	�x�U���x�s�򦨥\10��
+T_ACHIEVEMENT_NAME210054	NAME210054
+T_ACHIEVEMENT_NAME210055	NAME210055
+T_ACHIEVEMENT_NAME210056	NAME210056
+T_ACHIEVEMENT_NAME210057	NAME210057
+T_ACHIEVEMENT_NAME210058	NAME210058
+T_ACHIEVEMENT_NAME210059	NAME210059
+T_ACHIEVEMENT_NAME210060	NAME210060
+T_ACHIEVEMENT_NAME210061	NAME210061
+T_ACHIEVEMENT_NAME210062	NAME210062
+T_ACHIEVEMENT_NAME210063	NAME210063
+T_ACHIEVEMENT_NAME210064	NAME210064
+T_ACHIEVEMENT_NAME210065	NAME210065
+T_ACHIEVEMENT_NAME210066	NAME210066
+T_ACHIEVEMENT_NAME210067	NAME210067
+T_ACHIEVEMENT_NAME210068	NAME210068
+T_ACHIEVEMENT_NAME210069	NAME210069
+T_ACHIEVEMENT_NAME210070	NAME210070
+T_ACHIEVEMENT_NAME210071	NAME210071
+T_ACHIEVEMENT_NAME210072	NAME210072
+T_ACHIEVEMENT_NAME210073	NAME210073
+T_ACHIEVEMENT_NAME300001	�����Ĥ@���q�V�m
+T_ACHIEVEMENT_NAME300002	�����ĤG���q�V�m
+T_ACHIEVEMENT_NAME300003	�����ĤT���q�V�m
+T_ACHIEVEMENT_NAME300004	�����ĥ|���q�V�m
+T_ACHIEVEMENT_NAME300005	�������ʰV�m
+T_ACHIEVEMENT_NAME300006	�������D�V�m
+T_ACHIEVEMENT_NAME300007	�����d��V�m
+T_ACHIEVEMENT_NAME300008	�����ǲy�V�m
+T_ACHIEVEMENT_NAME300009	�����B�y�V�m
+T_ACHIEVEMENT_NAME300010	�����x�O�V�m
+T_ACHIEVEMENT_NAME300011	�����ʪ��V�m
+T_ACHIEVEMENT_NAME300012	�����ۺI�V�m
+T_ACHIEVEMENT_NAME300013	�������Z�����x�V�m
+T_ACHIEVEMENT_NAME300014	�����T���y�V�m
+T_ACHIEVEMENT_NAME300015	�������x/�W�x�V�m
+T_ACHIEVEMENT_NAME300016	�����x�U���x�V�m
+T_ACHIEVEMENT_NAME300017	�����Ҧ��V�m
+T_ACHIEVEMENT_NAME300018	NAME300018
+T_ACHIEVEMENT_NAME300019	NAME300019
+T_ACHIEVEMENT_NAME300020	NAME300020
+T_ACHIEVEMENT_NAME300021	�ޯ�F�H
+T_ACHIEVEMENT_NAME300022	NAME300022
+T_ACHIEVEMENT_NAME300023	NAME300023
+T_ACHIEVEMENT_NAME300024	NAME300024
+T_ACHIEVEMENT_NAME300025	Freestyle�F�H
+T_ACHIEVEMENT_NAME300026	�ʪ��F�H I
+T_ACHIEVEMENT_NAME300027	�ʪ��F�H II
+T_ACHIEVEMENT_NAME300028	NAME300028
+T_ACHIEVEMENT_NAME410001	NAME410001
+T_ACHIEVEMENT_NAME410002	NAME410002
+T_ACHIEVEMENT_NAME510001	�F���դO�j�԰^�m�� 1�H�W
+T_ACHIEVEMENT_NAME510002	�դO�j�Զ������
+T_ACHIEVEMENT_NAME510003	�դO�j���u��(�ݭn�դO�j�԰ѥ[���Z)
+T_ACHIEVEMENT_NAME510004	�ҿ�ܪ��դO�b��өu�ɴ����Ҧ��ӧQ(�ݭn�դO�j�԰ѥ[���Z)
+T_ACHIEVEMENT_NAME510005	�������u��
+T_ACHIEVEMENT_NAME510006	NAME510006
+T_ACHIEVEMENT_NAME510007	Merry Christmas!!
+T_ACHIEVEMENT_NAME510008	NAME510008
+T_ACHIEVEMENT_NAME510009	NAME510009
+T_ACHIEVEMENT_DESC210001	��@�����ɤ��A���\��o30���H�W
+T_ACHIEVEMENT_DESC210002	��@�����ɤ��A���\��o40���H�W
+T_ACHIEVEMENT_DESC210003	��@�����ɤ��A���\��o50���H�W
+T_ACHIEVEMENT_DESC210004	��@�����ɤ��A���\�s����o�s��20���H�W
+T_ACHIEVEMENT_DESC210005	��@�����ɤ��A�s�򦨥\��o30���H�W
+T_ACHIEVEMENT_DESC210006	��@�����ɤ��A���\�W�x5���H�W
+T_ACHIEVEMENT_DESC210007	��@�����ɤ��A���\�W�x10���H�W
+T_ACHIEVEMENT_DESC210008	��@�����ɤ��A���\�W�x15���H�W
+T_ACHIEVEMENT_DESC210009	��@�����ɤ��A�s�򦨥\�W�x5���H�W
+T_ACHIEVEMENT_DESC210010	��@�����ɤ��A�s�򦨥\�W�x10���H�W
+T_ACHIEVEMENT_DESC210011	��@�����ɤ��A���\���x5���H�W
+T_ACHIEVEMENT_DESC210012	��@�����ɤ��A���\���x10���H�W
+T_ACHIEVEMENT_DESC210013	��@�����ɤ��A���\���x15���H�W
+T_ACHIEVEMENT_DESC210014	��@�����ɤ��A�s�򦨥\���x5���H�W
+T_ACHIEVEMENT_DESC210015	��@�����ɤ��A�s�򦨥\���x10���H�W
+T_ACHIEVEMENT_DESC210016	��@�����ɤ��A���\�x�U���x5���H�W
+T_ACHIEVEMENT_DESC210017	��@�����ɤ��A���\�x�U���x10���H�W
+T_ACHIEVEMENT_DESC210018	��@�����ɤ��A���\�x�U���x15���H�W
+T_ACHIEVEMENT_DESC210019	��@�����ɤ��A�s�򦨥\�x�U���x5���H�W
+T_ACHIEVEMENT_DESC210020	��@�����ɤ��A�s�򦨥\�x�U���x10���H�W
+T_ACHIEVEMENT_DESC210021	��@�����ɤ��A���Z�����x���\5���H�W
+T_ACHIEVEMENT_DESC210022	��@�����ɤ��A3���y���x���\10���H�W
+T_ACHIEVEMENT_DESC210023	��@�����ɤ��A3���y���x���\5���H�W
+T_ACHIEVEMENT_DESC210024	��@�����ɤ��A�s��3���y���x���\5���H�W
+T_ACHIEVEMENT_DESC210025	��@�����ɤ��A�s��3���y���x���\10���H�W
+T_ACHIEVEMENT_DESC210026	��@�����ɤ��A�U�𦨥\5���H�W
+T_ACHIEVEMENT_DESC210027	��@�����ɤ��A�U�𦨥\10���H�W
+T_ACHIEVEMENT_DESC210028	��@�����ɤ��A�U�𦨥\15���H�W
+T_ACHIEVEMENT_DESC210029	��@�����ɤ��A�x�O�y���\5���H�W
+T_ACHIEVEMENT_DESC210030	��@�����ɤ��A�x�O�y���\10���H�W
+T_ACHIEVEMENT_DESC210031	��@�����ɤ��A�x�O�y���\15���H�W
+T_ACHIEVEMENT_DESC210032	��@�����ɤ��A�s���x�O�y���\5���H�W
+T_ACHIEVEMENT_DESC210033	��@�����ɤ��A�s���x�O�y���\10���H�W
+T_ACHIEVEMENT_DESC210034	���ɤ����\����Ҧ��x�O�y
+T_ACHIEVEMENT_DESC210035	��@�����ɤ��A���\�ʪ�5���H�W
+T_ACHIEVEMENT_DESC210036	��@�����ɤ��A�ʪ����\7���H�W
+T_ACHIEVEMENT_DESC210037	��@�����ɤ��A�ʪ����\10���H�W
+T_ACHIEVEMENT_DESC210038	��@�����ɤ��A���\�ۺI5���H�W
+T_ACHIEVEMENT_DESC210039	��@�����ɤ��A���\�ۺI7���H�W
+T_ACHIEVEMENT_DESC210040	��@�����ɤ��A���\�ۺI10���H�W
+T_ACHIEVEMENT_DESC210041	��@�����ɤ��A�b�����x3�����\
+T_ACHIEVEMENT_DESC210042	��@�����ɤ��A�b�����x�s��2�����\
+T_ACHIEVEMENT_DESC210043	���ɵ��G��䶤����ƦX�p�C��20��
+T_ACHIEVEMENT_DESC210044	���ɵ��G��䶤����ƦX�p����80��
+T_ACHIEVEMENT_DESC210045	�����o�����\
+T_ACHIEVEMENT_DESC210046	��o�Ĥ@��
+T_ACHIEVEMENT_DESC210047	��@�����ɤ��A���\�x�U���x5���H�W
+T_ACHIEVEMENT_DESC210048	��@�����ɤ��A���\�x�U���x10���H�W
+T_ACHIEVEMENT_DESC210049	��@�����ɤ��A���\�x�U���x15���H�W
+T_ACHIEVEMENT_DESC210050	��@�����ɤ��A�s�򦨥\�x�U���x5���H�W
+T_ACHIEVEMENT_DESC210051	��@�����ɤ��A�s�򦨥\�x�U���x10���H�W
+T_ACHIEVEMENT_DESC210054	DESC210054
+T_ACHIEVEMENT_DESC210055	DESC210055
+T_ACHIEVEMENT_DESC210056	DESC210056
+T_ACHIEVEMENT_DESC210057	DESC210057
+T_ACHIEVEMENT_DESC210058	DESC210058
+T_ACHIEVEMENT_DESC210059	DESC210059
+T_ACHIEVEMENT_DESC210060	DESC210060
+T_ACHIEVEMENT_DESC210061	DESC210061
+T_ACHIEVEMENT_DESC210062	DESC210062
+T_ACHIEVEMENT_DESC210063	DESC210063
+T_ACHIEVEMENT_DESC210064	DESC210064
+T_ACHIEVEMENT_DESC210065	DESC210065
+T_ACHIEVEMENT_DESC210066	DESC210066
+T_ACHIEVEMENT_DESC210067	DESC210067
+T_ACHIEVEMENT_DESC210068	DESC210068
+T_ACHIEVEMENT_DESC210069	DESC210069
+T_ACHIEVEMENT_DESC210070	DESC210070
+T_ACHIEVEMENT_DESC210071	DESC210071
+T_ACHIEVEMENT_DESC210072	DESC210072
+T_ACHIEVEMENT_DESC210073	DESC210073
+T_ACHIEVEMENT_DESC300001	���������Ĥ@���q�V�m
+T_ACHIEVEMENT_DESC300002	���������ĤG���q�V�m
+T_ACHIEVEMENT_DESC300003	���������ĤT���q�V�m
+T_ACHIEVEMENT_DESC300004	���������ĥ|���q�V�m
+T_ACHIEVEMENT_DESC300005	�����������ʰV�m
+T_ACHIEVEMENT_DESC300006	�����������D�V�m
+T_ACHIEVEMENT_DESC300007	��������?��V�m
+T_ACHIEVEMENT_DESC300008	���������ǲy�V�m
+T_ACHIEVEMENT_DESC300009	���������B�y�V�m
+T_ACHIEVEMENT_DESC300010	���������x�O�V�m
+T_ACHIEVEMENT_DESC300011	���������ʪ��V�m
+T_ACHIEVEMENT_DESC300012	���������ۺI�V�m
+T_ACHIEVEMENT_DESC300013	�����������Z�����x�V�m
+T_ACHIEVEMENT_DESC300014	���������T���y�V�m
+T_ACHIEVEMENT_DESC300015	�����������x/�W�x�V�m
+T_ACHIEVEMENT_DESC300016	���������x�U���x�V�m
+T_ACHIEVEMENT_DESC300017	�����Ҧ��V�m
+T_ACHIEVEMENT_DESC300018	DESC300018
+T_ACHIEVEMENT_DESC300019	DESC300019
+T_ACHIEVEMENT_DESC300020	DESC300020
+T_ACHIEVEMENT_DESC300021	�ʤJ�Ҧ��ޯ�
+T_ACHIEVEMENT_DESC300022	DESC300022
+T_ACHIEVEMENT_DESC300023	DESC300023
+T_ACHIEVEMENT_DESC300024	DESC300024
+T_ACHIEVEMENT_DESC300025	�ʶR�ǲߩҦ�Free Style
+T_ACHIEVEMENT_DESC300026	�����D��25�ӥH�W
+T_ACHIEVEMENT_DESC300027	�����D��50�ӥH�W
+T_ACHIEVEMENT_DESC300028	DESC300028
+T_ACHIEVEMENT_DESC410001	DESC410001
+T_ACHIEVEMENT_DESC410002	DESC410002
+T_ACHIEVEMENT_DESC510001	�F���դO�j�԰^�m�� 1�H�W
+T_ACHIEVEMENT_DESC510002	�դO�j�Զ������
+T_ACHIEVEMENT_DESC510003	�դO�j���u��(�ݭn�դO�j�԰ѥ[���Z)
+T_ACHIEVEMENT_DESC510004	�ҿ�ܪ��դO�b��өu�ɴ����Ҧ��ӧQ(�ݭn�դO�j�԰ѥ[���Z)
+T_ACHIEVEMENT_DESC510005	�������u��
+T_ACHIEVEMENT_DESC510006	DESC510006
+T_ACHIEVEMENT_DESC510007	�t�ϸ`���� (12��19��~12��26��)���� �i��1���H�W���C��
+T_ACHIEVEMENT_DESC510008	DESC510008
+T_ACHIEVEMENT_DESC510009	DESC510009
+T_TITLE_NAME210001	NAME210001
+T_TITLE_NAME210002	NAME210002
+T_TITLE_NAME210003	NAME210003
+T_TITLE_NAME210004	NAME210004
+T_TITLE_NAME210005	NAME210005
+T_TITLE_NAME210006	NAME210006
+T_TITLE_NAME210007	NAME210007
+T_TITLE_NAME210008	NAME210008
+T_TITLE_NAME210009	NAME210009
+T_TITLE_NAME210010	NAME210010
+T_TITLE_NAME210011	NAME210011
+T_TITLE_NAME210012	NAME210012
+T_TITLE_NAME210013	NAME210013
+T_TITLE_NAME210014	NAME210014
+T_TITLE_NAME210015	NAME210015
+T_TITLE_NAME210016	NAME210016
+T_TITLE_NAME210017	NAME210017
+T_TITLE_NAME210018	NAME210018
+T_TITLE_NAME210019	NAME210019
+T_TITLE_NAME210020	NAME210020
+T_TITLE_NAME210021	NAME210021
+T_TITLE_NAME210022	NAME210022
+T_TITLE_NAME210023	NAME210023
+T_TITLE_NAME210024	NAME210024
+T_TITLE_NAME210025	NAME210025
+T_TITLE_NAME210026	NAME210026
+T_TITLE_NAME210027	NAME210027
+T_TITLE_NAME210028	NAME210028
+T_TITLE_NAME210029	NAME210029
+T_TITLE_NAME210030	NAME210030
+T_TITLE_NAME210031	NAME210031
+T_TITLE_NAME210032	NAME210032
+T_TITLE_NAME210033	NAME210033
+T_TITLE_NAME210034	NAME210034
+T_TITLE_NAME210035	NAME210035
+T_TITLE_NAME210036	NAME210036
+T_TITLE_NAME210037	NAME210037
+T_TITLE_NAME210038	NAME210038
+T_TITLE_NAME210039	NAME210039
+T_TITLE_NAME210040	NAME210040
+T_TITLE_NAME210041	���B����
+T_TITLE_NAME210042	���ֳz�m�F
+T_TITLE_NAME210043	NAME210043
+T_TITLE_NAME210044	NAME210044
+T_TITLE_NAME210045	NAME210045
+T_TITLE_NAME210046	NAME210046
+T_TITLE_NAME210047	NAME210047
+T_TITLE_NAME210055	NAME210055
+T_TITLE_NAME210070	NAME210070
+T_TITLE_NAME210071	NAME210071
+T_TITLE_NAME210072	NAME210072
+T_TITLE_NAME210073	NAME210073
+T_TITLE_NAME300001	NAME300001
+T_TITLE_NAME300002	NAME300002
+T_TITLE_NAME300003	NAME300003
+T_TITLE_NAME300004	NAME300004
+T_TITLE_NAME300005	NAME300005
+T_TITLE_NAME300006	NAME300006
+T_TITLE_NAME300007	NAME300007
+T_TITLE_NAME300008	NAME300008
+T_TITLE_NAME300009	NAME300009
+T_TITLE_NAME300010	NAME300010
+T_TITLE_NAME300011	NAME300011
+T_TITLE_NAME300012	NAME300012
+T_TITLE_NAME300013	NAME300013
+T_TITLE_NAME300014	NAME300014
+T_TITLE_NAME300015	NAME300015
+T_TITLE_NAME300016	NAME300016
+T_TITLE_NAME300017	�S���ѯСA�N�S����ì
+T_TITLE_NAME300018	NAME300018
+T_TITLE_NAME300019	NAME300019
+T_TITLE_NAME300020	NAME300020
+T_TITLE_NAME300021	�ޯ�F�H
+T_TITLE_NAME300022	NAME300022
+T_TITLE_NAME300023	NAME300023
+T_TITLE_NAME300024	NAME300024
+T_TITLE_NAME300025	FreeStyle�F�H
+T_TITLE_NAME300026	�ʪ��F�H �� 
+T_TITLE_NAME300027	�ʪ��F�H ��
+T_TITLE_NAME300028	NAME300028
+T_TITLE_NAME410001	NAME410001
+T_TITLE_NAME410002	NAME410002
+T_TITLE_NAME510001	�ѥ[�դO�j��
+T_TITLE_NAME510002	����
+T_TITLE_NAME510003	�դO�j���u��
+T_TITLE_NAME510004	�j���e
+T_TITLE_NAME510005	������������
+T_TITLE_NAME510006	NAME510006
+T_TITLE_NAME510007	NAME510007
+T_TITLE_NAME510008	NAME510008
+T_TITLE_NAME510009	NAME510009
+T_URL_VACCINE_DOWN	VACCINE_DOWN
+T_URL_EMBLEM_01	EMBLEM_01
+T_URL_EMBLEM_02	EMBLEM_02
+T_URL_EMBLEM_T	EMBLEM_T
+T_URL_LOGO_01	LOGO_01
+T_URL_LOGO_02	LOGO_02
+T_URL_LOGO_T	LOGO_T
+T_URL_CLUB_001	CLUB_001
+T_URL_CLUB_002	http://www.wasabii.com.tw/freestyle/go.aspx?to=clubhome&clubid=%d
+T_URL_CLUB_003	CLUB_003
+T_URL_CLUB_004	CLUB_004
+T_URL_CLUB_005	CLUB_005
+T_URL_CLUB_006	CLUB_006
+T_URL_CLUB_007	CLUB_007
+T_URL_GACHA_001	GACHA_001
+T_URL_ITEM_SHODOW	ITEM_SHODOW
+T_URL_ENDING_PAGE	ENDING_PAGE
+T_URL_IGA_ENDING_PAGE	IGA_ENDING_PAGE
+T_URL_NOTICE_01	NOTICE_01
+T_URL_NOTICE_02	NOTICE_02
+T_URL_NOTICE_03	NOTICE_03
+T_URL_NOTICE_T	NOTICE_T
+T_URL_EVENT_01	EVENT_01
+T_URL_EVENT_GROUPBATTLE_01	EVENT_GROUPBATTLE_01
+T_URL_PAY_01	PAY_01
+T_URL_PAY_02	
+T_URL_ETC_01	ETC_01
+T_URL_PAY_GRAVITY	PAY_GRAVITY

@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Generate Markdown packet appendices in docs/ from tcp_layouts.json & p2p_layouts.json.
+Run AFTER build_inventory.py / analyze_p2p.py / build_tcp_report.py.
+"""
+import os as _os, sys, json, re
+from collections import defaultdict
+HERE = _os.path.dirname(_os.path.abspath(__file__))
+ROOT = _os.path.dirname(_os.path.dirname(HERE))
+DOCS = _os.path.join(ROOT, 'docs')
+sys.path.insert(0, HERE)
+from cparse import FUNCS, BODIES, ADDR2IDX
+from analyze_p2p import norm_lsig
+
+with open(_os.path.join(HERE, 'tcp_layouts.json'), encoding='utf-8') as f:
+    TCP = json.load(f)
+with open(_os.path.join(HERE, 'p2p_layouts.json'), encoding='utf-8') as f:
+    P2P = json.load(f)
+
+# Manually verified semantic annotations (see docs/02, docs/04, docs/05 for VA & line evidence)
+TCP_SEM = {
+    10: ('C->S 握手請求（明文，len=0）', '已驗證'),
+    11: ('S->C 握手金鑰（明文，len>=16；skey/ckey XOR）', '已驗證'),
+    12: ('C->S 握手確認（明文，len=0；之後啟動加密）', '已驗證'),
+    2: ('C->S 內部 UI 觸發（replay/observer camera guide 字串）', '部分'),
+    1003: ('C->S 登入（a2!=0 變體，含本機 IP 16B；246B 或精簡 226B）', '已驗證'),
+    1004: ('S->C 登入結果（依所在層不同：Login 77+8*cnt B / Channel 20B / Lobby 8B，見 docs/06 §3）', '已驗證'),
+    1023: ('C->S 登入（a2==0 變體，不含本機 IP；230B/232B/160B）', '已驗證'),
+    1024: ('S->C 二階段認證結果 UserCertResult2（{i32 res} 4B；0 成功推入 Lobby 層）', '已驗證'),
+    1031: ('C->S 二階段認證請求 UserCert（172B）', '部分'),
+    1032: ('S->C UserCert 回應（Channel 層，i32 res @0）', '部分'),
+    1302: ('S->C 通知（Global 5F5080 直接 return，不讀 payload）', '已驗證'),
+    1501: ('S->C 伺服器/分流清單或入場回應（u32 res @0, u32 @4）', '部分'),
+    1502: ('S->C 入場/認證相關（u32 res @0；T_MSG_ENTH_012）', '部分'),
+    1503: ('S->C 入場/認證相關通知（T_MSG_ENTH_013）', '部分'),
+    1504: ('C->S 入場/認證相關請求（len=0）', '部分'),
+    3001: ('C->S 大廳房間列表請求（button_Filter_new）', '部分'),
+    3003: ('C->S 邀請球局回覆（ui_pop_invite）', '部分'),
+    3012: ('S->C 球局邀請（T_MSG_MATCH_003 "%s邀請您到%d球局"）', '已驗證'),
+    3407: ('C->S 版本檔案 MD5 檢查通過筆數（{u32 cnt} 4B，72BBB0）', '已驗證'),
+    3408: ('S->C 版本檔案 MD5 清單（{u32, u32 cnt, cnt×(char[51]+char[33])}；cnt=0 直接開 ui_login）', '已驗證'),
+    4001: ('C->S 8B 請求（Room 層 8043B0，2×u32 zero）', '結構已驗證'),
+    5001: ('C->S 聊天發送（5E8D70：{i32 type, [char[15] target 僅 type==3], u32 len, char[len+1] text}）', '已驗證'),
+    5002: ('S->C 聊天訊息（70C350：{i32 type, u8 gm, [u32 僅 type==5], char[15] sender, u32 len, char[len+1] text}）', '已驗證'),
+    6006: ('C->S 請求角色列表（u32 0）', '已驗證'),
+    6007: ('S->C 角色列表（i32 res, u32 cnt, cnt×78B 角色摘要）', '已驗證'),
+    6008: ('C->S 選擇角色進入頻道（u32 角色索引/ID）', '已驗證'),
+    6009: ('S->C 選角成功轉址 Slot B（39B: {i32 0, char[15], char[16] ip, u32 port}；-41/-42 附 201B 訊息=240B）', '已驗證'),
+    6010: ('C->S 空角色槽/創角入口（21B {i32 char_id, char[15] name, u16}，631E60/6320D0 → S->C 6013）', '已驗證'),
+    6011: ('S->C 角色/道具/技能初始同步（大型結構）', '部分'),
+    6012: ('C->S 位置/職業變更請求（4B；T_MSG_MATCH_007）', '部分'),
+    6013: ('S->C 創角提示結果（4B；僅 ==1 彈 T_MSG_CHAR_002，6215D0）', '已驗證'),
+    6016: ('C->S 請求大廳玩家列表（{u32 0} 4B，711D60）', '已驗證'),
+    6017: ('S->C 大廳/房間玩家列表 Process_RoomUserList（op 0..4；op=1 新增 150+4*item_cnt B，op=0/4 為 8B）', '已驗證'),
+    6024: ('C->S 房間開始遊戲請求（0B）', '部分'),
+    6025: ('S->C 開始遊戲/隊伍戰前置（T_MSG_NET_012 虛擬 IP 錯誤）', '部分'),
+    6031: ('C->S 遊戲開始確認（cv_gamestart）', '部分'),
+    6038: ('C->S 聊天（17B 一般 / 21B 球團 / 25B 悄悄話 等依 Src 分支）', '已驗證'),
+    6039: ('S->C 聊天廣播（u8 type @0...）', '已驗證'),
+    6081: ('C->S 確認換服（{u32 0} 4B，由 S->C 6122{u32 1} 觸發 5E9510）', '已驗證'),
+    6082: ('S->C 伺服器轉接/重連觸發（建議 {u32 1} 4B；依狀態連 Slot A/B/C 重新握手）', '已驗證'),
+    6121: ('C->S 請求離開目前伺服器準備轉址（0B，5E9130）', '已驗證'),
+    6122: ('S->C 准許換服（Global 需 {u32 1} 4B → 觸發 C->S 6081；Room 清理房間物件）', '已驗證'),
+    6385: ('C->S 新連線入場通知（0B，624070；伺服器回 1024{i32 0} 進 Lobby）', '已驗證'),
+    6140: ('S->C VSLobby 更換道具套用 Process_ChangeItemInfoApply', '已驗證'),
+    6306: ('S->C 共用資料同步（轉交 UI window vslot[40] +160）', '部分'),
+    6308: ('S->C 共用資料同步（轉交 UI window vslot[40] +160）', '部分'),
+    6311: ('S->C 共用資料同步（轉交 UI window vslot[40] +160）', '部分'),
+    6317: ('S->C 共用資料同步（轉交 UI window vslot[40] +160）', '部分'),
+    6341: ('S->C 共用資料同步（轉交 UI window vslot[40] +160）', '部分'),
+    6390: ('S->C T_MSG_HS_026（HackShield/安全提示）', '部分'),
+    7013: ('S->C GameENDPacket 之一（A2C910，不讀 payload）', '已驗證'),
+    7063: ('S->C 比賽/反外掛警告（T_MSG_MATCH_002 / T_MSG_HACK_001）', '已驗證'),
+    8007: ('C->S 4B 請求（Room 層 8043B0，u32 zero）', '結構已驗證'),
+    8061: ('C->S 8B 觀察者/房間回報（B0B290；由 9001 觸發轉發）', '部分'),
+    8064: ('S->C GameENDPacket（A2C910，不讀 payload）', '已驗證'),
+    8107: ('S->C GameENDPacket（A2C910，不讀 payload）', '已驗證'),
+    8280: ('S->C GameENDPacket（A2C910，T_MSG_NET_045，不讀 payload）', '已驗證'),
+    8405: ('S->C S2C_TOURNAMENT_GAME_END（A2C910，不讀 payload）', '已驗證'),
+    9000: ('C->S Observer 連線初始化（0B）', '已驗證'),
+    9001: ('S->C Observer 初始化回應（0x2329，轉發 8061）', '部分'),
+    9002: ('C->S Observer 請求（8B）', '部分'),
+    9004: ('C->S Observer 轉發 P2P 封包（u8 + u32 tick + composer bytes）', '已驗證'),
+    9005: ('S->C Observer 延遲佇列 P2P 封包（0x232D）', '部分'),
+    9009: ('C->S Observer 離開（0B）', '部分'),
+    9184: ('C->S 進入頻道/模式請求（{u32 arg, u32 channel_id} 8B，600E80）', '已驗證'),
+    9185: ('S->C 頻道/模式轉址 Slot C（24B: {i32 0, char[16] ip, u32 port}；10=頻道滿）', '已驗證'),
+    9111: ('S->C VSLobby ProcessTCPPacket_CharacterInfo / NPCInfo', '已驗證'),
+    9136: ('S->C VSLobby ProcessTCPPacket_NPCLeaveSight', '已驗證'),
+    9157: ('S->C 悄悄話失敗/回覆（T_MSG_CHAT_001）', '已驗證'),
+    9191: ('S->C VSLobby ProcessTCPPacket_LoadStage 觸發（0B）', '已驗證'),
+    9199: ('S->C VSLobby 進入結果（T_MSG_LEAGUE_002 / MATCH_066）', '已驗證'),
+    9233: ('S->C VSLobby 小遊戲參加結果（T_MSG_VL_MINIGAME_*）', '已驗證'),
+    9301: ('S->C 檢舉回應（T_MSG_SWEARREPORT_03/04）', '已驗證'),
+    9338: ('S->C VSLobby ProcessTCPPacket_CharacterChangeTeam', '已驗證'),
+    10010: ('C->S 球團/名稱檢查（IDCheck）', '部分'),
+    10013: ('S->C 加入球團結果（T_MSG_CLUB_056/057）', '已驗證'),
+    10021: ('C->S 廣播道具使用（T_MSG_SHOUT_*）', '已驗證'),
+    10022: ('S->C 廣播結果（T_MSG_SHOUT_*）', '已驗證'),
+    10023: ('S->C 廣播訊息（T_MSG_SHOUT_007）', '已驗證'),
+    12001: ('C->S SNSD 活動/CharId（snsd.txt）', '部分'),
+    15001: ('C->S 網頁/外部認證登入（197B，含帳號/票證字串）', '部分'),
+    15018: ('C->S VSLobby 任務 cheat（"clear %d"）', '已驗證'),
+    15402: ('S->C 4B 回應（Channel/VSLobby）', '部分'),
+    20000: ('C->S 心跳（20s 間隔，0B）', '已驗證'),
+    20001: ('S->C 心跳回覆（0B；若本機有 error.log 則回報 20002）', '已驗證'),
+    20002: ('C->S DirectX 診斷/error.log 回報（2049B）', '已驗證'),
+    32100: ('S->C P2P 網路後端設定 {u32 a, u32 b, u32 net_type}（12B）', '已驗證'),
+    32101: ('C->S P2P 後端設定回覆（12B）', '已驗證'),
+    32102: ('S->C P2P 連線指示 {u32 flag, char[16] ip, ..., u16 port@40}（42B）', '已驗證'),
+    32103: ('C->S P2P 連線結果回覆（5B/53B）', '部分'),
+    32106: ('S->C P2P 狀態切換（0B）', '部分'),
+    32107: ('C->S P2P 狀態回報（4B/12B）', '部分'),
+    32108: ('S->C P2P Host 通知（8B -> AEE8E0）', '已驗證'),
+    32109: ('C->S P2P Host 回覆（4B/8B）', '部分'),
+    32110: ('S->C P2P 節點資訊（213B）', '部分'),
+    32112: ('S->C NAT 打洞指示（54B -> AEECC0）', '已驗證'),
+    32113: ('C->S P2P 偵錯回報（"GoldenBall : %d, 3sce : %d"）', '已驗證'),
+    32114: ('S->C P2P 連線/中繼參數（42B）', '部分'),
+    32118: ('C->S TCP 發送錯誤回報（內部 C6E650(32118,id,res,err)）', '已驗證'),
+    40000: ('S->C GM/除錯指令回執（AE81E0：op 1..5 為 12B 等級/獎盃/冠軍/BP/SP，op 6..9 為 8B，op 10 落入 11 需 16B）', '已驗證'),
+    40001: ('C->S GM/除錯指令（{i32 op 1..11, i32 arg, i32 arg2} 12B，AE7560..AE80A0 → S->C 40000）', '已驗證'),
+    8081: ('S->C 房間列表排序模式（4B {i32 sort_key}，7075E0）', '已驗證'),
+    8083: ('S->C 房間列表自訂篩選（12B {i32×3}，707630）', '已驗證'),
+    40002: ('C->S Lobby 聊天/分頁（15B）', '部分'),
+}
+
+P2P_SEM = {
+    1000: ('C2H_CHARACTER_MOVE：{u32 charID, u32 flag(持球), f32 x, y, z}（20B）', '已驗證'),
+    1007: ('SendPacket_Shoot 投籃動作（A1BDA0 建立 1007）', '已驗證'),
+    1101: ('ProcessPacket_UserLogin（P2P 房間玩家登入/資料同步）', '已驗證'),
+    1102: ('ProcessPacket_UserLogout（u32 charID）', '已驗證'),
+    1103: ('ProcessPacket_UserRequest（u32 req）', '已驗證'),
+    1300: ('球權/籃板候選權重表 {u8 slot, u8 cnt, cnt×(u8 id, u8 weight)}（2+2*cnt B；relay 差異為分析器迴圈展開所致）', '已驗證'),
+    5011: ('Lua call_relax（罰球/放鬆動作事件）', '已驗證'),
+    6501: ('移動/位置同步 {u32 id, u32 flag, f32 x,y,z, u8 a, u8 b}（22B；25B sender A4BB00 經查無任何引用，屬死碼）', '已驗證'),
+    6500: ('S2C_MOVE_DATA 移動同步（對照 VSLobby 同名錯誤字串）', '部分'),
+    6600: ('比賽時間/節次狀態（4×u32；呼叫 Game.v[9] +36）', '部分'),
+    6601: ('比賽結束/延長賽與結算（呼叫 v[9] overtime / v[10] endgame -> call_endgame/call_overtime）', '已驗證'),
+    6602: ('開賽/跳球/節慶事件（call_start, call_event_xmas, call_straight_victory）', '已驗證'),
+    6606: ('一般違例（call_violation）', '已驗證'),
+    6611: ('比賽時間/狀態（u32；呼叫 Game.v[9] +36）', '部分'),
+    6614: ('8 秒違例（call_violation_8sec）', '已驗證'),
+    6615: ('5 秒違例（call_violation_5sec）', '已驗證'),
+    6618: ('回場違例（call_violation_backcourt）', '已驗證'),
+    6630: ('3 秒違例（call_violation_3sec）', '已驗證'),
+    6633: ('比賽狀態切換（呼叫 Game.v[9] +36）', '部分'),
+    6661: ('投降/認輸（T_MSG_GIVEUP_01/02；呼叫 Game.v[9] +36）', '已驗證'),
+    6702: ('C2H 比分/時間/狀態校驗（"Home: %d, Away: %d", "Time Wrong", "State Wrong"）', '已驗證'),
+    6703: ('C2H 進球請求/阻攻（"Goal Reqest..!!" / "Goal Blocked..!!"）', '已驗證'),
+    6704: ('C2H Host 準備完成（"Host m_bIsGameReady is true"）', '已驗證'),
+    6705: ('C2H 開賽前請求（"Game didn\'t started yet."）', '已驗證'),
+    20005: ('P2P Ping/RTT 請求（2×u32）', '部分'),
+    20006: ('P2P Ping/RTT 回覆（3×u32）', '部分'),
+}
+
+FAMILY_DESC = {
+    1: '登入、二階段認證、入場（1003..1504）',
+    3: '大廳 / 房間列表 / 邀請 / 錦標賽邀請（30xx..35xx）',
+    4: '房間前置 / 狀態（40xx..41xx）',
+    5: '好友、紙條、邀請、社交（50xx..55xx）',
+    6: '角色、頻道、房間、聊天、道具/技能/球團同步（60xx..69xx，數量最多）',
+    7: '比賽流程、商城/背包/通知（70xx..79xx）',
+    8: '球團、錦標賽、比賽結束、排行榜、特殊服裝（80xx..88xx）',
+    9: '觀察者（900x）與 VSLobby / 互動小遊戲 / 檢舉 / 活動（91xx..95xx）',
+    10: 'ID 檢查、球團名稱、廣播道具（1001x..1002x）',
+    12: '活動（1200x）',
+    15: '外部/網頁認證、任務與 VSLobby cheat（1500x..1540x）',
+    20: '心跳與客戶端診斷回報（20000..20002）',
+    32: 'P2P 中繼控制通道（走主 TCP，32100..32118）',
+    40: '大廳擴充（40000..40002）',
+}
+
+
+def esc(s):
+    s = str(s).replace('\r', ' ').replace('\n', ' ').replace('\t', ' ')
+    return s.replace('|', '\\|').strip()
+
+
+def fn_ref(addr):
+    if not addr or addr not in ADDR2IDX:
+        return esc(addr or '-')
+    fn = FUNCS[ADDR2IDX[addr]]
+    return f"`0x{addr}` (L{fn['line']})"
+
+
+def fam_of(pid):
+    return pid // 1000
+
+
+def short_strings(strs, limit=3, maxlen=48):
+    out = []
+    for s in strs or []:
+        if s.startswith('T_MSG') or '=' in s:
+            t = s if len(s) <= maxlen else s[:maxlen - 1] + '…'
+        elif re.match(r'^(call_|[A-Za-z]:|.*\.(cpp|bml|lub|log|txt)$|sprite_|button_|cv_|st_)', s):
+            t = s
+        else:
+            continue
+        if t not in out:
+            out.append(t)
+        if len(out) >= limit:
+            break
+    return '<br>'.join(esc(x) for x in out) if out else ''
+
+
+def s2c_zero_disposition(recs):
+    cats = set()
+    for r in recs:
+        fa = r.get('handler')
+        if not fa or fa not in ADDR2IDX:
+            continue
+        if fa == '00A2C910':
+            cats.add('GameEND（不讀取）')
+            continue
+        if fa == '0072C230':
+            cats.add('空通知(心跳)')
+            continue
+        if fa == '00A72240':
+            cats.add('空通知(LoadStage)')
+            continue
+        b = BODIES[ADDR2IDX[fa]]
+        if '+ 160)' in b:
+            cats.add('轉 UI vslot[40]')
+        elif len(b) < 450:
+            cats.add('空通知/no-op')
+        else:
+            cats.add('未直接解引用')
+    return '、'.join(sorted(cats)) if cats else '無直接讀取'
+
+
+def gen_c2s():
+    lines = [
+        '# 附錄 A：TCP C->S 封包總表（由 `tools/re/gen_docs_tables.py` 自動產生）',
+        '',
+        '> 來源：`tools/re/tcp_layouts.json`（掃描 `sub_C6E600` 主通道與 `sub_C6E8E0` 觀察者通道共 954 個發送點）。',
+        '> 長度為 payload 位元組數（**不含** 8-byte `CTCPPacketCoder` 標頭；線上不會出現額外 5-byte composer 標頭）。',
+        '> 多個長度代表不同發送點或不同條件分支；`動態` 代表含 `strlen`/迴圈計數之可變長封包。所有靜態長度皆通過 `0 <= len <= 65535` 檢查。',
+        '',
+        f'- 常數 PID 數：**{sum(1 for k in TCP["c2s"] if k.isdigit())}**（另有 4 個變數 PID 轉發點：`9898B0`/`A28000` 等）',
+        '- 靜態長度發送紀錄：**928 / 954**（其餘 26 筆為字串/陣列可變長或觀察者轉發）',
+        '',
+    ]
+    by_fam = defaultdict(list)
+    for k, rs in TCP['c2s'].items():
+        if k.isdigit():
+            by_fam[fam_of(int(k))].append((int(k), rs))
+        else:
+            by_fam[-1].append((k, rs))
+    for fam in sorted(by_fam):
+        title = FAMILY_DESC.get(fam, '其他 / 變數 PID 轉發' if fam == -1 else f'{fam*1000} 段')
+        lines.append(f'## {title}')
+        lines.append('')
+        lines.append('| PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |')
+        lines.append('|---:|---|---|---|---|---|---|')
+        for pid, rs in sorted(by_fam[fam], key=lambda x: x[0] if isinstance(x[0], int) else 999999):
+            stat_lens = sorted({r['len'] for r in rs if isinstance(r['len'], int)})
+            has_dyn = any(not isinstance(r['len'], int) for r in rs)
+            len_s = ', '.join(str(x) for x in stat_lens[:6])
+            if len(stat_lens) > 6:
+                len_s += f'…({len(stat_lens)})'
+            if has_dyn:
+                dyn_ex = next((r['len_raw'] for r in rs if not isinstance(r['len'], int)), '')
+                len_s = (len_s + ' + ' if len_s else '') + f'動態 (`{esc(dyn_ex)[:32]}`)'
+            fns = []
+            for r in rs:
+                if r['fn'] not in fns:
+                    fns.append(r['fn'])
+            fn_s = '<br>'.join(fn_ref(a) for a in fns[:2])
+            if len(fns) > 2:
+                fn_s += f'<br>（共 {len(fns)} 處）'
+            # pick record with most writes as field example
+            best = max(rs, key=lambda r: len(r.get('writes', [])))
+            wparts = []
+            for w in best.get('writes', [])[:8]:
+                wd = w['width']
+                wd_s = str(wd) if isinstance(wd, int) else esc(str(wd)[:12])
+                src = esc(w['src'][:22])
+                wparts.append(f"+{w['off']}[{wd_s}]={src}")
+            if len(best.get('writes', [])) > 8:
+                wparts.append(f"…共{len(best['writes'])}欄")
+            w_s = '<br>'.join(wparts) if wparts else '（無 stack 寫入／直接轉發）'
+            strs = []
+            for r in rs:
+                strs.extend(r.get('strings', []))
+            st_s = short_strings(strs)
+            sem, conf = TCP_SEM.get(pid, ('（未個別命名，請參照欄位與字串）', '結構已抽出' if stat_lens else '部分')) if isinstance(pid, int) else ('變數 PID 轉發（P2P/replay/observer relay）', '已驗證')
+            pid_s = f'`{pid}`' if isinstance(pid, int) else f'`{esc(pid)}`'
+            lines.append(f'| {pid_s} | {len_s} | {fn_s} | {esc(w_s)} | {st_s} | {esc(sem)} | {conf} |')
+        lines.append('')
+    with open(_os.path.join(DOCS, 'appendix-tcp-c2s.md'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+
+
+def gen_s2c():
+    lines = [
+        '# 附錄 B：TCP S->C 封包總表（由 `tools/re/gen_docs_tables.py` 自動產生）',
+        '',
+        '> 來源：`tools/re/tcp_layouts.json` + `tools/re/inventory.json`（116 個 TCP dispatcher，0 未解析區間，1,242 個 handler 綁定，0 個空 handler）。',
+        '> `最小讀取` 為各綁定 handler（含直接呼叫的 helper）實際解引用 payload 的最大位元組下界；**不等於固定封包長**。',
+        '> `無直接讀取` 共分三類，**不可一律當作 0-byte 封包**：',
+        '> 1. `空通知/no-op`、`空通知(心跳)`、`空通知(LoadStage)` 或 `GameEND（不讀取）`：確實不使用 payload（如 `1302`、`20001`、`7013/8064/8107/8280/8405`）。',
+        '> 2. `轉 UI vslot[40]`：轉交 UI window 的 `vtable[40]`（`+0xA0`/`+160`）解析（如 `6306/6308/6311/6317/6341`），payload 由目標視窗讀取。',
+        '> 3. `未直接解引用`：經由其他 vtable/成員指標或全域緩衝間接使用。',
+        '',
+        f'- S->C 唯一 ID 數：**{len(TCP["s2c"])}**；有抽出直接讀取：**429**；無直接讀取：**72**',
+        '',
+        '| PID | 常見 C->S 配對 | 代表處理層與函式（VA / `.c` 行） | 最小讀取 | 讀取欄位摘要（節錄） | 字串線索 | 語義註解 / 無讀取原因 | 信心度 |',
+        '|---:|---|---|---:|---|---|---|---|',
+    ]
+    c2s_ids = {int(k) for k in TCP['c2s'] if k.isdigit()}
+    for pid_s, recs in sorted(TCP['s2c'].items(), key=lambda x: int(x[0])):
+        pid = int(pid_s)
+        pair = f'`{pid-1}`' if (pid - 1) in c2s_ids else ''
+        owners = []
+        fns = []
+        for r in recs:
+            ow = (r.get('owner') or '').replace('CInterfaceLayer_', 'UI:').replace('CLogicLayer_', 'Logic:')
+            if ow and ow not in owners:
+                owners.append(ow)
+            if r.get('handler') and r['handler'] not in fns:
+                fns.append(r['handler'])
+        own_s = ', '.join(owners[:3]) + (f' 等{len(owners)}層' if len(owners) > 3 else '')
+        fn_s = '<br>'.join(fn_ref(a) for a in fns[:2])
+        if len(fns) > 2:
+            fn_s += f'<br>（共 {len(fns)} 綁定）'
+        min_lens = sorted({r.get('min_len', 0) for r in recs if isinstance(r.get('min_len'), int)})
+        has_reads = any(r.get('reads') for r in recs)
+        ml_s = ('≥' + str(min_lens[0])) if has_reads and min_lens else ('0' if min_lens == [0] else ' / '.join(map(str, min_lens[:3])))
+        best = max(recs, key=lambda r: len(r.get('reads') or []))
+        rparts = []
+        for rd in (best.get('reads') or [])[:8]:
+            lp = '*loop' if rd.get('loop') else ''
+            rparts.append(f"+{rd['off']}:{rd['kind']}[{rd['width']}]{lp}")
+        if len(best.get('reads') or []) > 8:
+            rparts.append(f"…共{len(best['reads'])}讀取")
+        rd_s = '<br>'.join(esc(x) for x in rparts) if rparts else s2c_zero_disposition(recs)
+        strs = []
+        for r in recs:
+            strs.extend(r.get('strings', []))
+        st_s = short_strings(strs)
+        sem, conf = TCP_SEM.get(pid, ('', '結構已抽出' if has_reads else '待追蹤'))
+        if not sem and not has_reads:
+            sem = s2c_zero_disposition(recs)
+            if '空通知' in sem or 'GameEND' in sem:
+                conf = '已驗證(無讀取)'
+            elif '轉 UI' in sem:
+                conf = '部分(間接)'
+        lines.append(f'| `{pid}` | {pair} | {esc(own_s)}<br>{fn_s} | {ml_s} | {rd_s} | {st_s} | {esc(sem)} | {conf} |')
+    with open(_os.path.join(DOCS, 'appendix-tcp-s2c.md'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+
+
+def gen_p2p():
+    lines = [
+        '# 附錄 C：P2P 遊戲封包總表（由 `tools/re/gen_docs_tables.py` 自動產生）',
+        '',
+        '> 來源：`tools/re/p2p_layouts.json`（159 個 `(dir,pid)` handler 綁定：72 C2H + 87 H2C，0 未解析區間）。',
+        '> 下表結構為 `CPacketDecomposer` 的 **payload 部分**（不含 5-byte `{u8 checksum, u16 id, u16 len}` 標頭，也不含 RakNet/ENet 的 `0xD1` 前綴）。',
+        '> 前綴 `?` 代表該欄位只在特定條件分支讀取；`*loop<N>` 代表迴圈重複；`-` 代表 0-byte payload（無 decomposer 讀取）。',
+        '> 所有 P2P 發送皆為 **reliable**（RakNet `RELIABLE_ORDERED` ch0 / ENet `ENET_PACKET_FLAG_RELIABLE` ch0；objdump 驗證 `sub_A1A8D0`/`sub_A57890` 忽略可靠性參數並硬編碼 `push 1`）。',
+        '',
+        f'- 唯一 P2P PID 數：**{len(P2P)}**（sender↔handler 完全一致 81；host-relay↔H2C 一致 48；2 個已知差異（`6501` 死碼 sender、`1300` 迴圈展開）見 [05-p2p-game-protocol.md](05-p2p-game-protocol.md)）',
+        '',
+        '| PID | 方向 | Handler（VA / `.c` 行） | Payload 結構 | 靜態長度 | 交叉驗證 | 字串 / Lua 事件 | 語義註解 | 信心度 |',
+        '|---:|---|---|---|---:|---|---|---|---|',
+    ]
+    for pid_s, e in sorted(P2P.items(), key=lambda x: int(x[0])):
+        pid = int(pid_s)
+        dirs = []
+        if e['c2h']:
+            dirs.append('C2H')
+        if e['h2c']:
+            dirs.append('H2C')
+        if e.get('senders') and not dirs:
+            dirs.append('SendOnly')
+        all_h = e['h2c'] + e['c2h']
+        hrecs = e['h2c'] or e['c2h']
+        # prefer handlers that actually decompose payload over replay/practice sinks
+        def _max_sl(r):
+            sl = r.get('static_len')
+            vals = [v for v in (sl if isinstance(sl, list) else [sl]) if isinstance(v, int)]
+            return max(vals) if vals else -1
+        hrecs_sorted = sorted(hrecs, key=lambda r: (not bool(r.get('ops') or r.get('nested')), -_max_sl(r)))
+        fns = []
+        for r in hrecs_sorted + (e['c2h'] if e['h2c'] else []):
+            if r['handler'] not in fns:
+                fns.append(r['handler'])
+        fn_s = '<br>'.join(fn_ref(a) for a in fns[:2])
+        if len(fns) > 2:
+            fn_s += f'<br>（共 {len(fns)}）'
+        lays = []
+        for r in hrecs_sorted:
+            lay = r.get('layout') or (r.get('nested') or {}).get('layout') or '-'
+            if lay not in lays:
+                lays.append(lay)
+        nonempty_lays = [l for l in lays if l != '-']
+        show_lays = nonempty_lays if nonempty_lays else lays
+        lay_s = '<br>'.join(f'`{esc(l)}`' for l in show_lays[:2])
+        if nonempty_lays and '-' in lays:
+            lay_s += '<br>（另有 sink 不讀取）'
+        slens = sorted({v for r in hrecs for v in (r['static_len'] if isinstance(r.get('static_len'), list) else [r.get('static_len')]) if isinstance(v, int) and (v > 0 or not nonempty_lays)})
+        slen_s = ', '.join(str(x) for x in slens) if slens else ('0' if not nonempty_lays else '可變/條件')
+        # cross-check (same logic as analyze_p2p.py)
+        h2c_l = {norm_lsig(p['layout']) for r in e['h2c'] for p in r.get('paths', []) if p['layout']}
+        c2h_l = {norm_lsig(p['layout']) for r in e['c2h'] for p in r.get('paths', []) if p['layout']}
+        s_l = {norm_lsig(p['layout']) for s in e.get('senders', []) for p in s.get('write_paths', []) if p['layout']}
+        rel_l = {norm_lsig(p['layout']) for r in e['c2h'] for p in r.get('write_paths', []) if p['layout'] and all(op.get('pid') in (None, pid) for op in p['ops'])}
+        checks = []
+        if s_l and ((h2c_l | c2h_l) & s_l):
+            checks.append('send↔recv 一致')
+        elif s_l and (h2c_l or c2h_l):
+            checks.append('**send↔recv 差異**')
+        if rel_l and h2c_l:
+            checks.append('relay↔H2C 一致' if (rel_l & h2c_l) else '**relay↔H2C 差異**')
+        chk_s = '<br>'.join(checks) if checks else '無對照端'
+        strs = []
+        for r in e['c2h'] + e['h2c'] + e.get('senders', []):
+            strs.extend(r.get('strings', []))
+        st_s = short_strings(strs, limit=4, maxlen=42)
+        sem, conf = P2P_SEM.get(pid, ('', '結構已交叉驗證' if '一致' in chk_s else '結構已抽出'))
+        lines.append(f'| `{pid}` | {"/".join(dirs)} | {fn_s} | {lay_s} | {slen_s} | {chk_s} | {st_s} | {esc(sem)} | {conf} |')
+    with open(_os.path.join(DOCS, 'appendix-p2p.md'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines))
+
+
+if __name__ == '__main__':
+    _os.makedirs(DOCS, exist_ok=True)
+    gen_c2s()
+    gen_s2c()
+    gen_p2p()
+    print('Generated docs/appendix-tcp-c2s.md, docs/appendix-tcp-s2c.md, docs/appendix-p2p.md')
