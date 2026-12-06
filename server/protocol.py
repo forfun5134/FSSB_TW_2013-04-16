@@ -222,7 +222,7 @@ DEFAULT_ITEMS_FEMALE: tuple[int, ...] = (
     2510731,  # ch 16 (0x10): 運動鞋        (types 1..5)
 )
 
-# sub_8F6090 (0x008F6090, L598448): 28 legacy effect IDs exempt from the ItemShop lookup.
+# sub_8F6090 (0x008F6090, L598448): 30 legacy effect IDs exempt from the ItemShop lookup.
 _SPECIAL_EFFECT_ITEMS: frozenset[int] = frozenset({
     52110001, 52110002, 52110011, 52110012, 52110021, 52110022, 52110031,
     52110032, 52110041, 52110042, 52110051, 52110052, 52110061, 52110062,

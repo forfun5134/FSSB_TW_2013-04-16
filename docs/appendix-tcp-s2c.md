@@ -62,8 +62,8 @@
 | `5317` | `5316` | UI:Lobby, UI:VSLobby<br>`0x0070D1A0` (L384181)<br>`0x00AB3AC0` (L806172) | ≥16 | +0:expr_deref[4]<br>+0:read[4]<br>+4:expr_idx[4]<br>+4:read_idx[4]<br>+8:expr_idx[4]<br>+8:read_idx[4]<br>+12:expr_idx[4]<br>+12:read_idx[4] | button_groupbattleinfo_open<br>sprite_balloon_open<br>sprite_balloon_groupbattle |  | 結構已抽出 |
 | `5319` | `5318` | UI:Lobby<br>`0x00723040` (L392849) | 0 | 轉 UI vslot[40] |  | 轉 UI vslot[40] | 部分(間接) |
 | `5504` | `5503` | UI:Lobby, UI:Global<br>`0x005F5F60` (L261767) | ≥4 | +0:expr_deref[4] | T_MSG_GM_001="GM_001" |  | 結構已抽出 |
-| `5506` | `5505` | UI:Lobby<br>`0x00722670` (L392539) | ≥4 | +0:read[4] | T_MSG_CHANGEENTRANCEPW="CHANGEENTRANCEPW"<br>T_MSG_CHANGEENTRANCEPW_ERROR="CHANGEENTRANCEPW_… |  | 結構已抽出 |
-| `5508` | `5507` | UI:Lobby<br>`0x00722530` (L392484) | ≥4 | +0:read[4] | T_MSG_KICKALL="KICKALL"<br>T_MSG_KICKALL_ERROR="KICKALL_ERROR" |  | 結構已抽出 |
+| `5506` | `5505` | UI:Lobby<br>`0x00722670` (L392539) | ≥4 | +0:read[4] | T_MSG_CHANGEENTRANCEPW="CHANGEENTRANCEPW"<br>T_MSG_CHANGEENTRANCEPW_ERROR="CHANGEENTRANCEPW_… | S->C /changeentrancepw 結果（Lobby 722670，T_MSG_CHANGEENTRANCEPW / _ERROR） | 部分 |
+| `5508` | `5507` | UI:Lobby<br>`0x00722530` (L392484) | ≥4 | +0:read[4] | T_MSG_KICKALL="KICKALL"<br>T_MSG_KICKALL_ERROR="KICKALL_ERROR" | S->C /kickall 結果（Lobby 722530，T_MSG_KICKALL / _ERROR） | 部分 |
 | `5510` | `5509` | UI:Lobby<br>`0x007223F0` (L392429) | ≥4 | +0:read[4] | T_MSG_SENDPAPERALL="SENDPAPERALL"<br>T_MSG_SENDPAPERALL_ERROR="SENDPAPERALL_ERROR" |  | 結構已抽出 |
 | `5552` |  | UI:Global, Logic:Game_TCP, Logic:VSLobby_TCP<br>`0x005E7E20` (L254774)<br>`0x00A37EE0` (L749801)<br>（共 3 綁定） | ≥8 | +0:read[4]<br>+4:read_idx[4] |  |  | 結構已抽出 |
 | `5555` |  | UI:Channel, UI:Login<br>`0x00622A10` (L282236)<br>`0x0072C140` (L396901) | ≥0 | +0:read[1]<br>+1:read_cast[1]*loop<br>+2:memcpy[300]*loop | button_notice_icon_%d |  | 結構已抽出 |
@@ -83,7 +83,7 @@
 | `6041` | `6040` | UI:Lobby, UI:Room, UI:VSLobby<br>`0x006F74F0` (L373779)<br>`0x0081BAC0` (L500326)<br>（共 3 綁定） | ≥4 | +0:read[4]<br>+19028:expr_deref[4] |  | S->C 選擇球場廣播（4B {i32 map_id}，81BAC0；6025 開局時以 mgr+4756 載入球場） | 已驗證 |
 | `6045` | `6044` | UI:ClubLobby, UI:Lobby<br>`0x0064ACF0` (L300354)<br>`0x0070B630` (L383354) | 0 | 轉 UI vslot[40] |  | 轉 UI vslot[40] | 部分(間接) |
 | `6047` | `6046` | UI:Room, UI:VSLobby<br>`0x00819600` (L499145)<br>`0x00AA68A0` (L800157) | ≥4 | +0:read[4] | T_MSG_MATCH_056="因RIGHT SIDE隊的需求終止遊戲."<br>T_MSG_MATCH_024="客隊要求終止比賽！"<br>T_MSG_MATCH_012="遊戲即將停止！" |  | 結構已抽出 |
-| `6054` | `6053` | UI:Room, UI:VSLobby<br>`0x00836CC0` (L511975)<br>`0x00AAD110` (L802909) | ≥68 | +0:memcpy[17] | T_MSG_CHAR_005="密碼變更  "%s"  "<br>T_MSG_MATCH_020="解除密碼，成為公開的球局。 " |  | 結構已抽出 |
+| `6054` | `6053` | UI:Room, UI:VSLobby<br>`0x00836CC0` (L511975)<br>`0x00AAD110` (L802909) | ≥68 | +0:memcpy[17] | T_MSG_CHAR_005="密碼變更  "%s"  "<br>T_MSG_MATCH_020="解除密碼，成為公開的球局。 " | S->C 房間密碼變更廣播／回執（Room 836CC0 L513024 / VSLobby AAD110） | 部分 |
 | `6055` |  | UI:Room, UI:VSLobby<br>`0x0080EB90` (L494895)<br>`0x00A88E30` (L786981) | 0 | 未直接解引用 | T_MSG_MATCH_067="比賽失敗正重新進行。取消設定為迴避隊，才有辦法更快進行對戰。" | 未直接解引用 | 待追蹤 |
 | `6056` |  | UI:Global<br>`0x005ECBA0` (L257426) | ≥8 | +0:read[4]<br>+4:read_idx[4] | T_MSG_LEVELUP_BONUS="恭喜你！獲得%d點數的Lv.%d紀念禮物。" |  | 結構已抽出 |
 | `6059` | `6058` | Logic:Game_TCP<br>`0x00A2FC10` (L746732) | 0 | 轉 UI vslot[40] |  | 轉 UI vslot[40] | 部分(間接) |
@@ -266,9 +266,9 @@
 | `7043` |  | Logic:Game_TCP<br>`0x00A2E5E0` (L746051) | ≥156 | +0:memcpy[15]<br>+15:read_cast[4]<br>+19:read_cast[4]<br>+23:read_cast[4]<br>+27:read_cast[4]<br>+31:read_cast[4]<br>+35:read_cast[4] |  |  | 結構已抽出 |
 | `7052` | `7051` | Logic:Game_TCP<br>`0x00A2E090` (L745896) | 0 | 轉 UI vslot[40] |  | S->C 7051 回覆（**0B**，Game pump L743906 → GamePlayGround vtbl[68]=978B10 no-op） | 已驗證 |
 | `7063` |  | Logic:Game_TCP<br>`0x00A2D2A0` (L745485) | ≥19 | +0:read[4]<br>+4:memcpy[15] | T_MSG_HACK_001="?%s 試圖使用外掛軟體，遊戲將結束。%s的經驗值和遊戲貨幣已…<br>T_MSG_MATCH_002="%s退出遊戲，%s被扣經驗值和遊戲貨幣" | S->C 比賽/反外掛警告（T_MSG_MATCH_002 / T_MSG_HACK_001） | 已驗證 |
-| `7071` | `7070` | Logic:Game_TCP<br>`0x00A2A940` (L744518) | 0 | 未直接解引用 |  | 未直接解引用 | 待追蹤 |
-| `7073` | `7072` | Logic:Game_TCP<br>`0x00A29DC0` (L744199) | 0 | 轉 UI vslot[40] |  | 轉 UI vslot[40] | 部分(間接) |
-| `7075` | `7074` | Logic:Game_TCP<br>`0x00A29FD0` (L744264) | ≥2 | +0:expr_deref[2] |  |  | 結構已抽出 |
+| `7071` | `7070` | Logic:Game_TCP<br>`0x00A2A940` (L744518) | 0 | 未直接解引用 |  | S->C 伺服器查詢個人比賽統計（**0B**，Game pump L743913 → A2A940 L744542；客戶端收到後立即回送 C->S **7072**；M-17） | 已驗證 |
+| `7073` | `7072` | Logic:Game_TCP<br>`0x00A29DC0` (L744199) | 0 | 轉 UI vslot[40] |  | S->C Game → Result event 69（A29DC0 L744200 → sub_7FF510；objdump 證實 event 69 無對應 case、不讀 payload；D-15） | 已驗證 |
+| `7075` | `7074` | Logic:Game_TCP<br>`0x00A29FD0` (L744264) | ≥2 | +0:expr_deref[2] |  | S->C Game → Result event 70（A29FD0 L744265：@0 u16!=0 且 A38A50()!=0 時先呼叫 A15430；結算相關，M-17 / D-15） | 結構已驗證 |
 | `7077` | `7076` | UI:Lobby<br>`0x006F7270` (L373669) | ≥8 | +0:read[2]<br>+2:read_idx[2]<br>+2:read[4] | button_Filter_new<br>T_MSG_FRIENDUP_02="該玩家目前正在比賽中。"<br>T_MSG_FRIENDUP_04="該玩家正在相同的頻道大廳上等待中。" |  | 結構已抽出 |
 | `7084` | `7083` | UI:MyItemShop<br>`0x00753A90` (L414284) | ≥12 | +0:read[4]<br>+4:read_cast[4]<br>+8:expr_deref[4]<br>+8:read_cast[4] | T_MSG_TREASURE_004="TREASURE_004"<br>T_MSG_TREASURE_001="可獲得%d遊戲幣。"<br>T_MSG_TREASURE_002="從紅色袋子收到 %d點數." |  | 結構已抽出 |
 | `7086` | `7085` | UI:MyItemShop<br>`0x00749150` (L410067) | ≥0 | +0:memcpy[4]<br>+4:read_cast[4]*loop<br>+8:read_cast[4]*loop |  |  | 結構已抽出 |
@@ -335,8 +335,8 @@
 | `8280` |  | UI:ClubLobby, UI:Lobby, UI:Room 等8層<br>`0x006439D0` (L297482)<br>`0x006F67F0` (L373390)<br>（共 8 綁定） | 0 | GameEND（不讀取）、未直接解引用、轉 UI vslot[40] | T_MSG_NET_045="NET_045" | S->C GameENDPacket（A2C910，T_MSG_NET_045，不讀 payload） | 已驗證 |
 | `8281` |  | UI:ClubLobby, UI:Lobby, UI:VSLobby<br>`0x00643C00` (L297525)<br>`0x006F6950` (L373432)<br>（共 3 綁定） | 0 | 未直接解引用 | button_roomview_radio<br>button_clubview_radio | 未直接解引用 | 待追蹤 |
 | `8304` |  | UI:Global, Logic:VSLobby_TCP<br>`0x005EEFA0` (L258369)<br>`0x00A73FE0` (L777428) | ≥12 | +0:read[4]<br>+4:read_idx[4]<br>+8:read_idx[4] |  |  | 結構已抽出 |
-| `8306` | `8305` | UI:Global, Logic:Game_TCP<br>`0x005EF0F0` (L258390)<br>`0x00A2A6F0` (L744446) | ≥0 | +0:read[4]<br>+4:read_idx[4]<br>+8:expr_idx[4]<br>+8:read_idx[4]<br>+12:memcpy[41]<br>+53:read_cast[4]<br>+12:read_cast[4]<br>+16:read_cast[4]<br>…共17讀取 | T_EVENT_TYPE_ITEM="恭喜！謝謝參與活動，禮物已經發送給您！"<br>T_EVENT_TYPE_POINT="恭喜！謝謝參與活動，將送 %d 積分給您！"<br>T_EVENT_TYPE_UNION_01="感謝參與活動！恭喜你獲得活動獎勵，獎勵是 %d … |  | 結構已抽出 |
-| `8308` | `8307` | UI:Channel<br>`0x00623090` (L282444) | ≥26393 | +4:read_idx[4]<br>+0:expr_deref[4]<br>+26392:expr_deref[1]<br>+26392:expr_deref[1] |  |  | 結構已抽出 |
+| `8306` | `8305` | UI:Global, Logic:Game_TCP<br>`0x005EF0F0` (L258390)<br>`0x00A2A6F0` (L744446) | ≥0 | +0:read[4]<br>+4:read_idx[4]<br>+8:expr_idx[4]<br>+8:read_idx[4]<br>+12:memcpy[41]<br>+53:read_cast[4]<br>+12:read_cast[4]<br>+16:read_cast[4]<br>…共17讀取 | T_EVENT_TYPE_ITEM="恭喜！謝謝參與活動，禮物已經發送給您！"<br>T_EVENT_TYPE_POINT="恭喜！謝謝參與活動，將送 %d 積分給您！"<br>T_EVENT_TYPE_UNION_01="感謝參與活動！恭喜你獲得活動獎勵，獎勵是 %d … | S->C Game → Result event 53（Game pump case 8204+102 → A2A6F0 L744447，依 mgr+4740 分流 Result/自由球場；另有 Global 5EF0F0；M-17 / D-15） | 結構已驗證 |
+| `8308` | `8307` | UI:Channel<br>`0x00623090` (L282444) | ≥26393 | +4:read_idx[4]<br>+0:expr_deref[4]<br>+26392:expr_deref[1]<br>+26392:expr_deref[1] |  | S->C 刪除角色結果（Channel 623090） | 部分 |
 | `8309` |  | UI:Global<br>`0x005FE0C0` (L265885) | ≥36 | +0:read[4]<br>+4:read_idx[4]<br>+8:read_idx[4]<br>+12:read_idx[4]<br>+16:expr_idx[4]<br>+16:read_idx[4]<br>+20:read_idx[4]<br>+24:read_idx[4]<br>…共10讀取 |  |  | 結構已抽出 |
 | `8311` | `8310` | UI:Channel<br>`0x00617DA0` (L277894) | ≥0 | +0:read[4]<br>+4:read[4]*loop<br>+8:read[4]*loop | sprite_notifyplaycount<br>button_notifyplaycount<br>sprite_dormancyevent |  | 結構已抽出 |
 | `8313` |  | UI:Global<br>`0x005EDAC0` (L257778) | ≥8 | +4:read_idx[4]<br>+0:read[4] |  |  | 結構已抽出 |
@@ -412,7 +412,7 @@
 | `8725` | `8724` | UI:Global<br>`0x005EE440` (L258053) | ≥1 | +0:expr_deref[1]<br>+0:read[1] |  |  | 結構已抽出 |
 | `8727` | `8726` | UI:Global<br>`0x005EE6F0` (L258130) | ≥5 | +0:read[1]<br>+1:read_cast[4] |  |  | 結構已抽出 |
 | `8741` | `8740` | UI:Channel<br>`0x00618070` (L277961) | ≥6 | +0:read[4]<br>+2:read_idx[2]<br>+4:read_idx[2] |  |  | 結構已抽出 |
-| `8751` | `8750` | UI:Room<br>`0x00811D00` (L496200) | ≥1 | +0:expr_deref[1]<br>+0:read[1] |  |  | 結構已抽出 |
+| `8751` | `8750` | UI:Room<br>`0x00811D00` (L496200) | ≥1 | +0:expr_deref[1]<br>+0:read[1] |  | S->C 房間觀戰開關回覆（Room 811D00） | 部分 |
 | `8801` | `8800` | UI:Lobby<br>`0x006F6450` (L373288) | ≥1 | +0:read[1]<br>+0:expr_deref[1] |  |  | 結構已抽出 |
 | `8803` | `8802` | UI:Room_AI, Logic:Game_TCP<br>`0x00951220` (L643023)<br>`0x00978B20` (L661342) | 0 | 未直接解引用、空通知/no-op | button_icon_goback<br>button_icon_gomain<br>button_icon_swear | 未直接解引用、空通知/no-op | 已驗證(無讀取) |
 | `8805` | `8804` | UI:Global<br>`0x00602C40` (L268283) | ≥12 | +8:read_cast[4]<br>+4:read_cast[4] |  |  | 結構已抽出 |
