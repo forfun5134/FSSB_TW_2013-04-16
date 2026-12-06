@@ -3,18 +3,19 @@
 本目錄記錄台服《FreeStyle 街頭籃球》**2013-04-16** 客戶端（`FreeStyleU_DEVM.exe`）的網路通訊協定逆向結果。
 所有結論均以倉庫內的 **PE 執行檔機器碼（`objdump`）** 與 **Hex-Rays 9.5 反編譯輸出（`FreeStyleU_DEVM.exe.c`）** 交叉驗證，並由 `tools/re/` 下的可重現靜態分析腳本自動抽出封包表。
 
-> **狀態**：第一階段（協定逆向與文件化）已完成；第二階段已補齊啟動參數與換服進大廳流程（第 06 章），並提供最小可連線 TCP 伺服器（[`server/`](../server/)，含完整登入→角色→換服→進大廳自動化 smoke test）。
+> **狀態**：第一階段（協定逆向與文件化）已完成；第二階段（啟動參數、角色槽位、頻道列表與換服進大廳，第 06 章；已修正初版 `6006..6010` 推定）與第三階段（房間列表、建房／進房、換隊、準備、離房與 `6025` 切入 `GamePlayGround`，第 07 章）均已實作於 [`server/`](../server/) 並通過 **7 個端到端 loopback smoke test**。下一步為第四階段：`32100..32117` P2P Host 選舉、modified ENet 連線與球局同步／結算。
 
 ## 文件導覽
 
 | 章節 | 內容 | 關鍵結論 |
 |---|---|---|
 | [01 — TCP 傳輸層與封包編解碼](01-tcp-transport.md) | `CTCPClient`、握手 `10/11/12`、滾動 XOR、非對稱 8B 標頭、心跳與 Observer 通道 | C->S 與 S->C 的 **8B 標頭位元組排列不同**；`12` 仍為明文；完整 Python codec 見 [`tools/re/tcp_codec.py`](../tools/re/tcp_codec.py) |
-| [02 — 啟動、登入與多伺服器拓撲](02-login-and-topology.md) | `Option.ini`、三組 `(IP,port)` 重連快取、`1003/1023→1004`、`1031→1024`、`6006..6009` 角色列表、`15001` | `1004` 成功長度 `77 + 8*cnt`；`-50` 附帶 128B 自訂錯誤訊息；`1003` 前 205B 欄位表 |
+| [02 — 啟動、登入與多伺服器拓撲](02-login-and-topology.md) | `Option.ini`、三組 `(IP,port)` 重連快取、`1003/1023→1004`、`6385→1024`、`6134/6099/6008/15401/6010→6009`、`15001` | `1004` 成功長度 `77 + 8*cnt`；`-50` 附帶 128B 自訂錯誤訊息；`1003` 前 205B 欄位表（選角／頻道流程已修正，見 06 章） |
 | [03 — P2P 傳輸層](03-p2p-transport.md) | TCP `32100..32117` 控制、RakNet 3.x、**ENet 1.1/1.2 混合變體**、NAT 打洞、`CPacketComposer` 5B 標頭 | 所有遊戲封包硬編碼 **Reliable**；ENet **不是**標準 1.3（前置 LE `u32 connectID`、無 sessionID/checksum）；自訂 f16 **預設關閉**（線上為 4B `float`） |
 | [04 — TCP 封包家族與分派架構](04-tcp-packet-families.md) | 116 個 dispatcher、1,242 個綁定、各 ID 區段歸屬、聊天、球團/錦標賽、**72 個無直接讀取 S->C 分類** | `min_len == 0` **不代表空封包**：分為「真空通知 / 轉 UI vslot[40] / 間接佇列」三類 |
 | [05 — P2P 球局訊息協定](05-p2p-game-protocol.md) | Host 權威模型、`1101..1103` 生命週期、`1000/6501` 移動、`1007` 投籃、`1300` 球權、`66xx` 賽事流程 | 以 Lua `"call_*"` 字串精確錨定 `6602` 開球、`6606/6614/6615/6618/6630` 各類違例、`6661` 投降、`6601` 結算 |
-| [06 — 啟動參數、分流／角色選擇與換服進大廳](06-launch-channel-lobby.md) | 命令列參數、Slot A/B/C 讀寫端、`1004` 三種層級格式、`6009` 39B 轉址、`6121→6122→6081→6082`、`6385→1024`、`6017` 玩家列表 | 直接用 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 啟動手動登入；`6009` 成功只回 39B 轉址，不含角色屬性 |
+| [06 — 啟動參數、分流／角色選擇與換服進大廳](06-launch-channel-lobby.md) | 命令列參數、Slot A/B/C 讀寫端、`1004` 三種層級格式、`6134→6135→6099⇄6100` 角色槽、`6008→6007` 頻道列表、`15401→15402→6010→6009`、`6121→6122→6081→6082`、`6385→1024`、`6017` 玩家列表 | 直接用 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 啟動手動登入；`6009` 成功只回 39B Slot B 轉址；`6017 @53 char_type` 必須 `1..5` |
+| [07 — 房間生命週期](07-room.md) | `8001→8002` 房間列表、`8005→8006`（13B）開／進房、`6018/8023→8024+6041+6033+6017`、換隊 `6020→6021`、Ready `15301`、離房 `8007/4001→8008/4002`、開局 `6022→6025` | `objdump` 證實開房 `8005` 只送 **4B**；必須等 Room OnInit 送 `6018` 再推房間封包；`15301` **沒有** `15302` 回覆；`6025{0}` 為 Stage 4 交界 |
 | [附錄 A — TCP C->S 總表](appendix-tcp-c2s.md) | 414 個常數 PID（954 發送點、928 靜態長度） | 自動產生；含 payload 長度、發送 VA/行號、寫入欄位摘要 |
 | [附錄 B — TCP S->C 總表](appendix-tcp-s2c.md) | 501 個 PID（0 未解析、0 空 handler） | 自動產生；含綁定層、handler VA/行號、最小讀取下界、無讀取分類 |
 | [附錄 C — P2P 總表](appendix-p2p.md) | 111 個 PID（exact 81、no_counterpart 29、relay_verified 48） | 自動產生；含方向、Decomposer 讀取序列、交叉驗證旗標 |
@@ -58,7 +59,7 @@ python3 tools/re/gen_docs_tables.py
 # 4. 驗證 TCP 加解密參考實作（雙向 roundtrip + replay 拒絕測試）
 python3 tools/re/tcp_codec.py
 
-# 5. 執行最小可連線伺服器的 loopback 端到端冒煙測試（5 個測試案例）
+# 5. 執行 TCP 伺服器的 loopback 端到端冒煙測試（7 個測試案例）
 python3 -m unittest server.test_smoke -v
 
 # 6. 啟動本機私服（預設 0.0.0.0:10001，轉址 IP 127.0.0.1）
@@ -70,6 +71,7 @@ python3 -m server.fs_server --port 10001 --advertise-ip 127.0.0.1
 python3 tools/re/show.py 72AF20       # 顯示函式反編譯碼（附行號）
 python3 tools/re/xref.py C6E600       # 誰呼叫了 TCP 發送函式
 python3 tools/re/str2pid.py           # 由錯誤字串反查封包 PID
+python3 tools/re/switchwalk.py 80D250 # 追蹤 jump-table / cmp 鏈將 case 值綁定到子函式
 ```
 
 ## 後續實作伺服器時的已知缺口（Known Gaps）
@@ -79,6 +81,6 @@ python3 tools/re/str2pid.py           # 由錯誤字串反查封包 PID
 1. **UI vslot[40] 子命令結構**：`6306/6308/6311/6317/6341` 等球團／商店／大廳同步封包，實際欄位由目標視窗的 vslot[40] 讀取。
 2. ~~**`6009` 完整角色資料**~~（**已結案，見 06 章 §5**）：`6009` 成功為 **39B Slot B 轉址**；大廳玩家外觀／道具由 **`6017`（op=1，150 + 4*item_cnt B）** 承載。
 3. ~~**Slot A/B/C 的寫入端**~~（**已結案，見 06 章 §2**）：Slot A = `sub_727FB0`、Slot B = `6009`、Slot C = `9185`。
-4. ~~**`40000` 與 `8082→8083` 欄位**~~（**已結案，見 06 章 §6**）：`40001→40000`（`sub_AE81E0`）為 GM／除錯數值指令（op 1..11；op 10 無 `break` 需 16B）；`8080→8081`（4B）／`8082→8083`（12B）為房間列表排序／篩選。**下一優先**：`8001→8002`（`sub_719430`）房間清單子結構、正式建房／進房（`8005→8006` `sub_708AE0`）與 Room 層 `6011` 初始同步。
+4. ~~**`40000`、`8082→8083`、房間清單與建房／進房流程**~~（**已結案，見 06 章 §6 與 [07 章](07-room.md)**）：`40001→40000`（`sub_AE81E0`）為 GM／除錯數值指令（op 1..11；op 10 無 `break` 需 16B）；`8080→8081`（4B）／`8082→8083`（12B）為房間列表排序／篩選；`8001→8002`（`sub_719430`）為 20/101/8/4B 房間串流；`8005→8006`（13B）開／進房後由 Room OnInit 的 **`6018`/`8023`** 觸發 `8024`（101B）+ `6041`（4B）+ `6033`（24B）+ `6017` 名單。
 5. **P2P `1001..1060` 動作列舉與 Host 實作**：各 PID 的確切籃球動作名稱需對照動畫腳本（`extracted/specialcharacter_info/charactermotion.bml` 與 Lua `"call_*"`）；進房後需由伺服器透過 `32100..32117` 指定 Host 並轉發 modified ENet（見 [`03-p2p-transport.md`](03-p2p-transport.md)）。
 6. **真實客戶端驗證**：`tools/re/tcp_codec.py` 與 `server/test_smoke.py` 已通過協定自洽與 loopback 端到端測試；仍需在 Windows／Wine 下以 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 實連 `server/fs_server.py`（詳見 [`server/README.md`](../server/README.md)），依客戶端實際送出的未知 PID（目前會以 `UNHANDLED C->S pid=...` 記錄）逐一補齊回應。

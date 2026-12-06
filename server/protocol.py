@@ -37,27 +37,44 @@ __all__ = [
     "cstr",
     "read_cstr",
     "ChannelLoad",
+    "ChannelInfo",
     "CharSummary",
     "LoginRequest",
+    "RoomSummary",
     "build_1004_error",
     "build_1004_login",
     "build_1004_channel",
     "build_1004_lobby",
     "build_1024",
     "build_1032",
+    "build_15402",
     "build_40000",
     "build_5002",
-    "build_8081",
-    "build_8083",
-    "build_6007",
+    "build_6007_channels",
     "build_6009",
     "build_6013",
     "build_6017_mark_dirty",
     "build_6017_sweep",
     "build_6017_remove",
     "build_6017_add_user",
+    "build_6017_update_room_user",
+    "build_6021",
+    "build_6025",
+    "build_6033",
+    "build_6041",
     "build_6082",
+    "build_6100",
     "build_6122",
+    "build_6135",
+    "build_8002_begin",
+    "build_8002_upsert",
+    "build_8002_remove",
+    "build_8002_end",
+    "build_8006",
+    "build_8008",
+    "build_8024",
+    "build_8081",
+    "build_8083",
     "build_9185",
     "parse_login_request",
     "parse_32118",
@@ -99,34 +116,122 @@ class ChannelLoad:
 
 
 @dataclass(frozen=True)
+class ChannelInfo:
+    """78-byte channel entry in S->C 6007 (sub_6321D0, 0x006321D0, L289977).
+
+    Client copies into an 84B aligned struct (node+8):
+      @0  i32 channel_id   -> entry+0
+      @4  char[41] name    -> entry+4
+      @45 i32 cur_load     -> entry+48
+      @49 i32 max_load     -> entry+52 (MUST be > 0; used as load-bar denominator)
+      @53 i32 min_level    -> entry+56 (sub_6317E0 level gate when 15402 res != 0)
+      @57 i32 max_level    -> entry+60
+      @61 u16              -> entry+64
+      @63 u8 is_open       -> entry+66 (sub_6324E0 L290145: != 0 enables select button)
+      @64 u8 is_mentor     -> entry+67 (mentor channel badge; entry+72 gate checks mentor)
+      @65 u8               -> entry+68
+      @66 i32 emblem/flags -> entry+72 (entry+68 halfword -> mgr+5714; entry+72 -> mentor gate)
+      @70 i32 flags        -> entry+76 (entry+72 -> mgr+6594; entry+80 -> win81 gate)
+      @74 i32              -> entry+80 (keep 0 or client opens win 81 on enter)
+    """
+
+    channel_id: int = 1
+    name: str = "Free 1"
+    cur_load: int = 1
+    max_load: int = 100
+    min_level: int = 1
+    max_level: int = 50
+    extra_u16: int = 0
+    is_open: int = 1
+    is_mentor: int = 0
+    flag65: int = 0
+    emblem_flags: int = 0
+    flags70: int = 0
+    flags74: int = 0
+
+    def pack(self) -> bytes:
+        return (
+            struct.pack("<i", self.channel_id)
+            + cstr(self.name, 41)
+            + struct.pack(
+                "<iiiiHBBBiii",
+                self.cur_load,
+                max(1, self.max_load),
+                self.min_level,
+                self.max_level,
+                self.extra_u16 & 0xFFFF,
+                1 if self.is_open else 0,
+                1 if self.is_mentor else 0,
+                self.flag65 & 0xFF,
+                self.emblem_flags,
+                self.flags70,
+                self.flags74,
+            )
+        )
+
+
+@dataclass(frozen=True)
 class CharSummary:
-    """78-byte character entry in S->C 6007 (sub_6321D0, 0x006321D0, L289977)."""
+    """Server-side character record feeding S->C 6100 (sub_61E880, L280439) and 6017.
+
+    char_type MUST be in 1..5: sub_57B400 (0x0057B400) indexes a 5-entry table and
+    dereferences NULL for 0 or >5 when spawning the 3D avatar.
+    """
 
     char_id: int = 1
     name: str = "Player"
-    attr1: int = 1  # e.g. level (UI label mapping: 部分)
-    attr2: int = 0
-    attr3: int = 0
-    attr4: int = 0
-    attr5_u16: int = 0
-    flags3: bytes = b"\x00\x00\x00"
-    attr6: int = 0
-    attr7: int = 0
-    attr8: int = 0
+    level: int = 1
+    char_type: int = 1
+    face: int = 2
+    height: int = 180  # cm; scaled by /100.0 in sub_813C60 (L497458)
+    position: int = 0  # 0=C, 1=F, 2=G (m[172])
+    items: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
-        # Normalize so 6007 (char[41]), 6009 (char[15]) and 6017 (char[15]) all carry the exact
-        # same name; client looks up the local avatar via strcmp(entry_name, mgr+4057).
+        # Normalize so 6100/6009/6017 (all char[15]) carry the exact same name;
+        # client looks up the local avatar via strcmp(entry_name, mgr+4057).
         object.__setattr__(self, "name", read_cstr(cstr(self.name, 15)))
+        if not (1 <= self.char_type <= 5):
+            raise ValueError("char_type must be 1..5 (sub_57B400 NULL-deref otherwise)")
 
-    def pack(self) -> bytes:
-        flags = bytes(self.flags3)[:3].ljust(3, b"\x00")
+
+@dataclass(frozen=True)
+class RoomSummary:
+    """97-byte room entry appended after S->C 8002 subcmd 1/2 (sub_719430, 0x00719430, L388883).
+
+    Wire body (101B total including i32 subcmd @0):
+      @4  i32 room_no
+      @8  i32 mode         (0 = normal team match)
+      @12 char[33] title
+      @45 char[17] password (non-empty -> lock icon, sub_7178C0 L388419)
+      @62 i32
+      @66 5 x (u16 map_id, u16) = 20B map thumbnails (0..8, 10..17, 20/21, 30/31)
+      @86 i32 state        (sub_7178C0 L388368/388404: -1 unjoinable, 0 waiting, 1/2 playing)
+      @90 i32
+      @94 u16
+      @96 u8
+      @97 i32
+    """
+
+    room_no: int = 1
+    title: str = "Room"
+    mode: int = 0
+    password: str = ""
+    max_players: int = 6
+    cur_players: int = 1
+    map_id: int = 1
+    playing: bool = False
+
+    def pack_body(self) -> bytes:
+        state = 1 if self.playing else 0
+        maps = b"".join(struct.pack("<HH", self.map_id & 0xFFFF, 0) for _ in range(5))
         return (
-            struct.pack("<I", self.char_id & 0xFFFFFFFF)
-            + cstr(self.name, 41)
-            + struct.pack("<IIIIH", self.attr1, self.attr2, self.attr3, self.attr4, self.attr5_u16)
-            + flags
-            + struct.pack("<III", self.attr6, self.attr7, self.attr8)
+            struct.pack("<ii", self.room_no, self.mode)
+            + cstr(self.title, 33)
+            + cstr(self.password, 17)
+            + struct.pack("<i", self.max_players)
+            + maps
+            + struct.pack("<iiHBi", state, self.cur_players, 0, 0, 0)
         )
 
 
@@ -213,16 +318,92 @@ def build_1032(res: int = 0) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# 6007 / 6009 / 6013 / 6017 / 9185 / switch handshake
+# Channel list / char slots / enter-channel / 6017 presence / switch handshake
 # ---------------------------------------------------------------------------
 
 
-def build_6007(chars: Sequence[CharSummary] = (), res: int = 0) -> bytes:
-    """sub_6321D0 (0x006321D0, L289977): i32 res, u32 cnt, cnt x 78B."""
-    body = b"".join(c.pack() for c in chars) if res == 0 else b""
-    if res == 0 and len(body) != 78 * len(chars):
-        raise AssertionError("CharSummary.pack() must be 78 bytes")
-    return struct.pack("<iI", res, len(chars) if res == 0 else 0) + body
+def build_6007_channels(tab: int = 0, channels: Sequence[ChannelInfo] = ()) -> bytes:
+    """Channel list reply to C->S 6008{tab} (sub_6321D0, 0x006321D0, L289977).
+
+    {i32 tab @0, u32 cnt @4, cnt x 78B ChannelInfo @8}. Each channel entry must have
+    max_load > 0 and is_open(@63) != 0 for its select button to be enabled (sub_6324E0, L290059).
+    """
+    body = b"".join(c.pack() for c in channels)
+    if len(body) != 78 * len(channels):
+        raise AssertionError("ChannelInfo.pack() must be 78 bytes")
+    return struct.pack("<iI", tab, len(channels)) + body
+
+
+def build_15402(res: int = 1) -> bytes:
+    """Channel-enter precheck reply to C->S 15401{account[41]} (sub_6317E0, 0x006317E0, L289751).
+
+    4B {i32 res}. Client requires strlen(mgr+4057) > 0; when res != 0 it enforces the
+    channel [min_level, max_level] / mentor gates locally and then sends C->S 6010 (21B).
+    When res == 0 those local gates are skipped and 6010 is sent directly.
+    """
+    return struct.pack("<i", res)
+
+
+def build_6135(char_count: int, can_create: int = 1, account_level: int = 1, flags: int = 0) -> bytes:
+    """Character-slot summary reply to C->S 6134 (sub_61E530, 0x0061E530, L280363): 16B.
+
+    {i32 char_count @0, i32 can_create @4, i32 account_level @8, i32 flags @12}.
+    If char_count > 0 the client immediately sends C->S 6099{i32 -1} and chains 6099/6100
+    until it has received char_count occupied slots (or 3).
+    account_level >= 16 / 27 / 41 unlocks special-character badges (mgr+6688..6692).
+    """
+    return struct.pack("<iiii", char_count, can_create, account_level, flags)
+
+
+def build_6100(
+    slot: int,
+    char: CharSummary | None,
+    res: int = 0,
+    state0: int = 1,
+    state1: int | None = None,
+    trophies: int = 0,
+    tail: tuple[int, int] = (0, 0),
+) -> bytes:
+    """Character-slot entry reply to C->S 6099 (sub_61E880, 0x0061E880, L280439).
+
+    - res != 0: 4B {i32 res}
+    - empty slot (char is None or state1 > 1): 16B {0, slot0, state0, state1(default 2)}
+    - occupied (state1 <= 1): (83 + 4*n)B:
+        @0 res=0, @4 slot0, @8 state0, @12 state1(0 or 1),
+        @16 char[15] name, @31..66 10 x i32:
+            [4]=level, [5]=0, [6]=0, [7]=0, [8]=char_type(1..5), [9]=face,
+            [10]=height, [11]=0, [12]=0, [13]=trophies
+        @71 i32 item_cnt (n), @75 n x i32 item_id, @(75+4n) 2 x i32 tail
+    """
+    if res != 0:
+        return struct.pack("<i", res)
+    if char is None or (state1 is not None and state1 > 1):
+        return struct.pack("<iiii", 0, slot, state0, 2 if state1 is None else state1)
+    st1 = 1 if state1 is None else state1
+    items = char.items
+    p = bytearray(83 + 4 * len(items))
+    struct.pack_into("<iiii", p, 0, 0, slot, state0, st1)
+    p[16:31] = cstr(char.name, 15)
+    struct.pack_into(
+        "<10i",
+        p,
+        31,
+        char.level,
+        0,
+        0,
+        0,
+        char.char_type,
+        char.face,
+        char.height,
+        0,
+        0,
+        trophies,
+    )
+    struct.pack_into("<i", p, 71, len(items))
+    for idx, item_id in enumerate(items):
+        struct.pack_into("<I", p, 75 + 4 * idx, item_id & 0xFFFFFFFF)
+    struct.pack_into("<ii", p, 75 + 4 * len(items), tail[0], tail[1])
+    return bytes(p)
 
 
 def build_6009(
@@ -232,12 +413,12 @@ def build_6009(
     tag: bytes | str = b"",
     extra: bytes | str | int = b"",
 ) -> bytes:
-    """sub_61FB00 (0x0061FB00, L280924 (reads at L281030..281309)).
+    """Enter-channel redirect reply to C->S 6010 (sub_61FB00, 0x0061FB00, L280924).
 
     Common header (39B): i32 res @0, char[15] @4, char[16] slotB_ip @19, u32 slotB_port @35.
       - res == 0        -> 39B (writes Slot B and sends C->S 6121)
       - res in (-41,-42)-> 39B + char[201] custom popup message = 240B
-      - res in (-4,-5)  -> 39B + u32 printf arg = 43B
+      - res in (-4,-5)  -> 39B + u32 printf arg @39 = 43B (sprintf varargs)
       - other errors    -> 39B
     """
     hdr = struct.pack("<i", res) + cstr(tag, 15) + cstr(ip, 16) + struct.pack("<I", port & 0xFFFFFFFF)
@@ -253,59 +434,230 @@ def build_6009(
 
 
 def build_6013(res: int = 1) -> bytes:
-    """Character-slot / create-character hint result (sub_6215D0, 0x006215D0, L281642 (res check at L281666)).
+    """sub_6215D0 (0x006215D0, L281642): 4B {i32 res}.
 
     res == 1 pops up T_MSG_CHAR_002 ("點選[創造角色]創造新的角色。"); other values are no-ops.
     """
     return struct.pack("<i", res)
 
 
-def build_6017_mark_dirty(room_or_uid: int = 0) -> bytes:
-    """op=0 (sub_B0BE80, L848316): mark all lobby users dirty (8B)."""
-    return struct.pack("<ii", 0, room_or_uid)
+def build_6017_mark_dirty(scope: int = 0) -> bytes:
+    """op=0 (Lobby sub_B0BE80 L847941 / Room sub_813C60 L496815): mark users dirty (8B)."""
+    return struct.pack("<ii", 0, scope)
 
 
-def build_6017_sweep(room_or_uid: int = 0) -> bytes:
-    """op=4 (sub_B0BE80, L848265): remove all dirty users (8B)."""
-    return struct.pack("<ii", 4, room_or_uid)
+def build_6017_sweep(scope: int = 0) -> bytes:
+    """op=4 (Lobby sub_B0BE80 L847941 / Room sub_813C60 L496815): remove dirty users (8B)."""
+    return struct.pack("<ii", 4, scope)
 
 
-def build_6017_remove(name: str) -> bytes:
-    """op=3 (sub_B0BE80, L848252): remove named user (23B)."""
-    return struct.pack("<ii", 3, 0) + cstr(name, 15)
+def build_6017_remove(name: str, scope: int = 0) -> bytes:
+    """op=3 (Lobby sub_B0BE80 L847941 / Room sub_813C60 L497856): remove named user (23B)."""
+    return struct.pack("<ii", 3, scope) + cstr(name, 15)
 
 
 def build_6017_add_user(
     name: str,
-    uid: int = 1,
+    uid_or_team: int = 0,
     items: Sequence[int] = (),
-    char_type: int = 0,
+    char_type: int = 1,
+    face: int = 2,
+    height: int = 180,
+    level: int = 1,
     position: int = 0,
+    chief: int = 0,
+    ready: int = 0,
+    slot: int = 0,
+    club_logo: int = -1,
     pos_xy: tuple[int, int] = (0, 0),
 ) -> bytes:
-    """op=1 (sub_B0BE80, L848015..848121): length = 150 + 4*len(items).
+    """op=1 full user record (150 + 4*len(items) bytes).
 
-    Safety invariants for bring-up:
-      - k[12]  (@126 + 4*item_cnt) = position = 0 -> client takes sub_90CC30 branch (no team-slot lookup)
-      - k[248] (@142 + 4*item_cnt) = 0            -> skips sub_8F5E60 bonus-item lookup
+    Identical wire layout in Lobby (sub_B0BE80, 0x00B0BE80, L847941) and Room
+    (sub_813C60, 0x00813C60, L496815, reads at L497075..497201):
+      @0  i32 op=1
+      @4  i32 uid (Lobby) / team 0|1 (Room m[4]; sub_834A00 counts team members)
+      @8  char[15] name
+      @23 i32 iChief   (m[184]; 1 = room master, sub_834880 L510840)
+      @27 i32 ready    (m[176]; 1 = Ready sprite in sub_829260 L507213)
+      @31 u16, @33 u16, @35 u8, @36 u8
+      @37 i32 m[171], @41 i32 m[244], @45 i32 level (m[173]), @49 i32 position (m[172]: 0=C,1=F,2=G)
+      @53 i32 char_type (m[6]; MUST be 1..5 or sub_57B400 derefs NULL)
+      @57 i32 face (m[7]), @61 i32 height_cm (m[8]; non-zero, e.g. 180)
+      @65 i32 item_cnt (n), @69 n x i32 item_id
+      @69+4n  4 x i32 m[226..229]
+      @85+4n  char[17] m[238]
+      @102+4n 6 x i32 m[232..237] (missions)
+      @126+4n i32 iClubLogo (m[12]; <= 0 takes safe sub_90CC30 branch)
+      @130+4n i32 iSlotNum  (m[174]; Room slot 0..2 left team, 5..7 right team)
+      @134+4n i32 m[230], @138+4n i32 m[231] (lobby x/z)
+      @142+4n i32 m[248] (<= 0 skips sub_8F5E60 bonus-item lookup), @146+4n i32 m[249]
     """
+    if not (1 <= char_type <= 5):
+        raise ValueError("char_type must be 1..5")
     p = bytearray(150 + 4 * len(items))
-    struct.pack_into("<ii", p, 0, 1, uid & 0xFFFFFFFF)
+    struct.pack_into("<ii", p, 0, 1, uid_or_team)
     p[8:23] = cstr(name, 15)
-    # @23 k[184], @27 k[176], @31 u16, @33 u16, @35 u8, @36 u8
-    # @37 k[171], @41 k[244], @45 k[173], @49 k[172]
-    struct.pack_into("<I", p, 53, char_type & 0xFFFFFFFF)   # k[6]
-    struct.pack_into("<I", p, 65, len(items))              # v55 = item_cnt
+    struct.pack_into("<iiHHBB", p, 23, chief, 1 if ready else 0, 0, 0, 0, 0)
+    struct.pack_into("<iiiiiii", p, 37, 0, 0, level, position, char_type, face, height or 180)
+    struct.pack_into("<i", p, 65, len(items))
     off = 69
     for item_id in items:
         struct.pack_into("<I", p, off, item_id & 0xFFFFFFFF)
         off += 4
-    # @off+0..15: k[226..229]; @off+16..32: char[17]; @off+33..56: k[232..237]
-    struct.pack_into("<i", p, off + 57, position)          # k[12]
-    struct.pack_into("<ii", p, off + 65, pos_xy[0], pos_xy[1])  # k[230], k[231]
-    # @off+73: k[248] = 0, @off+77: k[249] = 0
+    struct.pack_into("<i", p, off + 57, club_logo)
+    struct.pack_into("<i", p, off + 61, slot)
+    struct.pack_into("<ii", p, off + 65, pos_xy[0], pos_xy[1])
+    struct.pack_into("<ii", p, off + 73, 0, 0)
     assert off + 81 == len(p)
     return bytes(p)
+
+
+def build_6017_update_room_user(
+    name: str,
+    team: int = 0,
+    chief: int = 0,
+    ready: int = 0,
+    slot: int = 0,
+    club_logo: int = -1,
+) -> bytes:
+    """Room-only op=2 lightweight update (sub_813C60, 0x00813C60, case 2 at L497663): 43B.
+
+    {i32 2 @0, i32 team @4, char[15] name @8, i32 iChief @23, i32 ready @27,
+     u16 @31, u16 @33, i32 iClubLogo @35, i32 iSlotNum @39}.
+    Only parsed past @23 if the named user already exists in the room map.
+    """
+    return (
+        struct.pack("<ii", 2, team)
+        + cstr(name, 15)
+        + struct.pack("<iiHHii", chief, 1 if ready else 0, 0, 0, club_logo, slot)
+    )
+
+
+# ---------------------------------------------------------------------------
+# Room list / create / join / settings / team / ready / start / leave
+# ---------------------------------------------------------------------------
+
+
+def build_8002_begin(v48: int = 0, list_mode: int = 1, page: int = 0) -> bytes:
+    """Lobby room-list reset, S->C 8002 subcmd 0 (sub_719430, 0x00719430, L388883; case 0 at L388942).
+
+    20B {i32 0, i32 v48 @4, i32 list_mode(v50) @8, i32 page @12, i32 pad @16}.
+    - @4 v48 is only used in observer mode (mgr+5708 == 1 && v48 > -1).
+    - @8 list_mode(v50): 1/2/3 set this+648 = 6/7/8; 0 sets this+648 = 5.
+    - When this+648 != 6, @12 is read into this+580 (page); min required size is 16B
+      (L389000..389007). We send 20B (4B trailing pad is never read).
+    - IMPORTANT (sub_7178C0, 0x007178C0, L388270, L388357): in page mode (this+648 == 5)
+      the UI row index is `room_no - 10 * page` and only 0..9 is rendered! In cursor
+      mode (list_mode=1 -> this+648=6, this+652!=2) the row index is the list order
+      v33 (0..9), so arbitrary server room numbers render correctly. Default list_mode=1.
+    """
+    return struct.pack("<iiiii", 0, v48, list_mode, page, 0)
+
+
+def build_8002_upsert(room: RoomSummary, subcmd: int = 1) -> bytes:
+    """S->C 8002 subcmd 1 (add) or 2 (update): 101B (sub_719430, case 1/2 at L389009)."""
+    if subcmd not in (1, 2):
+        raise ValueError("subcmd must be 1 or 2")
+    body = struct.pack("<i", subcmd) + room.pack_body()
+    assert len(body) == 101
+    return body
+
+
+def build_8002_remove(room_no: int) -> bytes:
+    """S->C 8002 subcmd 3: 8B {i32 3, i32 room_no} (sub_719430, L389148)."""
+    return struct.pack("<ii", 3, room_no)
+
+
+def build_8002_end() -> bytes:
+    """S->C 8002 subcmd 4: 4B {i32 4} — refresh list UI (sub_719430, L389188)."""
+    return struct.pack("<i", 4)
+
+
+def build_8006(req_type: int = 1, res: int = 0, extra: int = 0, room_kind: int = 0) -> bytes:
+    """Create/join room result (sub_708AE0, 0x00708AE0, L382170): 13B.
+
+    {i32 req_type @0 (1=create, 0=join), i32 res @4, i32 extra @8, u8 room_kind @12}.
+    res == 0: writes mgr+4828 = room_kind (0 = normal match), switches to win 3 (Room),
+    sets room+1228 = 1 via sub_805F10, and plays the "RoomIn" UI sound when req_type == 1.
+    Errors: -2 MATCH_028, -5 MATCH_037, -6 MATCH_053, -7 OBSERVE_004, -31 sub_603800 text;
+    join(-1) shows MATCH_052 ("房間不存在").
+    """
+    return struct.pack("<iiiB", req_type, res, extra, room_kind & 0xFF)
+
+
+def build_8024(
+    room_no: int,
+    title: str,
+    password: str = "",
+    max_players: int = 6,
+    map_id: int = 1,
+    flag54: int = 0,
+    room_kind: int = 0,
+) -> bytes:
+    """Full room info reply to C->S 8023{0} (sub_8132F0, 0x008132F0, L496632): 101B.
+
+    @0  i32 room_no       -> text_roomid
+    @4  char[33] title    -> textinput_roomtitle / room+1718
+    @37 char[17] password -> room+1269 (non-empty sets room+232 = 1)
+    @54 i32 flag          -> room+212
+    @58 5 x (u16 map_id, u16) = 20B map-option thumbnails (0..8, 10..17, 20/21, 30/31)
+    @78 i32 (skipped by cursor at L496751)
+    @82 i32 max_players   -> mgr+4752 (2=1v1, 4=2v2, 6=3v3; sub_82BA60 L507531)
+    @86 u16 room_kind     -> LOBYTE written to mgr+4828 (0 = normal match)
+    @88 u8                -> room+224
+    @89 i32               -> room+228
+    @93 i32, @97 i32
+    """
+    p = bytearray(101)
+    struct.pack_into("<i", p, 0, room_no)
+    p[4:37] = cstr(title, 33)
+    p[37:54] = cstr(password, 17)
+    struct.pack_into("<i", p, 54, flag54)
+    for i in range(5):
+        struct.pack_into("<HH", p, 58 + 4 * i, map_id & 0xFFFF, 0)
+    struct.pack_into("<iHBi", p, 82, max_players, room_kind & 0xFFFF, 0, 0)
+    return bytes(p)
+
+
+def build_6021(res: int = 0) -> bytes:
+    """Team-change / practice-mode ack (sub_80E3B0, 0x0080E3B0, L494562): 4B {i32 res}."""
+    return struct.pack("<i", res)
+
+
+def build_6033(max_players: int = 6, sub_mode: int = 0, flag: int = 0) -> bytes:
+    """Room match-mode / max-player update (sub_819BF0, 0x00819BF0, L499329): 24B.
+
+    {i32 1, i32 0, i32 unused, i32 max_players -> mgr+4752, i32 sub_mode -> mgr+4768, i32 flag}.
+    flag 0 -> sub_5A79D0(mgr, 0); flag 1 -> sub_5A79D0(mgr, 1); else sub_5A79D0(mgr, 2).
+    """
+    return struct.pack("<6i", 1, 0, 0, max_players, sub_mode, flag)
+
+
+def build_6041(map_id: int = 1) -> bytes:
+    """Map selection broadcast, S->C 6039/6041 (sub_81BAC0, 0x0081BAC0, L500326): 4B.
+
+    map_id != 0 updates text_map, the Stage%02d preview texture (sub_5EB090, L256578)
+    and mgr+4756 = map_id (consumed by sub_818590 StartGame at L499112).
+    """
+    return struct.pack("<i", map_id)
+
+
+def build_6025(res: int = 0) -> bytes:
+    """StartGame result (sub_818590, 0x00818590, L498727): 4B {i32 res}.
+
+    res == 0 pops Room and pushes CLogicLayer_GamePlayGround (writes start.log
+    "S2C_STARTGAME_REQ\\t6025\\tProcess_StartGame\\tLogicLayer Start", L499082).
+    """
+    return struct.pack("<i", res)
+
+
+def build_8008(res: int = 0) -> bytes:
+    """Leave-room / room-closed result, S->C 4002/8008 (sub_81AE40, 0x0081AE40, L500003): 4B.
+
+    {i32 res}: 0 pops Room back to Lobby; 1 shows T_MSG_MATCH_060 (idle room closed).
+    """
+    return struct.pack("<i", res)
 
 
 def build_6122(code: int = 1) -> bytes:
