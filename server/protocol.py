@@ -11,6 +11,7 @@ import os
 import struct
 import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Sequence
 
@@ -26,6 +27,7 @@ from tcp_codec import (  # noqa: E402
     encode_plain,
     parse_handshake_11,
 )
+from unpack_pgfn import iter_entries_bytes  # noqa: E402
 
 __all__ = [
     "TCPPacketCoder",
@@ -53,7 +55,10 @@ __all__ = [
     "build_5002",
     "build_6007_channels",
     "build_6009",
+    "build_6011",
     "build_6011_stub",
+    "default_items",
+    "filter_known_items",
     "build_6013",
     "build_6017_mark_dirty",
     "build_6017_sweep",
@@ -179,22 +184,90 @@ class ChannelInfo:
         )
 
 
+# Starter outfits verified against ALL 811 .pak archives in this repo (M-03 / D-02):
+# every <mesh>/<texture> referenced for the supported <character type> exists on disk,
+# every ItemCode is registered in item_text.pak/itemshop.txt (client sub_557630 map), and
+# i<ItemCode>.bml is present in item.pak. The old 2005 Korean basics (100401/310001/400001/
+# 510101) and legacy faces c1..c8.bml reference m_*/f_* meshes stripped from this 2013 TW
+# build; only c0.bml (face=0, res_char_fix\c0_*) has complete assets for all 5 char_types.
+DEFAULT_ITEMS_MALE: tuple[int, ...] = (
+    2111221,  # ch 1  (0x1): 簡型風髮       (types 1..5)
+    2313381,  # ch 4  (0x4): 動感運動上衣   (types 1..3)
+    2411061,  # ch 8  (0x8): 襯衫牛仔褲     (types 1..3)
+    2510731,  # ch 16 (0x10): 運動鞋        (types 1..5)
+)
+DEFAULT_ITEMS_FEMALE: tuple[int, ...] = (
+    2112881,  # ch 1  (0x1): 街頭風髮型     (types 4..5)
+    2313461,  # ch 4  (0x4): 二緞式上裝     (types 1..5)
+    426001,   # ch 8  (0x8): 迷你裙加長襪   (types 4..5)
+    2510731,  # ch 16 (0x10): 運動鞋        (types 1..5)
+)
+
+# sub_8F6090 (0x008F6090, L598448): 28 legacy effect IDs exempt from the ItemShop lookup.
+_SPECIAL_EFFECT_ITEMS: frozenset[int] = frozenset({
+    52110001, 52110002, 52110011, 52110012, 52110021, 52110022, 52110031,
+    52110032, 52110041, 52110042, 52110051, 52110052, 52110061, 52110062,
+    52110071, 52110072, 52110081, 52110082, 52110091, 52110092, 52110101,
+    52110102, 52110221, 52110222, 52110231, 52110232, 52110241, 52110242,
+    52110251, 52110252,
+})
+
+
+def default_items(char_type: int) -> tuple[int, ...]:
+    """Asset-complete 4-slot starter outfit (hair/top/bottom/shoes) for char_type 1..5."""
+    return DEFAULT_ITEMS_FEMALE if char_type in (4, 5) else DEFAULT_ITEMS_MALE
+
+
+@lru_cache(maxsize=1)
+def known_item_ids() -> frozenset[int]:
+    """All ItemCodes in item_text.pak/itemshop.txt (client sub_5575C0/sub_5575F0 maps).
+
+    6011/6017 item loops abort avatar assembly with "Item load failed : %d" when an
+    unknown ItemCode reaches sub_557630 (unless exempted by sub_8F6090).
+    """
+    ids: set[int] = set(_SPECIAL_EFFECT_ITEMS)
+    pak = ROOT / "item_text.pak"
+    if pak.is_file():
+        for _name, raw in iter_entries_bytes(pak.read_bytes()):
+            if _name.lower() == b"itemshop.txt":
+                for line in raw.decode("cp950", errors="replace").splitlines()[1:]:
+                    first = line.split("\t", 1)[0].strip()
+                    if first.isdigit():
+                        ids.add(int(first))
+    return ids
+
+
+def filter_known_items(items: Sequence[int]) -> tuple[int, ...]:
+    """Drop unknown/zero ItemCodes before they reach 6011/6017/6100."""
+    known = known_item_ids()
+    out: list[int] = []
+    seen: set[int] = set()
+    for item_id in items:
+        if item_id in known and item_id not in seen:
+            seen.add(item_id)
+            out.append(item_id)
+    return tuple(out)
+
+
 @dataclass(frozen=True)
 class CharSummary:
-    """Server-side character record feeding S->C 6100 (sub_61E880, L280439) and 6017.
+    """Server-side character record feeding S->C 6100 (sub_61E880, L280439), 6017 and 6011.
 
     char_type MUST be in 1..5: sub_57B400 (0x0057B400) indexes a 5-entry table and
     dereferences NULL for 0 or >5 when spawning the 3D avatar.
+    face defaults to 0 (c0.bml): the only base face with complete meshes/textures for all
+    5 char_types in this repo's .pak set (sub_90CC30 loads customize\\item\\c<face>.bml).
+    items=None selects the asset-complete starter outfit for char_type; pass () for none.
     """
 
     char_id: int = 1
     name: str = "Player"
     level: int = 1
     char_type: int = 1
-    face: int = 2
+    face: int = 0
     height: int = 180  # cm; scaled by /100.0 in sub_813C60 (L497458)
     position: int = 0  # 0=C, 1=F, 2=G (m[172])
-    items: tuple[int, ...] = ()
+    items: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         # Normalize so 6100/6009/6017 (all char[15]) carry the exact same name;
@@ -202,6 +275,10 @@ class CharSummary:
         object.__setattr__(self, "name", read_cstr(cstr(self.name, 15)))
         if not (1 <= self.char_type <= 5):
             raise ValueError("char_type must be 1..5 (sub_57B400 NULL-deref otherwise)")
+        if self.items is None:
+            object.__setattr__(self, "items", default_items(self.char_type))
+        else:
+            object.__setattr__(self, "items", tuple(self.items))
 
 
 @dataclass(frozen=True)
@@ -440,7 +517,7 @@ def build_6100(
     if char is None or (state1 is not None and state1 > 1):
         return struct.pack("<iiii", 0, slot, state0, 2 if state1 is None else state1)
     st1 = 1 if state1 is None else state1
-    items = char.items
+    items = filter_known_items(char.items or ())
     p = bytearray(83 + 4 * len(items))
     struct.pack_into("<iiii", p, 0, 0, slot, state0, st1)
     p[16:31] = cstr(char.name, 15)
@@ -521,7 +598,7 @@ def build_6017_add_user(
     uid_or_team: int = 0,
     items: Sequence[int] = (),
     char_type: int = 1,
-    face: int = 2,
+    face: int = 0,
     height: int = 180,
     level: int = 1,
     position: int = 0,
@@ -555,6 +632,7 @@ def build_6017_add_user(
     """
     if not (1 <= char_type <= 5):
         raise ValueError("char_type must be 1..5")
+    items = filter_known_items(items)
     p = bytearray(150 + 4 * len(items))
     struct.pack_into("<ii", p, 0, 1, uid_or_team)
     p[8:23] = cstr(name, 15)
@@ -727,11 +805,77 @@ def build_6033(max_players: int = 6, sub_mode: int = 0, flag: int = 0) -> bytes:
     return struct.pack("<6i", 1, 0, 0, max_players, sub_mode, flag)
 
 
-def build_6011_stub() -> bytes:
-    """Safe no-op reply to C->S 6012{0} (sub_70D5E0, 0x0070D5E0, L384308): 4B {i32 0}.
+def build_6011(
+    char: CharSummary,
+    points: int = 10000,
+    cash: int = 10000,
+    mode_lock: int = 0,
+    tutorial_lock: int = 0,
+    emblem: tuple[int, int] = (0, 0),
+) -> bytes:
+    """Full local character sync S->C 6011 @0==1 (87 + 4*n bytes), reply to C->S 6012{0}.
 
-    @0 == 1 triggers the full ~600-line character/inventory/skill/points sync (NOT yet
-    implemented — see docs/08). Any other value returns immediately without reading @4.
+    Shared `Process_CharFeature` wire layout across all 9 interface layers that register
+    6011: Lobby (sub_70D5E0, 0x0070D5E0, L384529..384621), Item (sub_AF68F0), ItemShop
+    (sub_6D57C0), MyItemShop (sub_749D20), MySkillShop (sub_75D610), SkillShop
+    (sub_859070, L527227..527266), ClubLobby (sub_64C070), RandomCardShop (sub_454110)
+    and SpecialClothes (sub_4675E0). None of them reads past 87 + 4*n bytes.
+
+    Wire offsets (mgr = CharManager+4056; base = CharManager):
+      @0  i32 1                       (dispatch gate; != 1 returns immediately)
+      @4..@16 4 x i32 0               (read into dead locals in all 9 handlers)
+      @20 char[15] name               -> mgr+4057 (+1)
+      @35 i32 level                   -> mgr+4236 (+180)
+      @39 i32 0                       -> mgr+4436 (+380)
+      @43 i32 0                       -> mgr+4248 (+192): != 0 locks shop/lobby UI buttons
+      @47 i32 0                       -> mgr+4252 (+196)
+      @51 i32 points (BP)             -> base+3912: GM 40000 op=4 writes here -> text_lobby_userinfo_bp
+      @55 i32 cash (SP)               -> base+3916: GM 40000 op=5 writes here -> text_lobby_userinfo_sp
+      @59 i32 mode_lock (MUST be 0)   -> mgr+4256 (+200): != 0 disables most UI buttons
+      @63 i32 char_type (1..5)        -> mgr+4072 (+16): 1..3 male, 4..5 female
+      @67 i32 face                    -> mgr+4076 (+20): sub_90CC30 loads c<face>.bml (0 = c0.bml)
+      @71 i16 0                       -> dead local
+      @73 i16 tutorial_lock (0)       -> mgr+4268 (+212): == 0 enables button_item/skill/club/...
+      @75 i32 item_cnt (n)
+      @79 n x i32 item_id             -> sub_557630 ItemShop map lookup (unknown aborts sync)
+      @79+4n i32 emblem[0]            -> mgr+4240 (+184)
+      @83+4n i32 emblem[1]            -> mgr+4244 (+188): title icon ID (0 = hidden, sub_5FDE70)
+    """
+    if not (1 <= char.char_type <= 5):
+        raise ValueError("char_type must be 1..5")
+    items = filter_known_items(char.items or ())
+    p = bytearray(87 + 4 * len(items))
+    struct.pack_into("<5i", p, 0, 1, 0, 0, 0, 0)
+    p[20:35] = cstr(char.name, 15)
+    struct.pack_into(
+        "<9i",
+        p,
+        35,
+        max(1, min(int(char.level), 99)),
+        0,
+        0,
+        0,
+        max(0, int(points)),
+        max(0, int(cash)),
+        mode_lock,
+        char.char_type,
+        char.face,
+    )
+    struct.pack_into("<hhi", p, 71, 0, tutorial_lock, len(items))
+    off = 79
+    for item_id in items:
+        struct.pack_into("<I", p, off, item_id & 0xFFFFFFFF)
+        off += 4
+    struct.pack_into("<ii", p, off, emblem[0], emblem[1])
+    assert off + 8 == len(p)
+    return bytes(p)
+
+
+def build_6011_stub() -> bytes:
+    """Safe no-op S->C 6011 variant (sub_70D5E0, 0x0070D5E0, L384308): 4B {i32 0}.
+
+    @0 != 1 returns immediately without reading @4. The server now answers C->S 6012
+    with the full build_6011(@0==1) sync; this helper is kept for negative tests/tools.
     """
     return struct.pack("<i", 0)
 

@@ -54,7 +54,7 @@ from server.protocol import (
     build_5002,
     build_6007_channels,
     build_6009,
-    build_6011_stub,
+    build_6011,
     build_6013,
     build_6017_add_user,
     build_6017_mark_dirty,
@@ -1555,11 +1555,19 @@ class ClientConnection:
                  self.label, len(p), self.room.room_no if self.room else None)
 
     async def on_6012(self, p: bytes) -> None:
-        """Lobby OnInit (sub_6EE640 L370558) unconditionally sends 6012{0} (4B) to request the
-        full local character/inventory/skill/points sync S->C 6011 (sub_70D5E0 L384308).
-        Full 6011(@0==1) layout is not yet implemented (docs/08); 4B {i32 0} is a safe no-op."""
-        self.send(6011, build_6011_stub())
-        LOG.info("[%s] 6012 -> 6011(0) [stub: full character sync not yet implemented]", self.label)
+        """Lobby OnInit (sub_6EE640 L370558) sends 6012{0} (4B) to request the full local
+        character/outfit/BP/SP sync S->C 6011(@0==1) (sub_70D5E0 L384308, 87+4*n bytes)."""
+        ch = self._current_char()
+        acct = self.account
+        points = acct.points if acct is not None else 10000
+        cash = acct.cash if acct is not None else 10000
+        pkt = build_6011(ch, points=points, cash=cash)
+        self.send(6011, pkt)
+        LOG.info(
+            "[%s] 6012 -> 6011(1) char=%r lv=%d type=%d face=%d bp=%d sp=%d items=%d (%dB)",
+            self.label, ch.name, ch.level, ch.char_type, ch.face, points, cash,
+            len(ch.items or ()), len(pkt),
+        )
 
     async def on_6167(self, p: bytes) -> None:
         """Lobby OnInit (sub_6EE640 L370564) sends 6167 (0B) for mentor info -> 6168{-1} (none)."""

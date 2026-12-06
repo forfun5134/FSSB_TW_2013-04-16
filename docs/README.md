@@ -60,7 +60,7 @@ python3 tools/re/gen_docs_tables.py
 # 4. 驗證 TCP 加解密參考實作（雙向 roundtrip + replay 拒絕測試）
 python3 tools/re/tcp_codec.py
 
-# 5. 執行 TCP 伺服器的 loopback 端到端冒煙測試（11 個測試案例）
+# 5. 執行 TCP 伺服器的 loopback 端到端冒煙測試（12 個測試案例）
 python3 -m unittest server.test_smoke -v
 
 # 6. 啟動本機私服（預設 0.0.0.0:10001，轉址 IP 127.0.0.1）

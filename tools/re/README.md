@@ -37,7 +37,7 @@ python3 tools/re/tcp_codec.py          # <0.1s -> TCP codec 自我測試
 | `pe.py str <va> [len]` / `dwords <va> <n>` / `rtti <name>` | 讀取 PE 字串、連續 dword（自動解字串指標）、RTTI TypeDescriptor | `python3 tools/re/pe.py dwords 0x118D230 12` |
 | `vtable.py <class_substr> [slot]` | 列出類別 vtable（已過濾 `_purecall`）與 slot 對應函式 | `python3 tools/re/vtable.py CLogicLayer_GamePlayGround 43` |
 | `str2pid.py [lo_va hi_va regex]` | 由 UI/錯誤字串位址反查引用它的封包 handler 與 PID | `python3 tools/re/str2pid.py 0x107A000 0x1080000 MATCH` |
-| `unpack_pgfn.py <pak> [out_dir]` | 解開 PGFN v2 `.pak`（預設輸出至 `tools/re/extracted/<name>/`） | `python3 tools/re/unpack_pgfn.py text_data.pak` |
+| `unpack_pgfn.py <pak> [out_dir] [--decode-bml]` | 解開 PGFN v2 `.pak`（`count@24`、entry 自 `@28` 起 `16B {nlen,data_off,data_len,next_off}+name+data`；預設輸出原始 bytes 至 `tools/re/extracted/<name>/`，`--decode-bml` 將 `XOR 0xFF` 的 `.bml` 轉為 `.xml`）；亦可 `from unpack_pgfn import iter_entries` | `python3 tools/re/unpack_pgfn.py text_data.pak` |
 
 ## 模組與產物說明
 
@@ -49,7 +49,7 @@ python3 tools/re/tcp_codec.py          # <0.1s -> TCP codec 自我測試
 - `gen_docs_tables.py`：內含人工驗證的 `TCP_SEM` / `P2P_SEM` / `FAMILY_DESC` 語義字典，合併自動抽出結果產生 `docs/appendix-*.md`。
 - `A25300.txt`：`CLogicLayer_Game::sub_A25300`（H2C 主路由）的 66 個常數 PID 走訪快照。
 - `game_strings.txt` / `packet_strings.txt` / `ida_str_vars.txt`：`.rdata` 字串位址表、封包 handler 內引用的 `T_MSG_*` 表、IDA 字串變數名表。
-- `extracted/`：由 PGFN `.pak` 解出的參考資料（`text_data/text.txt.utf8` 含 4,102 條繁中 `T_MSG_*`，以及 `specialcharacter_info/charactermotion.bml` 動作表等）。
+- `extracted/`：由 PGFN `.pak` 解出的**原始 bytes** 參考資料（`text_data/text.txt.utf8` 含 4,102 條繁中 `T_MSG_*`，以及 `specialcharacter_info/charactermotion.bml` 動作表等）。注意：原始 `.txt` 為 CP950，`.bml` 為 `XOR 0xFF` XML（直接對 bytes 做 Latin-1→UTF-8 轉碼會毀損，請用 `--decode-bml` 或先 `b ^ 0xFF` 再以 CP950 解碼）。
 
 ## 維護注意事項（勿回退的修正）
 

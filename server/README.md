@@ -16,7 +16,7 @@
 |---|---|
 | `protocol.py` | 依據 `docs/02`、`docs/06`、`docs/07` 驗證過的封包組裝／解析器（每個函式附 VA 與 `.c` 行號）；CP950 定長字串處理、`CharSummary`、`ChannelInfo`、`RoomSummary` |
 | `fs_server.py` | `asyncio` TCP 伺服器：握手 `10/11/12`、滾動 XOR 收發、帳號／角色記憶體狀態、Slot A/B/C 轉址與換服、大廳多人同步、`GameRoom`／`RoomMember` 房間狀態機與聊天 |
-| `test_smoke.py` | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**11 個案例**，以真實 socket + `TCPPacketCoder` 客戶端視角走完整流程） |
+| `test_smoke.py` | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**12 個案例**，以真實 socket + `TCPPacketCoder` 客戶端視角走完整流程） |
 
 ## 快速啟動
 
@@ -101,7 +101,7 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 | `6020` (4B `{team}`) | `6021` (4B `{0}`) + 廣播 `6017 op=2` (43B) | 換隊並重排槽位（`sub_80E3B0` L494562） |
 | `15301` (0B) | 廣播 `6017 op=2` (43B，`@27=ready`) | 切換準備狀態；**客戶端沒有 `15302` handler，不可回 `15302`** |
 | `6022` (4B) | 廣播 `6025` (4B `{i32 0}`) | 房主開始遊戲 → 客戶端推入 `CLogicLayer_GamePlayGround`（`sub_818590` L498727）；`6046` 為暫停/取消，不觸發開局 |
-| `6012` (4B) / `6167` (0B) | `6011{0}` (4B) / `6168{-1}` (4B) | Lobby OnInit 無條件請求本人完整同步（`6011` 暫為安全 no-op stub）與師徒資訊（無師徒） |
+| `6012` (4B) / `6167` (0B) | `6011(@0==1)` (**87+4n B**) / `6168{-1}` (4B) | Lobby OnInit 本人完整角色同步（M-03：9 層共用 `Process_CharFeature`；帶入等級、`@51` BP、`@55` SP、`char_type`、`face=0`→`c0.bml` 與已過濾 ItemCode；`@43/@59/@73=0` 避免鎖 UI）與師徒資訊（無師徒） |
 | `8007` (4B) / `4001` (8B) | **房間內**：`8008` (4B `{0}`) + 對同房廣播 `6017 op=3` (23B)<br>**比賽中**：`8064` (4B `{0}`) | 離房；空房刪除（`8002 op=3`），房主離開以 `6017 op=2` 移交 `iChief=1`；回大廳後對同頻道大廳送 47B `6017 op=2` 清旗標。**Game 層無 `8008` handler**，比賽中離房必須用 `8064`（`sub_A28430`→`sub_A2C910`），且剩餘 ≤1 人或空隊時自動對其餘人送 `8107` 拉回房間 |
 | （伺服器主動） | `8107` (4B `{0}`) → 客戶端重送 `8023` / `8710` / `6018` | **比賽結束回房**（`FreeStyleServer.end_room_game`）：重設 `playing=False`、清 `ready`、重排槽位；客戶端 `sub_A2C910` 推入 Room 並設 `room+1228=1` 後自動重送 `8023`+`6018`（及 `8710→8711{0}`）完成重同步，可立即再次 `6022` 開局 |
 | `6024` (0B) / `32117` (12B) / `6197` (4B) | —（僅記錄） | Game 進場房間狀態查詢（`sub_A0B870` L731407）、初始化遙測（L731211）、60 秒 keepalive（`sub_A15760` L736140）；客戶端無 S->C `6024` handler，**不可重送 `6025`** |
@@ -148,20 +148,21 @@ python3 tools/re/tcp_codec.py
 python3 -m unittest server.test_smoke -v
 ```
 
-涵蓋 **11 個案例**（第三輪審計與修復後更新）：
+涵蓋 **12 個案例**（第四輪 M-03／D-02 修復後更新）：
 1. `test_full_login_char_channel_lobby_flow`：握手 → `20000/20001` → `1003/1004`（**101B**：3 頻道負載，`@4` 為隨機 `session_token` 非帳號名）→ `6134/6135` → `6099⇄6100`（驗證 `@4` 回聲 `req_slot`、`char_type∈1..5`、`height!=0`）→ `8740` → `6008/6007` → `15401/15402` → `6010/6009` → 換服 → `6385/1024` → `8001/8002` → `6017` → 連續 25 次心跳確認滾動金鑰同步 → `6016/6017`。
 2. `test_channel_9184_slot_c_and_back_to_slot_a`：`9184/9185`（24B Slot C）→ 換服進大廳 → 再換服回 Slot A → 以真實 `1004` token/ticket 送 `1023` → `1004`（20B 相容格式）。
 3. `test_version_and_char_errors`：錯誤版本回 `1004(-11)`；未知／關閉頻道回 `6009(-1)`、等級不符回 `6009(-23)`；`1031` 建立第二角色與重名 `-3`；**回歸測試：`6099{-1}`、`6099{0}` 分別取回 `chars[0]`、`chars[1]` 且 `@4` 原樣回聲，不可覆寫 `selected_char`**。
 4. `test_multi_client_lobby_presence_chat_and_gm`：兩名客戶端同在大廳互見 `6017 op=1`、大廳繁中聊天廣播、雙向密語、**未授權 GM 先被拒（`{op,0,0}` 且等級不變）**、授權後 `40001/40000` 等級與 BP 更新、離線 `6017 op=3` 移除。
 5. `test_room_lifecycle_two_clients`：雙客戶端大廳 → A 開房（`8005{1}`→`8006` 13B，`6018` 觸發 **`8024` 105B**（驗證 `@86 max_players=6`）`+6041+6033+6017`）→ B 進房 → 房間聊天 `type=9` 全房廣播與 `type=4` 僅同隊可見 → B 換隊（`6020→6021+6017 op=2`）→ B Ready（`15301→6017 op=2`，**無 `15302`**）→ 非房主 `6022` 拒絕 `-1`、`6046` 不觸發開局、`--require-ready` 未 Ready 拒絕開局 → A 開局（雙方收 `6025{0}`）→ 房主離開移交與空房刪除。
 6. `test_room_solo_start_and_join_errors`：不存在房間 `-1`、房滿 `-6`、非房主開局 `-1`、`--no-solo-start` 拒絕單人開局；預設允許單人開局後拒絕中途加入 `-2`；離房（連送 `8007`+`4001` 冪等）→ 房主移交（`6017 op=2 iChief=1`）→ 空房刪除（`8002 op=3`）→ 回大廳 `8001` 重同步大廳頭像。
-7. `test_lobby_oninit_sync_and_cursor_paging`：Lobby OnInit 的 `6012→6011{0}` 與 `6167→6168{-1}`；12 間房在 `list_mode=1` 下的房號游標翻頁（`filter=1` 下一頁／上一頁）；`8082`→`8083` 12B 回聲、`8080 sort_key=1`（進行中的房間排到最後）下的游標分頁不遺漏房間、`8029` 回傳相同 `8002` 串流。
+7. `test_lobby_oninit_sync_and_cursor_paging`：Lobby OnInit 的 `6012→6011(@0==1)` 與 `6167→6168{-1}`；12 間房在 `list_mode=1` 下的房號游標翻頁（`filter=1` 下一頁／上一頁）；`8082`→`8083` 12B 回聲、`8080 sort_key=1`（進行中的房間排到最後）下的游標分頁不遺漏房間、`8029` 回傳相同 `8002` 串流。
 8. `test_split_port_mode`：`--game-port` 獨立大廳埠轉址與進場。
 9. `test_redirect_token_isolation_and_char_sync`：同 IP 的 Alice/Bob 先後 armed redirect（FIFO 長度 2）→ 偽造 token 的 `1023` 回 `1004(-1)` 且不消耗佇列 → Alice 以帶 token 的 `1003`（`m_Hsserverinterlock=1` Slot B 路徑）領回自己的 entry 進大廳 → Bob 經 Slot B→A 以 `1023 @70="BobAlt"` 同步 `selected_char=1`。 → Carol 經 Slot C（`m_Hsserverinterlock=1`）以 `1031`（172B）換服認證收 `1024{0}`（非 `1032`）→ redirect TTL 過期後以有效 `1003` token 續接大廳而不誤判新登入。
 10. `test_channel_isolation_room_settings_and_kick`：ch1（Alice/Bob/Dave）與 ch2（Carol）房間列表、房間加入、人數完全隔離 → 非房長 `6040/6173` 拒絕 → 房長 `6040{+1/-1}` 循環換圖、`6173` 改房名（`6176`）、`6032` 改 1v1（`6017 op=2`×2 + `6033` + `8024 @86==2`）→ 房滿 `-6` → 跨頻道 `/invite` 拒絕、同頻道 `/invite` 送 `5002 type=3` → Room `/find` 走 `5002 type=9`、Lobby `/find` 回 193B `6039` 資訊卡＋`5002 type=0`、查無此人回 `6039{0}`、47B Lobby `6017 op=2` builder → `/kick` 廣播 `4006{kicker,target}`，被踢者送 `8007` 後恰收一次 `8008{0}` 且 stage 回 `lobby`。
 11. `test_game_end_return_to_room_and_lobby`：Alice（GM）與 Bob 1v1 開局 → 送 `6024`/`32117`/`6197` 不產生多餘回包 → `4015→4016{1}` → 非 GM `/announce` 拒絕、GM 從 Game `/announce` 時 Alice/Bob 收 `type=9`、大廳 Dave 收 `type=0` → `end_room_game` 雙方收 `8107{0}` 並重送 `8023`/`8710→8711{0}`/`6018` 完成房間重同步（全員 `ready=0`）→ 再次 `6022` 開局 → Bob 在比賽中送 `4001{1,0}` 收 **`8064{0}`**（非 `8008`）回大廳並以 `8001` 看到等待中的房間，Dave 收 47B `6017 op=2`，獨留 Game 的 Alice 自動收 `8107{0}` 回房 → `--game-duration` 短秒數自動 `8107{0}` 回房。
+12. `test_char_sync_6011_and_starter_assets`（M-03／D-02）：`build_6011` 逐欄位斷言（`87+4n` B、`@51` BP、`@55` SP、`@43/@59/@73=0`、尾 2×i32）、未知 ItemCode 過濾（保留 `sub_8F6090` 28 個特效豁免）、男女 `default_items` 分派；**實際掃描全部 811 個 `.pak`** 驗證 `c0.bml` 與男女初始四件裝對應體型的所有 `<mesh>/<texture>` 0-missing（杜絕舊 `face=2`／舊韓服基本裝缺模）；真實 socket 經 GM `40001 op=4/5` 改 BP/SP 後送 `6012{0}` 驗證 `6011` 即時反映。
 
-> **完整缺失／有疑慮／硬編碼盤點**：見 [docs/08 — 審計盤點：缺失、有疑慮與硬編碼](../docs/08-audit-gaps-and-hardcoding.md)。真實 Windows/Wine 客戶端尚未在本環境連線實測；`6011(@0==1)` 完整角色／背包同步（M-03）與 Stage 4 `32100..32114` P2P 交握及球局封包（M-01）尚未實作（TCP `8107`/`8064` 回房／回大廳路徑已完成）。
+> **完整缺失／有疑慮／硬編碼盤點**：見 [docs/08 — 審計盤點：缺失、有疑慮與硬編碼](../docs/08-audit-gaps-and-hardcoding.md)。真實 Windows/Wine 客戶端尚未在本環境連線實測（M-15）；Stage 4 `32100..32114` P2P 交握及球局封包（M-01）、商城／背包交易（M-11）與持久化（M-14）尚未實作（`6011(@0==1)` 角色同步與 TCP `8107`/`8064` 回房／回大廳路徑已完成）。
 
 ## 安全與封包大小防護
 

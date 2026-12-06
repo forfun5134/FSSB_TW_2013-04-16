@@ -7,24 +7,34 @@ Run from repo root:
 from __future__ import annotations
 
 import asyncio
+import re
 import struct
 import unittest
 
 from server.fs_server import ChannelInfo, FreeStyleServer, GameRoom, ServerConfig
 from server.protocol import (
     CLIENT_VERSION,
+    DEFAULT_ITEMS_FEMALE,
+    DEFAULT_ITEMS_MALE,
+    ROOT,
     TCPPacketCoder,
     CharSummary,
     build_handshake_11,
+    build_6011,
+    build_6011_stub,
     build_6017_update_lobby_user,
     build_6039_user_info,
     cstr,
     decode_plain_header,
+    default_items,
     encode_plain,
+    filter_known_items,
+    known_item_ids,
     parse_handshake_11,
     parse_6038_query,
     read_cstr,
 )
+from unpack_pgfn import iter_entries
 
 
 class WireClient:
@@ -84,6 +94,12 @@ class WireClient:
             except (ConnectionError, OSError):
                 pass
             self.writer = None
+
+
+def _6017_slot(add_pkt: bytes) -> int:
+    """Room/Lobby 6017 op=1 slot @ (130 + 4*item_cnt); item_cnt @65."""
+    n = struct.unpack_from("<i", add_pkt, 65)[0]
+    return struct.unpack_from("<i", add_pkt, 130 + 4 * n)[0]
 
 
 def _fill_login_205(
@@ -179,7 +195,9 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             res, slot0, st0, st1 = struct.unpack_from("<iiii", p, 0)
             self.assertEqual((res, slot0, st1), (0, req_slot, 1))  # @4 echoes req_slot verbatim
             self.assertEqual(read_cstr(p[16:31]), expected_names[i])
-            self.assertEqual(len(p), 83)  # 0 items -> 83 + 4*0
+            item_cnt, = struct.unpack_from("<i", p, 71)
+            self.assertEqual(len(p), 83 + 4 * item_cnt)
+            self.assertGreaterEqual(item_cnt, 4)  # starter hair/top/bottom/shoes
             char_type = struct.unpack_from("<i", p, 47)[0]
             self.assertIn(char_type, range(1, 6))
 
@@ -285,9 +303,10 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         op, owner = struct.unpack_from("<ii", p, 0)
         self.assertEqual(op, 1)
         self.assertEqual(owner, uid)
-        self.assertEqual(len(p), 150)  # 0 items -> 150 + 4*0
         # Client-side safety invariants (sub_57B400 char_type 1..5, B0BE80 tail):
         item_cnt, = struct.unpack_from("<i", p, 65)
+        self.assertEqual(len(p), 150 + 4 * item_cnt)
+        self.assertGreaterEqual(item_cnt, 4)
         char_type, height = struct.unpack_from("<ii", p, 53)[0], struct.unpack_from("<i", p, 61)[0]
         k12, = struct.unpack_from("<i", p, 126 + 4 * item_cnt)
         k248, = struct.unpack_from("<i", p, 142 + 4 * item_cnt)
@@ -520,7 +539,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(p6033), 24)
         self.assertEqual(len(adds), 1)
         team, chief, ready = struct.unpack_from("<i", adds[0], 4)[0], struct.unpack_from("<i", adds[0], 23)[0], struct.unpack_from("<i", adds[0], 27)[0]
-        slot = struct.unpack_from("<i", adds[0], 130)[0]
+        slot = _6017_slot(adds[0])
         self.assertEqual((team, chief, ready, slot), (0, 1, 0, 0))
 
         # 3. Bob joins 8005{0, room_no} (8B) -> 8006(0) then 6018 -> roster of 2
@@ -532,7 +551,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({read_cstr(x[8:23]) for x in b_adds}, {"TestPlayer", "BobChar"})
         bob_add = next(x for x in b_adds if read_cstr(x[8:23]) == "BobChar")
         self.assertEqual(struct.unpack_from("<i", bob_add, 4)[0], 1)   # away team
-        self.assertEqual(struct.unpack_from("<i", bob_add, 130)[0], 5)  # right slot 5
+        self.assertEqual(_6017_slot(bob_add), 5)  # right slot 5
         # Alice receives Bob's op=1 join
         p = await a.expect(6017)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 1)
@@ -709,9 +728,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def test_lobby_oninit_sync_and_cursor_paging(self) -> None:
         a = await self.enter_lobby("init_sync")
         await a.expect(6017)
-        # Lobby OnInit unconditionally sends 6012{0} -> 6011{0} stub and 6167 -> 6168{-1}.
+        # Lobby OnInit unconditionally sends 6012{0} -> full 6011(@0==1) and 6167 -> 6168{-1}.
         a.send(6012, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await a.expect(6011)), (0,))
+        p6011 = await a.expect(6011)
+        self.assertEqual(struct.unpack_from("<i", p6011, 0)[0], 1)
+        n_items = struct.unpack_from("<i", p6011, 75)[0]
+        self.assertEqual(len(p6011), 87 + 4 * n_items)
         a.send(6167, b"")
         self.assertEqual(struct.unpack("<i", await a.expect(6168)), (-1,))
 
@@ -1118,6 +1140,92 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.server.online["split_acct"].listen_port, self.cfg.game_port)
         p = await lobby.expect(6017)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 1)
+
+    async def test_char_sync_6011_and_starter_assets(self) -> None:
+        """M-03 / D-02: full 6011(@0==1) Process_CharFeature sync + asset-complete starters."""
+        # 1. Pure builder layout + unknown-item filtering (sub_70D5E0 L384529..384621).
+        ch = CharSummary(char_id=1, name="Sync男角", level=42, char_type=1, face=0,
+                         items=(2111221, 2313381, 2411061, 2510731, 99999999, 0))
+        pkt = build_6011(ch, points=12345, cash=678)
+        self.assertEqual(len(pkt), 87 + 4 * 4)
+        self.assertEqual(struct.unpack_from("<5i", pkt, 0), (1, 0, 0, 0, 0))
+        self.assertEqual(read_cstr(pkt[20:35]), "Sync男角")
+        level, f39, ui192, f47, bp, sp, ui200, ctype, face = struct.unpack_from("<9i", pkt, 35)
+        self.assertEqual(
+            (level, f39, ui192, f47, bp, sp, ui200, ctype, face),
+            (42, 0, 0, 0, 12345, 678, 0, 1, 0),
+        )
+        dead71, tut73, cnt = struct.unpack_from("<hhi", pkt, 71)
+        self.assertEqual((dead71, tut73, cnt), (0, 0, 4))
+        self.assertEqual(struct.unpack_from("<4i", pkt, 79), (2111221, 2313381, 2411061, 2510731))
+        self.assertEqual(struct.unpack_from("<ii", pkt, 95), (0, 0))
+        # build_6011_stub remains the 4B no-op (@0 != 1 early return).
+        self.assertEqual(build_6011_stub(), b"\x00" * 4)
+        # Explicit empty items stays 87B; sub_8F6090 special-effect IDs survive filtering.
+        self.assertEqual(len(build_6011(CharSummary(items=()))), 87)
+        self.assertEqual(filter_known_items((52110001, 123456789)), (52110001,))
+        self.assertEqual(default_items(1), DEFAULT_ITEMS_MALE)
+        self.assertEqual(default_items(4), DEFAULT_ITEMS_FEMALE)
+        self.assertEqual(CharSummary(char_type=5).items, DEFAULT_ITEMS_FEMALE)
+        for code in DEFAULT_ITEMS_MALE + DEFAULT_ITEMS_FEMALE:
+            self.assertIn(code, known_item_ids())
+
+        # 2. Every <mesh>/<texture> referenced by c0.bml and the starter outfits for their
+        #    supported char_type exists in the repo's .pak archives (prevents 3D load failure).
+        pak_files = sorted(ROOT.glob("*.pak"))
+        self.assertGreater(len(pak_files), 500)
+        have: set[str] = set()
+        for pf in pak_files:
+            if pf.name.lower().startswith(("item", "item_text")):
+                continue
+            for nm, _ in iter_entries(str(pf)):
+                have.add(nm.lower())
+        wanted_bml = {"c0.bml"} | {f"i{c}.bml" for c in DEFAULT_ITEMS_MALE + DEFAULT_ITEMS_FEMALE}
+        bml_map = {nm.lower(): raw for nm, raw in iter_entries(str(ROOT / "item.pak"))
+                   if nm.lower() in wanted_bml}
+        self.assertEqual(set(bml_map), wanted_bml)
+
+        def check_bml(bml_name: str, expected_types: set[str]) -> None:
+            xml = bytes(b ^ 0xFF for b in bml_map[bml_name]).decode("cp950", errors="replace")
+            blocks = dict(re.findall(r'<character type="(\d+)">(.*?)</character>', xml, re.S))
+            self.assertTrue(expected_types <= set(blocks), f"{bml_name} missing types {expected_types}")
+            for t in expected_types:
+                refs = re.findall(r"<(?:mesh|texture)>\s*([^<]+)", blocks[t], re.I)
+                self.assertTrue(refs, f"{bml_name} type {t} has no mesh/texture")
+                for r in refs:
+                    base = r.strip().lower().replace("\\", "/").split("/")[-1]
+                    self.assertIn(base, have, f"{bml_name} type {t} missing asset {r}")
+
+        all_types = {"1", "2", "3", "4", "5"}
+        check_bml("c0.bml", all_types)
+        check_bml("i2111221.bml", all_types)
+        check_bml("i2313381.bml", {"1", "2", "3"})
+        check_bml("i2411061.bml", {"1", "2", "3"})
+        check_bml("i2510731.bml", all_types)
+        check_bml("i2112881.bml", {"4", "5"})
+        check_bml("i2313461.bml", all_types)
+        check_bml("i426001.bml", {"4", "5"})
+
+        # 3. End-to-end over real sockets: 6012{0} -> 6011 reflects account BP/SP (incl. GM changes).
+        self.cfg.gm_accounts = frozenset({"sync_gm"})
+        a = await self.enter_lobby("sync_gm", char_name="SyncTester")
+        await a.expect(6017)
+        acct = self.server.accounts["sync_gm"]
+        acct.chars[0] = CharSummary(char_id=1, name="SyncTester", level=17, char_type=2, face=0,
+                                    items=(2111221, 2313381, 2411061, 2510731, 88888888))
+        a.send(40001, struct.pack("<iii", 4, 54321, -1))
+        self.assertEqual(struct.unpack("<iii", await a.expect(40000)), (4, 1, 54321))
+        a.send(40001, struct.pack("<iii", 5, 777, -1))
+        self.assertEqual(struct.unpack("<iii", await a.expect(40000)), (5, 1, 777))
+
+        a.send(6012, struct.pack("<i", 0))
+        p = await a.expect(6011)
+        self.assertEqual(len(p), 87 + 4 * 4)  # 88888888 filtered out
+        self.assertEqual(read_cstr(p[20:35]), "SyncTester")
+        self.assertEqual(struct.unpack_from("<i", p, 35)[0], 17)
+        self.assertEqual(struct.unpack_from("<ii", p, 51), (54321, 777))  # BP (@51), SP (@55)
+        self.assertEqual(struct.unpack_from("<ii", p, 63), (2, 0))         # char_type=2, face=0
+        self.assertEqual(struct.unpack_from("<4i", p, 79), (2111221, 2313381, 2411061, 2510731))
 
 
 if __name__ == "__main__":
