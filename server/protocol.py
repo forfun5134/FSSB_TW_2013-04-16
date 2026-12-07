@@ -234,6 +234,17 @@ def char_name_error_code(name: str) -> int:
     return 1
 
 
+# Shared caps/defaults (H-11 / H-12 / H-20): single source for ChannelInfo, CharSummary,
+# build_6011, GM op=1, match settlement and channel-table validation.
+# Level L -> L+1 requires 600 + 180 * (L - 1) EXP (~180s match = ~80..120 EXP, MVP bonus).
+EXP_BASE_TO_LEVEL = 600
+EXP_STEP_PER_LEVEL = 180
+MAX_CHAR_LEVEL = 45
+DEFAULT_NEW_CHAR_BP = 5000
+DEFAULT_NEW_CHAR_SP = 0
+MAX_CHANNEL_COUNT = 10  # build_1004_login @35 load array & 6007 list share this limit
+
+
 @dataclass(frozen=True)
 class ChannelLoad:
     index: int
@@ -265,7 +276,7 @@ class ChannelInfo:
     cur_load: int = 1
     max_load: int = 100
     min_level: int = 1
-    max_level: int = 50
+    max_level: int = MAX_CHAR_LEVEL
     extra_u16: int = 0
     is_open: int = 1
     is_mentor: int = 0
@@ -347,12 +358,9 @@ def filter_known_items(items: Sequence[int], char_type: int | None = None) -> tu
     return filter_items_for_char(items, char_type, special_effects=_SPECIAL_EFFECT_ITEMS)
 
 
-# Server-side EXP curve (official level table lived in the game-server DB, not the client).
-# Level L -> L+1 requires 600 + 180 * (L - 1) EXP (~180s match = ~80..120 EXP, MVP bonus).
-EXP_BASE_TO_LEVEL = 600
-EXP_STEP_PER_LEVEL = 180
-MAX_CHAR_LEVEL = 45
-DEFAULT_NEW_CHAR_BP = 5000
+# Server-side EXP curve (official level table lived in the game-server DB, not the client);
+# EXP_BASE_TO_LEVEL / EXP_STEP_PER_LEVEL / MAX_CHAR_LEVEL / DEFAULT_NEW_CHAR_BP live above
+# ChannelInfo so every consumer shares the same constants (H-11 / H-12).
 MAX_OWNED_SKILLS = 200
 
 
@@ -924,6 +932,104 @@ def build_8002_end() -> bytes:
     return struct.pack("<i", 4)
 
 
+# M-19: new `button_Filter_new` room-list tab (3001 -> 3002, 3007 -> 3008; D-19).
+# Wire layout from sub_709E00 (L382826..383345), sub_7167F0 (L388047..388091) and
+# sub_706C00 (L381200..381245). NOTE: 3002 entries use a DIFFERENT struct than 8002!
+
+
+def build_3002_begin(kind: int = 0, list_mode: int = 1, page: int = 0) -> bytes:
+    """S->C 3002 subcmd 0: 16B `{i32 kind(0=room,1=club), i32 0, i32 mode, i32 page}`.
+
+    sub_709E00 L382872..382903: for kind==0, mode 0/1/2/3 -> this+648 = 1/2/3/4; whenever
+    this+648 != 2 it also reads page @12 into this+572. Always send 16B so @12 is present.
+    mode=1 (this+648=2) makes sub_7167F0 index rows by list order (0..9) instead of
+    `room_no - 10*page` AND keeps sub_706C00 on the safe 2/3/4 list-index path (D-19).
+    """
+    return struct.pack("<4i", int(kind), 0, int(list_mode), int(page))
+
+
+def build_3002_upsert(
+    room: RoomSummary,
+    subcmd: int = 1,
+    *,
+    kind: int = 0,
+    allow_observer: bool = False,
+    members: Sequence[tuple[int, int]] = (),
+) -> bytes:
+    """S->C 3002 subcmd 1/2: 8B `{kind, subcmd}` + 91B header + 10B * cur_players.
+
+    Entry cursor (sub_709E00 L382905..382947 -> v109, rendered by sub_7167F0):
+      @8  i32 state (v109[0]): 1 = waiting/joinable, 3 = full/playing (sub_706C00 blocks 0 & 3)
+      @12 char[33] title
+      @45 char[17] password (non-empty -> lock icon; local strcmp popup in sub_706C00)
+      @62 i32 room_no (v109[14])
+      @66 i32 cur_players (v109[15]; 0 hides the row; MUST stay <= 6: the client's unclamped
+          loop writes v109[3*i+22] into `_DWORD v109[45]`, so i>=8 would smash its stack!)
+      @70 i32 max_players (v109[16]): 2 / 4 / 6 select the 1v1 / 2v2 / 3v3 slot sprites
+      @74 i32 mode (v109[17])
+      @78 i32 v109[42] = 0
+      @82 u8 LOBYTE(v109[39]): observer-enabled badge when state==3 (0/1)
+      @83 i32 v109[40] = 0
+      @87 i32 v109[41] = -1 (sub_5A5F90 default)
+      @91 i32 map_id (v109[19])
+      @95 u16 LOWORD(v109[18]) = 0, @97 u16 HIWORD(v109[18]) = 0
+      @99 + 10*i: `{i32 team(0=A,!=0=B), u16 0, i32 slot_sprite}` per member (sub_C407F0 0..6).
+    """
+    if subcmd not in (1, 2):
+        raise ValueError("subcmd must be 1 or 2")
+    cap = room.max_players if room.max_players in (2, 4, 6) else 6
+    mem = list(members)[: min(cap, 6)]
+    cnt = max(0, min(int(room.cur_players), cap, 6))
+    if len(mem) < cnt:
+        mem.extend([(0, 0)] * (cnt - len(mem)))
+    state = 3 if (room.playing or cnt >= cap) else 1
+    out = bytearray(struct.pack("<ii", int(kind), subcmd))
+    out += struct.pack("<i", state)
+    out += cstr(room.title, 33)
+    out += cstr(room.password, 17)
+    out += struct.pack(
+        "<5iB3i2H",
+        int(room.room_no), cnt, cap, int(room.mode), 0,
+        1 if allow_observer else 0,
+        0, -1, int(room.map_id),
+        0, 0,
+    )
+    for team, pos in mem[:cnt]:
+        sprite = max(0, min(int(pos), 6))  # 7 is the client's empty-slot sprite
+        out += struct.pack("<iHi", 1 if team else 0, 0, sprite)
+    assert len(out) == 99 + 10 * cnt
+    return bytes(out)
+
+
+def build_3002_remove(room_no: int, *, kind: int = 0) -> bytes:
+    """S->C 3002 subcmd 3: 12B `{kind, 3, room_no}` (sub_709E00 L383241..383318)."""
+    return struct.pack("<3i", int(kind), 3, int(room_no))
+
+
+def build_3002_end(*, kind: int = 0) -> bytes:
+    """S->C 3002 subcmd 4: 8B `{kind, 4}` — refresh new-tab list UI (sub_709E00 L383321)."""
+    return struct.pack("<2i", int(kind), 4)
+
+
+def build_3008(kind: int = 0, slot: int = -1, is_create: int = 0, res: int = 0) -> bytes:
+    """S->C 3008 reply to C->S 3007: 16B `{v48 kind, v49 slot/-1, v51 is_create, v50 res}`.
+
+    sub_7083E0 L381987..382145: res==0 pushes Room directly via sub_805F10(layer3, 0) (no
+    8006 involved; Room OnInit then sends 6018/8023 as usual). res==-1 on join pops
+    T_MSG_MATCH_038; res!=0 && is_create==1 closes the create popup (T_MSG_MATCH_037/-5 etc.).
+    """
+    return struct.pack("<4i", int(kind), int(slot), 1 if is_create else 0, int(res))
+
+
+def build_8751(allow_observer: bool | int) -> bytes:
+    """S->C 8751 observer toggle state: 1B u8 (sub_811D00 L496201..496206 -> room+224).
+
+    WARNING: sub_811D00 calls sub_831840 (which sends C->S 6018) after storing the byte, so
+    the server must ONLY send 8751 in reply to 8750 — never from on_6018/on_8023 (loop!).
+    """
+    return struct.pack("<B", 1 if allow_observer else 0)
+
+
 def build_8006(req_type: int = 1, res: int = 0, extra: int = 0, room_kind: int = 0) -> bytes:
     """Create/join room result (sub_708AE0, 0x00708AE0, L382170): 13B.
 
@@ -1044,7 +1150,7 @@ def build_6011(
         "<9i",
         p,
         35,
-        max(1, min(int(char.level), 99)),
+        max(1, min(int(char.level), MAX_CHAR_LEVEL)),
         0,
         0,
         0,

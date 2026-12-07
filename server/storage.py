@@ -38,6 +38,8 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from server.catalog import load_catalog
 from server.protocol import (
+    DEFAULT_NEW_CHAR_BP,
+    DEFAULT_NEW_CHAR_SP,
     ENCODING,
     CharSummary,
     OwnedItem,
@@ -56,6 +58,7 @@ LOG = logging.getLogger("fs_storage")
 SCHEMA_VERSION = 2
 DB_TIMEOUT_SEC = 10.0
 DB_BUSY_TIMEOUT_MS = int(DB_TIMEOUT_SEC * 1000)
+INITIAL_ACCOUNT_UID = 1001  # H-23: single account-uid floor for meta seed, reserve_uid & server RAM
 INITIAL_ITEM_UID = 100_000
 DEFAULT_PBKDF2_ITERS = 120_000
 MIN_PBKDF2_ITERS = 1_000
@@ -223,7 +226,10 @@ class AccountStore:
                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                         (SCHEMA_VERSION,),
                     )
-                    conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('next_uid', 1001)")
+                    conn.execute(
+                        "INSERT OR IGNORE INTO meta(key, value) VALUES ('next_uid', ?)",
+                        (INITIAL_ACCOUNT_UID,),
+                    )
                     conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('next_char_id', 1)")
                     conn.execute(
                         "INSERT OR IGNORE INTO meta(key, value) VALUES ('next_item_uid', ?)",
@@ -322,12 +328,14 @@ class AccountStore:
 
     # -- ID allocation ------------------------------------------------------
 
-    def reserve_uid(self, floor: int = 1001) -> int:
+    def reserve_uid(self, floor: int = INITIAL_ACCOUNT_UID) -> int:
         with self._lock:
             conn = self._require()
             with conn:
                 row = conn.execute("SELECT value FROM meta WHERE key='next_uid'").fetchone()
-                cur = max(int(row[0]) if row else 1001, floor)
+                cur = max(
+                    int(row[0]) if row else INITIAL_ACCOUNT_UID, floor, INITIAL_ACCOUNT_UID
+                )
                 conn.execute("UPDATE meta SET value=? WHERE key='next_uid'", (cur + 1,))
                 return cur
 
@@ -355,7 +363,7 @@ class AccountStore:
             rows = dict(
                 conn.execute("SELECT key, value FROM meta WHERE key IN ('next_uid','next_char_id')").fetchall()
             )
-            return int(rows.get("next_uid", 1001)), int(rows.get("next_char_id", 1))
+            return int(rows.get("next_uid", INITIAL_ACCOUNT_UID)), int(rows.get("next_char_id", 1))
 
     # -- Load / save --------------------------------------------------------
 
@@ -821,7 +829,10 @@ def main(argv: Optional[list[str]] = None) -> int:
                 acct = AccountSession(
                     account=args.account, uid=uid,
                     ticket=secrets.token_hex(18).upper().encode("ascii"),
-                    chars=[CharSummary(char_id=cid, name=cname)],
+                    chars=[CharSummary(
+                        char_id=cid, name=cname,
+                        bp=DEFAULT_NEW_CHAR_BP, sp=DEFAULT_NEW_CHAR_SP,
+                    )],
                     pw_salt=salt, pw_hash=digest, pw_iters=iters,
                 )
                 store.save_account(acct, touch_auth=True)

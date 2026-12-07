@@ -3,7 +3,7 @@
 本目錄提供純 Python 3 標準函式庫（`asyncio`，無第三方依賴）實作的 TCP 伺服器、ENet 1.1 變體 UDP STUN 端點與對稱 NAT 透明 UDP relay；
 TCP 加解密直接重用經 `objdump` 驗證的 [`tools/re/tcp_codec.py`](../tools/re/tcp_codec.py)，商品／技能／禁詞與資產完整性由 [`catalog.py`](catalog.py) 直接掃描倉庫內 811 個 `.pak` 建立。
 
-> **目前範圍（第十三輪 R13 基準）**：
+> **目前範圍（第十四輪 R14 基準）**：
 > 1. **認證與換服**：明文握手 `10/11/12`（嚴格 `len==0`＋單一總 deadline）→ 帳密登入 `1003/1004`（PBKDF2-HMAC-SHA256；每次登入輪替 `ticket37`＋`session_token`；即時重讀外部停權／GM ACL）→ **角色槽位（`6134→6135`＋`8498`、`6099⇄6100`）** → 頻道列表（`6008→6007`）→ 進頻道轉址（`15401→15402→6010→6009`）或模式頻道 `9184→9185`；Slot A/B/C 重連（`1023`、`1031`、`1003`）皆驗 token/ticket，未認證非白名單 PID 一律拒絕。
 > 2. **真實創角與角色管理（M-16／M-18 主鏈）**：Win8→Win9 創角鏈 **`8716→8717`、`8051→8052`、`8043→8044`、`8036`（sub 0/1/2/5）→`8037`、`6201→8037{2,rc}`**，支援 `--no-auto-create-char`、`curse.txt`＋保留字／長度／符號校驗、特殊角色 Lv16 門檻與 NOCASE 撞名；**`8498` 刪角閘門＋`8038→8039` 刪角落盤**、**`6393` 輪播聚焦同步（不刪角）**、`8307→8308{120,0}`（非 PCBang）、`6211→6212{-1}`（解鎖鎖角 UI）、`8310→6222＋6220{0}`。
 > 3. **大廳與社交**：按 `channel_id` 隔離的大廳（`6385→1024`）、`CObserverSystem` 場邊 3D 頭像生命週期（進房／進店送 `6017 op=3`，回大廳送完整 `op=1`）、大廳聊天（`type=0`，第 3 分頁 `type=12` 正規化）與每連線限流、雙向密語（`type=3`）、`/find` 193B `6039` 角色資訊卡（`@137` 帶等級與點數）、GM `40001` 白名單／DB 授權、GM `/announce` 跨層公告、大廳 GM `/kick`（`5503`）與 `/kickall`（`5507→5508`）、Lobby OnInit `6012→6011`、`6167→6168{-1}`、`7415` 降噪。
@@ -12,20 +12,22 @@ TCP 加解密直接重用經 `objdump` 驗證的 [`tools/re/tcp_codec.py`](../to
 > 6. **Stage 4 開局 P2P 交握與比賽結算**：`6022` → `32100→32101` → `32102→32103`（ENet UDP STUN，`pub_ip` 釘回 TCP 來源 IP）→ `32110` → `32106→32107`（打洞；雙向皆失敗時自動配置透明 UDP relay 重打洞）→ `32108→32109` → 最終 Host 評選 → Host `32112(@4=0)→32113`（5B 預打洞）→ 各 Client **`32114(22B)→state 6 ENet CONNECT→32115(8B)`** → 全員就緒才播 `6025{0}`。拒絕開局／交握取消回 `5002 type=9`＋**`6025{-8}`** 無彈窗解鎖；STUN/ENET 失敗回 `6025{-1}`、逾時／無回應回 `6025{-2}`。自然收尾（`7051→7052`、`6200`/`7012` 全員表決＋`--p2p-result-timeout` 保底）或 `--game-duration` → `8107{0}` 回房；**M-17 結算**以 `parse_7072` 驗 80B 戰績（`--request-stat-report` 可先在 `8107` 前推 `7071`），經 `--stat-collect-timeout` 寬限與 D-17 夾取後由 `_settle_match_now` 依 `settled_seq` 冪等入帳 EXP／等級（≤45）／BP／勝敗／統計並推 `6077`＋`6017`/`6011`；P2P Host 中離立即終局且 `abort=True` 不發獎。教學／AI TCP（`8213→8214`、`8263→8264`、`8802→8803`、`4131→4132`）亦已接線。
 > 7. **持久化（M-14＋R13 schema v2）**：預設落盤 `server/data/fs_server.db`（SQLite WAL，`--no-db` 關閉），v1→v2 同事務遷移 `COLLATE NOCASE`；保存帳號密碼雜湊／GM／停權／獎盃／冠軍、全服唯一 `uid`/`char_id`、逐角色外觀（含 `skin`）、`bp/sp/exp/level`、持有道具（`item_uid≥100_000`，載入自動重鑄舊低號或跨角重複 uid）與已學／已裝技能、`extra_slots`、W/L、season、points、`play_time_sec`、`stat_totals(14)`、`stats22(22)`。即時與定期寫入皆以 `AccountSession.snapshot()`＋`asyncio.to_thread` 卸載（F-28），不覆寫外部 ACL 或既有 `ticket`；提供 `python3 -m server.storage` CLI 與遊戲內 `/passwd`、`/setgm`、`/ban`、`/unban`。
 >
-> **尚未實作／待驗證**：① **M-15 真實 Windows 客戶端實測**（沙箱無 Windows/Wine）：創刪角實機 UI、商城四層彈窗與 `d13`/`b188`、密碼房本地 `strcmp`、整場 Host 權威進場（`1101`/`6601` 由玩家 Host 經 modified ENet 模擬，見 [`docs/05`](../docs/05-p2p-game-protocol.md)）與 Result EXP 動畫／`PopupLevelup` 官方觸發鏈（D-15）；② M-11 送禮 `6073`／`6079{3}` 與期限裝、非 Lobby 層 GM `40001` 本人即時刷新（F-19 殘餘）；③ F-20 殘餘（`room_filter` 未套用、`6040{0}` 視為 `+1`）；④ M-19（房內快速背包 `5060`、付費擴充槽 `6880..6897`、`8750` 觀戰開關、自動配對、新版 `button_Filter_new` `3001/3002`＋`3007/3008`）、M-16／M-18 其餘分支（改名卡、`CreateChar_1`／PCBang 創角、VIP／休眠獎勵）、M-10 好友／社團、M-12 其他模式與可選 RakNet `net_type=0` STUN、M-13 排行／信箱／任務。完整 315 個未處理常數 C2S PID 與 26 個記錄／降級 handler 對帳見 [`docs/08`](../docs/08-audit-gaps-and-hardcoding.md) §1.5。
+> 8. **R14 P2／M-19 精選主鏈與設定收口**：共用頻道房間排序及頁碼／游標切片；新版列表 `3001→3002` 支援四個 filter index（0=全房頁碼、1=候房游標、2=篩選全房游標、3=篩選候房游標；1/3 wait-only），每個 `3002` frame 後收 `3450{kind+1}` ack；新版建／進房 `3007→3008`、`8029` 新 tab 改安全刷新 `3002`，球隊 kind=1 不收一般房 increment，嚴守 D-19 不向新版頁籤送 `8002 subcmd=0`。Room quick-bag `5060→5061` 只允許非比賽中的穿／脫，外觀以 `6017 op=1` 刷新；房長觀戰 `8750→8751` 並同步 `8024 @92`（不從 `6018/8023` 反推 `8751`）；`6040{0}` 靜默 no-op。商城 GM op=1/4/5 即時補 `5002 type=3`、`6077`＋`6011`；另加入 `--channels-json`（1..10 筆驗證）、`--initial-bp/--initial-sp`、統一 45 級上限與 account UID floor。
+
+> **尚未實作／待驗證**：① **M-15 真實 Windows 客戶端實測**（沙箱無 Windows/Wine）：創刪角 UI、商城四層彈窗與 `d13`/`b188`、密碼房本地 `strcmp`、Host 權威整場進場及 Result EXP 動畫／`PopupLevelup` 官方觸發鏈（D-15）；② M-11 送禮 `6073`／`6079{3}` 與期限裝；③ **F-19 殘餘**：Room GM `40001 op=4/5` 本地 mgr 即時刷新（店內 op=1/4/5 已補即時回執與 `6077`＋`6011`，Room op=1 已以 `6017 op=1` 刷新）；④ **F-20 殘餘僅 `room_filter` 未套用**；⑤ **M-19 其餘**：技能擴充槽 `6880..6897`、自動配隊／匹配／合作與特殊角色裝備分支。另有 M-16／M-18 其餘分支、M-10 好友／社團、M-12 其他模式與可選 RakNet `net_type=0` STUN、M-13 排行／信箱／任務。完整 **310** 個未處理常數 C2S PID 與 **27** 個記錄／降級 handler 對帳見 [`docs/08`](../docs/08-audit-gaps-and-hardcoding.md) §1.5。
 
 ## 檔案說明
 
-| 檔案 | 行數（R13） | 內容 |
+| 檔案 | 行數（R14） | 內容 |
 |---|---:|---|
-| `protocol.py` | 2,164 | 經 VA／`.c` 行號驗證的封包 builder／parser：`ENCODING="cp950"` 與 Big5 安全截斷、帳號／角色命名校驗與 `char_name_error_code`、`OwnedItem`、`CharSummary`（含 EXP／`level_for_exp`、`MAX_CHAR_LEVEL=45`、`DEFAULT_NEW_CHAR_BP=5000`）、`ChannelInfo`、`RoomSummary`；創角／刪角／`8498`／`8308`、商城與技能 `6062..6118`、房間／大廳、`MatchStatReport`／`parse_7072`（80B）、`build_32100..32114`／`parse_32101..32115` 與 `compose_p2p`／`decompose_p2p` |
+| `protocol.py` | 2,270 | 經 VA／`.c` 行號驗證的封包 builder／parser：`ENCODING="cp950"` 與 Big5 安全截斷、帳號／角色命名校驗與 `char_name_error_code`、`OwnedItem`、`CharSummary`（EXP／`level_for_exp`、`MAX_CHAR_LEVEL=45`、可配置 `DEFAULT_NEW_CHAR_BP/SP`）、`ChannelInfo`（頻道數上限 10）、`RoomSummary`；新增新版大廳 `3001/3002`、`3007/3008`、`3450`、房間 `5060/5061`、observer `8750/8751` builders/parsers；創角／刪角、商城技能、`parse_7072`（80B）、`build_32100..32114`／`parse_32101..32115` 與 P2P codec |
 | `catalog.py` | 452 | 掃描全 811 個 `.pak`：`itemshop.txt` ∩ `i<code>.bml`（XOR 0xFF）∩ 目標 `char_type` `<mesh>/<texture>` 0-missing → `ShopItem`（**2,133** 件；男 1,946／女 2,100）、`SkillDef`（**232** 筆：訓練 96／技能 56／freestyle 80）、`curse.txt`（**584** 詞）；`filter_items_for_char`、`channel_matches_kind` 與分頁／封包上限常數 |
-| `fs_server.py` | 4,442 | `FreeStyleServer`／`ClientConnection`／`AccountSession`／`GameRoom`／`RoomMember`：`ServerConfig`（**46 欄全接 CLI**）、握手與滾動 XOR、`STAGE_ALLOW`（71 項）／`PRE_AUTH_PIDS`（8 項）／`--max-c2s-payload`、per-IP FIFO redirect、頻道隔離、`_SHOP_STAGES`、**100 個 `on_<pid>`**（99 常數＋`on_32118`）、`_enter_game_now`、`end_room_game`／`_settle_after_grace`／`_settle_match_now`、`save_async`／`flush_dirty_async` |
-| `storage.py` | 854 | SQLite WAL **schema v2**（v1 原地遷移＋`COLLATE NOCASE` 表重建、道具 uid `<100_000`／跨角重複重鑄、`INITIAL_ITEM_UID=100_000`、交易式 `reserve_uid`/`reserve_char_id`/`reserve_item_uid`、PBKDF2-HMAC-SHA256、`load_acl`、`touch_auth=False` 保護 ACL 與 `ticket`、統一 `DB_TIMEOUT_SEC=10.0`／`DB_BUSY_TIMEOUT_MS=10000`）與管理 CLI（`list`/`passwd`/`ban`/`unban`/`gm`） |
+| `fs_server.py` | 4,832 | `FreeStyleServer`／`ClientConnection`／`AccountSession`／`GameRoom`／`RoomMember`：`ServerConfig`（**49 欄全接 CLI**）、`--channels-json` 驗證、握手與滾動 XOR、`STAGE_ALLOW`／`PRE_AUTH_PIDS`、per-IP FIFO redirect、頻道隔離、共用房間排序／分頁／游標、`_SHOP_STAGES`、**105 個 `on_<pid>`**（104 靜態＋`on_32118`）、`_enter_game_now`、比賽結算與非阻塞 SQLite 存檔 |
+| `storage.py` | 865 | SQLite WAL **schema v2**（v1 原地遷移＋`COLLATE NOCASE`、道具 uid floor `INITIAL_ITEM_UID=100_000`、帳號 UID floor `INITIAL_ACCOUNT_UID=1001`、交易式 reserve、PBKDF2-HMAC-SHA256、`load_acl`、`touch_auth=False` 保護 ACL 與 `ticket`、統一 DB timeout）與管理 CLI |
 | `start_handshake.py` | 625 | `GameStartHandshake`：`32100..32115` 分階段收齊與 `seq` 校驗、`32103` 位址正規化（F-40）、最終 Host 評選（全員可達＞Open NAT＞可達數＞RTT＞上傳速率＞房長＞入房序）、雙向打洞失敗 relay 重打洞、實測打通位址優先、原子中止與錯誤碼分流（F-41） |
 | `p2p_enet.py` | 352 | ENet 1.1 變體 UDP STUN／RTT（`ENetStunProtocol`）：40B/36B `CONNECT`/`VERIFY_CONNECT`、ch0 reliable 去重＋ACK、0.25s×12 重傳、28B `0xD1 '0'` echo；每 IP 限 16 half-open、全表 512（優先逐出 half-open）、half-open 5s／established 20s 分層回收（F-39） |
 | `p2p_relay.py` | 234 | `P2PRelayManager`／`RelayPair`：每配對雙 ephemeral UDP socket 雙向透傳；非空白 IP 名單 fail-closed、`max_packet=8192`、pair 重用清零對端位址（F-39）、idle 回收與配對上限 |
-| `test_smoke.py` | — | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**28 個案例**：真實 TCP/UDP socket＋SQLite temp DB，由 `TCPPacketCoder` 客戶端視角驗證完整封包序） |
+| `test_smoke.py` | — | `unittest.IsolatedAsyncioTestCase` loopback 端到端測試（**32 個案例**：真實 TCP/UDP socket＋SQLite temp DB，由 `TCPPacketCoder` 客戶端視角驗證完整封包序） |
 
 ## 快速啟動
 
@@ -168,7 +170,7 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
   - 殘餘限制：`6385` 為 **0B** 無憑證；非 loopback 同 IP 有多筆不同帳號未決 redirect 時 fail-closed 回 `1024(-1)`（F-25／D-18②），外網同 NAT 多人建議雙 Port。
 - **雙 Port**：加 `--game-port 10003`（注意勿與 UDP `--p2p-port` 衝突）時，Login/Channel 聽 `--port`，大廳（Slot B/C）轉址至 `--advertise-ip:--game-port` 另開 listener。
 
-### CLI 參數總表（`ServerConfig` 46/46 欄＋`--no-db`／`-v`）
+### CLI 參數總表（`ServerConfig` 49/49 欄＋`--no-db`／`-v`）
 
 以下預設值直接對應 `build_arg_parser()`；`main()` 對超時與上限另做下限／上限夾取。
 
@@ -176,7 +178,8 @@ FreeStyleU_DEVM.exe 127.0.0.1:10001
 |---|---|---|
 | 監聽與轉址 | `--host` (`0.0.0.0`)、`--port` (`10001`)、`--advertise-ip` (`127.0.0.1`)、`--game-port` (`None`) | TCP bind、Login/Channel port、寫入 `6009/9185` 的 IP、選配獨立大廳 port |
 | 版本與登入政策 | `--client-version` (`A187FC0631150D53`)、`--no-strict-version`、`--reject-duplicate`、`--allow-insecure-reauth`、`--redirect-ttl` (`60.0`) | 16B ASCII 或 `0x`+32hex；關閉版本 `-11` 檢查；重複登入回 `-2` 而非踢舊線；開放非 loopback 無 token fallback；redirect 有效秒數 |
-| 角色與創角 | `--char-name` (`TestPlayer`)、`--no-auto-create-char`、`--no-lobby-avatar` | 初始角色名（≤14 CP950 bytes）；新帳號 0 角色走 M-16 創角；不生成大廳 3D 頭像（房間名單不受影響） |
+| 角色與創角 | `--char-name` (`TestPlayer`)、`--no-auto-create-char`、`--no-lobby-avatar`、`--initial-bp` (`5000`)、`--initial-sp` (`0`) | 初始角色名（≤14 CP950 bytes）；新帳號 0 角色走 M-16 創角；設定新角起始 BP/SP；不生成大廳 3D 頭像（房間名單不受影響） |
+| 頻道（H-02/H-20） | `--channels-json` (`""` 使用預設) | 載入 JSON list 或 `{"channels":[...]}`；啟動驗證 1..10 筆、ID 唯一且為正數、CP950 名稱 ≤40B、`max_load>=1`、`1<=min_level<=max_level<=45`；`1004` 與 `6007` 共用同一份頻道表 |
 | 房間與開局門檻 | `--room-size` (`6`，可選 `2/4/6`)、`--map-id` (`1`)、`--no-solo-start`、`--require-ready`、`--game-duration` (`0.0`) | 開房預設人數／地圖；要求兩隊非空且平衡；額外要求非房長 `15301`（**僅限 `clientoption.opt` `m_Readybutton=1`**）；>0 秒自動 `8107` 回房（以 `game_seq` 防舊計時器誤殺） |
 | GM | `--gm-account ACCOUNT`（可重複，預設空） | 允許 `40001` 與 GM 斜線指令；亦可用 `server.storage gm`／`/setgm` 寫 DB |
 | 連線資源與聊天 | `--handshake-timeout` (`10.0`)、`--idle-timeout` (`180.0`)、`--max-c2s-payload` (`16384`)、`--chat-min-interval` (`0.35`) | 明交握整段 deadline（下限 0.1s）；幀頭閒置秒數；加密 C2S 讀 body 前上限（下限 1024，超過即斷線；body 另有 `min(idle,10s)` 上限）；每連線發言最小間隔（`0` 關閉，GM 指令不受限） |
@@ -211,11 +214,11 @@ python3 -m server.storage unban myaccount
 # 加解密單元自測（含 tamper / replay / 邊界長度）
 python3 tools/re/tcp_codec.py
 
-# 伺服器 TCP/UDP loopback 端到端測試（R13 基準約 44 秒，不需啟動外部服務；零 ResourceWarning）
+# 伺服器 TCP/UDP loopback 端到端測試（R14 共 32 項，不需啟動外部服務；以 `-W error::ResourceWarning` 執行）
 python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 ```
 
-涵蓋 **28 個案例**（多數 TCP／SQLite 案例以 `p2p_handshake=False` 加快；`test_stage4_p2p_start_handshake` 與 `test_stage4_symmetric_nat_udp_relay` 使用真實 UDP ENet STUN／relay 與完整 `32100..32115`）：
+涵蓋 **32 個案例**（多數 TCP／SQLite 案例以 `p2p_handshake=False` 加快；`test_stage4_p2p_start_handshake` 與 `test_stage4_symmetric_nat_udp_relay` 使用真實 UDP ENet STUN／relay 與完整 `32100..32115`）：
 
 1. `test_full_login_char_channel_lobby_flow`：握手 → 心跳 → `1003/1004`（101B、隨機 `session_token`）→ `6134/6135`＋`8498` → `6099⇄6100`（回聲 `req_slot`、`char_type∈1..5`）→ `8740` → `6008/6007` → `15401/15402` → `6010/6009` → 換服 `6385/1024` → `8001/8002`（begin `@12==1`）→ `6017` → 25 次心跳滾動金鑰同步 → `6016/6017`。
 2. `test_channel_9184_slot_c_and_back_to_slot_a`：`9184/9185` Slot C → 大廳 → 回 Slot A 以真實 token/ticket `1023` → 20B 相容 `1004`。
@@ -240,11 +243,15 @@ python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 21. `test_p1a_host_leave_room_level_and_chat_rules`：2v2 P2P Host 中離立即 `8107` 全場回房、房內 GM `40001 op=1` 播完整 `6017 op=1`、大廳 `chat_type=12` 正規化、`6012` 限 Lobby、`--chat-min-interval` 限流、`/ban` 自己斷線。
 22. `test_r12_result_golobby_race_and_avatar_sync`：Result `7012{1}` 先觸發回房再送 `4001`/`8007` 之競態仍回 `4002{0}`（不送 `8008`/`8064`）；進出房大廳 `op=3`／完整 `op=1`（含空房刪除封包序與 `8001` 僅列大廳玩家）。
 23. `test_r12_handshake_unlock_and_lobby_gm_kick`：交握失敗／房長 `6046` 取消／房員中途離房分別回 `6025{-1/-2/-8}` 解鎖 `Room+1853`；大廳 GM `/kick`（非 GM 拒絕、Lobby 不誤送 `4006`）。
-24. `test_r12_p2p_guards_cli_and_storage`：relay 空白名單 fail-closed＋pair 重用清零、ENet half-open 每 IP／總表逐出、`32103` `pub_ip` 釘回 `peer_ip` 與 `loc_ip` 私網過濾、以 AST 動態比對 `ServerConfig` 全欄位與 `main()` 接線（R13 現為 **46/46**）、`storage passwd --create` 命名校驗。
+24. `test_r12_p2p_guards_cli_and_storage`：relay 空白名單 fail-closed＋pair 重用清零、ENet half-open 每 IP／總表逐出、`32103` `pub_ip` 釘回 `peer_ip` 與 `loc_ip` 私網過濾、以 AST 動態比對 `ServerConfig` 全欄位與 `main()` 接線（R14 現為 **49/49**）、`storage passwd --create` 命名校驗。
 25. **`test_r13_create_and_delete_char_chain`（R13）**：`--no-auto-create-char` → `8716→8717`／`8051→8052`／`8043→8044`／`8036{0,1,2,5}`／`6201→8037{2,1}` 建角（含禁詞／長度／NOCASE 撞名／特殊角 Lv16 門檻與 `char_name_error_code` 單測）→ **`6393` 輪播聚焦後以 `8716→8717` barrier 斷言角色未被誤刪** → `8498`＋`8038→8039{0,0,slot0}` 刪角落盤 → **`8307{120}→8308{120,0}` 8B** → `6211→6212{-1}`。
 26. **`test_r13_itemshop_and_myitemshop`（R13）**：`6061` 店間直切（`_LOBBY_OR_SHOP`）、`6067→6068` 多包（110B、`@93==1`、`@77` owned）、`6065→6066` 39B＋尾 1B、`6095→6096`、`6079→6080` 61B／8B、官方 **`6069{2,-1,321402,0,0}`**→**`6070` 16B**＋`6077`＋`6011`、男角初始上衣 `2313381` 與 `321402` 同槽換裝 **32B 先脫後穿 `item_code` 鏈**、出售與 uid≥`100_000` 重開保留、店內 `5002 type=3` 且不誤收大廳 `8002/type=0`、F-28 `ticket` 不覆寫。
 27. **`test_r13_skillshop_and_myskillshop`（R13）**：`6101→6102`、`6105→6106`（16B hdr＋6×36B）、`6107→6108`（含前置未學 `-3`＋`req_id`）＋`6077`、`6113→6114`、`6115→6116`（18B＋8B×n、`5+extra_slots`）、`6117/6119→6118`＋補推 `6116`、槽位上限 `-2` 與重啟持久化。
 28. **`test_r13_room_modes_passwords_and_match_settlement`（R13）**：`6032` 16B 保存 `game_type(16→0)/sub_mode` 並按 `6033→8024` 序廣播；`6053→6054` 17B＋`8002 @45`；`5505→5506{0|1}`；房長與 GM `40002 /rt`；GM `replace` 不丟 R13 欄位；`parse_7072` 拒 79B／NaN／越界，`_settle_match_now` D-17 夾取、Host 削頂、`settled_seq` 重入不雙發、`abort=True` 不發獎、無入帳不多推封包，入帳後推 `6077`＋`6017/6011` 並於重啟保留 EXP／等級／W-L／統計。
+29. **`test_r14_new_tab_page_cursor_ack_and_d19`（R14）**：`3001` 四 filter index、全部頁碼／候房 cursor／前後切片、每個 `3002` frame 後 `3450{kind+1}` ack；kind=1 球隊列表不混一般房，房間增量只送普通 tab；`8029` 新 tab 安全刷新，保證新版 tab 不收 `8002 begin`（D-19）。
+30. **`test_r14_new_tab_create_join_and_observer_toggle`（R14）**：新版 `3007→3008` 建房／加入及錯誤分支；房長 `8750→8751` observer toggle、`8024 @92` 狀態同步與不從 `6018/8023` 形成回圈。
+31. **`test_r14_room_quickbag_and_shop_gm_refresh`（R14）**：Room `5060→5061` 穿／脫、出售與比賽中換裝拒絕、`6017 op=1` 外觀刷新；`6040{0}` 無回包且地圖不變；商店 GM op=1/4/5 `5002 type=3`＋`6077`＋`6011` 即時刷新。
+32. **`test_r14_channels_initial_currency_level_cap_and_uid_floor`（R14）**：`--channels-json` 筆數／ID／名稱／等級／容量驗證、`--initial-bp/--initial-sp` 真實建角與 DB 持久化、45 級 EXP／GM clamp、帳號 UID floor 單一化。
 
 ## 安全與封包大小防護
 
@@ -255,4 +262,4 @@ python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 - **戰績自報信任邊界（D-17）**：Host 權威直連 P2P 不經伺服器模擬物理與比分；`parse_7072`＋`_settle_match_now` 以嚴格型別／範圍檢查、單局 `settled_seq` 冪等、牆鐘與每分鐘速率夾取、隊分上限、Host 自貢獻削頂與最低上場 20s／非平手條件降低單人改機刷分，但**無法根除全房串謀自報**（屬原版協定結構性限制，需於營運規則與 M-15 實機紀錄補強）。
 - **密碼房明文限制（D-18①）**：原版由 `8002 @45` 對大廳廣播明文密碼、客戶端本地 `strcmp`；相容原版即無法對同大廳抓包者隱藏密碼。要真正保密須改客戶端改送自訂驗證封包。
 
-> **完整缺失／有疑慮／硬編碼盤點**：見 [`docs/08 — 審計盤點：缺失、有疑慮與硬編碼`](../docs/08-audit-gaps-and-hardcoding.md)（R13：F 39 ✅／2 🔶；M 5 ✅／10 🔶／4 ⚠️；D 9 ✅／1 🔶／9 🔍；H 13 ✅／7 🔶／9 ⚠️；414 常數 C2S 中 99 有 handler、315 無 handler）。
+> **完整缺失／有疑慮／硬編碼盤點**：見 [`docs/08 — 審計盤點：缺失、有疑慮與硬編碼`](../docs/08-audit-gaps-and-hardcoding.md)（R14：F 39 ✅／2 🔶；M 5 ✅／11 🔶／3 ⚠️；D 10 ✅／1 🔶／8 🔍；H 18 ✅／3 🔶／8 ⚠️；414 常數 C2S 中 104 有靜態 handler、310 無 handler，另有動態 `on_32118`）。

@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import copy
+import json
 import logging
 import math
 import os
@@ -54,6 +55,8 @@ from server.p2p_relay import P2PRelayManager
 from server.start_handshake import GameStartHandshake
 from server.storage import (
     DEFAULT_PBKDF2_ITERS,
+    INITIAL_ACCOUNT_UID,
+    INITIAL_ITEM_UID,
     MIN_PBKDF2_ITERS,
     AccountStore,
     hash_password,
@@ -63,7 +66,9 @@ from server.storage import (
 from server.protocol import (
     CLIENT_VERSION,
     DEFAULT_NEW_CHAR_BP,
+    DEFAULT_NEW_CHAR_SP,
     ENCODING,
+    MAX_CHANNEL_COUNT,
     MAX_CHAR_LEVEL,
     MAX_OWNED_SKILLS,
     NET_TYPE_ENET,
@@ -138,6 +143,11 @@ from server.protocol import (
     build_6220,
     build_6222,
     build_7019,
+    build_3002_begin,
+    build_3002_end,
+    build_3002_remove,
+    build_3002_upsert,
+    build_3008,
     build_8002_begin,
     build_8002_end,
     build_8002_remove,
@@ -157,6 +167,7 @@ from server.protocol import (
     build_8498,
     build_8711,
     build_8717,
+    build_8751,
     build_9185,
     build_game_end,
     build_handshake_11,
@@ -241,6 +252,13 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     7415: _LOBBY_LIKE,
     8001: _LOBBY_LIKE,
     8029: _LOBBY_LIKE,
+    # M-19 / D-19: new `button_Filter_new` tab (3001->3002, 3007->3008) + 3002 per-packet 3450 ack.
+    3001: _LOBBY_LIKE,
+    3007: _LOBBY_LIKE,
+    3450: _LOBBY_LIKE,
+    # M-19: Room quick-inventory unequip/equip (5060->5061) & master observer toggle (8750->8751).
+    5060: frozenset({"room", "myitemshop"}),
+    8750: frozenset({"room"}),
     # ClubLobby (sub_645C50 / sub_64E770) also runs under stage="lobby". Game event 17
     # (sub_69F880, FreeCourt/M-12) has no 8006 S2C handler anyway, so keep 8005 lobby-only.
     8005: _LOBBY_LIKE,
@@ -293,6 +311,11 @@ class ServerConfig:
     default_char_name: str = "TestPlayer"
     # M-16: when False, new accounts start with 0 characters and use Win8/Win9 creation.
     auto_create_char: bool = True
+    # H-11: per-character starting currency (explicitly written on every character creation).
+    initial_bp: int = DEFAULT_NEW_CHAR_BP
+    initial_sp: int = DEFAULT_NEW_CHAR_SP
+    # H-02 / H-20: optional JSON channel table (1..10 channels; validated at startup).
+    channels_json: str = ""
     room_max_players: int = 6  # 2 (1v1), 4 (2v2), 6 (3v3)
     default_map: int = 1
     allow_solo_start: bool = True  # allow StartGame without two non-empty balanced teams
@@ -366,10 +389,76 @@ class ServerConfig:
 
 
 DEFAULT_CHANNELS: tuple[ChannelInfo, ...] = (
-    ChannelInfo(channel_id=1, name="Free 1", cur_load=0, max_load=100),
-    ChannelInfo(channel_id=2, name="Free 2", cur_load=0, max_load=100),
+    ChannelInfo(channel_id=1, name="Free 1", cur_load=0, max_load=100, max_level=MAX_CHAR_LEVEL),
+    ChannelInfo(channel_id=2, name="Free 2", cur_load=0, max_load=100, max_level=MAX_CHAR_LEVEL),
     ChannelInfo(channel_id=3, name="Rookie 1", cur_load=0, max_load=100, min_level=1, max_level=15),
 )
+
+
+def validate_channels(channels: Sequence[ChannelInfo]) -> list[ChannelInfo]:
+    """H-02 / H-20: keep 6007 channel order and 1004 @35 load array (<=10) index-aligned.
+
+    Rules: 1..MAX_CHANNEL_COUNT entries; unique positive channel_id; CP950 name <= 40B;
+    max_load >= 1 (6007 load-bar denominator); 1 <= min_level <= max_level <= MAX_CHAR_LEVEL;
+    is_open normalized to 0/1. Raises ValueError on any invalid entry at startup.
+    """
+    if not (1 <= len(channels) <= MAX_CHANNEL_COUNT):
+        raise ValueError(
+            f"channel table must contain 1..{MAX_CHANNEL_COUNT} channels (got {len(channels)})"
+        )
+    seen: set[int] = set()
+    out: list[ChannelInfo] = []
+    for pos, c in enumerate(channels):
+        cid = int(c.channel_id)
+        if not (1 <= cid <= 255):
+            raise ValueError(f"channel[{pos}] channel_id must be 1..255 (got {cid})")
+        if cid in seen:
+            raise ValueError(f"duplicate channel_id={cid}")
+        seen.add(cid)
+        name = str(c.name).strip()
+        if not name or len(name.encode(ENCODING, errors="replace")) > 40:
+            raise ValueError(f"channel_id={cid} name must be 1..40 {ENCODING} bytes")
+        max_load = int(c.max_load)
+        if max_load < 1:
+            raise ValueError(f"channel_id={cid} max_load must be >= 1 (got {max_load})")
+        lo, hi = int(c.min_level), int(c.max_level)
+        if not (1 <= lo <= hi <= MAX_CHAR_LEVEL):
+            raise ValueError(
+                f"channel_id={cid} level range must satisfy 1 <= min_level <= max_level <= "
+                f"{MAX_CHAR_LEVEL} (got {lo}..{hi})"
+            )
+        out.append(replace(
+            c, channel_id=cid, name=name, cur_load=0, max_load=max_load,
+            min_level=lo, max_level=hi, is_open=1 if c.is_open else 0,
+        ))
+    return out
+
+
+def load_channels_json(path: str | os.PathLike[str]) -> list[ChannelInfo]:
+    """Load `--channels-json` (a JSON list of channel objects) and run validate_channels()."""
+    p = os.fspath(path)
+    try:
+        with open(p, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot read channels JSON {p!r}: {exc}") from exc
+    if isinstance(raw, dict):
+        raw = raw.get("channels")
+    if not isinstance(raw, list):
+        raise ValueError(f"channels JSON {p!r} must be a list (or {{'channels': [...]}})")
+    allowed = {f.name for f in ChannelInfo.__dataclass_fields__.values()} - {"cur_load"}
+    chans: list[ChannelInfo] = []
+    for i, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise ValueError(f"channels[{i}] must be a JSON object")
+        unknown = set(item) - allowed
+        if unknown:
+            raise ValueError(f"channels[{i}] unknown keys: {sorted(unknown)}")
+        try:
+            chans.append(ChannelInfo(**item))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"channels[{i}] invalid: {exc}") from exc
+    return validate_channels(chans)
 
 # Normal-match map cycle for C->S 6040{dir +-1} (button_map_left/right, sub_81BD40 L500701).
 # Map names/stage pak numbers come from the client's string table (sub_5EAED0/sub_5EB090);
@@ -563,6 +652,8 @@ class GameRoom:
     # F-20: 6032 @4 game_type (mgr+4740; 16 normalized to 0) and @8 sub_mode.
     game_type: int = 0
     sub_mode: int = 0
+    # M-19: master observer toggle (8750 -> 8751 -> room+224; also 3002 @82 badge).
+    allow_observer: bool = False
     # M-17 / D-17 per-match settlement state (keyed by game_seq; settled once per game_seq).
     settled_seq: int = 0
     started_at: float = 0.0
@@ -575,6 +666,19 @@ class GameRoom:
 
     def team_count(self, team: int) -> int:
         return sum(1 for m in self.members.values() if m.team == team)
+
+    def is_waiting_open(self) -> bool:
+        """Joinable waiting room (`button_waitroom` in both 8001/3002 tabs & 3002 state)."""
+        return (
+            not self.playing
+            and self.handshake is None
+            and len(self.members) < self.max_players
+        )
+
+    def observer_member_pairs(self) -> list[tuple[int, int]]:
+        """(team, position) pairs for 3002's 10B member array (hard-clamped to <=6)."""
+        cap = self.max_players if self.max_players in (2, 4, 6) else 6
+        return [(m.team, m.char.position) for m in list(self.members.values())[: min(cap, 6)]]
 
     def free_slot(self, team: int) -> Optional[int]:
         used = {m.slot for m in self.members.values()}
@@ -661,11 +765,14 @@ class FreeStyleServer:
         # Per-IP FIFO of armed redirects (multiple clients behind one NAT must not overwrite
         # each other — matched by 1004 ticket37 / session_token whenever present).
         self.redirects: dict[str, list[PendingRedirect]] = {}
-        self.channels: list[ChannelInfo] = list(DEFAULT_CHANNELS)
+        self.channels: list[ChannelInfo] = (
+            load_channels_json(config.channels_json) if config.channels_json
+            else validate_channels(DEFAULT_CHANNELS)
+        )
         self.rooms: dict[int, GameRoom] = {}
-        self._next_uid = 1000
+        self._next_uid = INITIAL_ACCOUNT_UID - 1
         self._next_char_id = 1
-        self._next_item_uid = 100_000
+        self._next_item_uid = INITIAL_ITEM_UID
         self._next_room_no = 1
         self._servers: list[asyncio.AbstractServer] = []
         self.stun: Optional[ENetStunProtocol] = None
@@ -924,6 +1031,8 @@ class FreeStyleServer:
                 uid=uid,
                 ticket=secrets.token_hex(18).upper().encode("ascii"),
                 chars=starter,
+                points=max(0, int(self.cfg.initial_bp)),
+                cash=max(0, int(self.cfg.initial_sp)),
                 peer_ip=peer_ip,
             )
             acct.sync_currency()
@@ -958,8 +1067,8 @@ class FreeStyleServer:
             position=position,
             skin=skin,
             owned_items=owned,
-            bp=DEFAULT_NEW_CHAR_BP,
-            sp=0,
+            bp=max(0, int(self.cfg.initial_bp)),
+            sp=max(0, int(self.cfg.initial_sp)),
         )
 
     def lobby_peers(self, channel_id: Optional[int] = None) -> list["ClientConnection"]:
@@ -1024,16 +1133,42 @@ class FreeStyleServer:
     def broadcast_room_remove(self, room: GameRoom) -> None:
         rm = build_8002_remove(room.room_no)
         end = build_8002_end()
+        rm_new = build_3002_remove(room.room_no)
+        end_new = build_3002_end()
         for peer in self.lobby_peers(room.channel_id):
-            peer.send(8002, rm)
-            peer.send(8002, end)
+            # D-19: never send any 8002 subcmd=0 here; route incremental updates by active tab.
+            if peer.room_list_new_tab:
+                if peer.new_tab_kind != 0:  # M-10 club-room list is a distinct empty namespace
+                    continue
+                peer.send(3002, rm_new)
+                peer.send(3002, end_new)
+            else:
+                peer.send(8002, rm)
+                peer.send(8002, end)
 
     def broadcast_room_upsert(self, room: GameRoom, subcmd: int = 2) -> None:
-        pkt = build_8002_upsert(room.summary(), subcmd=subcmd)
+        summary = room.summary()
+        pkt = build_8002_upsert(summary, subcmd=subcmd)
         end = build_8002_end()
+        pkt_new = build_3002_upsert(
+            summary, subcmd=subcmd, allow_observer=room.allow_observer,
+            members=room.observer_member_pairs(),
+        )
+        end_new = build_3002_end()
+        open_waiting = room.is_waiting_open()
         for peer in self.lobby_peers(room.channel_id):
-            peer.send(8002, pkt)
-            peer.send(8002, end)
+            if peer.room_list_new_tab:
+                if peer.new_tab_kind != 0:  # M-10 club-room list is a distinct empty namespace
+                    continue
+                if peer.new_tab_wait_only and not open_waiting:
+                    # A room that just filled up / started leaves the wait-only view.
+                    peer.send(3002, build_3002_remove(room.room_no))
+                else:
+                    peer.send(3002, pkt_new)
+                peer.send(3002, end_new)
+            else:
+                peer.send(8002, pkt)
+                peer.send(8002, end)
 
     def _remove_lobby_avatar_from_peers(self, conn: "ClientConnection") -> None:
         """F-37: entering a Room removes the player's court-side 3D avatar from lobby peers.
@@ -1862,6 +1997,11 @@ class ClientConnection:
         self.stage: str = "handshake"
         self.room_sort_key: int = 0
         self.room_filter: tuple[int, int, int] = (0, 0, 0)
+        # M-19 / D-19: which Lobby room-list system this connection last queried.
+        # While room_list_new_tab is True the server must NEVER send 8002 subcmd=0.
+        self.room_list_new_tab: bool = False
+        self.new_tab_wait_only: bool = False
+        self.new_tab_kind: int = 0
         self._close_after_flush = False
         self._in_lobby_presence = False  # True while announced to lobby peers (F-30)
         self._last_chat_ts = 0.0         # monotonic timestamp of last 5001 (F-35)
@@ -2093,6 +2233,9 @@ class ClientConnection:
         acct.pending_slot = None
         self.channel_id = channel_id
         self.stage = "lobby"
+        self.room_list_new_tab = False
+        self.new_tab_wait_only = False
+        self.new_tab_kind = 0
         self._in_lobby_presence = True
         self.send(1024, build_1024(0))
         self._send_lobby_users(announce=True)
@@ -2726,6 +2869,9 @@ class ClientConnection:
             LOG.warning("[%s] 40001 GM op=%d denied (account=%r not in gm_accounts)",
                         self.label, op, acct.account if acct else None)
             self.send(40000, build_40000(op, 0, 0))
+            if self.stage in (_SHOP_STAGES | _ROOM_LIKE):
+                # F-19: 40000 is only registered in Lobby; give non-Lobby layers a visible ack.
+                self._send_system("GM command denied (insufficient permission).")
             return
         res, val = 0, 0
         if acct is not None and op in (1, 2, 3, 4, 5):
@@ -2767,8 +2913,21 @@ class ClientConnection:
             me = self._room_member()
             if me is not None:
                 self.room.broadcast_6017(me.add_packet())
-        LOG.info("[%s] 40001 GM op=%d arg=%d arg2=%d -> 40000(res=%d, val=%d)",
-                 self.label, op, arg, arg2, res, val)
+        if self.stage in _SHOP_STAGES:
+            # F-19 (R14): 40000 is only registered in Lobby, so give the four shop layers a
+            # layer-visible receipt (5002 type=3) AFTER any 40000 above. Room op=1 already
+            # broadcasts 6017; Game/Room have no BP/SP label or 6011/6077 handler.
+            self._send_system(f"GM op={op}: res={res} value={val}")
+            if op in (1, 4, 5) and res == 1 and acct is not None:
+                cur = acct.current_char()
+                if cur is not None:
+                    # ItemShop/MyItemShop/SkillShop/MySkillShop all register 6077 AND 6011:
+                    # immediately refresh local CharManager level + BP/SP without leaving shop.
+                    self._push_shop_sync(cur)
+            # Room has no 6011/6077 handler and displays no BP/SP label; op=4/5 take effect
+            # server-side immediately (persisted above) and sync to mgr on Lobby 6012->6011.
+        LOG.info("[%s] 40001 GM op=%d arg=%d arg2=%d -> 40000(res=%d, val=%d) stage=%s",
+                 self.label, op, arg, arg2, res, val, self.stage)
 
     # -- Lobby room list & Room lifecycle (docs/07) -------------------------
 
@@ -2784,6 +2943,7 @@ class ClientConnection:
             password=room.password,
             max_players=room.max_players,
             map_id=room.map_id,
+            flag92=1 if room.allow_observer else 0,  # 8024 @92 -> room+224 (observer state)
         ))
         self.send(6041, build_6041(room.map_id))
         self.send(6033, build_6033(room.max_players, sub_mode=room.sub_mode))
@@ -2794,50 +2954,69 @@ class ClientConnection:
             self.send(6017, m.add_packet())
         self.send(6017, build_6017_sweep())
 
-    async def on_8001(self, p: bytes) -> None:
-        """Room-list page/filter request (sub_714170, 0x00714170, L387022) -> 8002 stream.
+    ROOM_LIST_PAGE_SIZE = 10
 
-        Layout: {i32 filter(0..3) @0, [i32 page_or_cursor @4], i32 dir @4|@8} (8B or 12B).
-        Client Lobby OnInit (sub_6EE640 L370485) sends 8001 automatically on entering Lobby.
-        """
-        filt = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
-        arg = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
-        dir_flag = struct.unpack_from("<i", p, 8)[0] if len(p) >= 12 else 1
+    def _channel_rooms_sorted(
+        self, *, wait_only: bool = False, hide_empty: bool = False
+    ) -> list[GameRoom]:
         key = self.room_sort_key
         if key == 1:
-            sort_fn = lambda r: (r.playing or len(r.members) >= r.max_players, r.room_no)
+            sort_fn = lambda r: (not r.is_waiting_open(), r.room_no)
         elif key == 2:
             sort_fn = lambda r: (-len(r.members), r.room_no)
         elif key == 3:
             sort_fn = lambda r: (r.map_id, r.room_no)
         else:
             sort_fn = lambda r: r.room_no
-        # H-09 / F-20: 8082 is stored & echoed in 8083 verbatim; 8001 @0 (0..3) selects paging
-        # vs cursor mode (NOT a room-state filter), so arbitrary 8082{7,8,9} must never hide rooms.
-        rooms = sorted(
-            (r for r in self.server.rooms.values() if r.channel_id == self.channel_id),
+        return sorted(
+            (
+                r for r in self.server.rooms.values()
+                if r.channel_id == self.channel_id
+                and (not hide_empty or len(r.members) > 0)  # 3002 hides cur_players==0 rows
+                and (not wait_only or r.is_waiting_open())
+            ),
             key=sort_fn,
         )
-        page_size = 10
-        if filt == 0:
-            # Page-number mode (client a2=5): @4 is the target page index.
+
+    def _slice_room_page(
+        self, rooms: Sequence[GameRoom], page_mode: bool, arg: int, dir_flag: int
+    ) -> tuple[list[GameRoom], int]:
+        """Shared 8001 / 3001 slicing: page-index mode vs room_no cursor (+-1) mode."""
+        page_size = self.ROOM_LIST_PAGE_SIZE
+        if page_mode:
             page = max(0, arg)
             start = page * page_size
-            chunk = rooms[start : start + page_size]
+            return list(rooms[start : start + page_size]), page
+        # Cursor mode: arg is last_room_no + 1 (dir=+1) or first_room_no - 1 (dir=-1)
+        # (sub_714170 L387152 & sub_713B10 L386987..386991); initial query sends arg=0, dir=+1.
+        if dir_flag < 0:
+            pos = next((i for i, r in enumerate(rooms) if r.room_no == arg + 1), None)
+            chunk = (rooms[max(0, pos - page_size):pos] if pos is not None
+                     else [r for r in rooms if r.room_no <= arg][-page_size:])
         else:
-            # Cursor mode (client a2=6/7/8 because we advertise list_mode=1 -> this+648=6):
-            # @4 is last_room_no + 1 (dir=1, sub_714170 L387152) or first_room_no - 1 (dir=-1).
-            # On the very first request after entering Lobby this+648 is not 6 yet, so the
-            # client sends cursor=0, dir=1 (L387160).
-            if dir_flag < 0:
-                pos = next((i for i, r in enumerate(rooms) if r.room_no == arg + 1), None)
-                chunk = (rooms[max(0, pos - page_size):pos] if pos is not None
-                         else [r for r in rooms if r.room_no <= arg][-page_size:])
-            else:
-                pos = next((i for i, r in enumerate(rooms) if r.room_no == arg - 1), None)
-                chunk = (rooms[pos + 1 : pos + 1 + page_size] if pos is not None
-                         else [r for r in rooms if r.room_no >= arg][:page_size])
-            page = arg
+            pos = next((i for i, r in enumerate(rooms) if r.room_no == arg - 1), None)
+            chunk = (rooms[pos + 1 : pos + 1 + page_size] if pos is not None
+                     else [r for r in rooms if r.room_no >= arg][:page_size])
+        return list(chunk), arg
+
+    async def on_8001(self, p: bytes) -> None:
+        """Legacy room-list page request (sub_714170, 0x00714170, L387022) -> 8002 stream.
+
+        Layout: {i32 mode(0=page, 1..3=cursor) @0, [i32 page_or_cursor @4], i32 dir @4|@8}.
+        Client Lobby OnInit (sub_6EE640 L370485) sends 8001 when button_roomview_radio==0.
+        Selecting the legacy system marks this connection safe for 8002 subcmd=0 (D-19).
+        """
+        self.room_list_new_tab = False
+        self.new_tab_wait_only = False
+        self.new_tab_kind = 0
+        filt = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        arg = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
+        dir_flag = struct.unpack_from("<i", p, 8)[0] if len(p) >= 12 else 1
+        # H-09 / F-20 / R14 RE: 8082 is a dev-flag (byte_11B6A99) 4B echo whose 8083 target
+        # fields (this+736..744) have no reader; 8001 @0 selects page vs cursor mode (NOT a
+        # room-state filter), so arbitrary 8082{7,8,9} must never hide rooms.
+        rooms = self._channel_rooms_sorted()
+        chunk, page = self._slice_room_page(rooms, filt == 0, arg, dir_flag)
         # list_mode=1 (v50=1 -> this+648=6) makes sub_7178C0 index rows by list order
         # (0..9) instead of `room_no - 10*page`, so any room_no renders on every page.
         self.send(8002, build_8002_begin(club_tab=0, list_mode=1, page=0))
@@ -2849,17 +3028,135 @@ class ClientConnection:
         LOG.info("[%s] 8001 filter=%d page=%d (%dB) -> 8002 (%d rooms)",
                  self.label, filt, page, len(p), len(chunk))
 
-    async def on_8029(self, p: bytes) -> None:
-        """ClubLobby/new-filter room list (sub_7146F0, 0x007146F0, L387187): 12/16B.
+    def _send_3002_page(self, chunk: Sequence[GameRoom], *, kind: int = 0) -> None:
+        """Emit a 3002 page (begin + <=10 upserts + end). NEVER emits 8002 subcmd=0 (D-19).
 
-        Normal Lobby never sends 8029: Lobby OnInit sub_6EE640 resets mgr+5708=0 at L370261
-        (overwriting 9185/1032's =2) before checking it at L370446; only ClubLobby OnInit
-        (sub_641790 L296760) sets mgr+5708=1. Client has no 8030/8031 handler and sub_7178C0
-        parses the exact same 8002 stream regardless of this+644, so serve a fresh first page.
+        Always advertise list_mode=1 -> client this+648=2 (sub_709E00 L382878): sub_7167F0
+        then indexes rows by list order (room_no >= 10 visible) and sub_706C00 double-click
+        takes the non-NULL 2/3/4 list-index branch.
         """
+        self.send(3002, build_3002_begin(kind=kind, list_mode=1, page=0))
+        if kind == 0:
+            for room in chunk[: self.ROOM_LIST_PAGE_SIZE]:
+                self.send(3002, build_3002_upsert(
+                    room.summary(), subcmd=1, kind=0,
+                    allow_observer=room.allow_observer,
+                    members=room.observer_member_pairs(),
+                ))
+        self.send(3002, build_3002_end(kind=kind))
+
+    async def on_3001(self, p: bytes) -> None:
+        """M-19 / D-19: new `button_Filter_new` list request (sub_713B10 / sub_713560) -> 3002.
+
+        Wire is 16B `{i32 kind(0=room,1=club), i32 filter_index(0..3),
+        i32 cursor_or_page, i32 dir}` or 12B `{kind, filter_index, dir}` (the latter occurs when
+        dword_11B6904==0 and UI a2 is 3/4/11/12; tcp_layouts' 13B is a pointer-diff artifact).
+        UI a2 values 1/2/3/4 and 9/10/11/12 fold to wire indices 0/1/2/3; button_Filter_new
+        state==4 remaps 1->3, 2->4, 9->11, 10->12 before selecting those indices
+        (sub_713B10 L386844..387011). Index 0=all-room page, 1=waitroom cursor,
+        2=filtered all-room cursor, 3=filtered waitroom cursor. Club kind 1 is M-10's
+        separate, currently empty namespace.
+        """
+        if len(p) == 16:
+            kind, tab, arg, dir_flag = struct.unpack_from("<4i", p, 0)
+            short_form = False
+        elif len(p) == 12:
+            kind, tab, dir_flag = struct.unpack_from("<3i", p, 0)
+            arg, short_form = 0, True
+        else:
+            LOG.warning("[%s] malformed 3001 (%dB; expected 12 or 16) ignored", self.label, len(p))
+            return
+        kind = 1 if kind == 1 else 0
+        tab = max(0, min(int(tab), 3))
+        self.room_list_new_tab = True
+        self.new_tab_kind = kind
+        self.new_tab_wait_only = tab in (1, 3)
+        if kind == 1:
+            self._send_3002_page((), kind=1)
+            LOG.info("[%s] 3001 club filter=%d -> empty 3002(kind=1) page", self.label, tab)
+            return
+        rooms = self._channel_rooms_sorted(
+            wait_only=self.new_tab_wait_only, hide_empty=True,
+        )
+        # Only the UI's `wholeroom` (wire index 0) uses a numeric page index; all waiting-room
+        # and Filter_new views use a room-number cursor (short form starts at cursor 0).
+        chunk, page = self._slice_room_page(rooms, tab == 0, arg, dir_flag)
+        self._send_3002_page(chunk, kind=0)
+        # The client sends 3450{kind+1} after every 3002 frame (no response); no 8002 sub=0 here.
+        self._send_lobby_users(sync=True)
+        LOG.info(
+            "[%s] 3001 filter=%d wait_only=%s arg=%d dir=%d short=%s (%dB) -> 3002 (%d/%d rooms)",
+            self.label, tab, self.new_tab_wait_only, page, dir_flag, short_form,
+            len(p), len(chunk), len(rooms),
+        )
+
+    async def on_3450(self, p: bytes) -> None:
+        """1B `{kind+1}` ack sent by sub_709BA0 after EVERY 3002 packet; no S2C reply."""
+        LOG.debug("[%s] 3450 ack=%d (%dB)", self.label, p[0] if p else -1, len(p))
+
+    async def on_8029(self, p: bytes) -> None:
+        """ClubLobby room list (sub_7146F0, 0x007146F0, L387187): 12/16B.
+
+        Normal Lobby resets mgr+5708=0 in OnInit (sub_6EE640 L370261); only ClubLobby sets 1.
+        D-19: if this connection is on the new `button_Filter_new` tab, refresh via 3002 —
+        NEVER forward into on_8001 (which sends 8002 subcmd=0 and would poison this+648).
+        """
+        if self.room_list_new_tab:
+            LOG.info("[%s] 8029 (%dB) on new tab -> 3002 first page (D-19)", self.label, len(p))
+            rooms = self._channel_rooms_sorted(wait_only=self.new_tab_wait_only, hide_empty=True)
+            chunk, _ = self._slice_room_page(rooms, True, 0, 1)
+            self._send_3002_page(chunk, kind=self.new_tab_kind)
+            return
         LOG.info("[%s] 8029 (%dB) -> serve channel %d room list via 8002 stream",
                  self.label, len(p), self.channel_id)
         await self.on_8001(struct.pack("<iii", 0, 0, 1))
+
+    async def on_3007(self, p: bytes) -> None:
+        """M-19: new-tab create/join (sub_7127C0 L386382..386436) -> 3008 (16B, sub_7083E0).
+
+        C2S is 20B `<5i> {club_tab, is_create, room_no (-1=create), -1, -1}`. On res==0
+        sub_7083E0 pushes Room via sub_805F10(layer3, 0) WITHOUT 8006; Room OnInit then sends
+        6018/8023 exactly like the 8005->8006 path. Club-team join/create remains M-10.
+        """
+        if len(p) != 20:
+            LOG.warning("[%s] malformed 3007 (%dB; expected 20) ignored", self.label, len(p))
+            self.send(3008, build_3008(0, -1, 0, -31))
+            return
+        club_tab, is_create, room_no = struct.unpack_from("<3i", p, 0)
+        kind = 1 if club_tab else 0
+        want_create = 1 if (is_create or room_no < 0) else 0
+        if self.account is None or self.room is not None or self.stage != "lobby":
+            self.send(3008, build_3008(kind, -1, want_create, -31))
+            return
+        if club_tab:
+            self._send_system("Club rooms are not available on this server.")
+            self.send(3008, build_3008(kind, -1, want_create, -1))
+            return
+        if not want_create:
+            target_room = self.server.rooms.get(room_no)
+            room, res = self.server.join_room(self, room_no)
+            notice = ""
+            wire_res = res
+            if res == -2:
+                # Internal -2 means match-in-progress; the client maps -2 to a kicked-room dialog.
+                wire_res = -1
+                notice = f"Room #{room_no} is currently in a match and cannot be joined."
+            elif res == -1 and (target_room is None or target_room.channel_id != self.channel_id):
+                notice = f"Room #{room_no} does not exist (it may already be closed)."
+            self.send(3008, build_3008(kind, -1, 0, wire_res))
+            if notice:
+                self._send_system(notice)
+            LOG.info("[%s] 3007 join room=%d -> 3008(res=%d, wire=%d)",
+                     self.label, room_no, res, wire_res)
+        else:
+            room = self.server.create_room(self)
+            if room is None:
+                self._send_system("Cannot create a room without a character.")
+                self.send(3008, build_3008(kind, -1, 1, -31))
+                return
+            self.send(3008, build_3008(kind, -1, 1, 0))
+            LOG.info("[%s] 3007 create (%dB) -> room %d -> 3008(0)",
+                     self.label, len(p), room.room_no)
 
     async def on_8005(self, p: bytes) -> None:
         """Create or join room (sub_712AE0, 0x00712AE0, L386440) -> 8006 (13B).
@@ -3246,14 +3543,45 @@ class ClientConnection:
         room = self._room_chief_only("change the map")
         if room is None:
             return
-        delta = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 1
-        step = 1 if delta >= 0 else -1
+        if len(p) < 4:
+            LOG.warning("[%s] short 6040 (%dB) ignored", self.label, len(p))
+            return
+        delta = struct.unpack_from("<i", p, 0)[0]
+        if delta == 0:
+            # The client only emits -1/+1 from the left/right map controls (sub_82DAF0).
+            # A zero direction has no 6041 reply path: ignore it without mutating or broadcasting.
+            LOG.debug("[%s] 6040 dir=0 ignored (room %d stays map_id=%d)",
+                      self.label, room.room_no, room.map_id)
+            return
+        step = 1 if delta > 0 else -1
         maps = DEFAULT_ROOM_MAPS
         idx = maps.index(room.map_id) if room.map_id in maps else (-step)
         room.map_id = maps[(idx + step) % len(maps)]
         room.broadcast(6041, build_6041(room.map_id))
         self.server.broadcast_room_upsert(room, subcmd=2)
         LOG.info("[%s] 6040 dir=%d -> room %d map_id=%d (6041)", self.label, delta, room.room_no, room.map_id)
+
+    async def on_8750(self, p: bytes) -> None:
+        """M-19: master observer toggle `8750{u8 allow}` (sub_811BF0, button_observer_left/right
+        at sub_81BD40 L500770 sends `room+224 == 0`) -> broadcast 8751{u8} (sub_811D00).
+
+        sub_811D00 stores room+224 then calls sub_831840 (-> C2S 6018) + sub_829260; therefore
+        8751 is ONLY sent here (never from on_6018/on_8023, which would create a 6018 loop).
+        """
+        room = self._room_chief_only("change observer settings")
+        if room is None:
+            return
+        if len(p) < 1:
+            LOG.warning("[%s] empty 8750 ignored", self.label)
+            return
+        if room.playing or room.handshake is not None:
+            self._send_system("Cannot change observer settings during a match.")
+            return
+        allow = p[0] != 0
+        room.allow_observer = allow
+        room.broadcast(8751, build_8751(allow))
+        self.server.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("[%s] 8750 -> room %d allow_observer=%s (8751)", self.label, room.room_no, allow)
 
     async def on_6032(self, p: bytes) -> None:
         """Room mode/size change (sub_8127A0 L496453 / sub_8126A0 L496432): 8B or 16B.
@@ -3457,7 +3785,14 @@ class ClientConnection:
         self.send(8081, build_8081(key))
 
     async def on_8082(self, p: bytes) -> None:
-        """Room list filter (sub_712E00 L386527): 4B on wire (dev flag 11B6A99); S->C 8083 echoes 3xi32."""
+        """Dev room-list query (sub_712E00 L386525..386530): 4B `{i32 key}` -> 8083 3xi32 echo.
+
+        R14 RE closure (F-20 / M-08 / H-09): stock clients only send 8082 when BOTH
+        this+644==0 AND dev BSS byte_11B6A99 != 0 (default 0); sub_707630 stores the 3xi32
+        reply into this+736..744 which no code reads (D-07). Real filtering lives in 3001
+        (`button_wholeroom` / `button_waitroom`) and sorting in 8080 -> room_sort_key. Keep
+        recording + echoing verbatim for dev-flagged clients without hiding arbitrary rooms.
+        """
         vals = struct.unpack_from("<iii", p[:12].ljust(12, b"\x00"), 0)
         self.room_filter = vals
         self.send(8083, build_8083(*vals))
@@ -3812,8 +4147,13 @@ class ClientConnection:
                 self.room.broadcast_6017(me.add_packet())
 
     def _push_shop_sync(self, ch: CharSummary) -> None:
-        self.send(6077, build_6077(ch.sp, ch.bp))
+        """Push 6077 + 6011 only in layers that register BOTH (Lobby & the four shop stages).
+
+        Room's dispatcher (sub_80D250) registers neither 6077 nor 6011; Room quick-bag (5060)
+        refreshes outfits via Room 6017 op=1 instead (M-19 / F-19).
+        """
         if self.stage in _LOBBY_OR_SHOP:
+            self.send(6077, build_6077(ch.sp, ch.bp))
             self.send(6011, build_6011(ch))
 
     def _enter_shop_stage(self, stage: str, ack_pid: int, ack_payload: bytes) -> None:
@@ -4018,29 +4358,38 @@ class ClientConnection:
         LOG.info("[%s] M-11 bought item %d (%s) uid=%d for %d %s (BP=%d SP=%d)",
                  self.label, code, it.name, iuid, price, "SP" if coin == 1 else "BP", cur.bp, cur.sp)
 
-    async def _myitem_mutate(self, op: int, p: bytes, ch: CharSummary) -> None:
+    async def _myitem_mutate(
+        self, op: int, p: bytes, ch: CharSummary, *, reply_pid: int = 6070
+    ) -> None:
+        """Shared MyItemShop 6069{0,1,4,11} / Room quick-bag 5060{0,1} mutation.
+
+        6070 (sub_74B5C0) and 5061 (sub_741C20 / Room sub_80F3E0 -> MyItemShop layer
+        event 10) consume the exact same `{op, rc, item_code, ... , -1}` chain format.
+        """
         acct = self.account
         assert acct is not None
         owned = list(ch.owned_items or ())
+        if len(p) < 8:
+            return
         _op_wire, uid_or_code = struct.unpack_from("<2i", p, 0)
         if op == 11:
             code = uid_or_code
-            self.send(6070, build_6070_myitem_chain([(11, 0, code, 0)]))
+            self.send(reply_pid, build_6070_myitem_chain([(11, 0, code, 0)]))
             return
         uid = uid_or_code
         idx = next((i for i, o in enumerate(owned) if o.item_uid == uid), -1)
         if idx < 0:
-            self.send(6070, build_6070_myitem_chain([(op, -4, 0, 0)]))
+            self.send(reply_pid, build_6070_myitem_chain([(op, -4, 0, 0)]))
             return
         entry = owned[idx]
         cat = self.server.catalog
         it = cat.items.get(entry.item_code)
         if op == 0:  # equip (with same-channel chained unequip FIRST, docs/08 §1.4)
             if it is None or ch.char_type not in it.valid_types:
-                self.send(6070, build_6070_myitem_chain([(0, -4, entry.item_code, 0)]))
+                self.send(reply_pid, build_6070_myitem_chain([(0, -4, entry.item_code, 0)]))
                 return
             if entry.equipped:
-                self.send(6070, build_6070_myitem_chain([(0, 0, entry.item_code, 1)]))
+                self.send(reply_pid, build_6070_myitem_chain([(0, 0, entry.item_code, 1)]))
                 return
             steps: list[tuple[int, int, int, int]] = []
             displaced_channels = {it.channel}
@@ -4059,7 +4408,7 @@ class ClientConnection:
             steps.append((0, 0, entry.item_code, 1))
             acct.replace_selected_char(replace(ch, owned_items=tuple(owned)))
             await self.server.save_async(acct)
-            self.send(6070, build_6070_myitem_chain(steps))
+            self.send(reply_pid, build_6070_myitem_chain(steps))
             cur = acct.current_char()
             if cur is not None:
                 self._push_shop_sync(cur)
@@ -4069,26 +4418,52 @@ class ClientConnection:
             owned[idx] = replace(entry, equipped=False)
             acct.replace_selected_char(replace(ch, owned_items=tuple(owned)))
             await self.server.save_async(acct)
-            self.send(6070, build_6070_myitem_chain([(1, 0, entry.item_code, 0)]))
+            self.send(reply_pid, build_6070_myitem_chain([(1, 0, entry.item_code, 0)]))
             cur = acct.current_char()
             if cur is not None:
                 self._push_shop_sync(cur)
             self._broadcast_avatar_refresh()
         elif op == 4:  # sell -> BP refund (cannot sell legacy special-effect IDs)
             if it is None or entry.item_code in SPECIAL_EFFECT_ITEMS:
-                self.send(6070, build_6070_myitem_chain([(4, -4, entry.item_code, 0)]))
+                self.send(reply_pid, build_6070_myitem_chain([(4, -4, entry.item_code, 0)]))
                 return
             owned.pop(idx)
             refund = it.sell_bp
             acct.replace_selected_char(replace(ch, bp=ch.bp + refund, owned_items=tuple(owned)))
             await self.server.save_async(acct)
-            self.send(6070, build_6070_myitem_chain([(4, 0, entry.item_code, 0)]))
+            self.send(reply_pid, build_6070_myitem_chain([(4, 0, entry.item_code, 0)]))
             cur = acct.current_char()
             if cur is not None:
                 self._push_shop_sync(cur)
-                self.send(6096, build_6096(self._owned_shop_codes(cur)))
+                if self.stage != "room":
+                    self.send(6096, build_6096(self._owned_shop_codes(cur)))
             self._broadcast_avatar_refresh()
             LOG.info("[%s] M-11 sold uid=%d code=%d +%d BP", self.label, uid, entry.item_code, refund)
+
+    async def on_5060(self, p: bytes) -> None:
+        """M-19: Room quick-inventory / quick-mode MyItemShop apply `5060{op, uid}` (8B) -> 5061.
+
+        Sent by sub_74EDD0 (L412329..412341) instead of 6069 when the selected MyItemShop
+        node has v49[24] != 0 (opened from Room button_quickinventory / sub_823C60). Room's
+        5061 handler (sub_80F3E0 L495158) forwards the raw chain to MyItemShop event 10,
+        identical to sub_741C20. Quick bag only equips/unequips (op 0/1); selling stays in
+        the full MyItemShop via 6069{4}. Outfit changes re-broadcast Room 6017 op=1.
+        """
+        acct = self.account
+        ch = acct.current_char() if acct else None
+        if acct is None or ch is None or len(p) < 8:
+            return
+        op = struct.unpack_from("<i", p, 0)[0]
+        if op not in (0, 1):
+            LOG.warning("[%s] 5060 unsupported quick-bag op=%d rejected", self.label, op)
+            self.send(5061, build_6070_myitem_chain([(op if op >= 0 else 1, -4, 0, 0)]))
+            return
+        if self.stage == "room":
+            if self.room is None or self.room.playing or self.room.handshake is not None:
+                self._send_system("Cannot change outfit during a match.")
+                self.send(5061, build_6070_myitem_chain([(op, -4, 0, 0)]))
+                return
+        await self._myitem_mutate(op, p, ch, reply_pid=5061)
 
     async def on_6105(self, p: bytes) -> None:
         """SkillShop page `6105{kind(1 training/2 skill/3 freestyle), page}` -> 6106 (6/page)."""
@@ -4268,6 +4643,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--char-name", default="TestPlayer", help="default first character name (<=14 ASCII chars recommended)")
     ap.add_argument("--no-auto-create-char", action="store_true",
                     help="M-16: new accounts start with 0 characters and create via Win8/Win9 (8036/8043/8051/8716)")
+    ap.add_argument("--initial-bp", type=int, default=DEFAULT_NEW_CHAR_BP, metavar="BP",
+                    help=f"H-11: starting BP for every newly created character (default: {DEFAULT_NEW_CHAR_BP})")
+    ap.add_argument("--initial-sp", type=int, default=DEFAULT_NEW_CHAR_SP, metavar="SP",
+                    help=f"H-11: starting SP for every newly created character (default: {DEFAULT_NEW_CHAR_SP})")
+    ap.add_argument("--channels-json", default="", metavar="PATH",
+                    help="H-02/H-20: load channel table from JSON list (1..10 channels, "
+                         "max_load>=1, 1<=min_level<=max_level<=MAX_CHAR_LEVEL)")
     ap.add_argument("--room-size", type=int, choices=(2, 4, 6), default=6,
                     help="default max players for created rooms: 2=1v1, 4=2v2, 6=3v3 (default: 6)")
     ap.add_argument("--map-id", type=int, default=1, help="default room map_id for 8024/6041 (default: 1)")
@@ -4394,6 +4776,9 @@ def main(argv: Optional[list[str]] = None) -> None:
         spawn_lobby_avatar=not args.no_lobby_avatar,
         default_char_name=args.char_name,
         auto_create_char=not args.no_auto_create_char,
+        initial_bp=max(0, args.initial_bp),
+        initial_sp=max(0, args.initial_sp),
+        channels_json=args.channels_json,
         stat_collect_timeout=max(0.0, min(3.0, args.stat_collect_timeout)),
         request_stat_report=bool(args.request_stat_report),
         max_match_play_sec=max(60.0, args.max_match_play_sec),
@@ -4432,6 +4817,11 @@ def main(argv: Optional[list[str]] = None) -> None:
         gm_accounts=frozenset(args.gm_account),
         allow_insecure_reauth=args.allow_insecure_reauth,
     )
+    if cfg.channels_json:
+        try:
+            load_channels_json(cfg.channels_json)  # fail fast with a clean CLI error (H-20)
+        except ValueError as exc:
+            raise SystemExit(f"--channels-json: {exc}")
     try:
         asyncio.run(_amain(cfg))
     except KeyboardInterrupt:

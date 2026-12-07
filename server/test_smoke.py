@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import json
 import math
 from dataclasses import replace
 import re
@@ -26,6 +27,8 @@ from server.fs_server import (
     GameRoom,
     ServerConfig,
     build_arg_parser,
+    load_channels_json,
+    validate_channels,
 )
 from server.p2p_enet import (
     MAX_UNESTABLISHED_PER_IP,
@@ -36,6 +39,7 @@ from server.start_handshake import GameStartHandshake, _Participant
 from server.catalog import load_catalog
 from server.storage import (
     DEFAULT_PBKDF2_ITERS,
+    INITIAL_ACCOUNT_UID,
     INITIAL_ITEM_UID,
     AccountStore,
     hash_password,
@@ -45,6 +49,10 @@ from server.protocol import (
     CLIENT_VERSION,
     DEFAULT_ITEMS_FEMALE,
     DEFAULT_ITEMS_MALE,
+    DEFAULT_NEW_CHAR_BP,
+    DEFAULT_NEW_CHAR_SP,
+    MAX_CHANNEL_COUNT,
+    MAX_CHAR_LEVEL,
     NET_TYPE_ENET,
     ROOT,
     TCPPacketCoder,
@@ -746,6 +754,34 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         first = await c.expect(8002)
         self.assertEqual(await c.expect(8002), struct.pack("<i", 4))
         return first
+
+    async def expect_lobby_3002(
+        self, c: WireClient, *, entering_char: str | None = None
+    ) -> list[bytes]:
+        """Read 3002 incremental/page frames through sub=4, acking EVERY one with 3450.
+
+        D-19 assertion by construction: any legacy 8002 (especially sub=0) in this stream fails.
+        """
+        if entering_char is not None:
+            rm = await c.expect(6017)
+            self.assertEqual(len(rm), 23)
+            self.assertEqual(struct.unpack_from("<ii", rm, 0), (3, 0))
+            self.assertEqual(read_cstr(rm[8:23]), entering_char)
+        frames: list[bytes] = []
+        kind0: int | None = None
+        while True:
+            pid, payload = await c.recv()
+            self.assertEqual(pid, 3002, f"expected 3002 stream, got {pid}")
+            self.assertGreaterEqual(len(payload), 8)
+            kind, subcmd = struct.unpack_from("<2i", payload, 0)
+            if kind0 is None:
+                kind0 = kind
+            self.assertEqual(kind, kind0)
+            frames.append(payload)
+            c.send(3450, bytes([kind + 1]))
+            if subcmd == 4:
+                break
+        return frames
 
     # -- tests --------------------------------------------------------------
 
@@ -2729,6 +2765,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         b.send(40001, struct.pack("<iii", 1, 42, 0))
         # Bob is not GM yet -> 40000(1,0,0), level unchanged.
         self.assertEqual(struct.unpack("<iii", await b.expect(40000)), (1, 0, 0))
+        denied = await b.expect(5002)  # R14 F-19 adds a Room-visible permission notice.
+        self.assertIn(b"GM command denied", denied[24:])
         self.assertEqual(self.server.accounts["bob"].current_char().level, 10)
         self.server.accounts["bob"].is_gm = True
         b.send(40001, struct.pack("<iii", 1, 42, 0))
@@ -3095,7 +3133,10 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "ServerConfig"
         )
         self.assertEqual(cfg_fields - {k.arg for k in ctor.keywords}, set())
-        self.assertEqual(len(cfg_fields), 46)  # R13: +auto_create_char + 5 M-17/D-17 settlement knobs
+        self.assertEqual(len(cfg_fields), 49)  # R14: R13(46) + initial_bp + initial_sp + channels_json
+        ap = build_arg_parser()
+        cli = ap.parse_args(["--initial-bp", "7500", "--initial-sp", "25", "--channels-json", "ch.json"])
+        self.assertEqual((cli.initial_bp, cli.initial_sp, cli.channels_json), (7500, 25, "ch.json"))
 
         # --- storage CLI: passwd --create validates account name & avoids char-name collision ---
         with tempfile.TemporaryDirectory() as tmp:
@@ -3692,6 +3733,268 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         ok = parse_7072(self._stat7072(12, sec=60.5))
         self.assertIsNotNone(ok)
         self.assertEqual((ok.points, ok.play_seconds), (12, 60.5))
+
+
+    # -- R14: M-19 new room-list/main path, D-19, H-02/H-11/H-12/H-20/H-23 --
+
+    async def test_r14_new_tab_page_cursor_ack_and_d19(self) -> None:
+        """3001/3002 page+cursor/filter layouts, 3450 no-reply barrier, 8029 routing and D-19."""
+        c = await self.enter_lobby("r14_list", char_name="ListHero")
+        await self.await_lobby_self(c, "r14_list")
+
+        def seed_room(room_no: int, count: int, cap: int = 6, playing: bool = False) -> None:
+            room = GameRoom(
+                room_no=room_no, title=f"R{room_no}", channel_id=1,
+                max_players=cap, map_id=(room_no % 8) + 1, playing=playing,
+            )
+            room.members = {
+                f"m{i}": SimpleNamespace(team=i & 1, char=SimpleNamespace(position=i % 6))
+                for i in range(count)
+            }
+            self.server.rooms[room_no] = room
+
+        # A normal waiting room, a full room, a playing room, and an empty room (hidden by 3002).
+        seed_room(1, 1)
+        seed_room(2, 2, cap=2)
+        seed_room(3, 1, playing=True)
+        seed_room(4, 0)
+        for room_no in range(5, 13):
+            seed_room(room_no, 1)
+
+        # Wire index 0 = whole-room page; list mode reply must be 1 (this+648=2), never unsafe mode 0.
+        c.send(3001, struct.pack("<4i", 0, 0, 0, 1))
+        page0 = await self.expect_lobby_3002(c)
+        self.assertEqual(struct.unpack("<4i", page0[0]), (0, 0, 1, 0))
+        rows0 = [p for p in page0 if struct.unpack_from("<i", p, 4)[0] in (1, 2)]
+        ids0 = [struct.unpack_from("<i", p, 62)[0] for p in rows0]
+        self.assertEqual(ids0, [1, 2, 3, 5, 6, 7, 8, 9, 10, 11])
+        self.assertNotIn(4, ids0)  # cur_players==0 rows are invisible in the client
+        self.assertTrue(all(len(p) == 99 + 10 * struct.unpack_from("<i", p, 66)[0] for p in rows0))
+        await c.collect_until(6017, stop_op=4)  # on_3001 lobby avatar sync after 3002 end
+
+        # 3450 is a 1B ack with NO S2C packet; 6016 is the following request/response barrier.
+        c.send(3450, b"\x01")
+        c.send(6016, b"")
+        self.assertEqual(struct.unpack_from("<i", await c.expect(6017), 0)[0], 1)
+
+        # Wire index 1 = waitroom cursor; full, playing and empty rooms must be excluded.
+        c.send(3001, struct.pack("<4i", 0, 1, 0, 1))
+        wait_long = await self.expect_lobby_3002(c)
+        ids_wait = [
+            struct.unpack_from("<i", p, 62)[0]
+            for p in wait_long if struct.unpack_from("<i", p, 4)[0] in (1, 2)
+        ]
+        self.assertEqual(ids_wait, [1, 5, 6, 7, 8, 9, 10, 11, 12])
+        await c.collect_until(6017, stop_op=4)
+
+        # Filter_new waitroom uses the short 12B C2S form (wire index 3, direction at @8).
+        c.send(3001, struct.pack("<3i", 0, 3, 1))
+        wait_short = await self.expect_lobby_3002(c)
+        ids_short = [
+            struct.unpack_from("<i", p, 62)[0]
+            for p in wait_short if struct.unpack_from("<i", p, 4)[0] in (1, 2)
+        ]
+        self.assertEqual(ids_short, ids_wait)
+        await c.collect_until(6017, stop_op=4)
+
+        # 8029 on the new tab is routed to 3002, never 8002 sub=0 (D-19 NULL+8 crash).
+        c.send(8029, struct.pack("<iii", 0, 1, 0))
+        refresh = await self.expect_lobby_3002(c)
+        self.assertEqual(struct.unpack_from("<i", refresh[0], 4)[0], 0)
+        ids_refresh = [
+            struct.unpack_from("<i", p, 62)[0]
+            for p in refresh if struct.unpack_from("<i", p, 4)[0] in (1, 2)
+        ]
+        self.assertEqual(ids_refresh, ids_wait)
+
+        # Switching back to legacy 8001 clears the tab bit before any old 8002 sub=0 goes out.
+        c.send(8001, struct.pack("<iii", 0, 0, 1))
+        legacy = await c.collect_until(6017, stop_op=4)
+        self.assertEqual(legacy[0][0], 8002)
+        self.assertEqual(len(legacy[0][1]), 20)
+        self.assertFalse(self.server.online["r14_list"].room_list_new_tab)
+
+    async def test_r14_new_tab_create_join_and_observer_toggle(self) -> None:
+        """M-19 3007->3008 direct Room entry; 8750/8751 requester-only and 8024 @92 state."""
+        a = await self.enter_lobby("r14_master", char_name="Master14")
+        await self.await_lobby_self(a, "r14_master")
+        b = await self.enter_lobby("r14_joiner", char_name="Joiner14")
+        await self.await_lobby_self(b, "r14_joiner")
+        while True:
+            pid, payload = await a.recv()
+            if (pid == 6017 and len(payload) >= 23
+                    and struct.unpack_from("<i", payload, 0)[0] == 1
+                    and read_cstr(payload[8:23]) == "Joiner14"):
+                break
+
+        for client in (a, b):
+            client.send(3001, struct.pack("<4i", 0, 0, 0, 1))
+            frames = await self.expect_lobby_3002(client)
+            self.assertEqual(struct.unpack("<4i", frames[0]), (0, 0, 1, 0))
+            await client.collect_until(6017, stop_op=4)
+
+        # C2S 3007 create: the response is 3008 (no 8006); then Room OnInit sends 8024/6041/6033/6017.
+        a.send(3007, struct.pack("<5i", 0, 1, -1, -1, -1))
+        self.assertEqual(struct.unpack("<4i", await a.expect(3008)), (0, -1, 1, 0))
+        room = self.server.online["r14_master"].room
+        self.assertIsNotNone(room)
+        room_no = room.room_no
+        created = await self.expect_lobby_3002(b, entering_char="Master14")
+        self.assertEqual(struct.unpack_from("<2i", created[0]), (0, 1))
+        self.assertEqual(struct.unpack_from("<i", created[0], 62)[0], room_no)
+        self.assertEqual(created[-1], struct.pack("<2i", 0, 4))
+        a.send(6018, struct.pack("<i", 0))
+        init = await self.recv_room_init(a)
+        self.assertEqual(init[0][92], 0)
+
+        # The C2S request toggles the requester; only that connection gets 8751.
+        a.send(8750, b"\x01")
+        self.assertEqual(await a.expect(8751), b"\x01")
+        self.assertTrue(room.allow_observer)
+        update = await self.expect_lobby_3002(b)
+        self.assertEqual(struct.unpack_from("<i", update[0], 62)[0], room_no)
+        self.assertEqual(update[0][82], 1)  # 3002 observer-enabled badge
+        self.assertEqual(update[-1], struct.pack("<2i", 0, 4))
+        a.send(6018, struct.pack("<i", 0))  # 8751 handler sub_811D00 automatically re-requests Room init
+        refreshed = await self.recv_room_init(a)
+        self.assertEqual(refreshed[0][92], 1)  # 8024 @92 -> room+224
+
+        # No 8751 was broadcast to the lobby watcher; its next explicit query remains 6017.
+        b.send(6016, b"")
+        self.assertEqual(struct.unpack_from("<i", await b.expect(6017), 0)[0], 1)
+
+        # Join through 3007 and verify a non-master cannot change the observer flag.
+        b.send(3007, struct.pack("<5i", 0, 0, room_no, -1, -1))
+        self.assertEqual(struct.unpack("<4i", await b.expect(3008)), (0, -1, 0, 0))
+        b.send(6018, struct.pack("<i", 0))
+        join_init = await self.recv_room_init(b)
+        self.assertEqual(join_init[0][92], 1)
+        b.send(8750, b"\x00")
+        denied = await b.expect(5002)
+        self.assertIn(b"Only the room master", denied)
+        self.assertTrue(room.allow_observer)
+
+    async def test_r14_room_quickbag_and_shop_gm_refresh(self) -> None:
+        """5060->5061 outfit chain/6017, 6040{0} no-op, and F-19 40001 refresh inside shops."""
+        self.cfg.gm_accounts = frozenset({"r14_gm"})
+        c = await self.enter_lobby("r14_gm", char_name="ShopHero14")
+        await self.await_lobby_self(c, "r14_gm")
+        c.send(8005, struct.pack("<i", 1))
+        p8006 = await c.expect(8006)
+        _req, res, room_no, _kind = struct.unpack("<iiiB", p8006)
+        self.assertEqual(res, 0)
+        room = self.server.rooms[room_no]
+        c.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(c)
+
+        acct = self.server.accounts["r14_gm"]
+        item = next(o for o in acct.current_char().owned_items if o.equipped)
+        uid, code = item.item_uid, item.item_code
+        c.send(5060, struct.pack("<2i", 1, uid))  # unequip
+        self.assertEqual(self._parse_6070_chain(await c.expect(5061)), [(1, 0, code, 0)])
+        p_avatar = await c.expect(6017)
+        self.assertEqual(struct.unpack_from("<i", p_avatar, 0)[0], 1)
+        self.assertFalse(next(o for o in acct.current_char().owned_items if o.item_uid == uid).equipped)
+
+        c.send(5060, struct.pack("<2i", 0, uid))  # equip
+        self.assertEqual(self._parse_6070_chain(await c.expect(5061)), [(0, 0, code, 1)])
+        p_avatar = await c.expect(6017)
+        self.assertEqual(struct.unpack_from("<i", p_avatar, 0)[0], 1)
+        self.assertTrue(next(o for o in acct.current_char().owned_items if o.item_uid == uid).equipped)
+
+        c.send(5060, struct.pack("<2i", 4, uid))  # quick bag does not sell
+        rejected = self._parse_6070_chain(await c.expect(5061))
+        self.assertEqual(rejected[0][:2], (4, -4))
+        old_map = room.map_id
+        c.send(6040, struct.pack("<i", 0))
+        # Zero is outside the client's ±1 direction contract: strict no-op, no 6041 ack/broadcast.
+        with self.assertRaises(asyncio.TimeoutError):
+            await asyncio.wait_for(c.recv(), 0.06)
+        self.assertEqual(room.map_id, old_map)
+
+        c.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await c.expect(4002)), (0,))
+        c.send(6061, struct.pack("<i", 0))  # enter ItemShop
+        self.assertEqual(struct.unpack("<i", await c.expect(6062)), (0,))
+        await c.expect(6011)
+        await c.expect(6096)
+
+        # Lobby-only 40000 is supplemented with a shop chat receipt plus immediate 6077/6011.
+        for op, value in ((1, MAX_CHAR_LEVEL + 20), (4, 8765), (5, 321)):
+            c.send(40001, struct.pack("<3i", op, value, 0))
+            p40000 = await c.expect(40000)
+            rcop, rc, new_value = struct.unpack("<3i", p40000)
+            self.assertEqual((rcop, rc, new_value), (op, 1, min(value, MAX_CHAR_LEVEL) if op == 1 else value))
+            note = await c.expect(5002)
+            self.assertEqual(struct.unpack_from("<i", note, 0)[0], 3)
+            self.assertIn(b"GM op=", note)
+            p6077 = struct.unpack("<3i", await c.expect(6077))
+            self.assertEqual(p6077, (0, acct.current_char().sp, acct.current_char().bp))
+            p6011 = await c.expect(6011)
+            self.assertEqual(struct.unpack_from("<i", p6011, 35)[0], acct.current_char().level)
+            self.assertEqual(struct.unpack_from("<2i", p6011, 51), (acct.current_char().bp, acct.current_char().sp))
+
+    async def test_r14_channels_initial_currency_level_cap_and_uid_floor(self) -> None:
+        """H-02/H-11/H-12/H-20/H-23: channel JSON validation, configurable creation currency, caps and UID floor."""
+        self.assertEqual(DEFAULT_NEW_CHAR_SP, 0)
+        self.assertEqual(MAX_CHANNEL_COUNT, 10)
+        valid = [ChannelInfo(channel_id=7, name="R14", max_load=20, min_level=5, max_level=45)]
+        self.assertEqual(validate_channels(valid)[0].max_level, MAX_CHAR_LEVEL)
+        for bad in (
+            [],
+            [ChannelInfo(channel_id=1), ChannelInfo(channel_id=1, name="Duplicate")],
+            [ChannelInfo(channel_id=1, name="X" * 41)],
+            [ChannelInfo(channel_id=1, max_load=0)],
+            [ChannelInfo(channel_id=1, min_level=2, max_level=46)],
+            [ChannelInfo(channel_id=n + 1, name=f"C{n}") for n in range(MAX_CHANNEL_COUNT + 1)],
+        ):
+            with self.assertRaises(ValueError):
+                validate_channels(bad)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            channels_path = Path(tmp) / "channels.json"
+            channels_path.write_text(json.dumps({"channels": [{
+                "channel_id": 7, "name": "R14", "max_load": 20,
+                "min_level": 5, "max_level": MAX_CHAR_LEVEL, "is_open": True,
+            }]}), encoding="utf-8")
+            loaded = load_channels_json(channels_path)
+            self.assertEqual([(c.channel_id, c.name, c.cur_load, c.is_open) for c in loaded], [(7, "R14", 0, 1)])
+            with self.assertRaises(ValueError):
+                load_channels_json(Path(tmp) / "missing.json")
+
+            db = str(Path(tmp) / "r14.db")
+            await self._restart_server(
+                db_path=db, channels_json=str(channels_path), auto_create_char=False,
+                initial_bp=7654, initial_sp=87,
+            )
+            self.assertEqual([c.channel_id for c in self.server.live_channels()], [7])
+            c = await self.new_client()
+            c.send(1003, build_1003("h11_user"))
+            p1004 = await c.expect(1004)
+            self.assertEqual(struct.unpack_from("<I", p1004, 35)[0], 1)
+            self.assertEqual(len(p1004), 77 + 8)
+            acct = self.server.accounts["h11_user"]
+            self.assertEqual((acct.chars, acct.points, acct.cash), ([], 7654, 87))
+
+            # Win9 creation uses the same configured initial values, not a protocol/schema fallback.
+            c.send(8036, self._create8036("H11Hero"))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, 1))
+            hero = acct.current_char()
+            self.assertEqual((hero.bp, hero.sp, acct.points, acct.cash), (7654, 87, 7654, 87))
+
+            # build_6011 @35 and channel level validation agree on the global level cap.
+            ch_over = CharSummary(level=MAX_CHAR_LEVEL)
+            object.__setattr__(ch_over, "level", MAX_CHAR_LEVEL + 99)
+            self.assertEqual(struct.unpack_from("<i", build_6011(ch_over), 35)[0], MAX_CHAR_LEVEL)
+
+            uid_db = str(Path(tmp) / "uid.db")
+            store = AccountStore(uid_db)
+            store.open()
+            try:
+                self.assertEqual(store.reserve_uid(floor=1), INITIAL_ACCOUNT_UID)
+            finally:
+                store.close()
+
 
 
 if __name__ == "__main__":
