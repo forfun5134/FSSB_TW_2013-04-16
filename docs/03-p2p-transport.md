@@ -33,14 +33,14 @@
 
 1. C->S `6022{0}`（房長）→ 房間鎖定（`playing=True`，所有成員 `stage` 仍為 `"room"`），`seq = ++room.game_seq`。
 2. 全員 `32100{seq, 0, net_type=2}` → 收齊 `32101{seq, 0, ...}`。
-3. 全員 `32102{seq, advertise_ip, p2p_port}` → 客戶端對 Python UDP ENet STUN 端點（`server/p2p_enet.py`）完成 ENet 握手並收滿 5 次 **`0xD1 '0' <u32 seq> <u32 req_tick> <char[16] obs_ip> <u16 LE obs_port>`（28B）** → 收齊 `32103`（`sub_AEC030` L835181 確認客戶端從回包 `@9..@26` 讀取 `pub_ip:pub_port`，不是取 UDP 來源位址）。
+3. 全員 `32102{seq, advertise_ip, p2p_port}` → 客戶端對 Python UDP ENet STUN 端點（`server/p2p_enet.py`）完成 ENet 握手並收滿 5 次 **`0xD1 '0' <u32 seq> <u32 req_tick> <char[16] obs_ip> <u16 LE obs_port>`（28B）** → 收齊 `32103`（`sub_AEC030` L835183–835193 確認客戶端收滿 5 包時**直接從回包 `@9..@26` 複製伺服器觀測的 `pub_ip:pub_port`**，不是取 UDP 來源位址；僅逾時且區網可用時 L835141–835147 才 fallback 把 `loc_ip` 當 `pub_ip` 並回 `status=-1`）。**F-40 防打洞反射**：`_normalized_endpoint` 將 `32103.pub_ip` 一律綁定為 TCP `conn.peer_ip`（原版客戶端本就填伺服器觀測 IP，防改機偽造受害者公網 IP），且 `loc_ip` 僅保留 RFC1918／CGNAT（`100.64.0.0/10`）或等於 `peer_ip` 的直連公網 IP，其餘清空（原版客戶端 `sub_...` 取得的本機網卡位址本就屬此類；改機無法藉 `32106` 誘使其他玩家對任意公網 IP 發 UDP）。
 4. 依 STUN RTT 初選 Host → 全員 `32110` 公告 → 對每人送 `32106`（**排除本人**的其他成員公網＋區網位址）→ 收齊 `32107`。
 5. 多人（≥2）時全員 `32108{seq, bw_kbps}` → 收齊 `32109`（單人 `k=0` 無對手可測，直接跳過）。
 6. **最終 Host 評選**：全員可達（`recv_cnt>0` 的 peer 數 == 其他玩家數）＞ Open NAT（`pub==loc`）＞ 可達數 ＞ 平均 RTT（STUN＋打洞）＞ 上傳測速 ＞ 房長 ＞ 入房順序。若與初選不同，再廣播一次 `32110`。
 7. **對稱 NAT／打洞失敗的透明 UDP Relay**（`server/p2p_relay.py`，預設開啟，`--no-p2p-relay` 關閉）：若某 Client 與最終 Host 在 `32107` **雙向 `recv_cnt` 皆為 0**（任一方收到 `'2'` 即代表該路徑 UDP 雙向已通且雙方都已由 `'1'` 學到真實映射口，不需 relay），為 `(Host, Client)` 建立 `RelayPair`，對 **Host＋受影響的 Clients** 重送代入 relay 位址的 `32106`（`sub_AEE4F0` 整表覆寫）→ 再收一輪 `32107`（詳見 §1.2）。
 8. **先對 Host** 送 `32112{seq, 0, port1=0, ip="", port2=0, opts}` → Host 進 state 5 建 ENet Server（重用 `mgr+404`），並在 `sub_AEDBA0` 對各 peer `obs_ip:obs_port` 送 **5B 零值 raw UDP** 打開出向 NAT 孔 → 等 Host 回 `32113{seq, 0, 0}`。
 9. **再對每位 Client** 送 **`32114{seq, host_ip, host_port}`（22B）**。位址優先序：(a) 有 relay 時用 `(relay_ip, pair.port_for(host))`；(b) **該 Client `recv_cnt>0` 實測打通的 `obs_ip:obs_port`**（同時涵蓋區網直連與「兩戶共用 CGNAT 公網 IP 但 `192.168.x.x` 互不相通」的情況）；(c) 同公網 IP 時 `host.loc_ip:(ready_port or loc_port)`；(d) 單向觀察到的 `obs_ip:obs_port`；(e) `host.pub_ip:(ready_port or pub_port)` → Client 進 state 6 發 ENet `CONNECT` → 收齊所有 Client **`32115{seq, 0}`（8B）**。
-10. **全員就緒才廣播 `6025{i32 0}`** 並切換 `stage="game"`；任一步回非 0 錯誤碼、逾時或有人中途離房，整局中止回 Room（`playing=False`，房內 `5002 type=9` 提示原因，大廳 `8002(2)` 恢復等待中），不會讓部分玩家單獨卡進 Game。
+10. **全員就緒才廣播 `6025{i32 0}`** 並切換 `stage="game"`；任一步回非 0 錯誤碼、逾時、房長 `6046` 取消或有人中途離房，整局中止回 Room（`playing=False`，房內 `5002 type=9` 提示原因＋**`6025{-1}`（STUN/ENET）或 `6025{-2}`（逾時／連線失敗）解鎖房長 `room+1853`**，取消／離房則送無彈窗 **`6025{-8}`**，F-33/F-41；大廳 `8002(2)`＋`8002(4)` 恢復等待中），不會讓部分玩家單獨卡進 Game 或讓房長開始鈕永久鎖死。
 
 > **D-01 結案補充（二輪 `objdump` 全掃）**：`0x11B5ED8` 經 150 處參照確認為 **Replay 錄影單例**（`CReplayDataHandle`），與 P2P 無關；`6025` 只讀 `@0 i32 res` 負責切場景。所有 UDP socket 都由 **`sub_AEBDD0`（L835039）以 `beginthreadex(sub_AEB500)`** 建立：首次在 `32102` 以 port 0 綁定後，`mgr+404` 保存實際 port，後續 `32106`/`32108`/`32112`/`32114` 因 role 與 port 不變（或 Host/Client 切換 role 時沿用 `mgr+404`）**整場比賽重用同一個 UDP port**。
 
@@ -56,6 +56,7 @@
 3. **生命週期與防護**：
    - 交握成功時 relay 配對移交 `room.relays` **保留整場比賽**，直到 `8107` 比賽結束、交握失敗／取消、相關玩家離房或閒置超過 `p2p_relay_idle_timeout`（預設 180s）才釋放。
    - 每側僅接受該玩家已知的 `pub_ip`/`loc_ip`/TCP `peer_ip`（同 IP 允許 port 更新以容錯重綁），**雙端皆學習到位址前絕不發包**，杜絕第三方 UDP 反射放大；全服上限 `p2p_relay_max_pairs`（預設 256）。
+   - **F-39 加固**：白名單收斂為**非空集合**（`_allowed_ips` 移除任何空白字串，若該玩家無可用位址則整側丟棄，不再出現 `if allowed and ip not in allowed` 對空名單放行的漏洞）；`release` 回收後若同一 `(A,B)` pair 被重用，舊 `RelayPair` 實例的 `addr_a/addr_b` 即歸零，不會沿用上一局殘留的對端位址。另 Python ENet STUN 端點（`p2p_enet.py`）區分 half-open（未收 ACK）與 established peer：每 IP 最多 **16** 個 half-open CONNECT、全表上限 **512**（滿表優先逐出最舊 half-open，不踢已建立 STUN 連線），half-open 閒置 **5s**、established 閒置 **20s** 回收。
    - 星狀拓撲只需保證 **Client↔Host** 連通（Client 動作請求送給 Host 驗證後再由 Host 廣播給其他玩家，見 [05 章 §1](05-p2p-game-protocol.md)），3v3 最多僅需 5 條 relay 配對而非 full-mesh。
 
 ### `mgr+552` 後端類型（`32100 @8` → `sub_AEF150` 寫入）

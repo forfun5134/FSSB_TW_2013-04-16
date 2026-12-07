@@ -84,7 +84,9 @@ class _RelaySideProtocol(asyncio.DatagramProtocol):
             return
         src_ip = addr[0]
         allowed = pair.allowed_ips.get(self.other, frozenset())
-        if allowed and src_ip not in allowed:
+        # F-39: fail closed when an account has no validated IP (empty set must never mean
+        # "allow any source", which would turn the relay into an open UDP reflector).
+        if src_ip not in allowed:
             pair.dropped += 1
             return
         known = pair.peer_addr.get(self.other)
@@ -157,6 +159,9 @@ class P2PRelayManager:
         if existing is not None and not existing.closed:
             existing.allowed_ips[acct_a] = frozenset(ip for ip in ips_a if ip)
             existing.allowed_ips[acct_b] = frozenset(ip for ip in ips_b if ip)
+            # F-39: forget UDP ports learned in a previous match so both ends must speak again
+            # from the refreshed IP whitelist before any datagram is forwarded.
+            existing.peer_addr.clear()
             existing.last_active = time.monotonic()
             return existing
         if len(self.pairs) >= self.max_pairs:

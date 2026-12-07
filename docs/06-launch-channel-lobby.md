@@ -246,7 +246,7 @@ Handler：Lobby `sub_6F4690`（`0x006F4690`, L372421，case `0x1781` L372566）�
   - 聊天文字會先經 `sub_585E40(buf, 1024)` 過濾，並以 `strcpy` 複製到 `Destination[1000]`（L383743/383778），伺服器應限制單則訊息 CP950 位元組數 `< 1000`。
 - **斜線指令不是一般聊天**：在 Room 聊天 `sub_825E40`（`0x00825E40`）與 Lobby 聊天 `sub_702D30` 中，`/find <name>` 送 **`6038`（17B `{u16 0, char[15] name@2}`）**（L506046 / L380886）、`/invite <name>` 送 **`4003`**（16B，L506129）、`/kick <name>` 送 **`5503`**（15B，L506192）、`/rt <name>` 送 **`40002`**（15B，L506226）。
   注意 **S->C `6039` 在 Room 層是「選擇球場」**（`sub_81BAC0`, L500326，4B `{i32 map_id}`，與 `6041` 共用），在 Lobby 層才由 `sub_7188B0` 處理（`1B {0}` 查無此人；**193B `{1,0,...}` 開 `CInterfaceLayer_UserInfo` 資訊卡**，見 04 章 §3）；兩者不可混為一談。
-- **大廳沒有走動封包（二輪 RE 結案）**：全掃 Lobby 所有 `sub_C6E600` 發送點（L368718–387523）無任何位置/移動 C->S PID；大廳 3D 人物為 `CObserverSystem`（`sub_B0BE80`）場邊固定觀眾。Lobby 的 `6017 op=2` 為 **47B** 屬性更新（`@31/@35` 為 `i32 club_logo/slot`、`@39/@43` 為 `m[230]/m[231]`），**不同於 Room 的 43B**（見 08 章 F-16）。
+- **大廳沒有走動封包（二輪 RE 結案）**：全掃 Lobby 所有 `sub_C6E600` 發送點（L368718–387523）無任何位置/移動 C->S PID；大廳 3D 人物為 `CObserverSystem`（`sub_B0BE80`）場邊固定觀眾。Lobby 的 `6017 op=2` 為 **47B** 屬性更新（`@31/@35` 為 `i32 club_logo/slot`、`@39/@43` 為 `m[230]/m[231]`），**不同於 Room 的 43B**（見 08 章 F-16）。**F-37 生命週期同步**：Lobby 與 Room 共用同一 `CObserverSystem`；玩家建房／入房時伺服器對大廳 peers 送 `6017 op=3`（23B）移除其大廳頭像，離房／被踢回大廳時對 peers 送**完整 `op=1`**（`slot=0/chief=0/ready=0`）重建，本人回大廳送 `8001` 時再做 `op=0→1×N→4` 全量同步（僅含大廳玩家）。
 
 ### `40001`（C->S 12B GM／除錯指令）→ `40000`（S->C，信心度：已驗證）
 
@@ -339,7 +339,7 @@ Lobby `sub_70D5E0`（L384529–384621）、Item `sub_AF68F0`（L839138–839181�
 ### 8.2 密碼雜湊與三種認證模式
 - **PBKDF2-HMAC-SHA256**（16B `secrets.token_bytes` salt、32B digest、`hmac.compare_digest` 常數時間比對；預設 `--pbkdf2-iters 120000`）。KDF 經 `asyncio.to_thread` 卸載至工作執行緒，避免多人同時登入阻塞事件迴圈。
 - `--auth-mode register`（預設）：首次 `1003` 綁定非空密碼（CP950 1..32B，對應 `@85 char[33]`）；後續密碼錯誤回 `1004(-3)`（`T_MSG_NET_008`）。
-- `--auth-mode strict`：拒絕未預建的帳號（須先用 `server.storage passwd <acct> --create` 建立）。
+- `--auth-mode strict`：拒絕未預建的帳號（須先用 `server.storage passwd <acct> --create` 建立）。**H-13 補強**：CLI `--create` 現套用與登入相同的帳號名規則（`validate_account_name`，拒絕 `guest*`/`System` 保留前綴與非法字元，失敗回 exit code 2），且預建角色名若與既有角色撞名，會經 `unique_char_name` 自動改為 `<名稱>2..99`（15B 上限內）而非回傳錯誤。
 - `--auth-mode open`：不檢查密碼（僅供本機開發帶入測試）。
 
 ### 8.3 管理工具與線上指令

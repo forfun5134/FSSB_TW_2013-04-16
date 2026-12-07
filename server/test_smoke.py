@@ -6,15 +6,31 @@ Run from repo root:
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 import re
 import socket
 import struct
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
-from server.fs_server import ChannelInfo, FreeStyleServer, GameRoom, ServerConfig
+from server import storage as storage_mod
+from server.fs_server import (
+    ChannelInfo,
+    FreeStyleServer,
+    GameRoom,
+    ServerConfig,
+    build_arg_parser,
+)
+from server.p2p_enet import (
+    MAX_UNESTABLISHED_PER_IP,
+    ENetStunProtocol,
+)
+from server.p2p_relay import P2PRelayManager
+from server.start_handshake import GameStartHandshake, _Participant
 from server.storage import DEFAULT_PBKDF2_ITERS, AccountStore, hash_password, verify_password
 from server.protocol import (
     CLIENT_VERSION,
@@ -705,6 +721,18 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 if read_cstr(pl[8:23]) == my_name:
                     return
 
+    async def expect_lobby_8002(self, c: WireClient, *, entering_char: str | None = None) -> bytes:
+        """Read lobby 8002 upsert/remove + 8002(4) end, asserting F-37's leading 6017 op=3
+        when a lobby peer just entered a room (create_room / join_room)."""
+        if entering_char is not None:
+            rm = await c.expect(6017)
+            self.assertEqual(len(rm), 23)
+            self.assertEqual(struct.unpack_from("<ii", rm, 0), (3, 0))
+            self.assertEqual(read_cstr(rm[8:23]), entering_char)
+        first = await c.expect(8002)
+        self.assertEqual(await c.expect(8002), struct.pack("<i", 4))
+        return first
+
     # -- tests --------------------------------------------------------------
 
     async def test_full_login_char_channel_lobby_flow(self) -> None:
@@ -955,12 +983,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((req_type, res, kind), (1, 0, 0))
         self.assertEqual(room_no, 1)
 
-        # Bob (still in Lobby) gets 8002 subcmd 1 (101B) + subcmd 4 (4B) room announcement
-        p = await b.expect(8002)
+        # Bob (still in Lobby) gets F-37 6017 op=3(Alice) then 8002 subcmd 1 (101B) + subcmd 4 (4B)
+        p = await self.expect_lobby_8002(b, entering_char="TestPlayer")
         self.assertEqual(len(p), 101)
         self.assertEqual(struct.unpack_from("<ii", p, 0), (1, room_no))
         self.assertEqual(struct.unpack_from("<i", p, 86)[0], 0)  # waiting state
-        self.assertEqual(await b.expect(8002), struct.pack("<i", 4))
 
         # 2. Room OnInit: Alice sends 6018{0} -> settings + roster (1 member)
         a.send(6018, struct.pack("<i", 0))
@@ -1057,6 +1084,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         pn = await a.expect(5002)
         self.assertEqual(struct.unpack_from("<iB", pn, 0), (9, 0))
         self.assertIn(b"Ready", pn[24:])
+        self.assertEqual(struct.unpack("<i", await a.expect(6025)), (-8,))  # F-41 unlock master
         self.cfg.require_ready = False
 
         # 7. Master starts with 6022{0} -> both receive 6025(0) (4B) and move to stage="game"
@@ -1074,7 +1102,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
 
         # Alice (master) leaves first via 8007 -> Bob gets op=3 + becomes new chief (op=2 chief=1)
         a.send(8007, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await a.expect(8008)), (0,))
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))
         p = await b.expect(6017)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 3)
         self.assertEqual(read_cstr(p[8:23]), "TestPlayer")
@@ -1082,17 +1110,20 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(p), 43)
         self.assertEqual(struct.unpack_from("<i", p, 23)[0], 1)  # Bob promoted to chief
 
-        # Bob leaves via 4001{0,0} -> 8008(0); empty room is deleted and Alice (now in lobby)
-        # gets 8002 subcmd 3 + 4.
+        # Bob leaves via 4001{0,0} -> 4002(0); empty room is deleted and Alice (now in lobby)
+        # gets 8002 subcmd 3 + 4, then F-37 full op=1 re-adding Bob's avatar.
         b.send(4001, struct.pack("<ii", 0, 0))
-        self.assertEqual(struct.unpack("<i", await b.expect(8008)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
         self.assertNotIn(room_no, self.server.rooms)
         self.assertEqual(struct.unpack("<ii", await a.expect(8002)), (3, room_no))
         self.assertEqual(await a.expect(8002), struct.pack("<i", 4))
-        # Returning to Lobby clears chief/ready on peers' CObserverSystem via 47B Lobby op=2.
         p_upd = await a.expect(6017)
-        self.assertEqual(len(p_upd), 47)
-        self.assertEqual(struct.unpack_from("<ii", p_upd, 0), (2, self.server.accounts["bob"].uid))
+        n_items = struct.unpack_from("<i", p_upd, 65)[0]
+        self.assertEqual(len(p_upd), 150 + 4 * n_items)
+        self.assertEqual(struct.unpack_from("<ii", p_upd, 0), (1, self.server.accounts["bob"].uid))
+        self.assertEqual(read_cstr(p_upd[8:23]), "BobChar")
+        self.assertEqual(struct.unpack_from("<ii", p_upd, 23), (0, 0))  # chief=0, ready=0
+        self.assertEqual(_6017_slot(p_upd), 0)
         self.assertEqual(read_cstr(p_upd[8:23]), "BobChar")
         self.assertEqual(struct.unpack_from("<ii", p_upd, 23), (0, 0))  # chief=0, ready=0
 
@@ -1132,10 +1163,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.server.rooms[room_no].playing = False
         self.server.online["solo"].stage = "room"
         a.send(6022, struct.pack("<i", 0))
-        # F-33: start rejection uses room system chat (5002 type=9), not 6025{-1} (NET_012).
+        # F-33/F-41: room chat (5002 type=9) explains why, then 6025{-8} silently unlocks
+        # Room+1853 / Start / Leave WITHOUT popping the misleading NET_012 virtual-IP dialog.
         pn = await a.expect(5002)
         self.assertEqual(struct.unpack_from("<iB", pn, 0), (9, 0))
         self.assertIn(b"balanced", pn[24:])
+        self.assertEqual(struct.unpack("<i", await a.expect(6025)), (-8,))
 
         # Playing room rejects new joiners with wire -1 (MATCH_052) + 5002 explanation (F-32).
         self.cfg.allow_solo_start = True
@@ -1167,8 +1200,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         # may be broadcast to the remaining teammate.
         b.send(8007, struct.pack("<i", 0))
         b.send(4001, struct.pack("<ii", 0, 0))
-        self.assertEqual(struct.unpack("<i", await b.expect(8008)), (0,))
-        self.assertEqual(struct.unpack("<i", await b.expect(8008)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
         p = await c.expect(6017)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 3)  # first is op=3 remove
         p = await c.expect(6017)
@@ -1306,7 +1339,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await self.await_lobby_self(lb, "carol")
 
     async def test_game_end_return_to_room_and_lobby(self) -> None:
-        """M-02 / D-05: Room -> Game -> 8107 -> Room resync; Game 4001 -> 8064 Lobby + auto-abort."""
+        """M-02 / D-05 / F-36: Room -> Game -> 8107 -> Room resync; Game 4001 -> 4002 Lobby."""
         self.cfg.gm_accounts = frozenset({"alice"})
         a = await self.enter_lobby("alice", char_name="AliceChar")
         await self.await_lobby_self(a, "alice")
@@ -1320,8 +1353,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         a.send(8005, struct.pack("<i", 1))
         _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
         self.assertEqual(res, 0)
-        self.assertEqual(struct.unpack_from("<ii", await b.expect(8002), 0), (1, rno))
-        await b.expect(8002)
+        self.assertEqual(struct.unpack_from(
+            "<ii", await self.expect_lobby_8002(b, entering_char="AliceChar"), 0), (1, rno))
         a.send(6018, struct.pack("<i", 0))
         await self.recv_room_init(a)
         b.send(8005, struct.pack("<ii", 0, rno))
@@ -1400,27 +1433,29 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             p_add = await other.expect(6017)
             self.assertEqual(struct.unpack_from("<i", p_add, 0)[0], 1)
 
-        # 2) Start again, then Bob exits from Game via 4001{1,0}: Bob gets 8064 (NOT 8008!),
+        # 2) Start again, then Bob exits from Game via 4001{1,0}: Bob gets 4002 (NEVER 8064!),
         #    and Alice (left alone in Game) is auto-pulled back to Room via 8107.
         a.send(6022, struct.pack("<i", 0))
         for cl in (a, b):
             self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
         self.assertTrue(room.playing)
         b.send(4001, struct.pack("<ii", 1, 0))
-        self.assertEqual(struct.unpack("<i", await b.expect(8064)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
         self.assertEqual(struct.unpack("<i", await a.expect(8107)), (0,))
         self.assertFalse(room.playing)
         self.assertIsNone(self.server.online["bob"].room)
         self.assertEqual(self.server.online["bob"].stage, "lobby")
         self.assertEqual(self.server.online["alice"].stage, "room")
         self.assertEqual(list(room.members), ["alice"])
-        # Dave (in ch1 lobby) gets room 8002 updates then Bob's 47B Lobby op=2 clearing chief/ready.
+        # Dave (in ch1 lobby) gets room 8002 updates then F-37 full op=1 for Bob (chief=0/ready=0).
         frames_d = await d.collect_until(6017)
         self.assertTrue(all(pid == 8002 for pid, _ in frames_d[:-1]))
         lu = frames_d[-1][1]
-        self.assertEqual((len(lu), struct.unpack_from("<i", lu, 0)[0]), (47, 2))
+        self.assertEqual(struct.unpack_from("<i", lu, 0)[0], 1)
+        self.assertEqual(len(lu), 150 + 4 * struct.unpack_from("<i", lu, 65)[0])
         self.assertEqual(read_cstr(lu[8:23]), "BobChar")
-        # After 8064 -> Lobby, Bob re-enters Lobby UI and requests 8001: sees room rno waiting.
+        self.assertEqual(struct.unpack_from("<ii", lu, 23), (0, 0))
+        # After 4002 -> Lobby, Bob re-enters Lobby UI and requests 8001: sees room rno waiting.
         b.send(8001, struct.pack("<iii", 1, 0, 1))
         frames_b = await b.collect_until(6017, stop_op=4)
         self.assertIn(rno, [struct.unpack_from("<i", pl, 4)[0]
@@ -1466,8 +1501,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         a.send(8005, struct.pack("<i", 1))
         _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
         self.assertEqual(res, 0)
-        self.assertEqual(struct.unpack_from("<ii", await b.expect(8002), 0), (1, rno))
-        await b.expect(8002)  # end
+        self.assertEqual(struct.unpack_from(
+            "<ii", await self.expect_lobby_8002(b, entering_char="TestPlayer"), 0), (1, rno))
         # Carol's 8001 in ch2 sees 0 rooms, and joining ch1's room_no is rejected (-1).
         cc.send(8001, struct.pack("<iii", 0, 0, 1))
         frames = await cc.collect_until(6017, stop_op=4)
@@ -1569,12 +1604,17 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             pk = await cl.expect(4006)
             self.assertEqual((read_cstr(pk[:15]), read_cstr(pk[15:30])), ("TestPlayer", "BobChar"))
         self.assertEqual(struct.unpack_from("<i", await a.expect(6017), 0)[0], 3)
-        # Bob's real client auto-sends 8007 upon 4006 -> exactly ONE 8008{0}, stage back to lobby.
+        # Bob's real client auto-sends 8007 upon 4006 -> exactly ONE 4002{0}, stage back to lobby,
+        # and Dave (ch1 lobby) receives Bob's F-37 op=1 avatar re-add (was missing before!).
         b.send(8007, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await b.expect(8008)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
         self.assertIsNone(self.server.online["bob"].room)
         self.assertEqual(self.server.online["bob"].stage, "lobby")
         self.assertTrue(self.server.online["bob"]._in_lobby_presence)  # F-30
+        frames_d = await d.collect_until(6017)
+        self.assertTrue(all(pid == 8002 for pid, _ in frames_d[:-1]))
+        self.assertEqual(struct.unpack_from("<i", frames_d[-1][1], 0)[0], 1)
+        self.assertEqual(read_cstr(frames_d[-1][1][8:23]), "BobChar")
 
     async def test_split_port_mode(self) -> None:
         await self.server.stop()
@@ -1771,8 +1811,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         a.send(8005, struct.pack("<i", 1))
         _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
         self.assertEqual(res, 0)
-        await b.expect(8002)
-        await b.expect(8002)
+        await self.expect_lobby_8002(b, entering_char="AliceChar")
         a.send(6018, struct.pack("<i", 0))
         await self.recv_room_init(a)
         b.send(8005, struct.pack("<ii", 0, rno))
@@ -1864,6 +1903,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             pkt = await cl.expect(5002)
             self.assertEqual(struct.unpack_from("<i", pkt, 0)[0], 9)
             self.assertIn(b"res=-1", pkt)
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (-2,))  # F-41 NET_025 unlock
         self.assertFalse(room.playing)
         self.assertIsNone(room.handshake)
         self.assertEqual(self.server.online["alice"].stage, "room")
@@ -1879,6 +1919,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         for cl in (a, b):
             pkt = await cl.expect(5002)
             self.assertIn(b"STUN failed", pkt)
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (-1,))  # F-41 NET_012 unlock
         self.assertFalse(room.playing)
         self.assertIsNone(room.handshake)
 
@@ -1891,6 +1932,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             pkt = await cl.expect(5002)
             self.assertIn(b"timeout waiting for 32101", pkt)
             self.assertIn(b"BobChar", pkt)
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (-2,))  # F-41 NET_025 unlock
         self.assertFalse(room.playing)
         self.assertIsNone(room.handshake)
         self.cfg.p2p_init_timeout = 1.0
@@ -1901,7 +1943,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await bot_b.do_32100(reply=False)
         self.assertTrue(room.playing)
         a.send(8007, struct.pack("<i", 0))
-        self.assertEqual(struct.unpack("<i", await a.expect(8008)), (0,))
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))
         rem = await b.expect(6017)  # op=3 remove Alice
         self.assertEqual(struct.unpack_from("<i", rem, 0)[0], 3)
         chief_upd = await b.expect(6017)  # op=2 Bob becomes new room master
@@ -1910,6 +1952,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(struct.unpack_from("<i", chief_upd, 23)[0], 1)  # iChief @23
         pkt = await b.expect(5002)
         self.assertIn(b"cancelled", pkt)
+        self.assertEqual(struct.unpack("<i", await b.expect(6025)), (-8,))  # F-41 silent unlock
         self.assertFalse(room.playing)
         self.assertIsNone(room.handshake)
         self.assertEqual(list(room.members), ["bob"])
@@ -1929,8 +1972,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         a.send(8005, struct.pack("<i", 1))
         _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
         self.assertEqual(res, 0)
-        await b.expect(8002)
-        await b.expect(8002)
+        await self.expect_lobby_8002(b, entering_char="AliceChar")
         a.send(6018, struct.pack("<i", 0))
         await self.recv_room_init(a)
         b.send(8005, struct.pack("<ii", 0, rno))
@@ -2002,10 +2044,10 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(room.result_timer)
         await resync_room_after_8107()
 
-        # ---- Match 3: Bob exits Game to Lobby via 8063 -> lone Alice pulled back via 8107 ----
+        # ---- Match 3: Bob exits Game to Lobby via 8063 -> single 4002 (no 8064 crash!) ----
         await start_and_return_to_room()
         b.send(8063, b"")
-        self.assertEqual(struct.unpack("<i", await b.expect(8064)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
         self.assertEqual(self.server.online["bob"].stage, "lobby")
         self.assertEqual(struct.unpack("<i", await a.expect(8107)), (0,))
         self.assertEqual(self.server.online["alice"].stage, "room")
@@ -2028,8 +2070,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         a.send(8005, struct.pack("<i", 1))
         _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
         self.assertEqual(res, 0)
-        await b.expect(8002)
-        await b.expect(8002)
+        await self.expect_lobby_8002(b, entering_char="AliceChar")
         a.send(6018, struct.pack("<i", 0))
         await self.recv_room_init(a)
         b.send(8005, struct.pack("<ii", 0, rno))
@@ -2620,7 +2661,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 if pid == 8006:
                     self.assertEqual(struct.unpack("<iiiB", pl), (0, 0, rno, 0))
                     break
-                self.assertEqual(pid, 8002)  # lobby room-upsert broadcasts precede own 8006
+                self.assertIn(pid, (8002, 6017))  # F-37 op=3 + lobby 8002 precede own 8006
         # Drain join broadcasts (6017 op=1 for each joiner) before requesting full room init.
         await self.sync_barrier(a, b, c, d)
         for cl in (b, c, d):
@@ -2644,7 +2685,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         # F-18: elected P2P Host (Alice) exits Game -> match ends immediately for ALL 3 remaining
         # players even though 2v1 could otherwise stay stuck in Game forever.
         a.send(8063, b"")
-        self.assertEqual(struct.unpack("<i", await a.expect(8064)), (0,))
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))
         self.assertFalse(room.playing)
         self.assertEqual(room.host_account, "")
         for cl in (b, c, d):
@@ -2704,6 +2745,366 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         d.send(5001, struct.pack("<iI", 9, 6) + b"third3\x00")
         p = await d.expect(5002)
         self.assertEqual(p[24:31], b"third3\x00")
+
+    async def test_r12_result_golobby_race_and_avatar_sync(self) -> None:
+        """F-36 / F-37: Result button_golobby (7012 BEFORE 4001) -> 4002(0) (never 8064/8008);
+        lobby 3D avatars are removed (op=3) on room entry, re-added (op=1) on return/kick,
+        and 8001 self-sync never includes players currently inside a room."""
+        self.cfg.allow_solo_start = False
+        a = await self.enter_lobby("alice", char_name="AliceChar")
+        await self.await_lobby_self(a, "alice")
+        b = await self.enter_lobby("bob", char_name="BobChar")
+        await self.await_lobby_self(b, "bob")
+        await a.expect(6017)  # Bob op=1
+        c = await self.enter_lobby("carol", char_name="CarolChar")
+        await self.await_lobby_self(c, "carol")
+        await a.expect(6017)
+        await b.expect(6017)  # Carol op=1
+
+        # Alice creates -> Bob & Carol see op=3(AliceChar) before 8002(1)+8002(4).
+        a.send(8005, struct.pack("<i", 1))
+        _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+        self.assertEqual(res, 0)
+        for cl in (b, c):
+            self.assertEqual(struct.unpack_from(
+                "<ii", await self.expect_lobby_8002(cl, entering_char="AliceChar"), 0), (1, rno))
+        a.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(a)
+
+        # Bob joins -> Carol sees op=3(BobChar) before 8002(2)+8002(4).
+        b.send(8005, struct.pack("<ii", 0, rno))
+        self.assertEqual(struct.unpack("<iiiB", await b.expect(8006)), (0, 0, rno, 0))
+        self.assertEqual(struct.unpack_from(
+            "<ii", await self.expect_lobby_8002(c, entering_char="BobChar"), 0), (2, rno))
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        await a.expect(6017)
+
+        # F-37 kick path (room already None server-side): Bob sends 8007 -> single 4002(0),
+        # Carol gets 8002(2)+8002(4) then full op=1(BobChar, chief=0, ready=0, slot=0).
+        a.send(5503, cstr("BobChar", 15))
+        for cl in (a, b):
+            await cl.expect(4006)
+        self.assertEqual(struct.unpack_from("<i", await a.expect(6017), 0)[0], 3)
+        self.assertEqual(struct.unpack_from("<ii", await c.expect(8002), 0), (2, rno))
+        await c.expect(8002)
+        b.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
+        lu = await c.expect(6017)
+        self.assertEqual(struct.unpack_from("<i", lu, 0)[0], 1)
+        self.assertEqual(read_cstr(lu[8:23]), "BobChar")
+        self.assertEqual(struct.unpack_from("<ii", lu, 23), (0, 0))
+        self.assertEqual(_6017_slot(lu), 0)
+
+        # Bob's Lobby OnInit 8001 self-sync must contain ONLY lobby users (Bob+Carol), NOT Alice.
+        b.send(8001, struct.pack("<iii", 0, 0, 1))
+        frames_b = await b.collect_until(6017, stop_op=4)
+        lobby_names = [
+            read_cstr(pl[8:23]) for pid, pl in frames_b
+            if pid == 6017 and len(pl) >= 23 and struct.unpack_from("<i", pl, 0)[0] == 1
+        ]
+        self.assertEqual(set(lobby_names), {"BobChar", "CarolChar"})
+        self.assertNotIn("AliceChar", lobby_names)
+
+        # Bob rejoins for a 1v1 match.
+        b.send(8005, struct.pack("<ii", 0, rno))
+        self.assertEqual(struct.unpack("<iiiB", await b.expect(8006)), (0, 0, rno, 0))
+        await self.expect_lobby_8002(c, entering_char="BobChar")
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        await a.expect(6017)
+
+        a.send(6022, struct.pack("<i", 0))
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
+        room = self.server.rooms[rno]
+        self.assertTrue(room.playing)
+        start_upd = await c.expect(8002)  # _enter_game_now marks room playing=1 in lobby
+        self.assertEqual(struct.unpack_from("<i", start_upd, 86)[0], 1)
+        await c.expect(8002)
+
+        # Bob clicked button_goroom first; Alice (last finisher) clicks button_golobby.
+        b.send(6200, b"")
+        b.send(7012, struct.pack("<i", 1))
+        await asyncio.sleep(0.02)
+        self.assertTrue(room.playing)
+        # Exact CInterfaceLayer_Result::sub_7F7B80 wire order (L485772..485774): 7012 THEN 4001!
+        a.send(7012, struct.pack("<i", 1))
+        a.send(4001, struct.pack("<ii", 0, 0))
+        self.assertEqual(struct.unpack("<i", await a.expect(8107)), (0,))  # 7012 ended match first
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))  # 4001 -> 4002 (not 8008!)
+        self.assertEqual(struct.unpack("<i", await b.expect(8107)), (0,))
+        self.assertEqual(self.server.online["alice"].stage, "lobby")
+        self.assertIsNone(self.server.online["alice"].room)
+        self.assertEqual(self.server.online["bob"].stage, "room")
+        self.assertEqual(list(room.members), ["bob"])
+        self.assertTrue(room.members["bob"].chief)
+        # Carol gets end_room_game 8002 + leave_room 8002 + Alice's op=1 re-add.
+        frames_c = await c.collect_until(6017)
+        self.assertEqual([pid for pid, _ in frames_c], [8002, 8002, 8002, 8002, 6017])
+        self.assertEqual(read_cstr(frames_c[-1][1][8:23]), "AliceChar")
+        with self.assertRaises(TimeoutError):
+            await asyncio.wait_for(a.recv(), 0.05)  # no duplicate 8064/8008 trailing frame
+
+    async def test_r12_handshake_unlock_and_lobby_gm_kick(self) -> None:
+        """F-41 / F-38: non-master leaving mid-handshake AND master 6046 cancel both emit
+        6025{-8} so the master's Start/Leave buttons unlock; Lobby 5503 is GM-only disconnect
+        (never silently dropped by STAGE_ALLOW, never sends Room-only 4006)."""
+        self.cfg.p2p_handshake = True
+        self.cfg.allow_solo_start = False
+        a = await self.enter_lobby("alice", char_name="AliceChar")
+        await self.await_lobby_self(a, "alice")
+        b = await self.enter_lobby("bob", char_name="BobChar")
+        await self.await_lobby_self(b, "bob")
+        await a.expect(6017)
+
+        async def make_1v1_room() -> int:
+            a.send(8005, struct.pack("<i", 1))
+            _, res, rno, _ = struct.unpack("<iiiB", await a.expect(8006))
+            self.assertEqual(res, 0)
+            await self.expect_lobby_8002(b, entering_char="AliceChar")
+            a.send(6018, struct.pack("<i", 0))
+            await self.recv_room_init(a)
+            b.send(8005, struct.pack("<ii", 0, rno))
+            self.assertEqual(struct.unpack("<iiiB", await b.expect(8006)), (0, 0, rno, 0))
+            b.send(6018, struct.pack("<i", 0))
+            await self.recv_room_init(b)
+            await a.expect(6017)
+            return rno
+
+        # (a) Non-master Bob leaves while 32100.. handshake is pending -> Alice unlocked.
+        rno = await make_1v1_room()
+        room = self.server.rooms[rno]
+        a.send(6022, struct.pack("<i", 0))
+        await a.expect(32100)
+        await b.expect(32100)
+        self.assertIsNotNone(room.handshake)
+        b.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
+        self.assertEqual(struct.unpack_from("<i", await a.expect(6017), 0)[0], 3)  # room op=3 Bob
+        pn = await a.expect(5002)
+        self.assertIn(b"left during P2P handshake", pn)
+        self.assertEqual(struct.unpack("<i", await a.expect(6025)), (-8,))
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.handshake)
+        self.assertTrue(room.members["alice"].chief)
+        # Master can immediately leave (Room+1853 gate cleared server-side state too).
+        a.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))
+        self.assertNotIn(rno, self.server.rooms)
+        # Drain Alice's lobby op=1 on Bob before next room.
+        await b.collect_until(6017)
+
+        # (b) Master 6046 cancel mid-handshake -> everyone gets 5002 + 6025{-8}; non-chief 6046 no-op.
+        rno = await make_1v1_room()
+        room = self.server.rooms[rno]
+        a.send(6022, struct.pack("<i", 0))
+        await a.expect(32100)
+        await b.expect(32100)
+        b.send(6046, struct.pack("<i", 0))  # non-master cancel must NOT abort
+        await asyncio.sleep(0.02)
+        self.assertIsNotNone(room.handshake)
+        a.send(6046, struct.pack("<i", 0))
+        for cl in (a, b):
+            self.assertIn(b"cancelled by AliceChar", await cl.expect(5002))
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (-8,))
+        self.assertFalse(room.playing)
+        self.assertIsNone(room.handshake)
+
+        # (c) F-38: both return to Lobby; non-GM Lobby /kick denied, GM Lobby /kick disconnects.
+        a.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))
+        self.assertEqual(struct.unpack_from("<i", await b.expect(6017), 0)[0], 3)  # room op=3 Alice
+        chief_b = await b.expect(6017)  # Bob promoted to chief (43B op=2)
+        self.assertEqual(struct.unpack_from("<i", chief_b, 23)[0], 1)
+        b.send(8007, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await b.expect(4002)), (0,))
+        # Each sees the other's op=1 return announcement (after Bob's 8002 room-remove pair on a).
+        self.assertEqual(struct.unpack("<ii", await a.expect(8002)), (3, rno))
+        await a.expect(8002)
+        await a.expect(6017)
+        # Alice left while Bob was still in Room; Bob's Lobby OnInit 8001 syncs both avatars.
+        b.send(8001, struct.pack("<iii", 0, 0, 1))
+        frames_b = await b.collect_until(6017, stop_op=4)
+        b_names = {
+            read_cstr(pl[8:23]) for pid, pl in frames_b
+            if pid == 6017 and len(pl) >= 23 and struct.unpack_from("<i", pl, 0)[0] == 1
+        }
+        self.assertEqual(b_names, {"AliceChar", "BobChar"})
+        self.assertEqual(self.server.online["alice"].stage, "lobby")
+        self.assertEqual(self.server.online["bob"].stage, "lobby")
+
+        b.send(5503, cstr("AliceChar", 15))
+        pn = await b.expect(5002)
+        self.assertEqual(struct.unpack_from("<i", pn, 0)[0], 0)  # Lobby chat_type=0
+        self.assertIn(b"GM permission", pn)
+        self.assertIn("alice", self.server.online)
+
+        self.cfg.gm_accounts = frozenset({"alice"})
+        a.send(5503, cstr("BobChar", 15))
+        pn_a = await a.expect(5002)
+        self.assertEqual(struct.unpack_from("<i", pn_a, 0)[0], 0)
+        self.assertIn(b"disconnected 'BobChar'", pn_a)
+        saw_notice = False
+        with self.assertRaises(asyncio.IncompleteReadError):
+            while True:
+                pid, pl = await b.recv()
+                if pid == 5002 and b"kicked from the channel" in pl:
+                    saw_notice = True
+                self.assertNotEqual(pid, 4006)  # Lobby has no 4006 handler
+        self.assertTrue(saw_notice)
+        await asyncio.sleep(0.02)
+        self.assertNotIn("bob", self.server.online)
+
+    async def test_r12_p2p_guards_cli_and_storage(self) -> None:
+        """F-39 / F-40 / H-13: relay fail-closed whitelist + peer_addr reset on reuse; ENet
+        half-open per-IP cap & 5s/20s expiry; 32103 pub/loc IP validation; 40/40 CLI wiring;
+        storage passwd --create account validation & collision-free default char name."""
+        # --- F-39 relay: empty whitelist drops; reuse clears learned peer_addr ---
+        mgr = P2PRelayManager("127.0.0.1", "127.0.0.1")
+        mgr.start()
+        loop = asyncio.get_running_loop()
+        tr, _ = await loop.create_datagram_endpoint(asyncio.DatagramProtocol, local_addr=("127.0.0.1", 0))
+        try:
+            pair = await mgr.allocate(
+                "ra", "rb", label_a="A", label_b="B", ips_a=set(), ips_b={"127.0.0.1"}
+            )
+            assert pair is not None
+            tr.sendto(b"\xd1\x31probe", ("127.0.0.1", pair.port_for("rb")))
+            await asyncio.sleep(0.03)
+            self.assertEqual(pair.dropped, 1)
+            self.assertEqual(pair.peer_addr, {})
+            pair.peer_addr["ra"] = ("127.0.0.1", 55555)
+            again = await mgr.allocate(
+                "ra", "rb", label_a="A", label_b="B",
+                ips_a={"127.0.0.1"}, ips_b={"127.0.0.1"},
+            )
+            self.assertIs(again, pair)
+            self.assertEqual(pair.peer_addr, {})  # F-39 stale learned port cleared
+        finally:
+            tr.close()
+            await mgr.close()
+
+        # --- F-39 ENet: half-open per-IP cap, ACK establishes, 5s vs 20s expiry ---
+        enet = ENetStunProtocol()
+        enet._send_raw = lambda addr, data: None  # type: ignore[method-assign]
+
+        def send_connect(ip: str, port: int, cid: int) -> None:
+            cmd = bytearray(40)
+            struct.pack_into(">HHI", cmd, 4, 1, 1400, 32768)
+            struct.pack_into(">I", cmd, 12, 2)  # ENet CONNECT channelCount is big-endian
+            struct.pack_into("<I", cmd, 36, cid)
+            enet._handle_connect(bytes(cmd), 0, (ip, port))
+
+        for i in range(MAX_UNESTABLISHED_PER_IP):
+            send_connect("198.51.100.1", 20000 + i, 0x1000 + i)
+        self.assertEqual(len(enet._peers), MAX_UNESTABLISHED_PER_IP)
+        send_connect("198.51.100.1", 29999, 0x9999)  # 17th half-open from same IP dropped
+        self.assertEqual(len(enet._peers), MAX_UNESTABLISHED_PER_IP)
+        send_connect("198.51.100.2", 20000, 0x2000)  # different IP unaffected
+        self.assertEqual(len(enet._peers), MAX_UNESTABLISHED_PER_IP + 1)
+
+        p0 = enet._peers[("198.51.100.1", 20000)]
+        self.assertFalse(p0.established)
+        (ch_ff, ack_seq), _out = next(iter(p0.unacked.items()))
+        self.assertEqual(ch_ff, 0xFF)
+        ack_pkt = struct.pack("<IH", p0.connect_id, 0) + struct.pack(  # dst peer = SERVER_PEER_ID (0)
+            ">BBHHH", 0x01, 0xFF, 0, ack_seq, 0
+        )
+        enet.datagram_received(ack_pkt, p0.addr)
+        self.assertTrue(p0.established)
+
+        now = time.monotonic()
+        for peer in enet._peers.values():
+            peer.last_seen = now - 6.0  # > 5s unestablished TTL, < 20s established TTL
+        enet._expire_peers()
+        self.assertEqual(list(enet._peers), [p0.addr])
+        p0.last_seen = time.monotonic() - 21.0
+        enet._expire_peers()
+        self.assertEqual(enet._peers, {})
+
+        # --- F-40: 32103 endpoint validation against TCP peer ---
+        hs = GameStartHandshake(
+            self.server, GameRoom(room_no=1, title="t"), 1,
+            on_success=lambda *_: None, on_failure=lambda *_: None,
+        )
+        part = _Participant(
+            account="mallory", char_name="Mallory",
+            conn=SimpleNamespace(peer_ip="203.0.113.50"), order=0, chief=False,  # type: ignore[arg-type]
+        )
+        part.stun = StunReport(1, 0, "198.51.100.99", 5000, "8.8.8.8", 5001, 20, 0, 0)
+        norm = hs._normalized_endpoint(part)
+        self.assertEqual(norm.pub_ip, "203.0.113.50")   # pinned to TCP peer
+        self.assertEqual(norm.pub_port, 5000)           # keep NAT-mapped port when status==0
+        self.assertEqual((norm.loc_ip, norm.loc_port), ("", 0))  # spoofed public loc_ip dropped
+        self.assertEqual(hs._allowed_ips(part), {"203.0.113.50"})
+
+        part.stun = StunReport(1, 0, "203.0.113.50", 5000, "192.168.1.7", 5001, 20, 0, 0)
+        norm = hs._normalized_endpoint(part)
+        self.assertEqual((norm.loc_ip, norm.loc_port), ("192.168.1.7", 5001))  # RFC1918 kept
+        part.stun = StunReport(1, 0, "203.0.113.50", 5000, "100.64.0.7", 5001, 20, 0, 0)
+        self.assertEqual(hs._normalized_endpoint(part).loc_ip, "100.64.0.7")  # CGNAT non-global kept
+        part.stun = StunReport(1, 0, "203.0.113.50", 5000, "203.0.113.50", 5000, 20, 0, 0)
+        self.assertEqual(hs._normalized_endpoint(part).loc_ip, "203.0.113.50")  # direct public IP kept
+
+        # --- H-13: CLI flags parse & every ServerConfig field is wired in main() ---
+        ns = build_arg_parser().parse_args([
+            "--handshake-timeout", "4.5", "--idle-timeout", "90",
+            "--p2p-net-type", "2", "--p2p-init-timeout", "3",
+            "--p2p-stun-timeout", "6", "--p2p-punch-timeout", "7",
+            "--p2p-speed-timeout", "2.5", "--p2p-host-timeout", "8",
+            "--p2p-client-timeout", "11",
+        ])
+        self.assertEqual(
+            (ns.handshake_timeout, ns.idle_timeout, ns.p2p_net_type, ns.p2p_init_timeout,
+             ns.p2p_stun_timeout, ns.p2p_punch_timeout, ns.p2p_speed_timeout,
+             ns.p2p_host_timeout, ns.p2p_client_timeout),
+            (4.5, 90.0, 2, 3.0, 6.0, 7.0, 2.5, 8.0, 11.0),
+        )
+        tree = ast.parse(Path("server/fs_server.py").read_text())
+        cfg_cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ServerConfig")
+        cfg_fields = {
+            st.target.id for st in cfg_cls.body
+            if isinstance(st, ast.AnnAssign) and isinstance(st.target, ast.Name)
+        }
+        main_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+        ctor = next(
+            n for n in ast.walk(main_fn)
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "ServerConfig"
+        )
+        self.assertEqual(cfg_fields - {k.arg for k in ctor.keywords}, set())
+        self.assertEqual(len(cfg_fields), 40)
+
+        # --- storage CLI: passwd --create validates account name & avoids char-name collision ---
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(Path(tmp) / "cli.db")
+            rc_bad = storage_mod.main(["--db", db, "passwd", "guest_1", "--create", "--password", "pw"])
+            self.assertEqual(rc_bad, 2)
+            st = AccountStore(db)
+            st.open()
+            try:
+                self.assertFalse(st.account_exists("guest_1"))
+                next_uid, _ = st.counters()
+                # Pre-occupy Player_{next_uid} so the next --create would collide without fix.
+                st.unique_char_name("seed")
+                uid0 = st.reserve_uid()
+                from server.fs_server import AccountSession
+                seed = AccountSession(
+                    account="seed", uid=uid0, ticket=b"A" * 36,
+                    chars=[CharSummary(char_id=st.reserve_char_id(), name=f"Player_{next_uid + 1}")],
+                )
+                st.save_account(seed)
+            finally:
+                st.close()
+            rc_ok = storage_mod.main(["--db", db, "passwd", "cli_user", "--create", "--password", "pw"])
+            self.assertEqual(rc_ok, 0)
+            st2 = AccountStore(db)
+            st2.open()
+            try:
+                rows = {r["account"]: r for r in st2.load_all()}
+                self.assertEqual(rows["cli_user"]["chars"][0].name, f"Player_{next_uid + 1}2")
+            finally:
+                st2.close()
 
 
 if __name__ == "__main__":

@@ -64,6 +64,11 @@ FIXED_CMD_SIZES = {
 RETRANSMIT_INTERVAL = 0.25
 RETRANSMIT_MAX = 12
 PEER_IDLE_TIMEOUT = 20.0
+# F-39: unauthenticated CONNECT flood guards. A peer is "established" only once the client
+# ACKs our 0xFF VERIFY_CONNECT (proving it received the server-chosen seq at that source IP).
+MAX_PEERS = 512
+MAX_UNESTABLISHED_PER_IP = 16
+UNESTABLISHED_IDLE_TIMEOUT = 5.0
 
 
 @dataclass
@@ -89,6 +94,7 @@ class _Peer:
     unacked: dict[tuple[int, int], _Outgoing] = field(default_factory=dict)
     last_seen: float = field(default_factory=time.monotonic)
     verified: bool = False
+    established: bool = False
 
 
 def _clamp_mtu(mtu: int) -> int:
@@ -253,7 +259,8 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
 
             if cmd == CMD_ACKNOWLEDGE:
                 ack_seq = struct.unpack_from(">H", data, pos + 4)[0]
-                peer.unacked.pop((channel, ack_seq), None)
+                if peer.unacked.pop((channel, ack_seq), None) is not None and channel == 0xFF:
+                    peer.established = True
             elif cmd == CMD_SEND_RELIABLE:
                 dlen = struct.unpack_from(">H", data, pos + 4)[0]
                 payload = data[pos + 6 : pos + 6 + dlen]
@@ -285,10 +292,23 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
             # Duplicate CONNECT before our VERIFY_CONNECT was ACKed: resend with same seq.
             self._send_verify_connect(peer)
             return
-        if len(self._peers) >= 512 and peer is None:
-            self._expire_peers()
-            if len(self._peers) >= 512:
+        if peer is None:
+            # F-39: bound half-open CONNECT state per source IP before touching the global table.
+            unestablished_from_ip = sum(
+                1 for p in self._peers.values() if not p.established and p.addr[0] == addr[0]
+            )
+            if unestablished_from_ip >= MAX_UNESTABLISHED_PER_IP:
                 return
+            if len(self._peers) >= MAX_PEERS:
+                self._expire_peers()
+                if len(self._peers) >= MAX_PEERS:
+                    # Evict the oldest half-open peer first; never drop established STUN clients.
+                    half_open = [p for p in self._peers.values() if not p.established]
+                    if half_open:
+                        oldest = min(half_open, key=lambda p: p.last_seen)
+                        self._peers.pop(oldest.addr, None)
+                if len(self._peers) >= MAX_PEERS:
+                    return
         peer = _Peer(
             addr=addr,
             connect_id=connect_id,
@@ -304,9 +324,11 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
     # -- maintenance --------------------------------------------------------
 
     def _expire_peers(self) -> None:
-        cutoff = time.monotonic() - PEER_IDLE_TIMEOUT
-        for addr in [a for a, p in self._peers.items() if p.last_seen < cutoff]:
-            self._peers.pop(addr, None)
+        now = time.monotonic()
+        for addr, p in list(self._peers.items()):
+            ttl = PEER_IDLE_TIMEOUT if p.established else UNESTABLISHED_IDLE_TIMEOUT
+            if now - p.last_seen >= ttl:
+                self._peers.pop(addr, None)
 
     async def _maintain_loop(self) -> None:
         try:

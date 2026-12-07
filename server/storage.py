@@ -36,7 +36,13 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
-from server.protocol import ENCODING, CharSummary, filter_known_items
+from server.protocol import (
+    ENCODING,
+    CharSummary,
+    filter_known_items,
+    truncate_cp950_bytes,
+    validate_account_name,
+)
 
 if TYPE_CHECKING:
     from server.fs_server import AccountSession
@@ -426,6 +432,23 @@ class AccountStore:
             row = self._require().execute("SELECT 1 FROM accounts WHERE name=?", (name,)).fetchone()
             return row is not None
 
+    def unique_char_name(self, base: str) -> str:
+        """Collision-free <=14-byte CP950 character name across the whole DB (matches fs_server)."""
+        with self._lock:
+            taken = {
+                str(r[0]) for r in self._require().execute("SELECT name FROM characters").fetchall()
+            }
+        if base not in taken:
+            return base
+        base_raw = base.encode(ENCODING, errors="replace")
+        for i in range(2, 1000):
+            suffix = str(i)
+            prefix = truncate_cp950_bytes(base_raw, 14 - len(suffix)).decode(ENCODING)
+            cand = f"{prefix}{suffix}"
+            if cand not in taken:
+                return cand
+        raise RuntimeError(f"could not allocate a unique character name for {base!r}")
+
 
 def _build_cli() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="FreeStyle server account database tool (M-14)")
@@ -480,13 +503,18 @@ def main(argv: Optional[list[str]] = None) -> int:
                     return 1
                 from server.fs_server import AccountSession
 
+                prob = validate_account_name(args.account)
+                if prob is not None:
+                    print(f"error: cannot create account {args.account!r}: {prob}")
+                    return 2
                 uid = store.reserve_uid()
                 cid = store.reserve_char_id()
                 salt, digest, iters = hash_password(pw, iterations=args.iterations)
+                cname = store.unique_char_name(f"Player_{uid}")
                 acct = AccountSession(
                     account=args.account, uid=uid,
                     ticket=secrets.token_hex(18).upper().encode("ascii"),
-                    chars=[CharSummary(char_id=cid, name=f"Player_{uid}")],
+                    chars=[CharSummary(char_id=cid, name=cname)],
                     pw_salt=salt, pw_hash=digest, pw_iters=iters,
                 )
                 store.save_account(acct, touch_auth=True)

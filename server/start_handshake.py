@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import enum
+import ipaddress
 import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, Iterable, Optional, Sequence
@@ -290,20 +291,61 @@ class GameStartHandshake:
             names = []
         return ", ".join(names) or "?"
 
+    @staticmethod
+    def _trusted_local_ip(loc_ip: str, peer_ip: str) -> str:
+        """F-40: only advertise a client's self-reported loc_ip for 32106 LAN punching when it
+        is non-global (RFC1918 / loopback / link-local / CGNAT) or equals its TCP peer_ip.
+
+        A stock client fills loc_ip from getsockname() (private behind NAT, or its own public
+        IP when directly connected). Rejecting any other globally routable IP stops a modified
+        client from naming a third-party victim that every peer's 32106 punch would UDP-flood.
+        """
+        if not loc_ip:
+            return ""
+        if loc_ip == peer_ip:
+            return loc_ip
+        try:
+            ip = ipaddress.ip_address(loc_ip)
+        except ValueError:
+            return ""
+        return loc_ip if not ip.is_global else ""
+
     def _normalized_endpoint(self, part: _Participant) -> StunReport:
-        """Fill empty STUN fields from the TCP peer only for loopback/local bring-up."""
+        """Validate 32103 against the TCP peer before any endpoint is advertised to roommates.
+
+        Stock clients copy pub_ip:pub_port verbatim from our ENet STUN '0' echo (sub_AEF100
+        L835183..835203), so pub_ip must equal the TCP peer_ip; only STUN-timeout fallback
+        (L835144) copies loc_ip into pub_ip. Pin pub_ip to peer_ip whenever they disagree and
+        sanitize loc_ip via _trusted_local_ip (F-40).
+        """
         rep = part.stun
         assert rep is not None
+        peer_ip = part.conn.peer_ip
         pub_ip, pub_port = rep.pub_ip, rep.pub_port
-        if not pub_ip and part.conn.peer_ip:
-            pub_ip = part.conn.peer_ip
-        if not pub_port and pub_ip == rep.loc_ip:
-            pub_port = rep.loc_port
-        if not pub_port and pub_ip == part.conn.peer_ip:
-            pub_port = rep.loc_port
-        if pub_ip != rep.pub_ip or pub_port != rep.pub_port:
+        if peer_ip and pub_ip and pub_ip != peer_ip:
+            LOG.warning(
+                "room %d seq=%d [%s] 32103 pub_ip %s != TCP peer %s; pinning to TCP peer (F-40)",
+                self.room.room_no, self.seq, part.char_name, pub_ip, peer_ip,
+            )
+            pub_ip = peer_ip
+            if rep.status != 0:
+                pub_port = 0
+        if not pub_ip and peer_ip:
+            pub_ip = peer_ip
+        loc_ip = self._trusted_local_ip(rep.loc_ip, peer_ip)
+        loc_port = rep.loc_port if loc_ip else 0
+        if rep.loc_ip and not loc_ip:
+            LOG.warning(
+                "room %d seq=%d [%s] dropped untrusted public loc_ip %r (TCP peer %s, F-40)",
+                self.room.room_no, self.seq, part.char_name, rep.loc_ip, peer_ip,
+            )
+        if not pub_port and pub_ip == loc_ip:
+            pub_port = loc_port
+        if not pub_port and pub_ip == peer_ip:
+            pub_port = loc_port
+        if (pub_ip, pub_port, loc_ip, loc_port) != (rep.pub_ip, rep.pub_port, rep.loc_ip, rep.loc_port):
             rep = StunReport(
-                rep.seq, rep.status, pub_ip, pub_port, rep.loc_ip, rep.loc_port,
+                rep.seq, rep.status, pub_ip, pub_port, loc_ip, loc_port,
                 rep.avg_rtt, rep.flag548, rep.err,
             )
             part.stun = rep
@@ -374,9 +416,11 @@ class GameStartHandshake:
 
     @staticmethod
     def _allowed_ips(p: _Participant) -> set[str]:
+        # F-39/F-40: only validated addresses (TCP peer + normalized STUN report). A private
+        # LAN loc_ip can never arrive at a public relay, so keep the whitelist minimal.
         ips = {p.conn.peer_ip}
-        if p.stun is not None:
-            ips.update((p.stun.pub_ip, p.stun.loc_ip))
+        if p.stun is not None and p.stun.pub_ip == p.conn.peer_ip:
+            ips.add(p.stun.pub_ip)
         return {ip for ip in ips if ip}
 
     def _needs_relay(self, client: _Participant, host: _Participant) -> bool:

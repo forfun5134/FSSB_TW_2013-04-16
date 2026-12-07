@@ -995,34 +995,55 @@ def build_6025(res: int = 0) -> bytes:
 
     res == 0 pops Room and pushes CLogicLayer_GamePlayGround (writes start.log
     "S2C_STARTGAME_REQ\\t6025\\tProcess_StartGame\\tLogicLayer Start", L499082).
+    res != 0 (F-33/F-41): L499024..499041 ALWAYS resets Room+1853=0 and re-enables
+    button_gamestart for the room master (without it, both Start and Leave stay disabled!).
+    Popup dialogs only fire for specific codes:
+      -1 T_MSG_NET_012 (虛擬IP問題) / -2 T_MSG_NET_025 (其他玩家沒有回應)
+      -3..-5 T_MSG_LEAGUE_008..010 / -6 NET_013 / -7 NET_014 / -10 T_MSG_NET_025
+    Any other non-zero code (e.g. -8) unlocks silently so 5002 room chat can explain why.
+    """
+    return struct.pack("<i", res)
+
+
+def build_4002(res: int = 0) -> bytes:
+    """Exit-to-lobby result valid in BOTH Room and Game/Result layers (F-36): 4B {i32 res}.
+
+    Room sub_80D250 (L494251..494253) binds BOTH 4002 (0xFA2) and 8008 (0x1F48) to sub_81AE40
+    (L500004): res==0 pops Room -> BackGround[14] + Lobby[2] (or ClubLobby[57]); res==1 also
+    pops T_MSG_MATCH_060 (idle room closed).
+    Game TCP pump sub_A28430 (L744072 case 4002) -> CLogicLayer_GamePlayGround::sub_982FE0
+    (vtable +332, L665324): res==0 resets the Room singleton (sub_82F970) and posts event 39
+    to window 60 (sub_933F60 L628231 -> sub_936830 L629313), which clears Logic/Render/UI
+    (4,0) and pushes REAL BackGround[14] + Lobby[2] pointers — never NULL like 8064!
     """
     return struct.pack("<i", res)
 
 
 def build_8008(res: int = 0) -> bytes:
-    """Leave-room / room-closed result, S->C 4002/8008 (sub_81AE40, 0x0081AE40, L500003): 4B.
+    """Room-only leave-room result, S->C 8008 (sub_81AE40, 0x0081AE40, L500004): 4B {i32 res}.
 
-    {i32 res}: 0 pops Room back to Lobby; 1 shows T_MSG_MATCH_060 (idle room closed).
-    NOTE: Room/VSLobby only — CLogicLayer_Game::sub_A28430 has NO 8008 case! In Game use
-    8064 (-> Lobby) or 8107 (-> Room) via build_game_end instead.
+    Prefer build_4002() for C->S 4001/8007/8063 replies: Game has NO 8008 case in sub_A28430,
+    and Result button_golobby sends 7012{1} BEFORE 4001/8007 (L485772..485774), so 7012 may
+    already have flipped server stage to "room" while the client is still in Game/Result.
+    4002 is handled identically to 8008 in Room AND safely in Game regardless of timing.
     """
     return struct.pack("<i", res)
 
 
 def build_game_end(res: int = 0) -> bytes:
-    """S->C 8107 (Game -> Room) / 8064 (Game -> Lobby) GameENDPacket: 4B {i32 0} (payload unread).
+    """S->C 8107 (Game -> Room) GameENDPacket: 4B {i32 0} (payload unread). DO NOT use for 8064.
 
     CLogicLayer_Game TCP pump sub_A28430 (0x00A28430):
-      - case 8107 (L743842) / case 8064 (L743840) -> sub_A2C910 (0x00A2C910, L745282,
-        prints "GameENDPacket-----------------"). sub_A2C910 NEVER dereferences a3/a4.
-      - With m_Observer(0x11B687C)==0 and mgr+5708==0 (normal match, reset in Lobby OnInit
-        L370261), v48 = layer 2 (Lobby) and v45 = layer 3 (Room).
-      - 8107: pops Game (Logic/Render/UI), clears mgr+6604/mgr+4824, pushes Room and calls
-        sub_805F10(room, 1) (L491489: room+1228=1, room+1853 self-ready=0). Room re-show then
-        sends 8023 (sub_806050 L491836) + 6018 (sub_831840 L509921) for full room resync.
-      - 8064: pops Game and pushes Lobby (layer 2), whose init resends 6012/6167/8001.
-    GamePlayGround UI sub_933F60 (L628174) has neither event 1 (6017) nor event 8 (4002),
-    so neither 6017 nor 4002 leaves the Game layer; 8008 is not in sub_A28430 at all.
+      - case 8107 (L743847) -> sub_A2C910 (0x00A2C910, L745282): pops Game (Logic/Render/UI),
+        clears mgr+6604/mgr+4824, pushes Room[3] and calls sub_805F10(room, 1) (L491489:
+        room+1228=1, room+1853 self-ready=0). Room re-show then sends 8023 (sub_811F00
+        L496248) + 6018 (sub_831840 L509921) for full room resync.
+      - case 8064 (L743844) ERRATA (F-36, overturns M-02/old comment): in sub_A2C910 /
+        sub_A28430 machine code, m_Observer (0x11B687C, written only at 0x5C9351 from INI)
+        == 0 leaves v48 = nullptr, so case 8064 enqueues (op=1, NULL). Queue consumer
+        sub_5969A0 dereferences [eax] at 0x596B4D with NO NULL check -> 0xC0000005 crash on
+        every normal player! Use build_4002(0) for Game -> Lobby instead.
+    GamePlayGround UI sub_933F60 (L628174) also has no event 1 (6017).
     """
     return struct.pack("<i", res)
 

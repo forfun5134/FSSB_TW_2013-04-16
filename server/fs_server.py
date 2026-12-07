@@ -15,7 +15,7 @@ Implements:
   * Room chat (5001 type=9 room / type=4 team-only -> 5002), team switch 6020->6021+6017(op=2),
     ready 15301->6017(op=2), start 6022->32100..32115 P2P handshake (ENet STUN on UDP) ->
     6025(0) handoff to CLogicLayer_GamePlayGround (docs/03, docs/07; --no-p2p-handshake for
-    direct 6025 in TCP-only tests), leave 8007/4001->8008(0) (docs/07)
+    direct 6025 in TCP-only tests), leave 8007/4001/8063->4002(0) valid in Room & Game (F-36)
   * Heartbeat 20000->20001 and client send-error report 32118 logging
   * M-14 SQLite persistence + PBKDF2-HMAC-SHA256 auth (server/storage.py, docs/06 §8)
 
@@ -65,6 +65,7 @@ from server.protocol import (
     build_1004_login,
     build_1024,
     build_1032,
+    build_4002,
     build_4016_unlock,
     build_15402,
     build_4006,
@@ -78,7 +79,6 @@ from server.protocol import (
     build_6017_mark_dirty,
     build_6017_remove,
     build_6017_sweep,
-    build_6017_update_lobby_user,
     build_6017_update_room_user,
     build_6021,
     build_6025,
@@ -98,7 +98,6 @@ from server.protocol import (
     build_8002_remove,
     build_8002_upsert,
     build_8006,
-    build_8008,
     build_8024,
     build_8081,
     build_8083,
@@ -154,6 +153,8 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     7415: _LOBBY_LIKE,
     8001: _LOBBY_LIKE,
     8029: _LOBBY_LIKE,
+    # ClubLobby (sub_645C50 / sub_64E770) also runs under stage="lobby". Game event 17
+    # (sub_69F880, FreeCourt/M-12) has no 8006 S2C handler anyway, so keep 8005 lobby-only.
     8005: _LOBBY_LIKE,
     8080: _LOBBY_LIKE,
     8082: _LOBBY_LIKE,
@@ -172,11 +173,19 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     6173: frozenset({"room"}),
     6175: frozenset({"room"}),
     4003: frozenset({"room"}),
-    5503: frozenset({"room"}),
+    6046: frozenset({"room"}),
+    # F-38: Lobby /kick (sub_702D30 L380982..381005, GM/PCBang-gated locally) sends the exact
+    # same 15B 5503 as Room /kick (sub_825E40 L506192); restricting to "room" dropped it.
+    5503: frozenset({"lobby", "room"}),
     5507: _LOBBY_LIKE,
     8007: _ROOM_LIKE,
     4001: frozenset({"lobby", "room", "game"}),  # 8007+4001 may arrive on the same click
 }
+
+# 6025 non-zero code outside {-1,-2,-3,-4,-5,-6,-7,-10}: sub_818590 resets Room+1853=0 and
+# re-enables button_gamestart (L499024..499041) WITHOUT popping a misleading NET_012 dialog
+# (F-33/F-41); the precise rejection reason is delivered via 5002 type=9 room chat.
+START_REJECT_UNLOCK = -8
 
 
 @dataclass
@@ -729,6 +738,22 @@ class FreeStyleServer:
             peer.send(8002, pkt)
             peer.send(8002, end)
 
+    def _remove_lobby_avatar_from_peers(self, conn: "ClientConnection") -> None:
+        """F-37: entering a Room removes the player's court-side 3D avatar from lobby peers.
+
+        Room sub_813C60 and Lobby sub_B0BE80 share ONE CObserverSystem singleton per client
+        (app->vtable[92]()); peers must receive 6017 op=3 on room entry and op=1 on return
+        (op=2 is ignored once the entry was removed, sub_B0BE80 case 2 L848232).
+        """
+        if not (conn._in_lobby_presence and self.cfg.spawn_lobby_avatar):
+            return
+        if conn.account is None or not conn.account.chars:
+            return
+        rm = build_6017_remove(conn._current_char().name)
+        for peer in self.lobby_peers(conn.channel_id):
+            if peer is not conn:
+                peer.send(6017, rm)
+
     def create_room(self, conn: "ClientConnection", title: str = "") -> Optional[GameRoom]:
         """Create a waiting room, or return None if the account has no character (F-24)."""
         if conn.account is None:
@@ -736,6 +761,7 @@ class FreeStyleServer:
         ch = conn.account.current_char()
         if ch is None:
             return None
+        self._remove_lobby_avatar_from_peers(conn)
         room_no = self._next_room_no
         self._next_room_no += 1
         room = GameRoom(
@@ -774,6 +800,7 @@ class FreeStyleServer:
             return None, -1
         slot = room.free_slot(team)
         assert slot is not None
+        self._remove_lobby_avatar_from_peers(conn)
         room.members[conn.account.account] = RoomMember(conn=conn, team=team, slot=slot)
         conn.room = room
         conn.stage = "room"
@@ -918,10 +945,17 @@ class FreeStyleServer:
         hs.relays.clear()
         self._enter_game_now(room, host_account=host_account)
 
-    def _on_handshake_failed(self, room: GameRoom, hs: GameStartHandshake, reason: str) -> None:
-        if room.handshake is not hs:
-            return
-        room.handshake = None
+    def _abort_room_start(self, room: GameRoom, reason: str, *, code: int = START_REJECT_UNLOCK) -> None:
+        """Cancel a pending P2P start and return the Room UI to its idle/unlocked state (F-41).
+
+        Clicking button_gamestart (L504078) or the 5s auto-start (L492904) disables the Start
+        AND Leave buttons locally and sets Room+1853=1 BEFORE sending 6022. Only S->C 6025
+        with res!=0 (sub_818590 L499024..499041) or 6047 clears +1853 on the room master;
+        sending 5002 chat alone leaves the master permanently stuck in the room.
+        """
+        if room.handshake is not None:
+            room.handshake.cancel()
+            room.handshake = None
         room.playing = False
         self._cancel_room_timers(room)
         room.finish_votes.clear()
@@ -929,13 +963,26 @@ class FreeStyleServer:
         self._release_room_relays(room)
         if self.rooms.get(room.room_no) is not room or not room.members:
             return
-        notice = build_5002(9, "System", f"Game start failed: {reason}")
+        notice = build_5002(9, "System", reason)
+        unlock = build_6025(code)
         for m in list(room.members.values()):
             m.ready = False
             if m.conn.stage == "room" and not m.conn.writer.is_closing():
                 m.conn.send(5002, notice)
+                m.conn.send(6025, unlock)
         self.broadcast_room_upsert(room, subcmd=2)
-        LOG.info("room %d back to waiting after handshake abort: %s", room.room_no, reason)
+        LOG.info("room %d back to waiting after start abort (6025 res=%d): %s",
+                 room.room_no, code, reason)
+
+    def _on_handshake_failed(self, room: GameRoom, hs: GameStartHandshake, reason: str) -> None:
+        if room.handshake is not hs:
+            return
+        # Official 6025 error semantics (sub_818590 L498906..499023):
+        #   -1 -> T_MSG_NET_012 "因虛擬IP問題，無法執行遊戲。" (STUN / ENet init failure)
+        #   -2 -> T_MSG_NET_025 "其他玩家沒有回應" (peer / Host / Client no response)
+        upper = reason.upper()
+        code = -1 if ("STUN" in upper or "ENET" in upper) else -2
+        self._abort_room_start(room, f"Game start failed: {reason}", code=code)
 
     def broadcast_system(self, text: str, channel_id: Optional[int] = None) -> int:
         """Channel/global system notice with per-layer chat_type (D-05).
@@ -1005,31 +1052,22 @@ class FreeStyleServer:
                 elif room.handshake is None:
                     # Everyone still on the Result screen already clicked button_goroom.
                     self._maybe_finish_match(room)
-            self.broadcast_room_upsert(room, subcmd=2)
             if start_abort:
-                notice = build_5002(9, "System", start_abort)
-                for m in list(room.members.values()):
-                    if m.conn.stage == "room" and not m.conn.writer.is_closing():
-                        m.conn.send(5002, notice)
+                # F-41: if a NON-master left mid-handshake, the master still has Room+1853=1;
+                # 6025{START_REJECT_UNLOCK} must reset it or Start/Leave stay greyed out.
+                self._abort_room_start(room, start_abort)
+            else:
+                self.broadcast_room_upsert(room, subcmd=2)
         if notify_self and not conn.writer.is_closing():
             conn.stage = "lobby"
             conn._in_lobby_presence = True
-            if was_in_game:
-                # Game TCP pump sub_A28430 has NO 8008 handler: 8064 (sub_A2C910) pops Game->Lobby.
-                conn.send(8064, build_game_end(0))
-                LOG.info("[%s] left room %d from Game -> 8064 (back to lobby)", conn.label, room.room_no)
-            else:
-                conn.send(8008, build_8008(close_res))
-                LOG.info("[%s] left room %d -> 8008(%d) (back to lobby)", conn.label, room.room_no, close_res)
-            # Reset any stale chief/ready flags on the court-side Lobby observer (47B op=2).
-            if conn.account.chars:
-                upd = build_6017_update_lobby_user(
-                    name=conn._current_char().name, uid=conn.account.uid, chief=0, ready=0,
-                    club_logo=-1, slot=0,
-                )
-                for peer in self.lobby_peers(conn.channel_id):
-                    if peer is not conn:
-                        peer.send(6017, upd)
+            # F-36: NEVER send 8064 (NULL Lobby pointer -> 0x596B4D crash when m_Observer==0).
+            # 4002 is bound to sub_81AE40 in Room AND to sub_982FE0 -> sub_936830 in Game/Result;
+            # both push a REAL Lobby[2] pointer regardless of 7012/8107 transition timing.
+            conn.send(4002, build_4002(close_res))
+            LOG.info("[%s] left room %d%s -> 4002(%d) (back to lobby)",
+                     conn.label, room.room_no, " from Game" if was_in_game else "", close_res)
+            conn._announce_lobby_avatar()
 
     def _prune_redirects(self, peer_ip: str) -> list[PendingRedirect]:
         now = time.monotonic()
@@ -1802,6 +1840,20 @@ class ClientConnection:
             club_logo=0,
         )
 
+    def _announce_lobby_avatar(self) -> None:
+        """F-37: re-add self to lobby peers' CObserverSystem with chief=0/ready=0/slot=0.
+
+        Called on return from Room/Game (including kicked players whose room is already None).
+        Only peers already in stage="lobby" are targeted; our own client gets the full
+        op=0 + op=1 + op=4 resync when its Lobby OnInit sends 8001/8029 (on_8001).
+        """
+        if not (self.cfg.spawn_lobby_avatar and self.account and self.account.chars):
+            return
+        me_pkt = self._lobby_user_pkt(self)
+        for peer in self._lobby_peers():
+            if peer is not self:
+                peer.send(6017, me_pkt)
+
     def _send_lobby_users(self, *, announce: bool = False, sync: bool = False) -> None:
         if not (self.cfg.spawn_lobby_avatar and self.account and self.account.chars):
             self.send(6017, build_6017_sweep())
@@ -2321,8 +2373,10 @@ class ClientConnection:
         room, me = self.room, self._room_member()
         if room is None or me is None:
             return
-        # FIXED (F-33): 6025{-1} pops T_MSG_NET_012 ("因虛擬IP問題，無法執行遊戲。") on the
-        # client — report start rejections via room system chat (5002 type=9) instead.
+        # F-33 / F-41: 6025{-1} would pop the misleading T_MSG_NET_012 ("因虛擬IP問題...").
+        # Explain via 5002 type=9 room chat AND send 6025{START_REJECT_UNLOCK} (-8) when no
+        # handshake is running: sub_818590 L499024..499041 resets Room+1853=0 and re-enables
+        # Start/Leave for any res!=0 outside {-1,-2,-3,-4,-5,-6,-7,-10} without a popup.
         if trigger_pid == 6022 and not me.chief:
             self._send_system("Only the room master can start the game.")
             return
@@ -2338,6 +2392,8 @@ class ClientConnection:
             else:
                 why = f"Cannot start the match right now (teams {c0} vs {c1})."
             self._send_system(why)
+            if room.handshake is None and not room.playing:
+                self.send(6025, build_6025(START_REJECT_UNLOCK))
             LOG.info("[%s] %d start rejected (teams %d vs %d, ready=%s): %s",
                      self.label, trigger_pid, c0, c1, ready_list, why)
             return
@@ -2436,9 +2492,16 @@ class ClientConnection:
 
     async def on_6046(self, p: bytes) -> None:
         """sub_812240(0) sends 6046 (4B) from button_gamepause (L504234, practice mode) or
-        popup cancel (event 32, L508755). It is NOT a start-game request — never start here."""
+        popup cancel (event 32, L508755). It is NOT a start-game request — never start here.
+        If the master cancels while our P2P start handshake is still pending, abort + unlock."""
+        room, me = self.room, self._room_member()
+        if room is not None and me is not None and me.chief and room.handshake is not None:
+            self.server._abort_room_start(
+                room, f"Game start cancelled by {self._current_char().name}."
+            )
+            return
         LOG.info("[%s] 6046 pause/cancel (%dB) in room=%s ignored (not a start request)",
-                 self.label, len(p), self.room.room_no if self.room else None)
+                 self.label, len(p), room.room_no if room else None)
 
     async def on_6012(self, p: bytes) -> None:
         """Lobby OnInit (sub_6EE640 L370558) sends 6012{0} (4B) to request the full local
@@ -2466,27 +2529,26 @@ class ClientConnection:
             self.server.leave_room(self, notify_self=True, close_res=0)
         else:
             # Kicked players were already removed server-side (notify_self=False) after 4006;
-            # their own 8007/4001 arrives here -> send the single 8008(0) that pops Room UI.
+            # their own 8007/4001 arrives here -> single 4002(0) pops Room/Game UI (F-36) and
+            # op=1 restores their lobby avatar on peers (F-37; previously missing on kicks).
             if self.stage in ("room", "game"):
                 self.stage = "lobby"
                 self._in_lobby_presence = True
-            self.send(8008, build_8008(0))
+                self._announce_lobby_avatar()
+            self.send(4002, build_4002(0))
 
     async def on_8007(self, p: bytes) -> None:
-        """Leave room (sub_8124F0, 4B {i32 0}). Client may also send 4001 on the same click."""
+        """Leave room (sub_8124F0, 4B {i32 0}; Result button_golobby sub_8043B0 L490734) -> 4002(0)."""
         self._leave_current_room()
 
     async def on_4001(self, p: bytes) -> None:
-        """Leave room companion packet (sub_8123D0, 8B {is_mode5, 0}) -> 4002/8008 share sub_81AE40."""
+        """Leave room (sub_8123D0, 8B; Game button_exit L628520 / Result sub_8043B0 L490726) -> 4002(0)."""
         self._leave_current_room()
 
     async def on_8063(self, p: bytes) -> None:
-        """Game exit-to-lobby request (0B, sub_A28230 L743496 / button_exit L336412) -> 8064."""
+        """Game exit-to-lobby request (0B, sub_A28230 L743496 / observer button_exit L336412) -> 4002(0)."""
         if self.stage == "game":
             self._leave_current_room()
-            if self.room is None and not self.writer.is_closing():
-                self.stage = "lobby"
-                self.send(8064, build_game_end(0))
         else:
             LOG.debug("[%s] 8063 outside Game (stage=%s) ignored", self.label, self.stage)
 
@@ -2661,15 +2723,43 @@ class ClientConnection:
         LOG.info("[%s] 4003 invite %s -> room %d (whisper notification)", self.label, target, rno)
 
     async def on_5503(self, p: bytes) -> None:
-        """Room /kick <name> (sub_825E40 L506192, 15B char[15]) -> broadcast 4006 (30B, sub_8306A0).
+        """15B char[15] /kick <name> from Room (sub_825E40 L506192) OR Lobby (sub_702D30 L380982, F-38).
 
-        Client 4006 handler makes the kicked player send 8007/4001 itself. We remove the member
-        server-side with notify_self=False so Lobby never receives a duplicate 8008.
+        Room: master-only -> broadcast 4006 (30B, sub_8306A0); client's 4006 handler sends
+        8007/4001 itself, so remove server-side with notify_self=False (single 4002 on leave).
+        Lobby: client gates on sub_445880()[63] (GM/PCBang); enforce _is_gm() server-side and
+        disconnect the target from the channel. Lobby has NO 4006 S2C handler (sub_707910/
+        sub_70xxxx switch), so never send 4006 outside a Room.
         """
+        target_name = read_cstr(p[:15]) if len(p) >= 15 else ""
+        if self.room is None:
+            if self.stage != "lobby":
+                return
+            if not self._is_gm():
+                LOG.warning("[%s] Lobby 5503 /kick %r denied (not GM)", self.label, target_name)
+                self._send_system("/kick: GM permission required in the lobby.")
+                return
+            victim_conn = self.server.find_by_char_name(target_name) if target_name else None
+            if (
+                victim_conn is None
+                or victim_conn is self
+                or victim_conn.channel_id != self.channel_id
+                or (victim_conn.account is not None and (
+                    victim_conn.account.is_gm or victim_conn.account.account in self.cfg.gm_accounts
+                ))
+            ):
+                self._send_system(f"/kick: no kickable player '{target_name}' in this channel.")
+                return
+            kicker = self._current_char().name
+            victim_conn._send_system(f"You have been kicked from the channel by GM {kicker}.")
+            self._send_system(f"/kick: disconnected '{target_name}' from channel {self.channel_id}.")
+            LOG.info("[%s] Lobby 5503 GM kick %s (ch=%d) -> disconnect",
+                     self.label, target_name, self.channel_id)
+            victim_conn.writer.close()
+            return
         room = self._room_chief_only("kick players")
         if room is None:
             return
-        target_name = read_cstr(p[:15]) if len(p) >= 15 else ""
         chief_name = self._current_char().name
         victim = next((m for m in room.members.values() if m.char.name == target_name), None)
         if victim is None or victim.conn is self:
@@ -2797,6 +2887,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="allow 1023/6385 re-auth without a matching 1004 token from non-loopback IPs")
     ap.add_argument("--redirect-ttl", type=float, default=60.0, metavar="SEC",
                     help="armed redirect entry lifetime in seconds (default: 60.0)")
+    ap.add_argument("--handshake-timeout", type=float, default=10.0, metavar="SEC",
+                    help="total deadline for plaintext 10->11->12 handshake (H-13; default: 10.0)")
+    ap.add_argument("--idle-timeout", type=float, default=180.0, metavar="SEC",
+                    help="close TCP connection after SEC without any C->S frame header (H-13; default: 180.0)")
     ap.add_argument("--game-duration", type=float, default=0.0, metavar="SEC",
                     help="auto-end started matches after SEC via 8107 back to Room (default: 0 = off)")
     ap.add_argument("--no-p2p-handshake", action="store_true",
@@ -2808,6 +2902,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="IP advertised in 32102 for STUN probes (default: --advertise-ip)")
     ap.add_argument("--p2p-bw-kbps", type=int, default=128, metavar="KBPS",
                     help="32108 peer upload probe rate in kbps (default: 128)")
+    ap.add_argument("--p2p-net-type", type=int, choices=(NET_TYPE_ENET,), default=NET_TYPE_ENET,
+                    help="P2P network backend sent in 32100 @8 (H-18; only 2=ENet is implemented)")
+    ap.add_argument("--p2p-init-timeout", type=float, default=8.0, metavar="SEC",
+                    help="wait for all 32101 replies after 32100 (H-13; default: 8.0)")
+    ap.add_argument("--p2p-stun-timeout", type=float, default=12.0, metavar="SEC",
+                    help="wait for all 32103 STUN reports after 32102 (H-13; default: 12.0)")
+    ap.add_argument("--p2p-punch-timeout", type=float, default=10.0, metavar="SEC",
+                    help="wait for all 32107 punch reports after each 32106 round (H-13; default: 10.0)")
+    ap.add_argument("--p2p-speed-timeout", type=float, default=5.0, metavar="SEC",
+                    help="wait for all 32109 upload reports after 32108 (H-13; default: 5.0)")
+    ap.add_argument("--p2p-host-timeout", type=float, default=10.0, metavar="SEC",
+                    help="wait for elected Host 32113 after 32112 (H-13; default: 10.0)")
+    ap.add_argument("--p2p-client-timeout", type=float, default=16.0, metavar="SEC",
+                    help="wait for all Client 32115 connect results after 32114 (H-13; default: 16.0)")
     ap.add_argument("--p2p-result-timeout", type=float, default=45.0, metavar="SEC",
                     help="after Host finishes (7012/6200), force 8107 back to Room if any client "
                          "has not clicked button_goroom within SEC (default: 45; 0 = off)")
@@ -2885,11 +2993,20 @@ def main(argv: Optional[list[str]] = None) -> None:
         allow_solo_start=not args.no_solo_start,
         require_ready=args.require_ready,
         redirect_ttl=args.redirect_ttl,
+        handshake_timeout=max(0.1, args.handshake_timeout),
+        idle_timeout=max(0.1, args.idle_timeout),
         game_duration=max(0.0, args.game_duration),
         p2p_handshake=not args.no_p2p_handshake,
         p2p_port=args.p2p_port,
         p2p_advertise_ip=args.p2p_advertise_ip,
+        p2p_net_type=args.p2p_net_type,
         p2p_bw_kbps=max(0, args.p2p_bw_kbps),
+        p2p_init_timeout=max(0.1, args.p2p_init_timeout),
+        p2p_stun_timeout=max(0.1, args.p2p_stun_timeout),
+        p2p_punch_timeout=max(0.1, args.p2p_punch_timeout),
+        p2p_speed_timeout=max(0.1, args.p2p_speed_timeout),
+        p2p_host_timeout=max(0.1, args.p2p_host_timeout),
+        p2p_client_timeout=max(0.1, args.p2p_client_timeout),
         p2p_result_timeout=max(0.0, args.p2p_result_timeout),
         p2p_relay=not args.no_p2p_relay,
         p2p_relay_max_pairs=max(1, args.p2p_relay_max_pairs),
