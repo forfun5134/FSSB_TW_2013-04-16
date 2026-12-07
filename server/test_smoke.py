@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import math
+from dataclasses import replace
 import re
 import socket
 import struct
@@ -31,7 +33,14 @@ from server.p2p_enet import (
 )
 from server.p2p_relay import P2PRelayManager
 from server.start_handshake import GameStartHandshake, _Participant
-from server.storage import DEFAULT_PBKDF2_ITERS, AccountStore, hash_password, verify_password
+from server.catalog import load_catalog
+from server.storage import (
+    DEFAULT_PBKDF2_ITERS,
+    INITIAL_ITEM_UID,
+    AccountStore,
+    hash_password,
+    verify_password,
+)
 from server.protocol import (
     CLIENT_VERSION,
     DEFAULT_ITEMS_FEMALE,
@@ -40,6 +49,7 @@ from server.protocol import (
     ROOT,
     TCPPacketCoder,
     CharSummary,
+    OwnedItem,
     P2PPeerEndpoint,
     StunReport,
     build_handshake_11,
@@ -65,6 +75,7 @@ from server.protocol import (
     encode_plain,
     filter_known_items,
     known_item_ids,
+    parse_7072,
     parse_handshake_11,
     parse_32101,
     parse_32103,
@@ -632,6 +643,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         c.send(6134, b"")
         p = await c.expect(6135)
         self.assertEqual(len(p), 16)
+        gate = await c.expect(8498)  # M-18: mgr+3888=0, mgr+3900=1 delete-button gate
+        self.assertEqual(struct.unpack("<6i", gate), (0, 0, 0, 1, 0, 0))
         char_cnt, can_create, acct_lv, _ = struct.unpack("<iiii", p)
         self.assertGreaterEqual(char_cnt, 1)
         self.assertEqual(can_create, 1 if char_cnt < 3 else 0)
@@ -683,11 +696,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         p = await c.expect(1004)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 0)
         if char_name is not None:
-            prev = self.server.accounts[account].chars[0]
-            self.server.accounts[account].chars[0] = CharSummary(
-                char_id=prev.char_id, name=char_name, level=10
-            )
-            self.server.save_now(self.server.accounts[account])
+            acct = self.server.accounts[account]
+            prev = acct.chars[0]
+            # Preserve R13 v2 fields (starter owned_items UIDs, BP/SP, skills) when renaming.
+            acct.chars[0] = replace(prev, name=char_name, level=10)
+            acct.sync_currency()
+            self.server.save_now(acct)
         ip, redir_port = await self.channel_to_redirect(c, account)
         lobby = await self.do_switch(c, ip, redir_port)
         lobby.send(6385, b"")
@@ -833,6 +847,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         back.send(6134, b"")
         p = await back.expect(6135)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 1)
+        await back.expect(8498)
 
     async def test_version_and_char_errors(self) -> None:
         bad = await self.new_client()
@@ -864,6 +879,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         # Session must stay alive after an error packet
         ok.send(6134, b"")
         await ok.expect(6135)
+        await ok.expect(8498)
 
         # Create character: 172B with name @70 -> 1032(0); duplicate name -> 1032(-3)
         req1031 = bytearray(172)
@@ -879,6 +895,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         ok.send(6134, b"")
         p = await ok.expect(6135)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 2)
+        await ok.expect(8498)
         # Regression (docs/08): background 6099 chain fetch must NOT overwrite selected_char.
         acct = self.server.accounts["err_acct"]
         acct.selected_char = 0
@@ -2254,9 +2271,13 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(set(self.server.accounts), {"alice", "bob"})
             re_a = self.server.accounts["alice"]
             self.assertTrue(re_a.is_gm)
-            self.assertEqual((re_a.points, re_a.cash, re_a.trophies, re_a.champion_count),
-                             (54321, 6789, 7, 2))
+            self.assertEqual((re_a.trophies, re_a.champion_count), (7, 2))
             self.assertEqual(re_a.selected_char, 1)
+            # R13 / F-21: BP/SP are per-character; GM op4/5 were applied to slot 0 TestPlayer,
+            # while slot 1 AltChar (newly created) keeps starter 5000/0 and mirrors acct.points/cash.
+            self.assertEqual((re_a.chars[0].bp, re_a.chars[0].sp), (54321, 6789))
+            self.assertEqual((re_a.chars[1].bp, re_a.chars[1].sp), (5000, 0))
+            self.assertEqual((re_a.points, re_a.cash), (re_a.chars[1].bp, re_a.chars[1].sp))
             self.assertEqual(re_a.chars[0].level, 25)
             self.assertEqual([c.char_id for c in re_a.chars], [cid_a0, cid_a1])
             self.assertNotEqual(re_a.pw_hash, b"s3cret!")
@@ -2275,6 +2296,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             await good.expect(1004)
             good.send(6134, b"")
             self.assertEqual(struct.unpack_from("<i", await good.expect(6135), 0)[0], 2)
+            await good.expect(8498)
             got = []
             for slot_arg in (-1, 0):
                 good.send(6099, struct.pack("<i", slot_arg))
@@ -3073,7 +3095,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "ServerConfig"
         )
         self.assertEqual(cfg_fields - {k.arg for k in ctor.keywords}, set())
-        self.assertEqual(len(cfg_fields), 40)
+        self.assertEqual(len(cfg_fields), 46)  # R13: +auto_create_char + 5 M-17/D-17 settlement knobs
 
         # --- storage CLI: passwd --create validates account name & avoids char-name collision ---
         with tempfile.TemporaryDirectory() as tmp:
@@ -3105,6 +3127,571 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(rows["cli_user"]["chars"][0].name, f"Player_{next_uid + 1}2")
             finally:
                 st2.close()
+
+    # -- R13: M-16 / M-18 / F-23 / M-11 / F-19 / F-20 / F-26 / F-27 / M-17 / D-17 --
+
+    @staticmethod
+    def _create8036(name: str, *, pos: int = 0, ctype: int = 1, face_idx: int = 8,
+                    height: int = 180, team: int = 300, sp_type: int = 0) -> bytes:
+        """73B Win9 sub_664730 create commit."""
+        p = bytearray(73)
+        struct.pack_into("<2i", p, 0, 2, 0)
+        p[8:23] = cstr(name, 15)
+        struct.pack_into("<4i", p, 23, pos, ctype, face_idx, height)
+        struct.pack_into("<i", p, 63, -1)
+        struct.pack_into("<i", p, 67, team)
+        struct.pack_into("<H", p, 71, sp_type)
+        return bytes(p)
+
+    @staticmethod
+    def _parse_6070_chain(pl: bytes) -> list[tuple[int, int, int, int]]:
+        out: list[tuple[int, int, int, int]] = []
+        off = 0
+        while off + 12 <= len(pl):
+            op, rc, code = struct.unpack_from("<3i", pl, off)
+            off += 12
+            if op == -1:
+                break
+            eq = 0
+            if op <= 1:
+                eq = pl[off]
+                off += 2
+            if rc in (11, 12):
+                off += 4
+            out.append((op, rc, code, eq))
+        return out
+
+    @staticmethod
+    def _stat7072(pts: int, reb: int = 0, ast: int = 0, sec: float = 180.0) -> bytes:
+        st = [0] * 14
+        st[0], st[1], st[2] = pts, reb, ast
+        return struct.pack("<14if5i", *st, sec, 0, 0, 0, 0, 0)
+
+    async def test_r13_create_and_delete_char_chain(self) -> None:
+        """M-16 Win8/Win9 8716/8051/8043/8036{0,1,2,5} + M-18 8498/8038/6211 + F-23 NOCASE."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(Path(tmp) / "chars.db")
+            await self._restart_server(db_path=db, auto_create_char=False)
+            c = await self.new_client()
+            c.send(1003, build_1003("newbie"))
+            self.assertEqual(struct.unpack_from("<i", await c.expect(1004), 0)[0], 0)
+            acct = self.server.accounts["newbie"]
+            self.assertEqual(acct.chars, [])
+
+            c.send(6134, b"")
+            self.assertEqual(struct.unpack("<4i", await c.expect(6135))[:2], (0, 1))
+            self.assertEqual(struct.unpack("<6i", await c.expect(8498)), (0, 0, 0, 1, 0, 0))
+
+            # Win8 init: 8716 -> 8717; 8051 -> 8052; 8043 -> 8044 (104B).
+            c.send(8716, b"\x00\x00")
+            p8717 = await c.expect(8717)
+            self.assertEqual((len(p8717) - 6) % 39, 0)
+            self.assertGreater(struct.unpack_from("<i", p8717, 2)[0], 0)
+            c.send(8051, struct.pack("<hh", 0, 0))
+            p8052 = await c.expect(8052)
+            self.assertEqual((len(p8052) - 6) % 54, 0)
+            self.assertGreaterEqual(struct.unpack_from("<i", p8052, 2)[0], 5)
+            c.send(8043, struct.pack("<i23s2i", 0, b"\x00" * 23, 1, 0))
+            self.assertEqual(len(await c.expect(8044)), 104)
+
+            # Win9: 8036{0} -> 128B (@12 is FACE id for c<face>.xml, @8 is ctype, @24 height/100).
+            c.send(8036, struct.pack("<6i", 0, 0, 2, 1, 8, 180))
+            p0 = await c.expect(8037)
+            self.assertEqual(len(p0), 128)
+            self.assertEqual(struct.unpack_from("<8i", p0, 0), (0, 2, 1, 0, 160, 200, 180, 300))
+            # 8036{1} (sub_664DC0 34B): @12=ctype, @16=pos, @20..28 preview items -> starter outfit.
+            c.send(8036, struct.pack("<8iH", 1, 0, 300, 1, 2, 0, 0, 0, 0))
+            p1 = await c.expect(8037)
+            sub, ct, _a, _b, _d, cnt = struct.unpack_from("<6i", p1, 0)
+            self.assertEqual((sub, ct, cnt), (1, 1, 4))
+            self.assertEqual(struct.unpack_from("<4i", p1, 24), default_items(1))
+            self.assertEqual(len(p1), 24 + 4 * cnt)
+            # Special-char eligibility at Lv1 -> 0.
+            c.send(8036, struct.pack("<5i", 5, 0, 300, 1, 2))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (5, 0))
+
+            # Name validation (F-29 / curse.txt) & special-char Lv16 gate.
+            from server.protocol import char_name_error_code
+            self.assertEqual(char_name_error_code("WayTooLongCharName"), -3)  # >14B pre-wire
+            for nm, want in (
+                ("AB", -3), ("Bad Name", -7),
+                ("Bad?Name", -5), ("System", -4), ("HeroFuck", -4),
+            ):
+                c.send(8036, self._create8036(nm))
+                self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, want), nm)
+            c.send(8036, self._create8036("SpecHero", sp_type=6))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, -6))
+
+            # Valid create commits once and persists starter outfit UIDs + BP=5000.
+            c.send(8036, self._create8036("NeoHero", pos=2, height=184))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, 1))
+            self.assertEqual([x.name for x in acct.chars], ["NeoHero"])
+            hero = acct.chars[0]
+            self.assertEqual((hero.position, hero.height, hero.face, hero.bp, hero.sp), (2, 184, 0, 5000, 0))
+            self.assertTrue(hero.owned_items)
+            self.assertTrue(all(o.item_uid >= INITIAL_ITEM_UID and o.equipped for o in hero.owned_items))
+
+            # F-23: a second account cannot create case-variant 'neohero'.
+            c2 = await self.new_client()
+            c2.send(1003, build_1003("other"))
+            await c2.expect(1004)
+            c2.send(8036, self._create8036("neohero"))
+            self.assertEqual(struct.unpack("<2i", await c2.expect(8037)), (2, -1))
+            self.assertTrue(self.server.char_name_exists("NEOHERO"))
+            await c2.close()
+
+            # Lock char -> 6212(-1); fill remaining 2 slots; 4th rejected with -10.
+            c.send(6211, cstr("NeoHero", 15))
+            self.assertEqual(struct.unpack("<i", await c.expect(6212)), (-1,))
+            for nm in ("Second", "ThirdX"):
+                c.send(8036, self._create8036(nm, ctype=4))
+                self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, 1), nm)
+            c.send(8036, self._create8036("Fourth"))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, -10))
+
+            # 6393 = button_character_left/right carousel focus notify (sub_615380 L277176),
+            # NOT delete: must sync selected_char without removing any character or replying.
+            c.send(6393, struct.pack("<i", 1) + cstr("Second", 15))
+            c.send(8716, b"\x00\x00")  # barrier packet after 6393
+            await c.expect(8717)
+            self.assertEqual([x.name for x in acct.chars], ["NeoHero", "Second", "ThirdX"])
+            self.assertEqual(acct.selected_char, 1)
+            c.send(6393, struct.pack("<i", 1) + cstr("NeoHero", 15))
+            c.send(8716, b"\x00\x00")
+            await c.expect(8717)
+            self.assertEqual(acct.selected_char, 0)
+            self.assertEqual(len(acct.chars), 3)
+
+            # M-18 delete: rc=0 @8 echoes 0-based slot (client erases map key slot+1).
+            c.send(8038, cstr("NoSuch", 15))
+            self.assertEqual(struct.unpack("<3i", await c.expect(8039))[:1], (-1,))
+            c.send(8038, cstr("Second", 15))
+            self.assertEqual(struct.unpack("<3i", await c.expect(8039)), (0, 0, 1))
+            self.assertEqual(struct.unpack("<6i", await c.expect(8498)), (0, 0, 0, 1, 0, 0))
+            self.assertEqual([x.name for x in acct.chars], ["NeoHero", "ThirdX"])
+            # Post-delete client sends 8307{120} (sub_622260 L282196) -> 8308{120, 0} (8B).
+            c.send(8307, struct.pack("<i", 120))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8308)), (120, 0))
+
+            # Restart on the same DB: empty-start setting honored, created chars + UIDs survive.
+            hero_uid0 = hero.char_id
+            hero_iuids = [o.item_uid for o in hero.owned_items]
+            await self._restart_server(db_path=db, auto_create_char=False)
+            re_n = self.server.accounts["NEWBIE"]  # F-23 case-insensitive account map
+            self.assertEqual([x.name for x in re_n.chars], ["NeoHero", "ThirdX"])
+            self.assertEqual(re_n.chars[0].char_id, hero_uid0)
+            self.assertEqual([o.item_uid for o in re_n.chars[0].owned_items], hero_iuids)
+            fresh = await self.new_client()
+            fresh.send(1003, build_1003("brandnew"))
+            await fresh.expect(1004)
+            self.assertEqual(self.server.accounts["brandnew"].chars, [])
+
+    async def test_r13_itemshop_and_myitemshop(self) -> None:
+        """M-11 ItemShop/MyItemShop 8 PIDs + F-19 shop stage isolation + F-21/F-28 persistence."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(Path(tmp) / "shop.db")
+            await self._restart_server(db_path=db)
+            cat = load_catalog()
+            a = await self.enter_lobby("shopper", char_name="ShopHero")
+            b = await self.enter_lobby("watcher", char_name="WatchMan")
+            await self.await_lobby_self(a, "shopper")
+            await self.await_lobby_self(b, "watcher")
+            while True:  # drain WatchMan op=1 on shopper
+                pid, pl = await a.recv()
+                if pid == 6017 and struct.unpack_from("<i", pl, 0)[0] == 1 and read_cstr(pl[8:23]) == "WatchMan":
+                    break
+            acct = self.server.accounts["shopper"]
+            acct.chars[0] = replace(acct.chars[0], bp=20000, sp=0)
+            acct.sync_currency()
+            self.server.save_now(acct)
+
+            # F-19: entering ItemShop removes lobby avatar from peers but stays in channel pop.
+            a.send(6061, struct.pack("<i", 0))
+            self.assertEqual(struct.unpack("<i", await a.expect(6062)), (0,))
+            self.assertEqual(struct.unpack_from("<i", await a.expect(6011), 0)[0], 1)
+            p96 = await a.expect(6096)  # owned badge push `{2, cnt, cnt*(code, 1)}`
+            self.assertEqual(struct.unpack("<ii", p96[:8])[0], 2)
+            self.assertEqual(len(p96), 8 + 8 * struct.unpack_from("<i", p96, 4)[0])
+            rm = await b.expect(6017)
+            self.assertEqual((struct.unpack_from("<ii", rm, 0), read_cstr(rm[8:23])), ((3, 0), "ShopHero"))
+            conn_a = self.server.online["shopper"]
+            conn_b = self.server.online["watcher"]
+            self.assertEqual(conn_a.stage, "itemshop")
+            self.assertNotIn(conn_a, list(conn_b._lobby_peers()))
+            self.assertEqual(self.server.channel_population(1), 2)
+
+            a.send(6095, b"")
+            hdr = struct.unpack("<ii", (await a.expect(6096))[:8])
+            self.assertEqual(hdr[0], 2)
+            self.assertGreaterEqual(hdr[1], 4)
+
+            # 6067 male/all stream: marker 1 -> 110B-stride chunks -> marker 4; @89 == 1.
+            a.send(6067, struct.pack("<3i", 0, 12, 0))
+            frames = await a.collect_until(6068, stop_op=4)
+            self.assertEqual(struct.unpack("<2i", frames[0][1]), (1, 0))
+            total_entries = 0
+            seen_prices: dict[int, tuple[int, int]] = {}
+            for _pid, pl in frames[1:-1]:
+                self.assertEqual((len(pl) - 12) % 110, 0)
+                cnt = (len(pl) - 12) // 110
+                self.assertLessEqual(cnt, 74)
+                total_entries += cnt
+                for i in range(cnt):
+                    e = pl[12 + 110 * i : 12 + 110 * (i + 1)]
+                    code = struct.unpack_from("<i", e, 16)[0]  # S[7] primary item_code
+                    coin, price = struct.unpack_from("<2i", e, 49)
+                    gate = struct.unpack_from("<i", e, 93)[0]   # S[36] = 49 + 11*4
+                    self.assertEqual(gate, 1)
+                    self.assertIn(coin, (0, 1))
+                    seen_prices[code] = (coin, price)
+            self.assertGreater(total_entries, 1000)
+            self.assertIn(321401, seen_prices)
+            self.assertEqual(seen_prices[321401], (1, 3000))  # 6068 coin: 1=BP (opposite of 6069!)
+
+            # 6079 pre-buy popup (61B) then 6069 buy (16B 6070 + 6077 + 6011 + 6096).
+            a.send(6079, struct.pack("<2i", 2, 321401))
+            p80 = await a.expect(6080)
+            self.assertEqual(len(p80), 61)
+            self.assertEqual(struct.unpack_from("<ii", p80, 0), (2, 0))
+            self.assertEqual(struct.unpack_from("<i", p80, 8)[0], 321401)
+            self.assertEqual(struct.unpack_from("<i", p80, 45)[0], 3000)
+            bp0 = acct.current_char().bp
+            a.send(6069, struct.pack("<iiiBi", 2, 321401, 0, 0, 0))
+            self.assertEqual(struct.unpack("<4i", await a.expect(6070)), (2, 0, 321401, -1))
+            self.assertEqual(struct.unpack("<3i", await a.expect(6077)), (0, 0, bp0 - 3000))
+            self.assertEqual(struct.unpack_from("<ii", await a.expect(6011), 51), (bp0 - 3000, 0))
+            await a.expect(6096)
+
+            # Duplicate (-5), unknown (-4), female-only (-4), SP item without SP (-1).
+            for code, coin, want in ((321401, 0, -5), (999999999, 0, -4)):
+                a.send(6069, struct.pack("<iiiBi", 2, code, coin, 0, 0))
+                self.assertEqual(struct.unpack("<4i", await a.expect(6070)), (2, want, code, -1))
+            female_only = next(it for it in cat.items.values()
+                               if it.valid_types and it.valid_types <= {4, 5})
+            a.send(6069, struct.pack("<iiiBi", 2, female_only.code, female_only.coin_opt, 0, 0))
+            self.assertEqual(struct.unpack("<4i", await a.expect(6070)), (2, -4, female_only.code, -1))
+            sp_item = next(it for it in cat.items.values()
+                           if 1 in it.valid_types and it.coin_opt == 1 and it.req_level <= 10)
+            a.send(6069, struct.pack("<iiiBi", 2, sp_item.code, 1, 0, 0))
+            self.assertEqual(struct.unpack("<4i", await a.expect(6070)), (2, -1, sp_item.code, -1))
+
+            # Official wire form `{op, -1 (default coin), item_code@8, color, opt_cnt}` also works:
+            # buy a second channel-4 shirt (321402) for same-slot swap chain test.
+            a.send(6069, struct.pack("<iiiBi", 2, -1, 321402, 0, 0))
+            self.assertEqual(struct.unpack("<4i", await a.expect(6070)), (2, 0, 321402, -1))
+            self.assertEqual(struct.unpack("<3i", await a.expect(6077)), (0, 0, bp0 - 6000))
+            await a.expect(6011)
+            await a.expect(6096)
+
+            # MyItemShop: 6061{1} -> 6062 + 6011; 6065 kind=2 page=0 -> 39B perm entries.
+            a.send(6061, struct.pack("<i", 1))
+            await a.expect(6062)
+            await a.expect(6011)
+            self.assertEqual(conn_a.stage, "myitemshop")
+            a.send(6065, struct.pack("<3i", 2, 0, 0))
+            p66 = await a.expect(6066)
+            kind66, total66, pg66, cnt66 = struct.unpack_from("<4i", p66, 0)
+            self.assertEqual((kind66, pg66), (2, 0))
+            self.assertGreaterEqual(total66, 3)  # starter upper + 321401 + 321402
+            self.assertEqual(len(p66), 17 + 39 * cnt66)
+            by_code: dict[int, tuple[int, int]] = {}
+            for i in range(cnt66):
+                uid_e, code_e, _z, _h, eq_e = struct.unpack_from("<iiiHi", p66, 16 + 39 * i)
+                by_code[code_e] = (uid_e, eq_e)
+            uid1, _ = by_code[321401]
+            uid2, _ = by_code[321402]
+
+            # Equip 321401: displaces starter upper 2313381 FIRST, then equips (@8 is item_code!).
+            a.send(6069, struct.pack("<4i", 0, uid1, 0, 0))
+            eq1 = await a.expect(6070)
+            self.assertEqual(len(eq1), 32)
+            self.assertEqual(self._parse_6070_chain(eq1), [(1, 0, 2313381, 0), (0, 0, 321401, 1)])
+            self.assertIn(321401, acct.current_char().items)
+            self.assertNotIn(2313381, acct.current_char().items)
+            self.assertEqual(struct.unpack("<3i", await a.expect(6077)), (0, 0, bp0 - 6000))
+            await a.expect(6011)
+            a.send(6069, struct.pack("<4i", 0, uid2, 0, 0))
+            sw = await a.expect(6070)
+            self.assertEqual(len(sw), 32)
+            self.assertEqual(self._parse_6070_chain(sw), [(1, 0, 321401, 0), (0, 0, 321402, 1)])
+            await a.expect(6077)
+            await a.expect(6011)
+
+            # Sell unequipped 321401 -> +sell_bp (3000//5 = 600) + 6077 + 6011 + 6096.
+            a.send(6069, struct.pack("<4i", 4, uid1, 0, 0))
+            self.assertEqual(struct.unpack("<4i", await a.expect(6070)), (4, 0, 321401, -1))
+            bp_after = bp0 - 6000 + cat.items[321401].sell_bp
+            self.assertEqual(struct.unpack("<3i", await a.expect(6077)), (0, 0, bp_after))
+            await a.expect(6011)
+            await a.expect(6096)
+
+            # 6063{0} back to Lobby -> watcher receives op=1 re-add (never op=2 after op=3).
+            a.send(6063, struct.pack("<i", 0))
+            self.assertEqual(struct.unpack("<i", await a.expect(6064)), (0,))
+            await a.expect(6011)
+            readd = await b.expect(6017)
+            self.assertEqual(struct.unpack_from("<i", readd, 0)[0], 1)
+            self.assertEqual(read_cstr(readd[8:23]), "ShopHero")
+            self.assertEqual(conn_a.stage, "lobby")
+
+            # F-28 / F-21: full restart preserves per-char BP, equipped 321402, sold 321401 gone.
+            await self._restart_server(db_path=db)
+            re_s = self.server.accounts["SHOPPER"].chars[0]
+            self.assertEqual((re_s.bp, re_s.sp), (bp_after, 0))
+            codes_owned = {o.item_code: o for o in re_s.owned_items}
+            self.assertNotIn(321401, codes_owned)
+            self.assertTrue(codes_owned[321402].equipped)
+            self.assertEqual(re_s.equipped_item(4), 321402)
+            all_uids = [o.item_uid for c in self.server.accounts.values() for ch in c.chars for o in ch.owned_items]
+            self.assertEqual(len(all_uids), len(set(all_uids)))
+
+    async def test_r13_skillshop_and_myskillshop(self) -> None:
+        """M-11 SkillShop/MySkillShop 6 PIDs: 6101/6105/6107/6113/6115/6117/6119 + prereq -3."""
+        c = await self.enter_lobby("skiller", char_name="SkillGuy")
+        await self.await_lobby_self(c, "skiller")
+        acct = self.server.accounts["skiller"]
+        acct.chars[0] = replace(acct.chars[0], bp=20000)
+        acct.sync_currency()
+
+        c.send(6101, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await c.expect(6102)), (0,))
+        await c.expect(6011)
+        self.assertEqual(self.server.online["skiller"].stage, "skillshop")
+
+        c.send(6105, struct.pack("<2i", 2, 0))
+        p106 = await c.expect(6106)
+        k106, tot106, pg106, cnt106 = struct.unpack_from("<4i", p106, 0)
+        self.assertEqual((k106, pg106, cnt106), (2, 0, 6))
+        self.assertEqual(len(p106), 16 + 36 * cnt106)
+        t0, id0, _sp0, bp_cost0 = struct.unpack_from("<4i", p106, 16)
+        self.assertEqual((t0, id0, bp_cost0), (2, 0, 3000))
+
+        # Buy (2,0) 投籃假動作 -> 6108(0, id=0, type=2) + 6077 + 6011; duplicate -> -5.
+        c.send(6107, struct.pack("<3i", 2, 0, 0))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6108)), (0, 0, 2))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6077)), (0, 0, 17000))
+        await c.expect(6011)
+        c.send(6107, struct.pack("<3i", 2, 0, 0))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6108)), (-5, 0, 2))
+
+        # Training id=1 requires Lv5 (met at Lv10) AND prereq id=0 -> 6108(-3, 1, 1, req_id=0) 16B.
+        c.send(6107, struct.pack("<3i", 1, 1, 0))
+        self.assertEqual(struct.unpack("<4i", await c.expect(6108)), (-3, 1, 1, 0))
+        # Training id=4 requires Lv20 > current Lv10 -> -5.
+        c.send(6107, struct.pack("<3i", 1, 4, 0))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6108)), (-5, 4, 1))
+
+        # 6101 while in skillshop exits to Lobby; 6101{1} from Lobby enters MySkillShop.
+        c.send(6101, struct.pack("<i", 0))
+        await c.expect(6102)
+        await c.expect(6011)
+        self.assertEqual(self.server.online["skiller"].stage, "lobby")
+        c.send(6101, struct.pack("<i", 1))
+        await c.expect(6102)
+        await c.expect(6011)
+        self.assertEqual(self.server.online["skiller"].stage, "myskillshop")
+
+        c.send(6113, struct.pack("<i", 2))
+        p114 = await c.expect(6114)
+        self.assertEqual(struct.unpack_from("<i", p114, 0)[0], 1)
+        self.assertEqual(struct.unpack_from("<2i", p114, 4), (2, 0))
+
+        c.send(6115, struct.pack("<i", 2))
+        p116 = await c.expect(6116)
+        self.assertEqual(len(p116), 18)
+        self.assertEqual(struct.unpack("<2i3hi", p116), (5, 0, 0, 0, 0, 0))
+
+        c.send(6117, struct.pack("<2i", 2, 0))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6118)), (0, 2, 0))
+        p116b = await c.expect(6116)
+        self.assertEqual(len(p116b), 26)
+        self.assertEqual(struct.unpack_from("<i", p116b, 14)[0], 1)
+        self.assertEqual(struct.unpack_from("<2i", p116b, 18), (2, 0))
+
+        # Cannot equip unlearned skill (2, 9).
+        c.send(6117, struct.pack("<2i", 2, 9))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6118)), (-5, 2, 9))
+
+        c.send(6119, struct.pack("<3i", 2, 0, 0))
+        self.assertEqual(struct.unpack("<3i", await c.expect(6118)), (0, 2, 0))
+        self.assertEqual(len(await c.expect(6116)), 18)
+        self.assertEqual(acct.current_char().learned_skills, ((2, 0),))
+        self.assertEqual(acct.current_char().equipped_skills, ())
+
+    async def test_r13_room_modes_passwords_and_match_settlement(self) -> None:
+        """F-20 6032 @4/@8 + F-26 6053 + F-27 5505/40002 + F-24 GM replace + M-17/D-17 settle."""
+        self.cfg.gm_accounts = frozenset({"alice"})
+        a = await self.enter_lobby("alice", char_name="AliceHero")
+        b = await self.enter_lobby("bob", char_name="BobHero")
+        d = await self.enter_lobby("dave", char_name="DaveHero")
+        for cl, nm in ((a, "alice"), (b, "bob"), (d, "dave")):
+            await self.await_lobby_self(cl, nm)
+        # await_lobby_self(d) already drained AliceHero/BobHero op=1 sent before d's own add.
+        for cl, target in ((a, "DaveHero"), (b, "DaveHero")):
+            while True:
+                pid, pl = await cl.recv()
+                if pid == 6017 and struct.unpack_from("<i", pl, 0)[0] == 1 and read_cstr(pl[8:23]) == target:
+                    break
+
+        a.send(8005, struct.pack("<i", 1))
+        _, _, room_no, _ = struct.unpack("<iiiB", await a.expect(8006))
+        room = self.server.rooms[room_no]
+        for watcher in (b, d):
+            await self.expect_lobby_8002(watcher, entering_char="AliceHero")
+        b.send(8005, struct.pack("<ii", 0, room_no))
+        self.assertEqual(struct.unpack("<iiiB", await b.expect(8006))[1], 0)
+        b.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(b)
+        join_add = await a.expect(6017)
+        self.assertEqual(read_cstr(join_add[8:23]), "BobHero")
+        await self.expect_lobby_8002(d, entering_char="BobHero")  # F-37 + room count update
+
+        # Non-chief cannot change password via 6053 or 5505.
+        b.send(6053, cstr("hackpw", 17))
+        denial = await b.expect(5002)
+        self.assertEqual(struct.unpack_from("<i", denial, 0)[0], 9)
+        self.assertEqual(room.password, "")
+        b.send(5505, cstr("hackpw", 17))
+        self.assertEqual(struct.unpack("<i", await b.expect(5506)), (0,))
+        await b.expect(5002)
+        self.assertEqual(room.password, "")
+
+        # F-20: chief 6032 kind=1 sets @4 game_type=3 (16->0 normalized too) & @8 sub_mode=2, size=4.
+        a.send(6032, struct.pack("<4i", 1, 3, 2, 4))
+        for cl in (a, b):
+            while True:
+                pid, pl = await cl.recv()
+                if pid == 6033:
+                    self.assertEqual(len(pl), 24)
+                    self.assertEqual(struct.unpack_from("<i", pl, 12)[0], 4)   # max_players @12
+                    self.assertEqual(struct.unpack_from("<i", pl, 20)[0], 2)   # sub_mode @20
+                    p24 = await cl.expect(8024)  # on_6032 broadcasts 6033 then 8024
+                    self.assertEqual(struct.unpack_from("<i", p24, 86)[0], 4)
+                    break
+        self.assertEqual((room.game_type, room.sub_mode, room.max_players), (3, 2, 4))
+        self.assertEqual(room.summary().mode, 3 | (2 << 8))
+        up = await d.expect(8002)
+        self.assertEqual(struct.unpack_from("<i", up, 8)[0], 3 | (2 << 8))
+        await d.expect(8002)
+
+        # F-26: chief 6053 -> 6054 char[17] to room + 8002 @45 plaintext lock state to lobby.
+        a.send(6053, cstr("pw123", 17))
+        for cl in (a, b):
+            p54 = await cl.expect(6054)
+            self.assertEqual((len(p54), read_cstr(p54)), (17, "pw123"))
+        up_pw = await d.expect(8002)
+        self.assertEqual(read_cstr(up_pw[45:62]), "pw123")
+        await d.expect(8002)
+        self.assertEqual(room.password, "pw123")
+
+        # F-27: /changeentrancepw -> 5506(1) on chief (after 6054 broadcast).
+        a.send(5505, cstr("pw999", 17))
+        self.assertEqual(read_cstr(await a.expect(6054)), "pw999")
+        self.assertEqual(struct.unpack("<i", await a.expect(5506)), (1,))
+        self.assertEqual(read_cstr(await b.expect(6054)), "pw999")
+        await d.expect(8002)
+        await d.expect(8002)
+        self.assertEqual(room.password, "pw999")
+
+        # F-24 / GM op=1: dataclasses.replace preserves v2 BP/SP/inventory/skills/EXP.
+        acct_a = self.server.accounts["alice"]
+        ch_before = acct_a.current_char()
+        acct_a.replace_selected_char(replace(ch_before, bp=12345, sp=67, exp=123,
+                                             learned_skills=((2, 0),), equipped_skills=((2, 0, 0),)))
+        snap_before = acct_a.current_char()
+        a.send(40001, struct.pack("<3i", 1, 30, 0))
+        self.assertEqual(struct.unpack("<3i", await a.expect(40000)), (1, 1, 30))
+        for cl in (a, b):  # F-19 Room side: GM op=1 broadcasts full 6017 op=1 with new level
+            lv_add = await cl.expect(6017)
+            self.assertEqual(struct.unpack_from("<i", lv_add, 0)[0], 1)
+            self.assertEqual(read_cstr(lv_add[8:23]), "AliceHero")
+        ch_after = acct_a.current_char()
+        self.assertEqual(ch_after.level, 30)
+        self.assertEqual((ch_after.bp, ch_after.sp), (12345, 67))
+        self.assertEqual(ch_after.owned_items, snap_before.owned_items)
+        self.assertEqual(ch_after.learned_skills, ((2, 0),))
+
+        # F-27 /rt: non-GM in room denied; GM room master refreshes 6174; GM in lobby /rt pulls
+        # a shop-stuck player back to Lobby (no S->C 40003 exists).
+        b.send(40002, cstr("AliceHero", 15))
+        self.assertIn(b"GM", (await b.expect(5002))[24:])
+        a.send(40002, cstr("BobHero", 15))
+        p6174 = await a.expect(6174)
+        self.assertEqual(len(p6174), 41)
+        await a.expect(5002)
+        await b.expect(6174)
+        await d.expect(8002)
+        await d.expect(8002)
+
+        # M-17 / D-17: enable 7071 push + short grace; settle once per game_seq with W/L & EXP/BP.
+        self.cfg.request_stat_report = True
+        self.cfg.stat_collect_timeout = 0.15
+        a.send(6022, struct.pack("<i", 0))
+        for cl in (a, b):
+            self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
+        seq1 = room.game_seq
+        a_ch0 = acct_a.current_char()
+        b_ch0 = self.server.accounts["bob"].current_char()
+        a.send(7012, struct.pack("<i", 1))
+        b.send(7012, struct.pack("<i", 1))
+        for cl in (a, b):
+            self.assertEqual(await cl.expect(7071), b"")
+            self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+        # Malformed 79B / NaN sec / absurd counter rejected; valid reports accepted (first wins).
+        b.send(7072, self._stat7072(8, reb=5, sec=175.0)[:79])
+        b.send(7072, self._stat7072(8, sec=float("nan")))
+        b.send(7072, self._stat7072(8, reb=5, sec=175.0))
+        b.send(7072, self._stat7072(99, reb=50, sec=900.0))  # dup same seq must NOT overwrite
+        a.send(7072, self._stat7072(14, reb=3, ast=2, sec=180.0))
+        a.send(7072, self._stat7072(9999))  # dup ignored
+        # Each side receives 6077 + room 6017 op=1 broadcasts for both members after commit.
+        got_6077 = {"a": False, "b": False}
+        for key, cl in (("a", a), ("b", b)):
+            while not got_6077[key]:
+                pid, pl = await cl.recv()
+                if pid == 6077:
+                    got_6077[key] = True
+        await asyncio.sleep(0.05)
+        a_ch1 = acct_a.current_char()
+        b_ch1 = self.server.accounts["bob"].current_char()
+        self.assertEqual((a_ch1.wins, a_ch1.losses), (a_ch0.wins + 1, a_ch0.losses))
+        self.assertEqual((b_ch1.wins, b_ch1.losses), (b_ch0.wins, b_ch0.losses + 1))
+        self.assertGreater(a_ch1.exp + (a_ch1.level - a_ch0.level) * 1000, a_ch0.exp)
+        self.assertGreater(a_ch1.bp, a_ch0.bp)
+        self.assertGreater(b_ch1.bp, b_ch0.bp)
+        self.assertEqual(a_ch1.stats22[0], a_ch0.stats22[0] + 1 if a_ch0.stats22 else 1)
+        self.assertLessEqual(a_ch1.stat_totals[0], a_ch0.stat_totals[0] + 30 if a_ch0.stat_totals else 30)
+        self.assertEqual(room.settled_seq, seq1)
+
+        # Late replay of 7072 for already-settled seq1 is a no-op (D-17 idempotence).
+        a.send(7072, self._stat7072(20, sec=200.0))
+        await asyncio.sleep(0.05)
+        self.assertEqual(acct_a.current_char(), a_ch1)
+
+        # Aborted match (Host leaves mid-game) grants ZERO credit even if 7072 was sent.
+        a.send(6022, struct.pack("<i", 0))
+        for cl in (a, b):
+            while True:
+                pid, pl = await cl.recv()
+                if pid == 6025:
+                    break
+                self.assertEqual(pid, 6017)  # leftover post-settle roster refresh
+        a.send(7072, self._stat7072(30, sec=300.0))
+        a.send(4001, struct.pack("<2i", 1, 0))  # Host quits Game -> abort=True, no farming
+        self.assertEqual(struct.unpack("<i", await a.expect(4002)), (0,))
+        self.assertEqual(struct.unpack("<i", await b.expect(8107)), (0,))
+        await asyncio.sleep(0.2)
+        self.assertEqual(acct_a.current_char(), a_ch1)
+        self.assertEqual(self.server.accounts["bob"].current_char(), b_ch1)
+
+        # parse_7072 unit boundary checks (strict 80B, -1..86400 sec, -100..100000 counters).
+        self.assertIsNone(parse_7072(b""))
+        self.assertIsNone(parse_7072(self._stat7072(5, sec=-2.0)))
+        self.assertIsNone(parse_7072(self._stat7072(5, sec=90000.0)))
+        self.assertIsNone(parse_7072(self._stat7072(100001)))
+        ok = parse_7072(self._stat7072(12, sec=60.5))
+        self.assertIsNotNone(ok)
+        self.assertEqual((ok.points, ok.play_seconds), (12, 60.5))
 
 
 if __name__ == "__main__":

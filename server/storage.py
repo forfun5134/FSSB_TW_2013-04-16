@@ -36,9 +36,13 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
+from server.catalog import load_catalog
 from server.protocol import (
     ENCODING,
     CharSummary,
+    OwnedItem,
+    SPECIAL_EFFECT_ITEMS,
+    default_items,
     filter_known_items,
     truncate_cp950_bytes,
     validate_account_name,
@@ -49,10 +53,33 @@ if TYPE_CHECKING:
 
 LOG = logging.getLogger("fs_storage")
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+DB_TIMEOUT_SEC = 10.0
+DB_BUSY_TIMEOUT_MS = int(DB_TIMEOUT_SEC * 1000)
+INITIAL_ITEM_UID = 100_000
 DEFAULT_PBKDF2_ITERS = 120_000
 MIN_PBKDF2_ITERS = 1_000
 MAX_PASSWORD_BYTES = 32  # C->S 1003 @85 char[33] password (mgr+1457, sub_7117B0 L386118)
+
+_CHAR_V2_COLUMNS: dict[str, str] = {
+    "bp": "INTEGER NOT NULL DEFAULT -1",
+    "sp": "INTEGER NOT NULL DEFAULT -1",
+    "exp": "INTEGER NOT NULL DEFAULT 0",
+    "wins": "INTEGER NOT NULL DEFAULT 0",
+    "losses": "INTEGER NOT NULL DEFAULT 0",
+    "season_wins": "INTEGER NOT NULL DEFAULT 0",
+    "season_losses": "INTEGER NOT NULL DEFAULT 0",
+    "season": "INTEGER NOT NULL DEFAULT 1",
+    "season_points": "INTEGER NOT NULL DEFAULT 0",
+    "play_time_sec": "INTEGER NOT NULL DEFAULT 0",
+    "skin": "INTEGER NOT NULL DEFAULT 0",
+    "extra_slots": "INTEGER NOT NULL DEFAULT 0",
+    "owned_items_json": "TEXT NOT NULL DEFAULT '[]'",
+    "learned_skills_json": "TEXT NOT NULL DEFAULT '[]'",
+    "equipped_skills_json": "TEXT NOT NULL DEFAULT '[]'",
+    "stat_totals_json": "TEXT NOT NULL DEFAULT '[]'",
+    "stats22_json": "TEXT NOT NULL DEFAULT '[]'",
+}
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -60,15 +87,15 @@ CREATE TABLE IF NOT EXISTS meta (
     value INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS accounts (
-    name           TEXT PRIMARY KEY,
+    name           TEXT PRIMARY KEY COLLATE NOCASE,
     uid            INTEGER NOT NULL UNIQUE,
     ticket         TEXT NOT NULL DEFAULT '',
     pw_salt        BLOB NOT NULL DEFAULT X'',
     pw_hash        BLOB NOT NULL DEFAULT X'',
     pw_iters       INTEGER NOT NULL DEFAULT 0,
     selected_char  INTEGER NOT NULL DEFAULT 0,
-    points         INTEGER NOT NULL DEFAULT 10000,
-    cash           INTEGER NOT NULL DEFAULT 10000,
+    points         INTEGER NOT NULL DEFAULT 5000,
+    cash           INTEGER NOT NULL DEFAULT 0,
     trophies       INTEGER NOT NULL DEFAULT 0,
     champion_count INTEGER NOT NULL DEFAULT 0,
     is_gm          INTEGER NOT NULL DEFAULT 0,
@@ -80,21 +107,37 @@ CREATE TABLE IF NOT EXISTS accounts (
 );
 CREATE TABLE IF NOT EXISTS characters (
     char_id    INTEGER PRIMARY KEY,
-    account    TEXT NOT NULL REFERENCES accounts(name) ON DELETE CASCADE,
+    account    TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(name) ON DELETE CASCADE,
     slot       INTEGER NOT NULL,
-    name       TEXT NOT NULL UNIQUE,
+    name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
     level      INTEGER NOT NULL DEFAULT 1,
     char_type  INTEGER NOT NULL DEFAULT 1,
     face       INTEGER NOT NULL DEFAULT 0,
     height     INTEGER NOT NULL DEFAULT 180,
     position   INTEGER NOT NULL DEFAULT 0,
     items_json TEXT NOT NULL DEFAULT '[]',
+    bp                INTEGER NOT NULL DEFAULT -1,
+    sp                INTEGER NOT NULL DEFAULT -1,
+    exp               INTEGER NOT NULL DEFAULT 0,
+    wins              INTEGER NOT NULL DEFAULT 0,
+    losses            INTEGER NOT NULL DEFAULT 0,
+    season_wins       INTEGER NOT NULL DEFAULT 0,
+    season_losses     INTEGER NOT NULL DEFAULT 0,
+    season            INTEGER NOT NULL DEFAULT 1,
+    season_points     INTEGER NOT NULL DEFAULT 0,
+    play_time_sec     INTEGER NOT NULL DEFAULT 0,
+    skin              INTEGER NOT NULL DEFAULT 0,
+    extra_slots       INTEGER NOT NULL DEFAULT 0,
+    owned_items_json  TEXT NOT NULL DEFAULT '[]',
+    learned_skills_json  TEXT NOT NULL DEFAULT '[]',
+    equipped_skills_json TEXT NOT NULL DEFAULT '[]',
+    stat_totals_json  TEXT NOT NULL DEFAULT '[]',
+    stats22_json      TEXT NOT NULL DEFAULT '[]',
     extra_json TEXT NOT NULL DEFAULT '{}',
     UNIQUE(account, slot)
 );
 CREATE INDEX IF NOT EXISTS idx_characters_account ON characters(account, slot);
 """
-
 
 def password_bytes(password: str) -> bytes:
     """Encode password as CP950 (matching the client's char[33] @85 buffer), max 32B."""
@@ -149,33 +192,117 @@ class AccountStore:
         return bool(self.path) and self._conn is not None
 
     def open(self) -> None:
-        if not self.path or self._conn is not None:
-            return
-        if self.path != ":memory:":
-            Path(self.path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self.path, timeout=10.0, isolation_level=None)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA busy_timeout = 5000")
-        if self.path != ":memory:":
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA synchronous = NORMAL")
         with self._lock:
-            conn.executescript(_SCHEMA)
-            row = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
-            if row is not None and int(row[0]) > SCHEMA_VERSION:
+            if not self.path or self._conn is not None:
+                return
+            if self.path != ":memory:":
+                Path(self.path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+            # F-28: check_same_thread=False allows asyncio.to_thread offloading; EVERY
+            # connection access in AccountStore is serialized by self._lock (RLock).
+            conn = sqlite3.connect(
+                self.path, timeout=DB_TIMEOUT_SEC, isolation_level=None, check_same_thread=False
+            )
+            try:
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA foreign_keys = ON")
+                conn.execute(f"PRAGMA busy_timeout = {DB_BUSY_TIMEOUT_MS}")
+                if self.path != ":memory:":
+                    conn.execute("PRAGMA journal_mode = WAL")
+                    conn.execute("PRAGMA synchronous = NORMAL")
+                conn.executescript(_SCHEMA)
+                row = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+                ver = int(row[0]) if row is not None else SCHEMA_VERSION
+                if ver > SCHEMA_VERSION:
+                    raise RuntimeError(
+                        f"database schema v{ver} is newer than supported v{SCHEMA_VERSION}"
+                    )
+                self._migrate(conn, ver)
+                with conn:
+                    conn.execute(
+                        "INSERT INTO meta(key, value) VALUES ('schema_version', ?) "
+                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                        (SCHEMA_VERSION,),
+                    )
+                    conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('next_uid', 1001)")
+                    conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('next_char_id', 1)")
+                    conn.execute(
+                        "INSERT OR IGNORE INTO meta(key, value) VALUES ('next_item_uid', ?)",
+                        (INITIAL_ITEM_UID,),
+                    )
+            except Exception:
                 conn.close()
+                raise
+            self._conn = conn
+
+    @staticmethod
+    def _needs_nocase_rebuild(conn: sqlite3.Connection) -> bool:
+        rows = conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type='table' AND name IN ('accounts','characters')"
+        ).fetchall()
+        if len(rows) < 2:
+            return False
+        for r in rows:
+            sql = (r["sql"] or "").upper()
+            if "COLLATE NOCASE" not in sql:
+                return True
+        return False
+
+    def _migrate(self, conn: sqlite3.Connection, ver: int) -> None:
+        """In-place v1 -> v2 migration (F-23 COLLATE NOCASE rebuild + char v2 columns)."""
+        if ver >= SCHEMA_VERSION and not self._needs_nocase_rebuild(conn):
+            return
+        if self._needs_nocase_rebuild(conn):
+            LOG.info("migrating accounts/characters tables to COLLATE NOCASE (F-23)")
+            # Detect pre-existing case-variant duplicates before rebuilding UNIQUE/PK tables.
+            dup_accts = conn.execute(
+                "SELECT LOWER(name) AS k, COUNT(*) AS n FROM accounts GROUP BY k HAVING n > 1"
+            ).fetchall()
+            if dup_accts:
                 raise RuntimeError(
-                    f"database schema v{row[0]} is newer than supported v{SCHEMA_VERSION}"
+                    "cannot migrate to case-insensitive accounts: colliding account names "
+                    + ", ".join(str(r["k"]) for r in dup_accts[:5])
                 )
-            with conn:
-                conn.execute(
-                    "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)",
-                    (SCHEMA_VERSION,),
+            dup_chars = conn.execute(
+                "SELECT LOWER(name) AS k, COUNT(*) AS n FROM characters GROUP BY k HAVING n > 1"
+            ).fetchall()
+            if dup_chars:
+                raise RuntimeError(
+                    "cannot migrate to case-insensitive characters: colliding character names "
+                    + ", ".join(str(r["k"]) for r in dup_chars[:5])
                 )
-                conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('next_uid', 1001)")
-                conn.execute("INSERT OR IGNORE INTO meta(key, value) VALUES ('next_char_id', 1)")
-        self._conn = conn
+            a_cols = [r[1] for r in conn.execute("PRAGMA table_info(accounts)").fetchall()]
+            c_cols = [r[1] for r in conn.execute("PRAGMA table_info(characters)").fetchall()]
+            a_list = ", ".join(a_cols)
+            c_list = ", ".join(c_cols)
+            conn.execute("PRAGMA foreign_keys = OFF")
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("ALTER TABLE characters RENAME TO characters_v1")
+                conn.execute("ALTER TABLE accounts RENAME TO accounts_v1")
+                # NOTE: executescript() implicitly COMMITs; run DDL one-by-one inside BEGIN.
+                for stmt in _SCHEMA.split(";"):
+                    if stmt.strip():
+                        conn.execute(stmt)
+                conn.execute(f"INSERT INTO accounts({a_list}) SELECT {a_list} FROM accounts_v1")
+                conn.execute(f"INSERT INTO characters({c_list}) SELECT {c_list} FROM characters_v1")
+                conn.execute("DROP TABLE characters_v1")
+                conn.execute("DROP TABLE accounts_v1")
+                conn.execute("COMMIT")
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.execute("PRAGMA foreign_keys = ON")
+        existing = {r[1] for r in conn.execute("PRAGMA table_info(characters)").fetchall()}
+        with conn:
+            for col, decl in _CHAR_V2_COLUMNS.items():
+                if col not in existing:
+                    conn.execute(f"ALTER TABLE characters ADD COLUMN {col} {decl}")
+            conn.execute(
+                "INSERT OR IGNORE INTO meta(key, value) VALUES ('next_item_uid', ?)",
+                (INITIAL_ITEM_UID,),
+            )
 
     def close(self) -> None:
         with self._lock:
@@ -213,6 +340,15 @@ class AccountStore:
                 conn.execute("UPDATE meta SET value=? WHERE key='next_char_id'", (cur + 1,))
                 return cur
 
+    def reserve_item_uid(self, floor: int = INITIAL_ITEM_UID) -> int:
+        with self._lock:
+            conn = self._require()
+            with conn:
+                row = conn.execute("SELECT value FROM meta WHERE key='next_item_uid'").fetchone()
+                cur = max(int(row[0]) if row else INITIAL_ITEM_UID, floor, INITIAL_ITEM_UID)
+                conn.execute("UPDATE meta SET value=? WHERE key='next_item_uid'", (cur + 1,))
+                return cur
+
     def counters(self) -> tuple[int, int]:
         with self._lock:
             conn = self._require()
@@ -225,45 +361,158 @@ class AccountStore:
 
     def load_all(self) -> list[dict[str, Any]]:
         """Return raw account dicts (with 'characters' list); fs_server builds AccountSession."""
+        cat = load_catalog()
         with self._lock:
             conn = self._require()
+            r_next = conn.execute("SELECT value FROM meta WHERE key='next_item_uid'").fetchone()
+            cur_iuid = max(int(r_next[0]) if r_next else INITIAL_ITEM_UID, INITIAL_ITEM_UID)
+            seen_global_uids: set[int] = set()
+
+            def _mint() -> int:
+                nonlocal cur_iuid
+                while cur_iuid in seen_global_uids:
+                    cur_iuid += 1
+                uid = cur_iuid
+                seen_global_uids.add(uid)
+                cur_iuid += 1
+                return uid
+
+            normalized_owned: list[tuple[int, str]] = []
             chars_by_acct: dict[str, list[sqlite3.Row]] = {}
             for crow in conn.execute("SELECT * FROM characters ORDER BY account, slot"):
-                chars_by_acct.setdefault(crow["account"], []).append(crow)
+                chars_by_acct.setdefault(crow["account"].casefold(), []).append(crow)
             out: list[dict[str, Any]] = []
             for arow in conn.execute("SELECT * FROM accounts ORDER BY uid"):
                 chars = []
-                for crow in chars_by_acct.get(arow["name"], []):
-                    try:
-                        raw_items = json.loads(crow["items_json"] or "[]")
-                        items = filter_known_items(int(x) for x in raw_items)
-                    except (ValueError, TypeError) as exc:
-                        LOG.warning("char %r bad items_json, falling back to starter outfit: %s",
-                                    crow["name"], exc)
-                        items = None
+                for crow in chars_by_acct.get(arow["name"].casefold(), []):
                     ctype = int(crow["char_type"])
                     if not 1 <= ctype <= 5:
                         LOG.warning("char %r invalid char_type=%d -> 1", crow["name"], ctype)
                         ctype = 1
+                    ckeys = set(crow.keys())
+                    owned: Optional[tuple[OwnedItem, ...]] = None
+                    reminted = False
+                    had_owned_json = "owned_items_json" in ckeys
+                    raw_owned: list[Any] = []
+                    if had_owned_json:
+                        try:
+                            raw_owned = json.loads(crow["owned_items_json"] or "[]")
+                        except (ValueError, TypeError):
+                            raw_owned = []
+                        if raw_owned:
+                            tmp: list[OwnedItem] = []
+                            for entry in raw_owned:
+                                if not isinstance(entry, (list, tuple)) or len(entry) < 3:
+                                    continue
+                                code, iuid, eq = int(entry[0]), int(entry[1]), bool(entry[2])
+                                per = int(entry[3]) if len(entry) > 3 else 0
+                                cat_t = int(entry[4]) if len(entry) > 4 else 0
+                                if code not in cat.items and code not in SPECIAL_EFFECT_ITEMS:
+                                    continue
+                                # Re-mint v1 synthetic (<100k) or cross-character duplicate UIDs;
+                                # never drop an owned item just because its legacy UID collided.
+                                if iuid < INITIAL_ITEM_UID or iuid in seen_global_uids:
+                                    iuid = _mint()
+                                    reminted = True
+                                else:
+                                    seen_global_uids.add(iuid)
+                                    cur_iuid = max(cur_iuid, iuid + 1)
+                                tmp.append(OwnedItem(code, iuid, eq, max(0, per), cat_t))
+                            owned = tuple(tmp)
+                    if owned is None:
+                        try:
+                            raw_items = json.loads(crow["items_json"] or "[]")
+                            items = filter_known_items((int(x) for x in raw_items), ctype)
+                        except (ValueError, TypeError) as exc:
+                            LOG.warning("char %r bad items_json, falling back to starter outfit: %s",
+                                        crow["name"], exc)
+                            items = default_items(ctype)
+                        # Mint globally unique UIDs from meta.next_item_uid (never char_id*1000,
+                        # which collided with INITIAL_ITEM_UID=100_000 at char_id=100).
+                        owned = tuple(OwnedItem(c, _mint(), True) for c in items)
+
+                    if owned is not None and (not had_owned_json or reminted or not raw_owned):
+                        normalized_owned.append((
+                            int(crow["char_id"]),
+                            json.dumps(
+                                [[o.item_code, o.item_uid, int(o.equipped), o.period_sec, o.created_at]
+                                 for o in owned],
+                                separators=(",", ":"),
+                            ),
+                        ))
+
+                    def _json_ints(col: str) -> list[int]:
+                        if col not in ckeys:
+                            return []
+                        try:
+                            val = json.loads(crow[col] or "[]")
+                            return [int(x) for x in val] if isinstance(val, list) else []
+                        except (ValueError, TypeError):
+                            return []
+
+                    learned_pairs: list[tuple[int, int]] = []
+                    if "learned_skills_json" in ckeys:
+                        try:
+                            for pr in json.loads(crow["learned_skills_json"] or "[]"):
+                                if isinstance(pr, (list, tuple)) and len(pr) == 2:
+                                    t, sid = int(pr[0]), int(pr[1])
+                                    if cat.get_skill(t, sid) is not None:
+                                        learned_pairs.append((t, sid))
+                        except (ValueError, TypeError):
+                            pass
+                    learned_set = set(learned_pairs)
+                    equip_pairs: list[tuple[int, int, int]] = []
+                    if "equipped_skills_json" in ckeys:
+                        try:
+                            for tr in json.loads(crow["equipped_skills_json"] or "[]"):
+                                if isinstance(tr, (list, tuple)) and len(tr) == 3:
+                                    t, sid, sl = int(tr[0]), int(tr[1]), int(tr[2])
+                                    if (t, sid) in learned_set and 0 <= sl < 40:
+                                        equip_pairs.append((t, sid, sl))
+                        except (ValueError, TypeError):
+                            pass
+
+                    raw_bp = int(crow["bp"]) if "bp" in ckeys else -1
+                    raw_sp = int(crow["sp"]) if "sp" in ckeys else -1
+                    ch_bp = raw_bp if raw_bp >= 0 else max(0, int(arow["points"]))
+                    ch_sp = raw_sp if raw_sp >= 0 else max(0, int(arow["cash"]))
                     chars.append(CharSummary(
                         char_id=int(crow["char_id"]),
                         name=str(crow["name"]),
-                        level=max(1, min(99, int(crow["level"]))),
+                        level=max(1, min(45, int(crow["level"]))),
                         char_type=ctype,
                         face=max(0, int(crow["face"])),
                         height=int(crow["height"]),
                         position=int(crow["position"]),
-                        items=items,
+                        owned_items=owned,
+                        bp=ch_bp,
+                        sp=ch_sp,
+                        exp=max(0, int(crow["exp"])) if "exp" in ckeys else 0,
+                        wins=max(0, int(crow["wins"])) if "wins" in ckeys else 0,
+                        losses=max(0, int(crow["losses"])) if "losses" in ckeys else 0,
+                        season_wins=max(0, int(crow["season_wins"])) if "season_wins" in ckeys else 0,
+                        season_losses=max(0, int(crow["season_losses"])) if "season_losses" in ckeys else 0,
+                        season=max(1, int(crow["season"])) if "season" in ckeys else 1,
+                        points=int(crow["season_points"]) if "season_points" in ckeys else 0,
+                        play_time_sec=max(0, int(crow["play_time_sec"])) if "play_time_sec" in ckeys else 0,
+                        skin=max(0, int(crow["skin"])) if "skin" in ckeys else 0,
+                        extra_slots=max(0, int(crow["extra_slots"])) if "extra_slots" in ckeys else 0,
+                        learned_skills=tuple(learned_pairs),
+                        equipped_skills=tuple(equip_pairs),
+                        stat_totals=tuple(_json_ints("stat_totals_json")[:14]),
+                        stats22=tuple(_json_ints("stats22_json")[:22]),
                     ))
                 ticket = str(arow["ticket"] or "").encode("ascii", errors="ignore")[:36]
+                sel = max(0, int(arow["selected_char"]))
+                cur_ch = chars[min(sel, len(chars) - 1)] if chars else None
                 out.append({
                     "account": str(arow["name"]),
                     "uid": int(arow["uid"]),
                     "ticket": ticket or secrets.token_hex(18).upper().encode("ascii"),
                     "chars": chars,
-                    "selected_char": max(0, int(arow["selected_char"])),
-                    "points": max(0, int(arow["points"])),
-                    "cash": max(0, int(arow["cash"])),
+                    "selected_char": sel,
+                    "points": cur_ch.bp if cur_ch is not None else max(0, int(arow["points"])),
+                    "cash": cur_ch.sp if cur_ch is not None else max(0, int(arow["cash"])),
                     "trophies": max(0, int(arow["trophies"])),
                     "champion_count": max(0, int(arow["champion_count"])),
                     "pw_salt": bytes(arow["pw_salt"] or b""),
@@ -275,6 +524,15 @@ class AccountStore:
                     "created_at": float(arow["created_at"]),
                     "last_login": float(arow["last_login"]),
                 })
+            if normalized_owned or cur_iuid > (int(r_next[0]) if r_next else INITIAL_ITEM_UID):
+                with conn:
+                    for cid_n, payload_n in normalized_owned:
+                        conn.execute(
+                            "UPDATE characters SET owned_items_json=? WHERE char_id=?",
+                            (payload_n, cid_n),
+                        )
+                    if cur_iuid > (int(r_next[0]) if r_next else INITIAL_ITEM_UID):
+                        conn.execute("UPDATE meta SET value=? WHERE key='next_item_uid'", (cur_iuid,))
             return out
 
     def load_acl(self, name: str) -> Optional[dict[str, Any]]:
@@ -301,11 +559,19 @@ class AccountStore:
 
         Routine gameplay flushes (touch_auth=False) NEVER overwrite pw_*/is_gm/banned on an
         existing row, so a dirty in-memory session cannot clobber a concurrent admin CLI edit.
+        F-28: touch_auth=False ALSO leaves `ticket` untouched on an existing row (only a fresh
+        login/auth update rotates the persisted ticket).
         """
         if not self.enabled:
             return
         selected = min(max(acct.selected_char, 0), max(0, len(acct.chars) - 1))
+        cur_ch = acct.current_char()
+        acct_points = cur_ch.bp if cur_ch is not None else acct.points
+        acct_cash = cur_ch.sp if cur_ch is not None else acct.cash
         max_cid = max((c.char_id for c in acct.chars), default=0)
+        max_iuid = max(
+            (o.item_uid for c in acct.chars for o in (c.owned_items or ())), default=0
+        )
         ticket_str = bytes(acct.ticket).split(b"\x00", 1)[0].decode("ascii", errors="ignore")
         with self._lock:
             conn = self._require()
@@ -320,7 +586,7 @@ class AccountStore:
                         """,
                         (
                             acct.uid, ticket_str, acct.pw_salt, acct.pw_hash, acct.pw_iters,
-                            selected, acct.points, acct.cash, acct.trophies, acct.champion_count,
+                            selected, acct_points, acct_cash, acct.trophies, acct.champion_count,
                             1 if acct.is_gm else 0, 1 if acct.banned else 0, acct.ban_reason,
                             acct.last_login, acct.account,
                         ),
@@ -328,12 +594,12 @@ class AccountStore:
                 else:
                     cur = conn.execute(
                         """
-                        UPDATE accounts SET uid=?, ticket=?, selected_char=?, points=?, cash=?,
+                        UPDATE accounts SET uid=?, selected_char=?, points=?, cash=?,
                             trophies=?, champion_count=?, last_login=?
                         WHERE name=?
                         """,
                         (
-                            acct.uid, ticket_str, selected, acct.points, acct.cash,
+                            acct.uid, selected, acct_points, acct_cash,
                             acct.trophies, acct.champion_count, acct.last_login, acct.account,
                         ),
                     )
@@ -349,7 +615,7 @@ class AccountStore:
                         (
                             acct.account, acct.uid, ticket_str,
                             acct.pw_salt, acct.pw_hash, acct.pw_iters, selected,
-                            acct.points, acct.cash, acct.trophies, acct.champion_count,
+                            acct_points, acct_cash, acct.trophies, acct.champion_count,
                             1 if acct.is_gm else 0, 1 if acct.banned else 0, acct.ban_reason,
                             acct.created_at, acct.last_login,
                         ),
@@ -364,21 +630,44 @@ class AccountStore:
                 else:
                     conn.execute("DELETE FROM characters WHERE account=?", (acct.account,))
                 for slot, ch in enumerate(acct.chars):
+                    owned_rows = [
+                        [o.item_code, o.item_uid, 1 if o.equipped else 0, o.period_sec, o.created_at]
+                        for o in (ch.owned_items or ())
+                    ]
                     conn.execute(
                         """
                         INSERT INTO characters(
                             char_id, account, slot, name, level, char_type, face, height,
-                            position, items_json
-                        ) VALUES (?,?,?,?,?,?,?,?,?,?)
+                            position, items_json, bp, sp, exp, wins, losses, season_wins,
+                            season_losses, season, season_points, play_time_sec, skin, extra_slots,
+                            owned_items_json, learned_skills_json, equipped_skills_json,
+                            stat_totals_json, stats22_json
+                        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                         ON CONFLICT(char_id) DO UPDATE SET
                             account=excluded.account, slot=excluded.slot, name=excluded.name,
                             level=excluded.level, char_type=excluded.char_type, face=excluded.face,
                             height=excluded.height, position=excluded.position,
-                            items_json=excluded.items_json
+                            items_json=excluded.items_json, bp=excluded.bp, sp=excluded.sp,
+                            exp=excluded.exp, wins=excluded.wins, losses=excluded.losses,
+                            season_wins=excluded.season_wins, season_losses=excluded.season_losses,
+                            season=excluded.season, season_points=excluded.season_points,
+                            play_time_sec=excluded.play_time_sec, skin=excluded.skin,
+                            extra_slots=excluded.extra_slots,
+                            owned_items_json=excluded.owned_items_json,
+                            learned_skills_json=excluded.learned_skills_json,
+                            equipped_skills_json=excluded.equipped_skills_json,
+                            stat_totals_json=excluded.stat_totals_json,
+                            stats22_json=excluded.stats22_json
                         """,
                         (
                             ch.char_id, acct.account, slot, ch.name, ch.level, ch.char_type,
                             ch.face, ch.height, ch.position, json.dumps(list(ch.items or ())),
+                            ch.bp, ch.sp, ch.exp, ch.wins, ch.losses, ch.season_wins,
+                            ch.season_losses, ch.season, ch.points, ch.play_time_sec, ch.skin,
+                            ch.extra_slots, json.dumps(owned_rows),
+                            json.dumps([list(x) for x in ch.learned_skills]),
+                            json.dumps([list(x) for x in ch.equipped_skills]),
+                            json.dumps(list(ch.stat_totals)), json.dumps(list(ch.stats22)),
                         ),
                     )
                 conn.execute(
@@ -387,6 +676,11 @@ class AccountStore:
                 conn.execute(
                     "UPDATE meta SET value=MAX(value, ?) WHERE key='next_char_id'", (max_cid + 1,)
                 )
+                if max_iuid:
+                    conn.execute(
+                        "UPDATE meta SET value=MAX(value, ?) WHERE key='next_item_uid'",
+                        (max_iuid + 1,),
+                    )
 
     def delete_account(self, name: str) -> bool:
         with self._lock:
@@ -429,23 +723,36 @@ class AccountStore:
 
     def account_exists(self, name: str) -> bool:
         with self._lock:
-            row = self._require().execute("SELECT 1 FROM accounts WHERE name=?", (name,)).fetchone()
+            row = self._require().execute(
+                "SELECT 1 FROM accounts WHERE name=? COLLATE NOCASE", (name,)
+            ).fetchone()
+            return row is not None
+
+    def char_name_taken(self, name: str, *, exclude_char_id: int = 0) -> bool:
+        """Global case-insensitive character-name check (F-23 / M-16)."""
+        with self._lock:
+            row = self._require().execute(
+                "SELECT 1 FROM characters WHERE name=? COLLATE NOCASE AND char_id!=?",
+                (name, exclude_char_id),
+            ).fetchone()
             return row is not None
 
     def unique_char_name(self, base: str) -> str:
         """Collision-free <=14-byte CP950 character name across the whole DB (matches fs_server)."""
         with self._lock:
             taken = {
-                str(r[0]) for r in self._require().execute("SELECT name FROM characters").fetchall()
+                str(r[0]).casefold()
+                for r in self._require().execute("SELECT name FROM characters").fetchall()
             }
-        if base not in taken:
+        base_cf = base.casefold()
+        if base_cf not in taken:
             return base
         base_raw = base.encode(ENCODING, errors="replace")
         for i in range(2, 1000):
             suffix = str(i)
             prefix = truncate_cp950_bytes(base_raw, 14 - len(suffix)).decode(ENCODING)
             cand = f"{prefix}{suffix}"
-            if cand not in taken:
+            if cand.casefold() not in taken:
                 return cand
         raise RuntimeError(f"could not allocate a unique character name for {base!r}")
 

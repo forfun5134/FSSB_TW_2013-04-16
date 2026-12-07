@@ -27,14 +27,28 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
 import logging
+import math
 import os
 import secrets
 import struct
 import time
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass, field, replace
+from typing import Any, Iterable, Optional, Sequence
 
+from server.catalog import (
+    MAX_6068_PER_PACKET,
+    MAX_OWNED_ITEMS,
+    MAX_SKILL_SLOTS,
+    MYITEM_PAGE_SIZE,
+    SKILL_PAGE_SIZE,
+    Catalog,
+    ShopItem,
+    SkillDef,
+    channel_matches_kind,
+    load_catalog,
+)
 from server.p2p_enet import ENetStunProtocol
 from server.p2p_relay import P2PRelayManager
 from server.start_handshake import GameStartHandshake
@@ -48,9 +62,18 @@ from server.storage import (
 )
 from server.protocol import (
     CLIENT_VERSION,
+    DEFAULT_NEW_CHAR_BP,
     ENCODING,
+    MAX_CHAR_LEVEL,
+    MAX_OWNED_SKILLS,
     NET_TYPE_ENET,
+    SPECIAL_EFFECT_ITEMS,
+    MatchStatReport,
+    OwnedItem,
+    char_name_error_code,
     cstr,
+    default_items,
+    exp_for_next_level,
     truncate_cp950_bytes,
     validate_account_name,
     validate_char_name,
@@ -83,25 +106,57 @@ from server.protocol import (
     build_6021,
     build_6025,
     build_6033,
+    build_5506,
+    build_6039_for_char,
     build_6039_not_found,
-    build_6039_user_info,
     build_6041,
+    build_6054,
+    build_6062,
+    build_6064,
+    build_6066,
+    build_6068_chunk,
+    build_6068_marker,
+    build_6070_buy,
+    build_6070_myitem_chain,
+    build_6077,
+    build_6080,
     build_6082,
+    build_6096,
     build_6100,
+    build_6102,
+    build_6106,
+    build_6108,
+    build_6114,
+    build_6116,
+    build_6118,
     build_6174,
     build_6176,
     build_6122,
     build_6135,
     build_6168_no_mentor,
+    build_6212,
+    build_6220,
+    build_6222,
+    build_7019,
     build_8002_begin,
     build_8002_end,
     build_8002_remove,
     build_8002_upsert,
     build_8006,
     build_8024,
+    build_8037_sub0,
+    build_8037_sub1,
+    build_8037_sub2,
+    build_8037_sub5,
+    build_8039,
+    build_8308,
+    build_8044,
+    build_8052,
     build_8081,
     build_8083,
+    build_8498,
     build_8711,
+    build_8717,
     build_9185,
     build_game_end,
     build_handshake_11,
@@ -110,6 +165,7 @@ from server.protocol import (
     parse_32118,
     parse_5001,
     parse_6038_query,
+    parse_7072,
     parse_login_request,
     read_cstr,
 )
@@ -132,7 +188,11 @@ PRE_AUTH_PIDS: frozenset[int] = frozenset({1003, 1023, 1031, 15001, 6385, 20000,
 # listed here are still auth-gated and checked inside their handlers). Stage-mismatch
 # packets from authenticated clients are dropped (in-flight during layer transitions).
 _LOBBY_LIKE = frozenset({"lobby"})
+_SHOP_STAGES = frozenset({"itemshop", "myitemshop", "skillshop", "myskillshop"})
+_LOBBY_OR_SHOP = _LOBBY_LIKE | _SHOP_STAGES
 _ROOM_LIKE = frozenset({"room", "game"})
+_CHANNEL_STAGE = frozenset({"channel_select"})
+_IN_GAME = frozenset({"game"})
 STAGE_ALLOW: dict[int, frozenset[str]] = {
     1003: frozenset({"connected"}),
     1023: frozenset({"connected"}),
@@ -147,7 +207,35 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     8740: frozenset({"channel_select"}),
     9184: frozenset({"channel_select"}),
     1031: frozenset({"connected", "channel_select"}),
-    6012: _LOBBY_LIKE,   # Room/Game have NO 6011 handler (F-35)
+    # M-16 real create-char flow (Channel Win8 -> Win9) & M-18 delete/lock/gates.
+    8716: _CHANNEL_STAGE,
+    8051: _CHANNEL_STAGE,
+    8043: _CHANNEL_STAGE,
+    8036: _CHANNEL_STAGE,
+    6201: _CHANNEL_STAGE,
+    8038: _CHANNEL_STAGE,
+    6211: _CHANNEL_STAGE,
+    8310: _CHANNEL_STAGE,
+    6393: _CHANNEL_STAGE,
+    8307: _CHANNEL_STAGE,
+    # M-11 shop stages (F-19: shops get their own stage, NOT lobby presence).
+    6012: _LOBBY_OR_SHOP,  # Room/Game have NO 6011 handler (F-35)
+    6061: _LOBBY_OR_SHOP,
+    6063: frozenset({"itemshop", "myitemshop"}),
+    6101: frozenset({"lobby", "skillshop", "myskillshop"}),
+    6095: frozenset({"lobby", "itemshop"}),
+    6065: frozenset({"myitemshop"}),
+    6067: _LOBBY_OR_SHOP,
+    6069: frozenset({"itemshop", "myitemshop"}),
+    6079: frozenset({"itemshop"}),
+    6105: frozenset({"skillshop"}),
+    6107: frozenset({"skillshop"}),
+    6113: frozenset({"myskillshop"}),
+    6115: frozenset({"myskillshop"}),
+    6117: frozenset({"myskillshop"}),
+    6119: frozenset({"myskillshop"}),
+    6038: _LOBBY_OR_SHOP | _ROOM_LIKE,
+    7072: frozenset({"game", "room"}),
     6016: _LOBBY_LIKE,
     6167: _LOBBY_LIKE,
     7415: _LOBBY_LIKE,
@@ -179,7 +267,10 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     5503: frozenset({"lobby", "room"}),
     5507: _LOBBY_LIKE,
     8007: _ROOM_LIKE,
-    4001: frozenset({"lobby", "room", "game"}),  # 8007+4001 may arrive on the same click
+    4001: _LOBBY_OR_SHOP | _ROOM_LIKE,  # 8007+4001 may arrive on the same click
+    6053: frozenset({"room"}),   # F-26 button_change_pass
+    5505: _LOBBY_OR_SHOP | _ROOM_LIKE,  # F-27 /changeentrancepw
+    40002: _LOBBY_OR_SHOP | _ROOM_LIKE,  # F-27 GM /rt <name>
 }
 
 # 6025 non-zero code outside {-1,-2,-3,-4,-5,-6,-7,-10}: sub_818590 resets Room+1853=0 and
@@ -200,6 +291,8 @@ class ServerConfig:
     reject_duplicate: bool = False
     spawn_lobby_avatar: bool = True
     default_char_name: str = "TestPlayer"
+    # M-16: when False, new accounts start with 0 characters and use Win8/Win9 creation.
+    auto_create_char: bool = True
     room_max_players: int = 6  # 2 (1v1), 4 (2v2), 6 (3v3)
     default_map: int = 1
     allow_solo_start: bool = True  # allow StartGame without two non-empty balanced teams
@@ -254,6 +347,12 @@ class ServerConfig:
     chat_min_interval: float = 0.35  # seconds between 5001 broadcasts per connection; 0 = off
     # H-01: expected 16B client version in 1003/1023 @188, 1031 @155, 15001 @0.
     client_version: bytes = CLIENT_VERSION
+    # M-17 / D-17 settlement anti-cheat bounds & stat-collection grace window.
+    stat_collect_timeout: float = 2.0  # seconds between 7071 request and settlement commit
+    request_stat_report: bool = False  # push S->C 7071 before 8107 (7072 is always accepted)
+    max_match_play_sec: float = 900.0  # regulation + OT hard cap for credited play time
+    max_match_team_score: int = 200    # cross-checked Host-vs-Client final score cap
+    max_stat_per_min: float = 8.0      # per-player per-counter rate cap (pts/reb/ast/stl/blk)
 
     @property
     def redirect_port(self) -> int:
@@ -286,8 +385,8 @@ class AccountSession:
     session_token: bytes = b""  # 20 hex chars + NUL -> S->C 1004 @4 -> mgr+5602 -> C->S @209/@225
     chars: list[CharSummary] = field(default_factory=list)
     selected_char: int = 0
-    points: int = 10000
-    cash: int = 10000
+    points: int = DEFAULT_NEW_CHAR_BP  # mirror of selected char.bp (empty-account fallback)
+    cash: int = 0                      # mirror of selected char.sp
     trophies: int = 0
     champion_count: int = 0
     pending_slot: Optional[str] = None  # 'A' | 'B' | 'C' | None
@@ -316,8 +415,75 @@ class AccountSession:
         for i, ch in enumerate(self.chars):
             if ch.name == name:
                 self.selected_char = i
+                self.sync_currency()
                 return True
         return False
+
+    def sync_currency(self) -> None:
+        """Keep the legacy account-level points/cash mirror aligned with the selected char."""
+        ch = self.current_char()
+        if ch is not None:
+            self.points, self.cash = ch.bp, ch.sp
+
+    def replace_selected_char(self, new_char: CharSummary) -> CharSummary:
+        """Swap the selected CharSummary atomically and refresh account BP/SP mirror."""
+        if not self.chars:
+            self.chars.append(new_char)
+            self.selected_char = 0
+        else:
+            idx = min(max(self.selected_char, 0), len(self.chars) - 1)
+            self.chars[idx] = new_char
+        self.sync_currency()
+        return new_char
+
+    def snapshot(self) -> "AccountSession":
+        """Immutable-enough copy for asyncio.to_thread SQLite flushes (F-28)."""
+        dup = copy.copy(self)
+        dup.chars = list(self.chars)  # CharSummary is frozen; list itself is copied
+        return dup
+
+
+class _AccountMap(dict[str, AccountSession]):
+    """Case-insensitive account registry (F-23) preserving canonical keys for iteration."""
+
+    @staticmethod
+    def _k(key: object) -> str:
+        return key.casefold() if isinstance(key, str) else ""
+
+    def _canon(self, key: object) -> str:
+        k = self._k(key)
+        for existing in dict.keys(self):
+            if existing.casefold() == k:
+                return existing
+        return key if isinstance(key, str) else ""
+
+    def __getitem__(self, key: str) -> AccountSession:
+        return dict.__getitem__(self, self._canon(key))
+
+    def __setitem__(self, key: str, value: AccountSession) -> None:
+        canon = self._canon(key)
+        if canon and canon != key:
+            dict.__delitem__(self, canon)
+        dict.__setitem__(self, key, value)
+
+    def __delitem__(self, key: str) -> None:
+        dict.__delitem__(self, self._canon(key))
+
+    def __contains__(self, key: object) -> bool:
+        k = self._k(key)
+        return any(existing.casefold() == k for existing in dict.keys(self))
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        canon = self._canon(key)
+        return dict.get(self, canon, default) if canon else default
+
+    def pop(self, key: Any, *default: Any) -> Any:
+        canon = self._canon(key)
+        if canon:
+            return dict.pop(self, canon)
+        if default:
+            return default[0]
+        raise KeyError(key)
 
 
 @dataclass
@@ -394,6 +560,18 @@ class GameRoom:
     finish_votes: set[str] = field(default_factory=set, repr=False, compare=False)
     relays: set[frozenset[str]] = field(default_factory=set, repr=False, compare=False)
     last_seed: int = 0
+    # F-20: 6032 @4 game_type (mgr+4740; 16 normalized to 0) and @8 sub_mode.
+    game_type: int = 0
+    sub_mode: int = 0
+    # M-17 / D-17 per-match settlement state (keyed by game_seq; settled once per game_seq).
+    settled_seq: int = 0
+    started_at: float = 0.0
+    collecting_stats: bool = False
+    collect_seq: int = 0
+    collect_task: Optional[asyncio.Task[None]] = field(default=None, repr=False, compare=False)
+    stat_reports: dict[str, MatchStatReport] = field(default_factory=dict, repr=False, compare=False)
+    stat_seq: dict[str, int] = field(default_factory=dict, repr=False, compare=False)
+    roster_snapshot: dict[str, tuple[int, int, str]] = field(default_factory=dict, repr=False, compare=False)
 
     def team_count(self, team: int) -> int:
         return sum(1 for m in self.members.values() if m.team == team)
@@ -432,7 +610,13 @@ class GameRoom:
             map_id=self.map_id,
             password=self.password,
             playing=self.playing,
+            mode=self.mode_code,
         )
+
+    @property
+    def mode_code(self) -> int:
+        """8002 @8 mode / 6033 @8 mode: encode F-20 game_type/sub_mode (0 = standard)."""
+        return (int(self.game_type) & 0xFF) | ((int(self.sub_mode) & 0xFF) << 8)
 
     def in_game_members(self) -> list[RoomMember]:
         return [m for m in self.members.values() if m.conn.stage == "game"]
@@ -472,7 +656,7 @@ class GameRoom:
 class FreeStyleServer:
     def __init__(self, config: ServerConfig):
         self.cfg = config
-        self.accounts: dict[str, AccountSession] = {}
+        self.accounts: dict[str, AccountSession] = _AccountMap()
         self.online: dict[str, "ClientConnection"] = {}
         # Per-IP FIFO of armed redirects (multiple clients behind one NAT must not overwrite
         # each other — matched by 1004 ticket37 / session_token whenever present).
@@ -481,6 +665,7 @@ class FreeStyleServer:
         self.rooms: dict[int, GameRoom] = {}
         self._next_uid = 1000
         self._next_char_id = 1
+        self._next_item_uid = 100_000
         self._next_room_no = 1
         self._servers: list[asyncio.AbstractServer] = []
         self.stun: Optional[ENetStunProtocol] = None
@@ -488,19 +673,37 @@ class FreeStyleServer:
         self.store: Optional[AccountStore] = AccountStore(config.db_path) if config.db_path else None
         self._dirty_accounts: set[str] = set()
         self._save_timer: Optional[asyncio.TimerHandle] = None
+        self._flush_task: Optional[asyncio.Task[None]] = None
+        self._conn_tasks: set[asyncio.Task[None]] = set()
+        self._settle_tasks: set[asyncio.Task[None]] = set()
+
+    @property
+    def catalog(self) -> Catalog:
+        return load_catalog()
 
     # -- session helpers ----------------------------------------------------
 
+    def char_name_exists(self, name: str, *, exclude_char_id: int = 0) -> bool:
+        """Global case-insensitive character name check across RAM and SQLite (F-23)."""
+        low = name.casefold()
+        if any(
+            c.name.casefold() == low and c.char_id != exclude_char_id
+            for a in self.accounts.values() for c in a.chars
+        ):
+            return True
+        if self.store is not None and self.store.enabled:
+            return self.store.char_name_taken(name, exclude_char_id=exclude_char_id)
+        return False
+
     def _unique_char_name(self, base: str) -> str:
-        taken = {c.name for a in self.accounts.values() for c in a.chars}
-        if base not in taken:
+        if not self.char_name_exists(base):
             return base
         base_raw = base.encode(ENCODING, errors="replace")
         for i in range(2, 1000):
             suffix = str(i)
             prefix = truncate_cp950_bytes(base_raw, 14 - len(suffix)).decode(ENCODING)
             cand = f"{prefix}{suffix}"
-            if cand not in taken:
+            if not self.char_name_exists(cand):
                 return cand
         return f"Plr{self._next_uid}"
 
@@ -521,14 +724,31 @@ class FreeStyleServer:
         self._next_char_id += 1
         return cid
 
+    def allocate_item_uid(self) -> int:
+        if self.store is not None and self.store.enabled:
+            iuid = self.store.reserve_item_uid(self._next_item_uid)
+            self._next_item_uid = max(self._next_item_uid, iuid + 1)
+            return iuid
+        iuid = self._next_item_uid
+        self._next_item_uid += 1
+        return iuid
+
     def mark_dirty(self, acct: AccountSession) -> None:
         if self.store is not None and self.store.enabled:
-            self._dirty_accounts.add(acct.account)
+            self._dirty_accounts.add(acct.account.casefold())
 
     def save_now(self, acct: AccountSession, *, touch_auth: bool = False) -> None:
-        self._dirty_accounts.discard(acct.account)
+        """Synchronous immediate save (used by tests, CLI, and non-loop setup/teardown)."""
+        self._dirty_accounts.discard(acct.account.casefold())
         if self.store is not None and self.store.enabled:
             self.store.save_account(acct, touch_auth=touch_auth)
+
+    async def save_async(self, acct: AccountSession, *, touch_auth: bool = False) -> None:
+        """F-28: non-blocking immediate save offloaded to a worker thread with an atomic snapshot."""
+        self._dirty_accounts.discard(acct.account.casefold())
+        if self.store is not None and self.store.enabled:
+            snap = acct.snapshot()
+            await asyncio.to_thread(self.store.save_account, snap, touch_auth=touch_auth)
 
     def refresh_acl(self, acct: AccountSession) -> None:
         """Pull latest pw_*/is_gm/banned from SQLite (picks up external server.storage edits)."""
@@ -547,11 +767,32 @@ class FreeStyleServer:
         if self.store is None or not self.store.enabled or not self._dirty_accounts:
             return
         pending = sorted(self._dirty_accounts)
+        snaps: list[AccountSession] = []
         for name in pending:
             acct = self.accounts.get(name)
             self._dirty_accounts.discard(name)
             if acct is not None:
-                self.store.save_account(acct)
+                snaps.append(acct.snapshot())
+        for snap in snaps:
+            self.store.save_account(snap)
+
+    async def flush_dirty_async(self) -> None:
+        """F-28: snapshot dirty accounts on the event loop, write SQLite in a worker thread."""
+        if self.store is None or not self.store.enabled or not self._dirty_accounts:
+            return
+        store = self.store
+        pending = sorted(self._dirty_accounts)
+        snaps: list[AccountSession] = []
+        for name in pending:
+            acct = self.accounts.get(name)
+            self._dirty_accounts.discard(name)
+            if acct is not None:
+                snaps.append(acct.snapshot())
+        if snaps:
+            def _write() -> None:
+                for snap in snaps:
+                    store.save_account(snap)
+            await asyncio.to_thread(_write)
 
     def _schedule_save(self) -> None:
         if self.store is None or not self.store.enabled or self.cfg.save_interval <= 0:
@@ -559,13 +800,23 @@ class FreeStyleServer:
         if self._save_timer is not None:
             self._save_timer.cancel()
 
-        def _tick() -> None:
-            self._save_timer = None
+        async def _run_flush() -> None:
             try:
-                self.flush_dirty()
+                await self.flush_dirty_async()
+            except asyncio.CancelledError:
+                raise
             except Exception:
                 LOG.exception("periodic account flush failed; will retry next interval")
+            finally:
+                self._flush_task = None
             self._schedule_save()
+
+        def _tick() -> None:
+            self._save_timer = None
+            if self._flush_task is None or self._flush_task.done():
+                self._flush_task = asyncio.get_running_loop().create_task(_run_flush())
+            else:
+                self._schedule_save()
 
         self._save_timer = asyncio.get_running_loop().call_later(self.cfg.save_interval, _tick)
 
@@ -578,19 +829,27 @@ class FreeStyleServer:
         rows = self.store.load_all()
         for row in rows:
             acct = AccountSession(**row)
-            if not acct.chars:
-                acct.chars = [CharSummary(
-                    char_id=self.allocate_char_id(),
+            if not acct.chars and self.cfg.auto_create_char:
+                acct.chars = [self._make_starter_char(
                     name=self._unique_char_name(self.cfg.default_char_name),
                 )]
                 self.store.save_account(acct)
+            acct.sync_currency()
             self.accounts[acct.account] = acct
             self._next_uid = max(self._next_uid, acct.uid)
             for ch in acct.chars:
                 self._next_char_id = max(self._next_char_id, ch.char_id + 1)
+                for o in ch.owned_items or ():
+                    self._next_item_uid = max(self._next_item_uid, o.item_uid + 1)
         next_uid, next_cid = self.store.counters()
         self._next_uid = max(self._next_uid, next_uid - 1)
         self._next_char_id = max(self._next_char_id, next_cid)
+        with self.store._lock:
+            r_iuid = self.store._require().execute(
+                "SELECT value FROM meta WHERE key='next_item_uid'"
+            ).fetchone()
+            if r_iuid is not None:
+                self._next_item_uid = max(self._next_item_uid, int(r_iuid[0]))
         LOG.info(
             "storage %s: loaded %d accounts (next_uid=%d, next_char_id=%d)",
             self.cfg.db_path, len(self.accounts), self._next_uid + 1, self._next_char_id,
@@ -641,7 +900,7 @@ class FreeStyleServer:
             acct.pw_salt, acct.pw_hash, acct.pw_iters = await asyncio.to_thread(
                 hash_password, password, iterations=self.cfg.pw_iterations
             )
-            self.save_now(acct, touch_auth=True)
+            await self.save_async(acct, touch_auth=True)
         return acct, 0
 
     @staticmethod
@@ -656,21 +915,52 @@ class FreeStyleServer:
                 raise ValueError(f"cannot create account {name!r}: {prob}")
             key = name
             uid = self.allocate_uid()
+            starter = (
+                [self._make_starter_char(name=self._unique_char_name(self.cfg.default_char_name))]
+                if self.cfg.auto_create_char else []
+            )
             acct = AccountSession(
                 account=key,
                 uid=uid,
                 ticket=secrets.token_hex(18).upper().encode("ascii"),
-                chars=[CharSummary(
-                    char_id=self.allocate_char_id(),
-                    name=self._unique_char_name(self.cfg.default_char_name),
-                    level=1,
-                )],
+                chars=starter,
                 peer_ip=peer_ip,
             )
+            acct.sync_currency()
             self.accounts[name] = acct
-            self.save_now(acct)
+            self.save_now(acct, touch_auth=True)
         acct.peer_ip = peer_ip
+        acct.sync_currency()
         return acct
+
+    def _make_starter_char(
+        self,
+        *,
+        name: str,
+        char_type: int = 1,
+        face: int = 0,
+        height: int = 180,
+        position: int = 0,
+        skin: int = 0,
+    ) -> CharSummary:
+        starters = default_items(char_type)
+        owned = tuple(
+            OwnedItem(code, self.allocate_item_uid(), True, 0, int(time.time()))
+            for code in starters
+        )
+        return CharSummary(
+            char_id=self.allocate_char_id(),
+            name=name,
+            level=1,
+            char_type=char_type,
+            face=face,
+            height=height,
+            position=position,
+            skin=skin,
+            owned_items=owned,
+            bp=DEFAULT_NEW_CHAR_BP,
+            sp=0,
+        )
 
     def lobby_peers(self, channel_id: Optional[int] = None) -> list["ClientConnection"]:
         seen: set[int] = set()
@@ -687,7 +977,10 @@ class FreeStyleServer:
         return sum(
             1 for conn in self.online.values()
             if conn.channel_id == channel_id
-            and conn.stage in ("entering_channel", "lobby", "room", "game", "switching")
+            and conn.stage in (
+                "entering_channel", "lobby", "room", "game", "switching",
+                "itemshop", "myitemshop", "skillshop", "myskillshop",
+            )
         )
 
     def live_channels(self) -> list[ChannelInfo]:
@@ -702,10 +995,13 @@ class FreeStyleServer:
         return out
 
     def find_by_char_name(self, name: str) -> Optional["ClientConnection"]:
+        low = name.casefold()
         for conn in self.online.values():
-            if conn.account is not None and conn.stage in ("lobby", "room", "game"):
+            if conn.account is not None and conn.stage in (
+                "lobby", "room", "game", "itemshop", "myitemshop", "skillshop", "myskillshop"
+            ):
                 ch = conn.account.current_char()
-                if ch is not None and ch.name == name:
+                if ch is not None and ch.name.casefold() == low:
                     return conn
         return None
 
@@ -716,9 +1012,10 @@ class FreeStyleServer:
             ch = online_conn.account.current_char()
             if ch is not None:
                 return online_conn.account, ch, online_conn
+        low = name.casefold()
         for acct in self.accounts.values():
             for ch in acct.chars:
-                if ch.name == name:
+                if ch.name.casefold() == low:
                     return acct, ch, self.online.get(acct.account)
         return None
 
@@ -815,6 +1112,10 @@ class FreeStyleServer:
             if h is not None:
                 h.cancel()
                 setattr(room, attr, None)
+        if room.collect_task is not None:
+            room.collect_task.cancel()
+            room.collect_task = None
+        room.collecting_stats = False
 
     def _release_room_relays(self, room: GameRoom, *, account: Optional[str] = None) -> None:
         if self.relay is None or not room.relays:
@@ -871,11 +1172,21 @@ class FreeStyleServer:
         if in_game and all(m.conn.account.account in room.finish_votes for m in in_game):
             self.end_room_game(room, reason="all in-game players finished result")
 
-    def end_room_game(self, room: GameRoom, *, reason: str = "match end", expected_seq: Optional[int] = None) -> int:
+    def end_room_game(
+        self,
+        room: GameRoom,
+        *,
+        reason: str = "match end",
+        expected_seq: Optional[int] = None,
+        abort: bool = False,
+    ) -> int:
         """Finish/abort an in-progress match and return all in-game members to Room via S->C 8107.
 
-        Client sub_A2C910 (L745282) pops Game/Result, re-shows Room with sub_805F10(room, 1);
-        the client then sends 8023 + 6018 on its own -> normal 8024/6041/6033/6017 resync.
+        Normal completion first sends S->C 7071 (0B) to every in-game client (client sub_A28430
+        immediately replies C->S 7072 80B), then 8107{0}. EXP/BP/W-L settlement is committed once
+        per `game_seq` after a short stat-collection grace window (D-17), so late 7072 reports
+        sent just before 8107 is processed are still counted. Aborted matches (`abort=True`,
+        e.g. Host left mid-game) skip 7071 and award nothing.
         """
         if expected_seq is not None and room.game_seq != expected_seq:
             return 0
@@ -887,36 +1198,305 @@ class FreeStyleServer:
             return 0
         if self.rooms.get(room.room_no) is not room:
             return 0
+        seq = room.game_seq
+        can_settle = (
+            not abort
+            and seq > room.settled_seq
+            and bool(room.roster_snapshot)
+            and self.cfg.stat_collect_timeout > 0
+        )
         room.playing = False
         room.finish_votes.clear()
         room.host_account = ""
         self._release_room_relays(room)
         room.resize(room.max_players)  # compact slots if anyone left mid-match
         returned = 0
+        in_game_conns: list[ClientConnection] = []
         for m in list(room.members.values()):
             m.ready = False
             if m.conn.stage == "game" and not m.conn.writer.is_closing():
+                in_game_conns.append(m.conn)
                 m.conn.stage = "room"
+                if can_settle and self.cfg.request_stat_report:
+                    m.conn.send(7071, b"")
                 m.conn.send(8107, build_game_end(0))
                 returned += 1
         self.broadcast_room_upsert(room, subcmd=2)
-        LOG.info("room %d END (%s): 8107(0) to %d players -> back to Room", room.room_no, reason, returned)
+        LOG.info("room %d seq=%d END (%s): %s8107(0) to %d players -> back to Room",
+                 room.room_no, seq, reason,
+                 "7071 + " if (can_settle and self.cfg.request_stat_report) else "", returned)
+        if can_settle:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self._settle_match_now(room, seq)
+            else:
+                room.collecting_stats = True
+                room.collect_seq = seq
+                task = loop.create_task(self._settle_after_grace(room, seq))
+                room.collect_task = task
+                self._settle_tasks.add(task)
+                task.add_done_callback(self._settle_tasks.discard)
         return returned
 
+    async def _settle_after_grace(self, room: GameRoom, seq: int) -> None:
+        """Wait for C->S 7072 replies (sent in response to 7071 before 8107), then settle once."""
+        try:
+            await asyncio.sleep(min(max(0.05, self.cfg.stat_collect_timeout), 3.0))
+        except asyncio.CancelledError:
+            # Shutdown path: still commit whatever valid reports arrived before cancelling.
+            if seq > room.settled_seq:
+                for name in self._settle_match_now(room, seq):
+                    acct = self.accounts.get(name)
+                    if acct is not None:
+                        self.save_now(acct)
+            raise
+        finally:
+            if room.collect_task is asyncio.current_task():
+                room.collect_task = None
+                room.collecting_stats = False
+        if seq <= room.settled_seq:
+            return
+        credited = self._settle_match_now(room, seq)
+        if not credited:
+            return  # no 7072 reports / no eligible participation -> zero extra packets
+        # Persist & push updated BP/SP + refreshed room roster to participants.
+        touched_conns: list[ClientConnection] = []
+        for account_name in list(room.roster_snapshot):
+            acct = self.accounts.get(account_name)
+            if acct is None:
+                continue
+            try:
+                await self.save_async(acct)
+            except Exception:
+                LOG.exception("failed to persist post-match stats for %r", account_name)
+            conn = self.online.get(account_name)
+            if conn is not None:
+                touched_conns.append(conn)
+        for conn in touched_conns:
+            acct = conn.account
+            if acct is None:
+                continue
+            ch = acct.current_char()
+            if ch is None:
+                continue
+            # 6077 is handled globally (sub_5F5110) AND in Room/Lobby/Shops; Room has no 6011.
+            conn.send(6077, build_6077(ch.sp, ch.bp))
+            if conn.stage == "room" and conn.room is not None:
+                member = conn._room_member()
+                if member is not None:
+                    conn.room.broadcast_6017(member.add_packet())
+            elif conn.stage == "lobby":
+                conn.send(6011, build_6011(ch))
+                if self.cfg.spawn_lobby_avatar:
+                    pkt = conn._lobby_user_pkt(conn)
+                    for peer in conn._lobby_peers():
+                        peer.send(6017, pkt)
+
+    def record_stat_report(self, conn: "ClientConnection", report: MatchStatReport) -> bool:
+        """Accept one 7072 report per player per game_seq (latest before settle wins only if
+        not yet collected; duplicates for an already-settled game_seq are ignored, D-17)."""
+        room = conn.room
+        acct = conn.account
+        if room is None or acct is None:
+            return False
+        active_seq = room.collect_seq if room.collecting_stats else room.game_seq
+        if active_seq <= room.settled_seq:
+            LOG.debug("[%s] 7072 for already-settled seq=%d ignored", conn.label, active_seq)
+            return False
+        if acct.account not in room.roster_snapshot:
+            return False
+        # First report for this (account, game_seq) wins; duplicates cannot overwrite.
+        if room.stat_seq.get(acct.account) == active_seq:
+            return False
+        room.stat_seq[acct.account] = active_seq
+        room.stat_reports[acct.account] = report
+        LOG.info(
+            "[%s] 7072 seq=%d pts=%d sec=%.1f stats=%s",
+            conn.label, active_seq, report.points, report.play_seconds, report.stats14,
+        )
+        return True
+
+    def _settle_match_now(self, room: GameRoom, seq: int) -> set[str]:
+        """D-17 anti-cheat clamp + Host/Client score cross-check + idempotent EXP/BP/W-L credit.
+
+        Returns the set of account names whose character actually received credit.
+        """
+        if seq <= room.settled_seq:
+            return set()
+        room.settled_seq = max(room.settled_seq, seq)
+        snapshot = dict(room.roster_snapshot)
+        reports = {
+            k: v for k, v in room.stat_reports.items()
+            if k in snapshot and room.stat_seq.get(k) == seq
+        }
+        room.stat_reports.clear()
+        room.stat_seq.clear()
+        if not snapshot:
+            return set()
+        elapsed_wall = max(0.0, time.monotonic() - room.started_at) if room.started_at else 0.0
+        sec_cap = min(
+            self.cfg.max_match_play_sec,
+            max(30.0, elapsed_wall * 1.5 + 15.0),
+        )
+        clamped: dict[str, tuple[int, ...]] = {}
+        secs: dict[str, float] = {}
+        for acct_name in snapshot:
+            rep = reports.get(acct_name)
+            sec = min(max(0.0, rep.play_seconds if rep else 0.0), sec_cap)
+            # Players who never reported 7072 get 0 play credit (cannot farm by idling).
+            secs[acct_name] = sec
+            mins = max(1.0 / 6.0, sec / 60.0)
+            per_cap = int(self.cfg.max_stat_per_min * mins) + 5
+            vals = tuple(
+                max(0, min(int(x), per_cap * 3 if i == 0 else per_cap))
+                for i, x in enumerate(rep.stats14 if rep else (0,) * 14)
+            )
+            clamped[acct_name] = vals
+
+        team_sum = [0, 0]
+        for acct_name, (team, _cid, _cname) in snapshot.items():
+            t = 1 if team == 1 else 0
+            team_sum[t] += clamped[acct_name][0]
+        team_sum = [min(x, self.cfg.max_match_team_score) for x in team_sum]
+
+        # Host-vs-Client cross-check (D-17): Host is elected P2P authority, but its claimed
+        # team points must agree within +/-6 pts with the sum of non-Host reporters when any
+        # non-Host reported; otherwise fall back to the non-Host consensus (or 0 -> no W/L).
+        host_key = next(
+            (a for a, m in ((a, room.members.get(a)) for a in snapshot)
+             if m is not None and m.chief and a in reports),
+            None,
+        )
+        non_host = [a for a in snapshot if a != host_key and a in reports and secs[a] > 0]
+        trusted_scores = team_sum
+        if host_key is not None and non_host:
+            nh_sum = [0, 0]
+            for a in non_host:
+                t = 1 if snapshot[a][0] == 1 else 0
+                nh_sum[t] += clamped[a][0]
+            host_pts = [0, 0]
+            for a in snapshot:
+                if a not in non_host:
+                    t = 1 if snapshot[a][0] == 1 else 0
+                    host_pts[t] += clamped[a][0]
+            # Each non-host sees the full game state; if all non-hosts agree with each other
+            # (they report their own counters) and Host's own contribution is wildly inflated,
+            # cap Host contribution to 2x per-cap.
+            host_cap = int(self.cfg.max_stat_per_min * max(1.0, sec_cap / 60.0)) * 2
+            if host_pts[0] > host_cap or host_pts[1] > host_cap:
+                LOG.warning(
+                    "room %d seq=%d Host %r stat anomaly (host_pts=%s cap=%d); clamping",
+                    room.room_no, seq, host_key, host_pts, host_cap,
+                )
+                over = [max(0, host_pts[t] - host_cap) for t in (0, 1)]
+                trusted_scores = [max(0, team_sum[t] - over[t]) for t in (0, 1)]
+
+        has_result = (
+            len(reports) > 0
+            and any(secs[a] >= 20.0 for a in reports)
+            and trusted_scores[0] != trusted_scores[1]
+            and max(trusted_scores) > 0
+        )
+        winning_team = 0 if trusted_scores[0] > trusted_scores[1] else 1
+        # MVP on winning team: pts + 1.5*reb + 1.5*ast (stats14[0], [1], [2]).
+        mvp_acct = ""
+        if has_result:
+            mvp_acct = max(
+                (a for a in snapshot if (1 if snapshot[a][0] == 1 else 0) == winning_team),
+                key=lambda a: clamped[a][0] + 1.5 * clamped[a][1] + 1.5 * clamped[a][2],
+                default="",
+            )
+        credited: set[str] = set()
+        for acct_name, (team, cid, cname) in snapshot.items():
+            acct = self.accounts.get(acct_name)
+            if acct is None:
+                continue
+            ch = next((c for c in acct.chars if c.char_id == cid), None)
+            if ch is None:
+                continue
+            sec = secs[acct_name]
+            if acct_name not in reports or sec < 5.0:
+                continue
+            participation = min(1.0, sec / 120.0)
+            won = has_result and (1 if team == 1 else 0) == winning_team
+            exp_gain = int(round((40 + 0.35 * min(sec, 600)) * participation))
+            bp_gain = int(round((30 + 0.20 * min(sec, 600)) * participation))
+            if has_result:
+                exp_gain += 40 if won else 10
+                bp_gain += 60 if won else 20
+                if won and acct_name == mvp_acct:
+                    exp_gain += 20
+                    bp_gain += 50
+            level, exp = ch.level, ch.exp + exp_gain
+            while level < MAX_CHAR_LEVEL and exp >= exp_for_next_level(level):
+                exp -= exp_for_next_level(level)
+                level += 1
+            if level >= MAX_CHAR_LEVEL:
+                exp = min(exp, exp_for_next_level(MAX_CHAR_LEVEL) - 1)
+            totals = tuple(
+                a + b for a, b in zip(
+                    (tuple(ch.stat_totals) + (0,) * 14)[:14], clamped[acct_name]
+                )
+            )
+            s22 = list((tuple(ch.stats22) + (0,) * 22)[:22])
+            if has_result:
+                if won:
+                    s22[0] += 1
+                    s22[2] += 1
+                    s22[4] += 1
+                else:
+                    s22[1] += 1
+                    s22[3] += 1
+                    s22[5] += 1
+            new_ch = replace(
+                ch,
+                level=level,
+                exp=exp,
+                bp=ch.bp + bp_gain,
+                wins=ch.wins + (1 if has_result and won else 0),
+                losses=ch.losses + (1 if has_result and not won else 0),
+                season_wins=ch.season_wins + (1 if has_result and won else 0),
+                season_losses=ch.season_losses + (1 if has_result and not won else 0),
+                points=max(0, ch.points + (10 if won else (-5 if has_result else 0))),
+                play_time_sec=ch.play_time_sec + int(sec),
+                stat_totals=totals,
+                stats22=tuple(s22),
+            )
+            idx = acct.chars.index(ch)
+            acct.chars[idx] = new_ch
+            acct.sync_currency()
+            self.mark_dirty(acct)
+            credited.add(acct_name)
+            LOG.info(
+                "settle room=%d seq=%d %s: won=%s sec=%.0f +EXP=%d (Lv%d, %d/%d) +BP=%d pts=%s",
+                room.room_no, seq, cname, won if has_result else "no-result", sec,
+                exp_gain, level, exp, exp_for_next_level(level), bp_gain, clamped[acct_name][0],
+            )
+        return credited
+
     def _enter_game_now(self, room: GameRoom, *, host_account: str = "") -> None:
-        """Host 32113 + all Clients 32115 finished (or handshake disabled): broadcast 6025{0} -> Game layer."""
+        """Commit room -> game transition: arm end timer, snapshot roster (D-17), send 6025{0}."""
         if self.rooms.get(room.room_no) is not room:
             return
-        room.handshake = None
         room.playing = True
-        room.host_account = host_account or next(
-            (m.conn.account.account for m in room.members.values()
-             if m.chief and m.conn.account is not None),
-            "",
-        )
+        if not host_account:
+            chief = next((m for m in room.members.values() if m.chief), None)
+            host_account = chief.conn.account.account if chief and chief.conn.account else ""
+        room.host_account = host_account
         room.finish_votes.clear()
         room.last_seed = 0
+        room.stat_reports.clear()
+        room.stat_seq.clear()
+        room.collecting_stats = False
+        room.collect_seq = 0
+        room.started_at = time.monotonic()
+        room.roster_snapshot = {
+            m.conn.account.account: (m.team, m.char.char_id, m.char.name)
+            for m in room.members.values() if m.conn.account is not None
+        }
         self._cancel_room_timers(room)
+        room.handshake = None  # relay pairs were transferred to room.relays in _on_handshake_success
         if self.cfg.game_duration > 0:
             seq = room.game_seq
             room.end_timer = asyncio.get_running_loop().call_later(
@@ -992,9 +1572,14 @@ class FreeStyleServer:
         """
         pkt_lobby = build_5002(0, "System", text)
         pkt_room = build_5002(9, "System", text)
+        pkt_shop = build_5002(3, "System", text)
         n = 0
         for conn in list(self.online.values()):
             if channel_id is not None and conn.channel_id != channel_id:
+                continue
+            if conn.stage in _SHOP_STAGES:
+                conn.send(5002, pkt_shop)
+                n += 1
                 continue
             if conn.stage == "lobby":
                 conn.send(5002, pkt_lobby)
@@ -1045,10 +1630,10 @@ class FreeStyleServer:
                 if was_host:
                     # FIXED (F-18): star-topology ENet P2P has NO host migration; if the
                     # elected P2P Host leaves (even 2v2->2v1 or 3v3->3v2), end immediately.
-                    self.end_room_game(room, reason=f"P2P Host {leaving_name} left mid-game")
+                    self.end_room_game(room, reason=f"P2P Host {leaving_name} left mid-game", abort=True)
                 elif in_game and (len(in_game) <= 1 or room.team_count(0) == 0 or room.team_count(1) == 0):
                     # Nobody can finish a match alone or with an empty opposing team.
-                    self.end_room_game(room, reason=f"{leaving_name} left mid-game")
+                    self.end_room_game(room, reason=f"{leaving_name} left mid-game", abort=True)
                 elif room.handshake is None:
                     # Everyone still on the Result screen already clicked button_goroom.
                     self._maybe_finish_match(room)
@@ -1222,6 +1807,16 @@ class FreeStyleServer:
         if self._save_timer is not None:
             self._save_timer.cancel()
             self._save_timer = None
+        if self._conn_tasks:
+            await asyncio.gather(*list(self._conn_tasks), return_exceptions=True)
+        if self._settle_tasks:
+            for t in list(self._settle_tasks):
+                t.cancel()
+            await asyncio.gather(*list(self._settle_tasks), return_exceptions=True)
+        if self._flush_task is not None and not self._flush_task.done():
+            self._flush_task.cancel()
+            await asyncio.gather(self._flush_task, return_exceptions=True)
+            self._flush_task = None
         if self.store is not None:
             try:
                 self.flush_dirty()
@@ -1232,8 +1827,15 @@ class FreeStyleServer:
         await asyncio.gather(*(srv.serve_forever() for srv in self._servers))
 
     async def _on_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, port: int) -> None:
-        conn = ClientConnection(self, reader, writer, port)
-        await conn.run()
+        task = asyncio.current_task()
+        if task is not None:
+            self._conn_tasks.add(task)
+        try:
+            conn = ClientConnection(self, reader, writer, port)
+            await conn.run()
+        finally:
+            if task is not None:
+                self._conn_tasks.discard(task)
 
 
 class ClientConnection:
@@ -1263,6 +1865,7 @@ class ClientConnection:
         self._close_after_flush = False
         self._in_lobby_presence = False  # True while announced to lobby peers (F-30)
         self._last_chat_ts = 0.0         # monotonic timestamp of last 5001 (F-35)
+        self._pending_create: dict[str, Any] = {}  # M-16 Win8/Win9 character draft
 
     # -- I/O ----------------------------------------------------------------
 
@@ -1347,7 +1950,7 @@ class ClientConnection:
             if self.account is not None:
                 self.server.mark_dirty(self.account)
                 if self.server.online.get(self.account.account) is self:
-                    self.server.save_now(self.account)
+                    await self.server.save_async(self.account)
             # Remove lobby avatar BEFORE unregistering, using the presence flag (NOT stage,
             # because on_6081 sets stage='switching' before close — F-30).
             if self.server.online.get(self.account.account if self.account else None) is self:
@@ -1429,7 +2032,8 @@ class ClientConnection:
         self.server.clear_redirects_for_account(acct.account)
         acct.session_token = secrets.token_hex(10).upper().encode("ascii")  # 20 chars + NUL
         acct.ticket = secrets.token_hex(18).upper().encode("ascii")  # 36 chars + NUL
-        self.server.save_now(acct)
+        acct.sync_currency()
+        await self.server.save_async(acct, touch_auth=True)
         self.stage = "channel_select"
         is_gm = self._is_gm()
         channels = [
@@ -1458,8 +2062,14 @@ class ClientConnection:
         return self.peer_ip in ("127.0.0.1", "::1", "localhost")
 
     def _send_system(self, text: str) -> None:
-        """Layer-correct system chat: Lobby 5002 only renders chat_type 0/12; Room uses 9 (D-05)."""
-        self.send(5002, build_5002(9 if self.room is not None else 0, "System", text))
+        """Layer-correct system chat: Lobby 0/12; Room/Game 9; Shops only render type 3/2 (F-19)."""
+        if self.stage in _SHOP_STAGES:
+            ctype = 3
+        elif self.room is not None:
+            ctype = 9
+        else:
+            ctype = 0
+        self.send(5002, build_5002(ctype, "System", text))
 
     def _enter_lobby(self, acct: AccountSession, channel_id: int) -> bool:
         """Bind and enter Lobby after re-checking live DB ACL (F-25) and bind result (F-22)."""
@@ -1700,17 +2310,18 @@ class ClientConnection:
             LOG.warning("[%s] 1031 invalid char name %r (%s) -> 1032(-2)", self.label, name, name_prob)
             self.send(1032, build_1032(-2))
             return
-        # Check BOTH online and offline characters (M-14): char names are globally unique.
-        if self.server.find_character(name) is not None:
+        # Check BOTH online and offline characters case-insensitively (M-14 / F-23).
+        if self.server.char_name_exists(name):
             LOG.warning("[%s] 1031 duplicate char name %r -> 1032(-3)", self.label, name)
             self.send(1032, build_1032(-3))
             return
         if len(acct.chars) >= 3:
             self.send(1032, build_1032(-4))
             return
-        acct.chars.append(CharSummary(char_id=self.server.allocate_char_id(), name=name, level=1))
+        acct.chars.append(self.server._make_starter_char(name=name))
         acct.selected_char = len(acct.chars) - 1
-        self.server.save_now(acct)
+        acct.sync_currency()
+        await self.server.save_async(acct)
         self.send(1032, build_1032(0))
         LOG.info("[%s] 1031 create char %r (%dB) -> 1032(0)", self.label, name, len(p))
 
@@ -1729,6 +2340,8 @@ class ClientConnection:
             can_create=1 if len(acct.chars) < 3 else 0,
             account_level=max_lv,
         ))
+        # M-18: sub_61FB00 L279673 ONLY opens delete dialog when +3888%100==0 && +3900==1.
+        self.send(8498, build_8498())
         LOG.info("[%s] 6134 -> 6135 (%d chars, max_lv=%d)", self.label, len(acct.chars), max_lv)
 
     async def on_6099(self, p: bytes) -> None:
@@ -2047,7 +2660,7 @@ class ClientConnection:
                 self._send_system(f"/passwd failed: {exc}")
                 return True
             acct.pw_salt, acct.pw_hash, acct.pw_iters = salt, digest, iters
-            self.server.save_now(acct, touch_auth=True)
+            await self.server.save_async(acct, touch_auth=True)
             self._send_system("Password updated.")
             LOG.info("[%s] /passwd updated password hash for account=%r (iters=%d)",
                      self.label, acct.account, iters)
@@ -2066,7 +2679,7 @@ class ClientConnection:
                 self._send_system(f"Account '{parts[1]}' not found.")
                 return True
             target.is_gm = parts[2] == "1"
-            self.server.save_now(target, touch_auth=True)
+            await self.server.save_async(target, touch_auth=True)
             self._send_system(f"GM flag for '{target.account}' = {int(target.is_gm)}.")
             LOG.info("[%s] GM /setgm %s -> %s", self.label, target.account, target.is_gm)
             return True
@@ -2081,14 +2694,14 @@ class ClientConnection:
             if cmd == "/unban":
                 target.banned = False
                 target.ban_reason = ""
-                self.server.save_now(target, touch_auth=True)
+                await self.server.save_async(target, touch_auth=True)
                 self._send_system(f"Unbanned '{target.account}'.")
                 LOG.info("[%s] GM /unban %s", self.label, target.account)
                 return True
             reason = " ".join(parts[2:]).strip() or "帳號已停權，請聯繫管理員。"
             target.banned = True
             target.ban_reason = reason
-            self.server.save_now(target, touch_auth=True)
+            await self.server.save_async(target, touch_auth=True)
             self._send_system(f"Banned '{target.account}': {reason}")
             LOG.info("[%s] GM /ban %s: %s", self.label, target.account, reason)
             victim = self.server.online.get(target.account)
@@ -2116,15 +2729,12 @@ class ClientConnection:
             return
         res, val = 0, 0
         if acct is not None and op in (1, 2, 3, 4, 5):
+            ch = acct.current_char()
             if op == 1:
-                ch = acct.current_char()
                 if ch is not None:  # F-24: empty-char account must not IndexError
                     res = 1
-                    val = min(max(arg, 1), 99)
-                    acct.chars[acct.chars.index(ch)] = CharSummary(
-                        char_id=ch.char_id, name=ch.name, level=val, char_type=ch.char_type,
-                        face=ch.face, height=ch.height, position=ch.position, items=ch.items,
-                    )
+                    val = min(max(arg, 1), MAX_CHAR_LEVEL)
+                    acct.replace_selected_char(replace(ch, level=val, exp=0))
             elif op == 2:
                 acct.trophies = max(arg, 0)
                 res, val = 1, acct.trophies
@@ -2132,13 +2742,19 @@ class ClientConnection:
                 acct.champion_count = max(arg, 0)
                 res, val = 1, acct.champion_count
             elif op == 4:
-                acct.points = max(arg, 0)
+                if ch is not None:
+                    acct.replace_selected_char(replace(ch, bp=max(arg, 0)))
+                else:
+                    acct.points = max(arg, 0)
                 res, val = 1, acct.points
             elif op == 5:
-                acct.cash = max(arg, 0)
+                if ch is not None:
+                    acct.replace_selected_char(replace(ch, sp=max(arg, 0)))
+                else:
+                    acct.cash = max(arg, 0)
                 res, val = 1, acct.cash
             if res:
-                self.server.save_now(acct)
+                await self.server.save_async(acct)
         self.send(40000, build_40000(op, res, val))
         if op == 1 and res == 1 and acct is not None and self.stage == "lobby" and self.cfg.spawn_lobby_avatar:
             # Refresh court-side avatar level (@45 of 6017 op=1) for everyone in this lobby.
@@ -2170,7 +2786,7 @@ class ClientConnection:
             map_id=room.map_id,
         ))
         self.send(6041, build_6041(room.map_id))
-        self.send(6033, build_6033(room.max_players))
+        self.send(6033, build_6033(room.max_players, sub_mode=room.sub_mode))
 
     def _send_room_roster(self, room: GameRoom) -> None:
         self.send(6017, build_6017_mark_dirty())
@@ -2196,6 +2812,8 @@ class ClientConnection:
             sort_fn = lambda r: (r.map_id, r.room_no)
         else:
             sort_fn = lambda r: r.room_no
+        # H-09 / F-20: 8082 is stored & echoed in 8083 verbatim; 8001 @0 (0..3) selects paging
+        # vs cursor mode (NOT a room-state filter), so arbitrary 8082{7,8,9} must never hide rooms.
         rooms = sorted(
             (r for r in self.server.rooms.values() if r.channel_id == self.channel_id),
             key=sort_fn,
@@ -2510,8 +3128,8 @@ class ClientConnection:
         ch = acct.current_char() if acct is not None else None
         if acct is None or ch is None:
             return
-        points, cash = acct.points, acct.cash
-        pkt = build_6011(ch, points=points, cash=cash)
+        points, cash = ch.bp, ch.sp
+        pkt = build_6011(ch)
         self.send(6011, pkt)
         LOG.info(
             "[%s] 6012 -> 6011(1) char=%r lv=%d type=%d face=%d bp=%d sp=%d items=%d (%dB)",
@@ -2649,10 +3267,15 @@ class ClientConnection:
             return
         kind = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
         new_size = None
+        new_gt: Optional[int] = None
+        new_sub: Optional[int] = None
         if kind == 1 and len(p) >= 16:
-            cand = struct.unpack_from("<i", p, 12)[0]
+            raw_gt, raw_sub, cand = struct.unpack_from("<3i", p, 4)
             if cand in (2, 4, 6):
                 new_size = cand
+                # F-20: client normalizes mgr+4740=16 -> 0; accept 0..7 game types & 0..15 sub.
+                new_gt = 0 if raw_gt == 16 else max(0, min(7, raw_gt))
+                new_sub = max(0, min(15, raw_sub))
         elif len(p) >= 8:
             cand = struct.unpack_from("<i", p, 4)[0]
             if cand in (2, 4, 6):
@@ -2664,7 +3287,9 @@ class ClientConnection:
             for m in list(room.members.values()):
                 m.ready = False
                 room.broadcast_update(m)
-        room.broadcast(6033, build_6033(max_players=room.max_players))
+        if new_gt is not None and new_sub is not None:
+            room.game_type, room.sub_mode = new_gt, new_sub
+        room.broadcast(6033, build_6033(max_players=room.max_players, sub_mode=room.sub_mode))
         room.broadcast(8024, build_8024(
             room_no=room.room_no, title=room.title, password=room.password,
             max_players=room.max_players, map_id=room.map_id,
@@ -2800,7 +3425,7 @@ class ClientConnection:
         so Room queries MUST be answered via 5002 type=9 system chat, never 6039.
         """
         sub, target, _a3, _a4 = parse_6038_query(p)
-        in_lobby = self.room is None and self.stage == "lobby"
+        in_lobby = self.room is None and self.stage in _LOBBY_OR_SHOP
         if sub != 0:
             # sub 1/2/5/10 are friend/block/achievement requests (CInterfaceLayer_UserInfo tabs).
             self._send_system(f"Info query type {sub} for '{target}' is not supported yet.")
@@ -2814,9 +3439,8 @@ class ClientConnection:
         else:
             acct, ch, dst = found
             if in_lobby:
-                self.send(6039, build_6039_user_info(
-                    ch.name, level=ch.level, online=1 if dst is not None else 0,
-                    uid=acct.uid, sp=acct.cash, bp=acct.points,
+                self.send(6039, build_6039_for_char(
+                    ch, online=1 if dst is not None else 0, uid=acct.uid,
                 ))
             if dst is not None:
                 loc = f"Room #{dst.room.room_no}" if dst.room else "Lobby"
@@ -2837,6 +3461,775 @@ class ClientConnection:
         vals = struct.unpack_from("<iii", p[:12].ljust(12, b"\x00"), 0)
         self.room_filter = vals
         self.send(8083, build_8083(*vals))
+
+    # -- M-17: C->S 7072 match statistics self-report --------------------------
+
+    async def on_7072(self, p: bytes) -> None:
+        """C->S 7072 80B stat report (sub_A2A940 L744542..744583) triggered by S->C 7071.
+
+        Strict 80B `<14i f 5i>` validation (parse_7072), one accepted report per player per
+        game_seq; credited once in FreeStyleServer._settle_match_now (D-17).
+        """
+        rep = parse_7072(p)
+        if rep is None:
+            LOG.warning("[%s] rejected malformed/out-of-range 7072 (%dB)", self.label, len(p))
+            return
+        if self.room is None or self.account is None:
+            return
+        self.server.record_stat_report(self, rep)
+
+    # -- M-16: Real create-character chain (Channel Win8 -> Win9) --------------
+
+    async def on_8716(self, p: bytes) -> None:
+        """Win8 CreateChar_Special1 init query (2B, sub_668030) -> 8717 team list."""
+        self.send(8717, build_8717([(300, "Normal")]))
+        LOG.debug("[%s] 8716 (%dB) -> 8717", self.label, len(p))
+
+    async def on_8051(self, p: bytes) -> None:
+        """Win8 char-type list query (`<hh {id, type}>`, sub_668100) -> 8052 (54B entries)."""
+        req_id, req_type = struct.unpack_from("<hh", p.ljust(4, b"\x00"), 0)
+        self._pending_create.clear()
+        self._pending_create["req_type"] = req_type
+        if req_type == 15:
+            # ChangeAvatar mode: unavailable on this private server unless GM (state=2).
+            st = 1 if self._is_gm() else 2
+            entries = [(15, "ChangeAvatar", st)]
+        else:
+            entries = [
+                (1, "Male C (Type 1)", 1),
+                (2, "Male F (Type 2)", 1),
+                (3, "Male G (Type 3)", 1),
+                (4, "Female 1", 1),
+                (5, "Female 2", 1),
+            ]
+        self.send(8052, build_8052(entries))
+        LOG.debug("[%s] 8051 id=%d type=%d -> 8052 (%d entries)", self.label, req_id, req_type, len(entries))
+
+    async def on_8043(self, p: bytes) -> None:
+        """Win8 -> Win9 base ability request (35B `<i23s2i>`, sub_668200) -> 8044 (104B)."""
+        if len(p) >= 35:
+            v0, v500, v484 = struct.unpack_from("<i", p, 0)[0], *struct.unpack_from("<2i", p, 27)
+            self._pending_create["win8_sel"] = (v0, v500, v484)
+            if v500 in (1, 2, 3, 4, 5):
+                self._pending_create["char_type"] = v500
+                self._pending_create["position"] = {1: 0, 2: 1, 3: 2}.get(v500, 0)
+        self.send(8044, build_8044())
+        LOG.debug("[%s] 8043 (%dB) -> 8044 (open Win9 CreateChar_2)", self.label, len(p))
+
+    async def on_8036(self, p: bytes) -> None:
+        """Win9 CreateChar_2 sub-packet dispatcher (sub_662230 -> 664590/664DC0/664730/664FE0).
+
+        sub=0 (24B): init params -> 8037{0,...} 128B (attribute bars).
+        sub=1 (34B): 3D preview rebuild -> 8037{1,...} with asset-complete starter outfit.
+        sub=2 (73B): NORMAL CREATE COMMIT (sub_664730; rc=1 pops Win9 back to Channel!).
+        sub=3 (4B):  dead sender sub_664CC0 (0 callers) -> log only, NEVER reply 8037{2,1}.
+        sub=5 (20B): special-char eligibility -> 8037{5, 1|0}.
+        """
+        if len(p) < 4 or self.account is None:
+            return
+        sub = struct.unpack_from("<i", p, 0)[0]
+        d = self._pending_create
+        if sub == 0:
+            pos, ctype, face, height = (1, 0, 0, 180)
+            if len(p) >= 24:
+                _s, _flag, pos, ctype, face, height = struct.unpack_from("<6i", p, 0)
+            ctype = ctype if ctype in (1, 2, 3, 4, 5) else 1
+            height = max(160, min(200, height if 120 <= height <= 220 else 180))
+            pos = max(0, min(2, pos))
+            d.update(position=pos, char_type=ctype, height=height)
+            self.send(8037, build_8037_sub0(position=pos, char_type=ctype, face=0, height=height))
+        elif sub == 1:
+            # sub_664DC0 (u16 v9[17], 34B): @0=1, @4=this[252], @8=team, @12=+212(ctype),
+            # @16=+208(pos), @20/+24/@28 = +236/+240/+244 preview slots, @32=+284(special type).
+            if len(p) >= 34:
+                _s, _flag, _team, ctype, pos, it_a, it_b, it_c, _sp = struct.unpack("<8iH", p[:34])
+            else:
+                ctype, pos, it_a, it_b, it_c = d.get("char_type", 1), d.get("position", 0), 0, 0, 0
+            ctype = ctype if ctype in (1, 2, 3, 4, 5) else 1
+            d["char_type"] = ctype
+            d["position"] = pos if pos in (0, 1, 2) else d.get("position", 0)
+            self.send(8037, build_8037_sub1(ctype, it_a, it_b, it_c, default_items(ctype)))
+        elif sub == 2:
+            if len(p) < 73:
+                self.send(8037, build_8037_sub2(-5))
+                return
+            # sub_664730 (73B): @8 name[15], @23=+208(pos), @27=+212(ctype), @31=+216(face_idx
+            # into this[412..], NOT c<face>.xml id!), @35=+220(height), @39/43/47=+236/240/244,
+            # @63=+452, @67=mgr+6684(team), @71=+284(u16 special_type; 6 = special character).
+            name = read_cstr(p[8:23])
+            pos, ctype, _face_idx, height = struct.unpack_from("<4i", p, 23)
+            team = struct.unpack_from("<i", p, 67)[0]
+            sp_type = struct.unpack_from("<H", p, 71)[0]
+            if sp_type != 6:
+                sp_type = 0
+            skin = int(d.get("skin", 0))
+            d.update(name=name, position=pos, char_type=ctype, skin=skin, height=height)
+            rc = await self._commit_create_char(
+                name=name, position=pos, char_type=ctype, skin=skin,
+                height=height, face=0, special_type=sp_type, team=team,
+            )
+            self.send(8037, build_8037_sub2(rc))
+            if rc in (1, 11):
+                self._pending_create.clear()
+        elif sub == 3:
+            LOG.debug("[%s] 8036 sub=3 (dead sub_664CC0) ack without popping Win9", self.label)
+        elif sub == 5:
+            max_lv = max((c.level for c in self.account.chars), default=1)
+            allowed = 1 if (max_lv >= 16 or self._is_gm()) else 0
+            self.send(8037, build_8037_sub5(allowed))
+        else:
+            LOG.debug("[%s] 8036 unknown sub=%d (%dB) ignored", self.label, sub, len(p))
+
+    async def on_6201(self, p: bytes) -> None:
+        """Special / ChangeAvatar create commit (8B `{mgr+6684, this+452}`, sub_663280 L311575).
+
+        Only reached when Win8 passed `this[252] != 0`; normal creation commits via 8036{2}.
+        Replies with 8037{2, rc} (there is NO S->C 6202 handler).
+        """
+        acct = self.account
+        if acct is None:
+            return
+        team, mode = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
+        d = self._pending_create
+        name = d.get("name") or self.server._unique_char_name(
+            truncate_cp950_bytes(acct.account.encode(ENCODING, errors="replace"), 10).decode(ENCODING, errors="ignore") or "Player"
+        )
+        if len(name.encode(ENCODING, errors="replace")) < 4:
+            name = self.server._unique_char_name("Player")
+        rc = await self._commit_create_char(
+            name=name,
+            position=int(d.get("position", 0)),
+            char_type=int(d.get("char_type", 1)),
+            skin=int(d.get("skin", 0)),
+            height=int(d.get("height", 180)),
+            face=0,
+            special_type=6 if team not in (300, 302, 307, 308) else 0,
+            team=team,
+        )
+        self.send(8037, build_8037_sub2(rc))
+        if rc in (1, 11):
+            self._pending_create.clear()
+        LOG.info("[%s] 6201 team=%d mode=%#x name=%r -> 8037{2,%d}", self.label, team, mode, name, rc)
+
+    async def _commit_create_char(
+        self,
+        *,
+        name: str,
+        position: int,
+        char_type: int,
+        skin: int,
+        height: int,
+        face: int,
+        special_type: int = 0,
+        team: int = 300,
+    ) -> int:
+        """Validate & persist a new character; return 8037{2, rc} code (sub_665170 switch)."""
+        acct = self.account
+        if acct is None:
+            return -1
+        if len(acct.chars) >= 3:
+            return -10  # T_MSG_ITEM_024 (slot limit)
+        rc = char_name_error_code(name)
+        if rc != 1:
+            return rc
+        if self.server.char_name_exists(name):
+            return -1   # T_MSG_CHAR_012 duplicate
+        if special_type == 6:
+            max_lv = max((c.level for c in acct.chars), default=1)
+            if max_lv < 16 and not self._is_gm():
+                return -6  # T_MSG_CHAR_046 requires Lv16+
+        if char_type not in (1, 2, 3, 4, 5):
+            return -5
+        if position not in (0, 1, 2):
+            position = {1: 0, 2: 1, 3: 2}.get(char_type, 0)
+        height = max(160, min(200, height if 120 <= height <= 220 else 180))
+        # face MUST be 0: c0.bml/c0.xml is the only base face with complete assets in the 2013 TW paks.
+        new_ch = self.server._make_starter_char(
+            name=name, char_type=char_type, face=0, height=height, position=position, skin=max(0, skin),
+        )
+        acct.chars.append(new_ch)
+        acct.selected_char = len(acct.chars) - 1
+        acct.sync_currency()
+        await self.server.save_async(acct)
+        LOG.info(
+            "[%s] M-16 created char %r id=%d type=%d pos=%d h=%d team=%d sp=%d (%d/%d slots)",
+            self.label, new_ch.name, new_ch.char_id, char_type, position, height, team, special_type,
+            len(acct.chars), 3,
+        )
+        return 1
+
+    # -- M-18: Character deletion / lock / VIP supply ---------------------------
+
+    async def on_8038(self, p: bytes) -> None:
+        """Delete character (15B char[15] name) -> 8039 `<3i {rc, a1, slot0}>` (sub_622260).
+
+        On rc=0 the client erases map key `slot0 + 1` (L282141 `v42 = v46 + 1`), so @8 MUST be
+        the 0-based index in acct.chars. Requires prior 8498{0,0,0,1,0,0} (sent on 6134).
+        """
+        acct = self.account
+        if acct is None:
+            return
+        name = read_cstr(p[:15])
+        idx = next((i for i, c in enumerate(acct.chars) if c.name == name), -1)
+        if idx < 0:
+            self.send(8039, build_8039(-1, 0, 0))
+            return
+        victim = acct.chars.pop(idx)
+        if not acct.chars:
+            acct.selected_char = 0
+        elif acct.selected_char > idx:
+            acct.selected_char -= 1
+        elif acct.selected_char >= len(acct.chars):
+            acct.selected_char = len(acct.chars) - 1
+        acct.sync_currency()
+        await self.server.save_async(acct)
+        # Re-assert delete gate so the player can delete another slot without re-entering.
+        self.send(8039, build_8039(0, 0, idx))
+        self.send(8498, build_8498())
+        LOG.info("[%s] M-18 deleted char %r (id=%d, slot=%d); %d chars remain",
+                 self.label, victim.name, victim.char_id, idx, len(acct.chars))
+
+    async def on_6211(self, p: bytes) -> None:
+        """Character lock request -> 6212{-1} (character locking not offered on this server)."""
+        name = read_cstr(p[:15])
+        self.send(6212, build_6212(-1, name))
+        LOG.debug("[%s] 6211 lock %r -> 6212(-1)", self.label, name)
+
+    async def on_6393(self, p: bytes) -> None:
+        """Channel slot-carousel focus notify (19B `{i32 flag@0, char[15] name@4}`, sub_615380 L277176).
+
+        Sent by `button_character_left/right` -> sub_61E2E0(1/2) -> sub_615380(a2 in {1,2}).
+        **NOT a delete request** (delete is 8038 -> 8039; post-delete refresh uses a2=0 which
+        does NOT send 6393). No S->C 6393/6394 handler exists: sync selected_char only.
+        """
+        acct = self.account
+        if len(p) < 19 or acct is None:
+            return
+        name = read_cstr(p[4:19])
+        for i, c in enumerate(acct.chars):
+            if c.name == name:
+                acct.selected_char = i
+                break
+        LOG.debug("[%s] 6393 slot focus %r -> selected_char=%d", self.label, name, acct.selected_char)
+
+    async def on_8307(self, p: bytes) -> None:
+        """PCBang state query `{i32 cmd=120}` (4B) -> 8308 `<2i {120, 0}>` (sub_623090 L282445).
+
+        Sent by PopupCash mode 4 (sub_78EA10) and right after 8039 delete success (sub_622260
+        L282196). @4==0 clears `mgr+6596` (non-PCBang); client reads only 8B for cmd==120.
+        """
+        cmd = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        if cmd == 120:
+            self.send(8308, build_8308(0, cmd=120))
+        else:
+            LOG.debug("[%s] 8307 unknown cmd=%d (%dB) ignored", self.label, cmd, len(p))
+
+    async def on_8310(self, p: bytes) -> None:
+        """Dormancy/VIP supply button (0B): push empty season/badge + PCBang=0 state."""
+        ch = self.account.current_char() if self.account else None
+        self.send(6222, build_6222(ch.points if ch else 0, self.account.trophies if self.account else 0))
+        self.send(6220, build_6220(0))
+
+    # -- F-26 / F-27: Room password & /changeentrancepw & /rt -------------------
+
+    async def on_6053(self, p: bytes) -> None:
+        """Room master `button_change_pass` (17B char[17] pw [+ i32 flag @17]) -> 6054 char[17].
+
+        6054 carries ONLY char[17] (no rc). RoomSummary @45 carries the plaintext password
+        (client PopupCheckPassword validates locally via strcmp before sending 8005{0, room_no}).
+        """
+        room = self._room_chief_only("change the room password")
+        if room is None:
+            return
+        pw = read_cstr(cstr(read_cstr(p[:17]), 17))
+        room.password = pw
+        pkt = build_6054(pw)
+        room.broadcast(6054, pkt)
+        self.server.broadcast_room_upsert(room, subcmd=2)
+        LOG.info("[%s] 6053 room %d password %s", self.label, room.room_no, "set" if pw else "cleared")
+
+    async def on_5505(self, p: bytes) -> None:
+        """`/changeentrancepw <pw>` (17B char[17], sub_702D30 L380468) -> 5506 `<i rc>` (1 = ok)."""
+        room, me = self.room, self._room_member()
+        if room is None or me is None or not me.chief:
+            self.send(5506, build_5506(0))
+            self._send_system("/changeentrancepw: room master only.")
+            return
+        if room.playing:
+            self.send(5506, build_5506(0))
+            return
+        pw = read_cstr(cstr(read_cstr(p[:17]), 17))
+        room.password = pw
+        room.broadcast(6054, build_6054(pw))
+        self.server.broadcast_room_upsert(room, subcmd=2)
+        self.send(5506, build_5506(1))
+        LOG.info("[%s] 5505 /changeentrancepw room %d -> 5506(1)", self.label, room.room_no)
+
+    async def on_40002(self, p: bytes) -> None:
+        """GM `/rt <char_name>` (15B char[15], sub_702D30 L381022; Room L506226). No 40003 S2C.
+
+        Force-return the target player from Room/Game/Shop back to Lobby (or refresh room title
+        when issued by a room master for their own room). Replies via layer-correct 5002 System.
+        """
+        target_name = read_cstr(p[:15])
+        room, me = self.room, self._room_member()
+        if room is not None and me is not None and me.chief and not room.playing:
+            # Room-side /rt refreshes the room title broadcast (6174) for stuck peers.
+            room.broadcast(6174, build_6174(room.title, v20=-1))
+            self.server.broadcast_room_upsert(room, subcmd=2)
+            self._send_system(f"Room #{room.room_no} title/state refreshed.")
+            return
+        if not self._is_gm():
+            self._send_system("/rt: GM permission required.")
+            return
+        dst = self.server.find_by_char_name(target_name) if target_name else None
+        if dst is None or dst.account is None:
+            self._send_system(f"/rt: '{target_name}' is not online.")
+            return
+        if dst.stage in _SHOP_STAGES:
+            dst.stage = "lobby"
+            dst._in_lobby_presence = True
+            dst.send(6064, build_6064(0))
+            dst._announce_lobby_avatar()
+        elif dst.room is not None:
+            self.server.leave_room(dst, notify_self=True, close_res=0)
+        self._send_system(f"/rt: returned '{target_name}' to lobby.")
+        LOG.info("[%s] GM /rt %s (stage=%s)", self.label, target_name, dst.stage)
+
+    # -- M-11: ItemShop / MyItemShop / SkillShop / MySkillShop (14 C2S PIDs) ----
+
+    def _broadcast_avatar_refresh(self) -> None:
+        """Re-announce full 6017 op=1 after an outfit change so peers see the new clothes."""
+        if self.account is None or not self.account.chars:
+            return
+        if self.stage == "lobby" and self.cfg.spawn_lobby_avatar:
+            pkt = self._lobby_user_pkt(self)
+            for peer in self._lobby_peers():
+                peer.send(6017, pkt)
+        elif self.stage == "room" and self.room is not None:
+            me = self._room_member()
+            if me is not None:
+                self.room.broadcast_6017(me.add_packet())
+
+    def _push_shop_sync(self, ch: CharSummary) -> None:
+        self.send(6077, build_6077(ch.sp, ch.bp))
+        if self.stage in _LOBBY_OR_SHOP:
+            self.send(6011, build_6011(ch))
+
+    def _enter_shop_stage(self, stage: str, ack_pid: int, ack_payload: bytes) -> None:
+        """F-19: leave lobby avatar presence BEFORE switching to a shop stage."""
+        ch = self.account.current_char() if self.account else None
+        if ch is None:
+            self._send_system("Create a character first.")
+            return
+        self._leave_lobby_presence()
+        self.stage = stage
+        self.send(ack_pid, ack_payload)
+        self.send(6011, build_6011(ch))
+        LOG.info("[%s] entered shop stage=%s (ch=%d)", self.label, stage, self.channel_id)
+
+    def _return_lobby_from_shop(self, ack_pid: int, ack_payload: bytes) -> None:
+        ch = self.account.current_char() if self.account else None
+        self.stage = "lobby"
+        self._in_lobby_presence = True
+        self.send(ack_pid, ack_payload)
+        if ch is not None:
+            self.send(6011, build_6011(ch))
+        self._announce_lobby_avatar()
+        LOG.info("[%s] returned to lobby from shop (ch=%d)", self.label, self.channel_id)
+
+    async def on_6061(self, p: bytes) -> None:
+        """Lobby -> ItemShop (`6061{0}`) or MyItemShop (`6061{1}`) -> 6062{0} + 6011."""
+        op = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        stage = "myitemshop" if op == 1 else "itemshop"
+        self._enter_shop_stage(stage, 6062, build_6062(0))
+        if stage == "itemshop" and self.account is not None:
+            ch = self.account.current_char()
+            if ch is not None:
+                self.send(6096, build_6096(self._owned_shop_codes(ch)))
+
+    async def on_6063(self, p: bytes) -> None:
+        """ItemShop / MyItemShop -> Lobby (`6063{0}`) -> 6064{0} + 6011 + lobby 6017 op=1."""
+        self._return_lobby_from_shop(6064, build_6064(0))
+
+    async def on_6101(self, p: bytes) -> None:
+        """Lobby <-> SkillShop / MySkillShop (`6101{0|1}`) -> 6102{0}."""
+        op = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        if self.stage in ("skillshop", "myskillshop"):
+            self._return_lobby_from_shop(6102, build_6102(0))
+        else:
+            stage = "myskillshop" if op == 1 else "skillshop"
+            self._enter_shop_stage(stage, 6102, build_6102(0))
+
+    @staticmethod
+    def _owned_shop_codes(ch: CharSummary) -> list[int]:
+        cat = load_catalog()
+        return [o.item_code for o in (ch.owned_items or ()) if o.item_code in cat.items]
+
+    async def on_6065(self, p: bytes) -> None:
+        """MyItemShop inventory page `6065{kind, page, 0}` -> 6066 (15/page, 39B perm entries)."""
+        ch = self.account.current_char() if self.account else None
+        if ch is None:
+            return
+        kind, page = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
+        cat = self.server.catalog
+        visible: list[OwnedItem] = []
+        for o in ch.owned_items or ():
+            it = cat.items.get(o.item_code)
+            if it is None or ch.char_type not in it.valid_types:
+                continue
+            if not channel_matches_kind(it.channel, kind):
+                continue
+            visible.append(o)
+        visible.sort(key=lambda o: (not o.equipped, -o.item_uid))
+        total = len(visible)
+        pg = max(0, page)
+        chunk = visible[pg * MYITEM_PAGE_SIZE : (pg + 1) * MYITEM_PAGE_SIZE]
+        self.send(6066, build_6066(kind, total, page, chunk))
+        LOG.debug("[%s] 6065 kind=%d page=%d -> 6066 total=%d cnt=%d", self.label, kind, page, total, len(chunk))
+
+    async def on_6067(self, p: bytes) -> None:
+        """ItemShop/Lobby shop list `6067{gender(0M/1F), kind(12=all), 0}` -> 6068 1 -> 0*N -> 4."""
+        gender, kind = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
+        gender = 1 if gender == 1 else 0
+        want_types = {4, 5} if gender == 1 else {1, 2, 3}
+        ch = self.account.current_char() if self.account else None
+        owned_set = set(self._owned_shop_codes(ch)) if ch is not None else set()
+        items = [
+            replace(it, owned=it.code in owned_set)
+            for it in sorted(self.server.catalog.items.values(), key=lambda x: x.code)
+            if channel_matches_kind(it.channel, kind) and bool(it.valid_types & want_types)
+        ]
+        self.send(6068, build_6068_marker(1, gender))
+        step = min(MAX_6068_PER_PACKET, 60)
+        for i in range(0, len(items), step):
+            self.send(6068, build_6068_chunk(gender, items[i : i + step]))
+        self.send(6068, build_6068_marker(4, gender))
+        LOG.info("[%s] 6067 gender=%d kind=%d -> 6068 stream (%d items, stage=%s)",
+                 self.label, gender, kind, len(items), self.stage)
+
+    async def on_6095(self, p: bytes) -> None:
+        """ItemShop owned-badge request (0B) -> 6096 `{2, cnt, cnt*(code, 1)}`."""
+        ch = self.account.current_char() if self.account else None
+        codes = self._owned_shop_codes(ch) if ch is not None else []
+        self.send(6096, build_6096(codes))
+
+    async def on_6079(self, p: bytes) -> None:
+        """Pre-purchase popup query `6079{op(2|8), code}` -> 6080 (61B popup / 8B error)."""
+        op, code = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
+        ch = self.account.current_char() if self.account else None
+        it = self.server.catalog.get_item(code)
+        if op not in (2, 8) or ch is None:
+            return
+        if it is None:
+            self.send(6080, build_6080(op, code, flag=-1))
+            return
+        if ch.level < it.req_level:
+            self.send(6080, build_6080(op, code, flag=-2))
+            return
+        self.send(6080, build_6080(
+            op, code, coin_opt=it.coin_opt, price=it.price, amount=-1, period_type=0,
+        ))
+
+    async def on_6069(self, p: bytes) -> None:
+        """Shop order / MyItemShop equip-unequip-sell dispatcher -> 6070 (+6077 + 6011/6017)."""
+        acct = self.account
+        ch = acct.current_char() if acct else None
+        if acct is None or ch is None or len(p) < 8:
+            return
+        op, arg1 = struct.unpack_from("<2i", p, 0)
+        if op in (2, 8):
+            await self._shop_buy_item(op, p, ch)
+        elif op in (0, 1, 4, 11):
+            await self._myitem_mutate(op, p, ch)
+        else:
+            LOG.debug("[%s] 6069 unsupported op=%d (%dB)", self.label, op, len(p))
+
+    async def _shop_buy_item(self, op: int, p: bytes, ch: CharSummary) -> None:
+        """ItemShop 6069 order: `{op(2|8)@0, -1|coin@4, item_code@8, u8 color@12, i32 cnt@13, ...}`.
+
+        Official ItemBuy/Present path (`gen_docs_tables.py` cursor + sub_6CC280 L355258..355264)
+        mirrors S->C 6070's item_code at **@8**, with @4 = -1 (use item's default coin) or coin
+        (0=BP, 1=SP, 2=trophy — OPPOSITE of 6068 @49!). Real shop item_codes are >=6-digit integers
+        and never collide with {-1,0,1,2}, so we also accept `{op, item_code@4, coin@8}` unambiguously.
+        Each order buys 1 permanent item.
+        """
+        acct = self.account
+        assert acct is not None
+        cat = self.server.catalog
+        v4, v8 = struct.unpack_from("<2i", p, 4)
+        if v8 in cat.items and v4 in (-1, 0, 1, 2):
+            code = v8
+            it = cat.get_item(code)
+            coin = (it.coin_opt if (v4 == -1 and it is not None) else v4)
+        else:
+            code, coin = v4, v8
+            it = cat.get_item(code)
+
+        async def _fail(err: int) -> None:
+            self.send(6070, build_6070_buy(op, code, err))
+
+        if it is None:
+            await _fail(-4)
+            return
+        if ch.char_type not in it.valid_types:
+            await _fail(-4)
+            return
+        if ch.level < it.req_level:
+            await _fail(-7)
+            return
+        if any(o.item_code == code for o in (ch.owned_items or ())):
+            # Permanent non-stackable outfit already owned: reject (-5) instead of dup channels.
+            await _fail(-5)
+            return
+        if len(ch.owned_items or ()) >= MAX_OWNED_ITEMS:
+            await _fail(-5)
+            return
+        expected_coin = it.coin_opt
+        if coin != expected_coin:
+            # Coin mismatch: charge based on requested coin only if the item supports it.
+            await _fail(-1 if coin == 1 else -2 if coin == 0 else -3)
+            return
+        price = it.price
+        if coin == 1:
+            if ch.sp < price:
+                await _fail(-1)
+                return
+            new_bp, new_sp = ch.bp, ch.sp - price
+        elif coin == 0:
+            if ch.bp < price:
+                await _fail(-2)
+                return
+            new_bp, new_sp = ch.bp - price, ch.sp
+        else:
+            await _fail(-3)
+            return
+        iuid = self.server.allocate_item_uid()
+        owned = tuple(ch.owned_items or ()) + (
+            OwnedItem(code, iuid, False, 0, int(time.time())),
+        )
+        acct.replace_selected_char(replace(ch, bp=new_bp, sp=new_sp, owned_items=owned))
+        await self.server.save_async(acct)
+        self.send(6070, build_6070_buy(op, code, 0))
+        cur = acct.current_char()
+        assert cur is not None
+        self._push_shop_sync(cur)
+        self.send(6096, build_6096(self._owned_shop_codes(cur)))
+        LOG.info("[%s] M-11 bought item %d (%s) uid=%d for %d %s (BP=%d SP=%d)",
+                 self.label, code, it.name, iuid, price, "SP" if coin == 1 else "BP", cur.bp, cur.sp)
+
+    async def _myitem_mutate(self, op: int, p: bytes, ch: CharSummary) -> None:
+        acct = self.account
+        assert acct is not None
+        owned = list(ch.owned_items or ())
+        _op_wire, uid_or_code = struct.unpack_from("<2i", p, 0)
+        if op == 11:
+            code = uid_or_code
+            self.send(6070, build_6070_myitem_chain([(11, 0, code, 0)]))
+            return
+        uid = uid_or_code
+        idx = next((i for i, o in enumerate(owned) if o.item_uid == uid), -1)
+        if idx < 0:
+            self.send(6070, build_6070_myitem_chain([(op, -4, 0, 0)]))
+            return
+        entry = owned[idx]
+        cat = self.server.catalog
+        it = cat.items.get(entry.item_code)
+        if op == 0:  # equip (with same-channel chained unequip FIRST, docs/08 §1.4)
+            if it is None or ch.char_type not in it.valid_types:
+                self.send(6070, build_6070_myitem_chain([(0, -4, entry.item_code, 0)]))
+                return
+            if entry.equipped:
+                self.send(6070, build_6070_myitem_chain([(0, 0, entry.item_code, 1)]))
+                return
+            steps: list[tuple[int, int, int, int]] = []
+            displaced_channels = {it.channel}
+            if it.channel & (4 | 8) and it.channel not in (4, 8):
+                displaced_channels.update({4, 8, 4 | 8})
+            elif it.channel in (4, 8):
+                displaced_channels.add(4 | 8)
+            for i, o in enumerate(owned):
+                if i == idx or not o.equipped:
+                    continue
+                other = cat.items.get(o.item_code)
+                if other is not None and other.channel in displaced_channels:
+                    owned[i] = replace(o, equipped=False)
+                    steps.append((1, 0, o.item_code, 0))
+            owned[idx] = replace(entry, equipped=True)
+            steps.append((0, 0, entry.item_code, 1))
+            acct.replace_selected_char(replace(ch, owned_items=tuple(owned)))
+            await self.server.save_async(acct)
+            self.send(6070, build_6070_myitem_chain(steps))
+            cur = acct.current_char()
+            if cur is not None:
+                self._push_shop_sync(cur)
+            self._broadcast_avatar_refresh()
+            LOG.info("[%s] M-11 equipped uid=%d code=%d (chain=%d steps)", self.label, uid, entry.item_code, len(steps))
+        elif op == 1:  # unequip
+            owned[idx] = replace(entry, equipped=False)
+            acct.replace_selected_char(replace(ch, owned_items=tuple(owned)))
+            await self.server.save_async(acct)
+            self.send(6070, build_6070_myitem_chain([(1, 0, entry.item_code, 0)]))
+            cur = acct.current_char()
+            if cur is not None:
+                self._push_shop_sync(cur)
+            self._broadcast_avatar_refresh()
+        elif op == 4:  # sell -> BP refund (cannot sell legacy special-effect IDs)
+            if it is None or entry.item_code in SPECIAL_EFFECT_ITEMS:
+                self.send(6070, build_6070_myitem_chain([(4, -4, entry.item_code, 0)]))
+                return
+            owned.pop(idx)
+            refund = it.sell_bp
+            acct.replace_selected_char(replace(ch, bp=ch.bp + refund, owned_items=tuple(owned)))
+            await self.server.save_async(acct)
+            self.send(6070, build_6070_myitem_chain([(4, 0, entry.item_code, 0)]))
+            cur = acct.current_char()
+            if cur is not None:
+                self._push_shop_sync(cur)
+                self.send(6096, build_6096(self._owned_shop_codes(cur)))
+            self._broadcast_avatar_refresh()
+            LOG.info("[%s] M-11 sold uid=%d code=%d +%d BP", self.label, uid, entry.item_code, refund)
+
+    async def on_6105(self, p: bytes) -> None:
+        """SkillShop page `6105{kind(1 training/2 skill/3 freestyle), page}` -> 6106 (6/page)."""
+        kind, page = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
+        if kind == 5:
+            # Extra skill-slot expansion tab (M-19): empty list unless expansion is enabled.
+            self.send(6106, build_6106(kind, 0, page, ()))
+            return
+        skills = self.server.catalog.skills_for_kind(kind if kind in (1, 2, 3) else 2)
+        pg = max(0, page)
+        chunk = skills[pg * SKILL_PAGE_SIZE : (pg + 1) * SKILL_PAGE_SIZE]
+        self.send(6106, build_6106(kind, len(skills), page, chunk))
+
+    async def on_6107(self, p: bytes) -> None:
+        """SkillShop buy `6107{type, id, coin(0=BP,1=SP)}` -> 6108 `{rc, id, type}` + 6077."""
+        acct = self.account
+        ch = acct.current_char() if acct else None
+        if acct is None or ch is None or len(p) < 12:
+            return
+        stype, sid, coin = struct.unpack_from("<3i", p, 0)
+        sd = self.server.catalog.get_skill(stype, sid)
+        learned = set(ch.learned_skills)
+        rc = 0
+        if sd is None or (stype, sid) in learned or len(learned) >= MAX_OWNED_SKILLS:
+            rc = -5
+        elif ch.level < sd.req_level:
+            rc = -5
+        elif sd.req_id >= 0 and (stype, sd.req_id) not in learned:
+            self.send(6108, build_6108(-3, sid, stype, req_id=sd.req_id))
+            return
+        elif coin != sd.coin_opt:
+            rc = -1 if coin == 1 else -2 if coin == 0 else -4
+        elif coin == 1 and ch.sp < sd.price_sp:
+            rc = -1
+        elif coin == 0 and ch.bp < sd.price_bp:
+            rc = -2
+        if rc != 0:
+            self.send(6108, build_6108(rc, sid, stype))
+            return
+        new_bp = ch.bp - (sd.price_bp if coin == 0 else 0)
+        new_sp = ch.sp - (sd.price_sp if coin == 1 else 0)
+        new_learned = tuple(ch.learned_skills) + ((stype, sid),)
+        acct.replace_selected_char(replace(ch, bp=new_bp, sp=new_sp, learned_skills=new_learned))
+        await self.server.save_async(acct)
+        self.send(6108, build_6108(0, sid, stype))
+        cur = acct.current_char()
+        if cur is not None:
+            self._push_shop_sync(cur)
+        LOG.info("[%s] M-11 learned skill type=%d id=%d (%s) for %d BP",
+                 self.label, stype, sid, sd.name, sd.price_bp)
+
+    async def on_6113(self, p: bytes) -> None:
+        """MySkillShop learned list `6113{kind}` -> 6114."""
+        ch = self.account.current_char() if self.account else None
+        kind = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        if ch is None:
+            self.send(6114, build_6114(()))
+            return
+        learned = [
+            (t, sid) for t, sid in ch.learned_skills
+            if kind in (0, 12) or self.server.catalog.get_skill(t, sid) is None
+            or self.server.catalog.skills[(t, sid)].kind == kind
+        ]
+        lvl_map = {
+            (t, sid): (self.server.catalog.skills[(t, sid)].req_level
+                       if (t, sid) in self.server.catalog.skills else 1)
+            for t, sid in learned
+        }
+        self.send(6114, build_6114(learned, level_lookup=lvl_map))
+
+    def _equipped_pairs(self, ch: CharSummary) -> list[tuple[int, int]]:
+        pairs = [(t, sid) for t, sid, _slot in ch.equipped_skills if t in (2, 3)]
+        return sorted(dict.fromkeys(pairs), key=lambda x: (x[0], x[1]))
+
+    async def on_6115(self, p: bytes) -> None:
+        """MySkillShop equipped-slots query `6115{kind}` -> 6116 (compact dword_11B6820==0 branch)."""
+        ch = self.account.current_char() if self.account else None
+        if ch is None:
+            self.send(6116, build_6116(MAX_SKILL_SLOTS, ()))
+            return
+        self.send(6116, build_6116(ch.slot_count, self._equipped_pairs(ch)))
+
+    async def on_6117(self, p: bytes) -> None:
+        """Equip learned skill `6117{type, id}` (8B) -> 6118{0,type,id} + re-push 6116."""
+        acct = self.account
+        ch = acct.current_char() if acct else None
+        if acct is None or ch is None or len(p) < 8:
+            return
+        stype, sid = struct.unpack_from("<2i", p, 0)
+        eq = list(ch.equipped_skills)
+        if stype not in (2, 3) or (stype, sid) not in set(ch.learned_skills):
+            self.send(6118, build_6118(-5, stype, sid))
+            return
+        if any(t == stype and i == sid for t, i, _ in eq):
+            self.send(6118, build_6118(0, stype, sid))
+            self.send(6116, build_6116(ch.slot_count, self._equipped_pairs(ch)))
+            return
+        same_type = [s for t, _i, s in eq if t == stype]
+        used_slots = set(same_type)
+        if len(same_type) >= ch.slot_count or len(eq) >= 24:
+            self.send(6118, build_6118(-2, stype, sid))
+            return
+        free_slot = next(s for s in range(ch.slot_count) if s not in used_slots)
+        eq.append((stype, sid, free_slot))
+        acct.replace_selected_char(replace(ch, equipped_skills=tuple(eq)))
+        await self.server.save_async(acct)
+        cur = acct.current_char()
+        assert cur is not None
+        self.send(6118, build_6118(0, stype, sid))
+        self.send(6116, build_6116(cur.slot_count, self._equipped_pairs(cur)))
+        LOG.info("[%s] M-11 equipped skill type=%d id=%d slot=%d", self.label, stype, sid, free_slot)
+
+    async def on_6119(self, p: bytes) -> None:
+        """Unequip skill `6119{type, 0, id}` (12B) or all of kind `6119{kind, 1}` (8B) -> 6118 + 6116."""
+        acct = self.account
+        ch = acct.current_char() if acct else None
+        if acct is None or ch is None or len(p) < 8:
+            return
+        v0, v1 = struct.unpack_from("<2i", p, 0)
+        if v1 == 1:
+            kept = tuple((t, i, s) for t, i, s in ch.equipped_skills if t != v0)
+            acct.replace_selected_char(replace(ch, equipped_skills=kept))
+            await self.server.save_async(acct)
+            cur = acct.current_char()
+            self.send(6118, build_6118(0, v0, -1))
+            if cur is not None:
+                self.send(6116, build_6116(cur.slot_count, self._equipped_pairs(cur)))
+            return
+        if len(p) < 12:
+            return
+        sid = struct.unpack_from("<i", p, 8)[0]
+        kept = tuple((t, i, s) for t, i, s in ch.equipped_skills if not (t == v0 and i == sid))
+        if len(kept) == len(ch.equipped_skills):
+            self.send(6118, build_6118(-5, v0, sid))
+            return
+        acct.replace_selected_char(replace(ch, equipped_skills=kept))
+        await self.server.save_async(acct)
+        cur = acct.current_char()
+        self.send(6118, build_6118(0, v0, sid))
+        if cur is not None:
+            self.send(6116, build_6116(cur.slot_count, self._equipped_pairs(cur)))
 
     async def on_20000(self, p: bytes) -> None:
         # Login layer handles 20001 (error.log check); other layers ignore it safely.
@@ -2873,6 +4266,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-lobby-avatar", action="store_true",
                     help="send empty 6017(op=4) instead of spawning the player's 3D lobby avatar")
     ap.add_argument("--char-name", default="TestPlayer", help="default first character name (<=14 ASCII chars recommended)")
+    ap.add_argument("--no-auto-create-char", action="store_true",
+                    help="M-16: new accounts start with 0 characters and create via Win8/Win9 (8036/8043/8051/8716)")
     ap.add_argument("--room-size", type=int, choices=(2, 4, 6), default=6,
                     help="default max players for created rooms: 2=1v1, 4=2v2, 6=3v3 (default: 6)")
     ap.add_argument("--map-id", type=int, default=1, help="default room map_id for 8024/6041 (default: 1)")
@@ -2948,6 +4343,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--max-c2s-payload", type=int, default=MAX_C2S_PAYLOAD, metavar="BYTES",
                     help=f"maximum encrypted C->S payload before closing connection (F-22; "
                          f"default: {MAX_C2S_PAYLOAD})")
+    ap.add_argument("--stat-collect-timeout", type=float, default=2.0, metavar="SEC",
+                    help="M-17: grace seconds after match end to accept C->S 7072 before committing (default: 2.0)")
+    ap.add_argument("--request-stat-report", action="store_true",
+                    help="M-17: push S->C 7071 before 8107 so the client Result screen sends C->S 7072")
+    ap.add_argument("--max-match-play-sec", type=float, default=900.0, metavar="SEC",
+                    help="D-17: maximum creditable play seconds per match (default: 900)")
+    ap.add_argument("--max-match-team-score", type=int, default=200, metavar="PTS",
+                    help="D-17: maximum creditable team score per match (default: 200)")
+    ap.add_argument("--max-stat-per-min", type=float, default=8.0, metavar="RATE",
+                    help="D-17: per-player per-counter rate cap per minute (default: 8.0)")
     ap.add_argument("--client-version", default=CLIENT_VERSION.decode("ascii"), metavar="VER16",
                     help="expected 16-byte client version string in 1003/1023/1031 (H-01; default: "
                          f"{CLIENT_VERSION.decode('ascii')})")
@@ -2988,6 +4393,12 @@ def main(argv: Optional[list[str]] = None) -> None:
         reject_duplicate=args.reject_duplicate,
         spawn_lobby_avatar=not args.no_lobby_avatar,
         default_char_name=args.char_name,
+        auto_create_char=not args.no_auto_create_char,
+        stat_collect_timeout=max(0.0, min(3.0, args.stat_collect_timeout)),
+        request_stat_report=bool(args.request_stat_report),
+        max_match_play_sec=max(60.0, args.max_match_play_sec),
+        max_match_team_score=max(10, args.max_match_team_score),
+        max_stat_per_min=max(1.0, args.max_stat_per_min),
         room_max_players=args.room_size,
         default_map=args.map_id,
         allow_solo_start=not args.no_solo_start,

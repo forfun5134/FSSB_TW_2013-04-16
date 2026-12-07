@@ -207,7 +207,31 @@ def validate_char_name(name: str) -> str | None:
         return "character name must be at least 4 CP950 bytes"
     if name.casefold() in RESERVED_CHAR_NAMES:
         return "character name is reserved"
+    from .catalog import load_catalog
+    if load_catalog(ROOT).is_cursed(name):
+        return "character name contains a forbidden word (curse.txt)"
     return None
+
+
+def char_name_error_code(name: str) -> int:
+    """8037{2, rc} create-char name check code (sub_65DC40 / sub_663280 L311537).
+
+    1 = OK (enables create button); -1 duplicate (checked by server), -3 length,
+    -4 forbidden word (curse.txt), -5/-7 illegal chars, -6 requires Lv16.
+    """
+    raw = name.encode(ENCODING, errors="replace")
+    if b"?" in raw or any(ord(c) < 0x20 or ord(c) == 0x7F or c in _FORBIDDEN_NAME_CHARS for c in name):
+        return -5
+    if name != name.strip() or any(c.isspace() for c in name):
+        return -7
+    if len(raw) < 4 or len(raw) > 14:
+        return -3
+    if name.casefold() in RESERVED_CHAR_NAMES:
+        return -4
+    from .catalog import load_catalog
+    if load_catalog(ROOT).is_cursed(name):
+        return -4
+    return 1
 
 
 @dataclass(frozen=True)
@@ -300,40 +324,52 @@ _SPECIAL_EFFECT_ITEMS: frozenset[int] = frozenset({
 })
 
 
+SPECIAL_EFFECT_ITEMS = _SPECIAL_EFFECT_ITEMS
+
+
 def default_items(char_type: int) -> tuple[int, ...]:
     """Asset-complete 4-slot starter outfit (hair/top/bottom/shoes) for char_type 1..5."""
-    return DEFAULT_ITEMS_FEMALE if char_type in (4, 5) else DEFAULT_ITEMS_MALE
+    base = DEFAULT_ITEMS_FEMALE if char_type in (4, 5) else DEFAULT_ITEMS_MALE
+    from .catalog import filter_items_for_char
+    return filter_items_for_char(base, char_type, special_effects=_SPECIAL_EFFECT_ITEMS)
 
 
 @lru_cache(maxsize=1)
 def known_item_ids() -> frozenset[int]:
-    """All ItemCodes in item_text.pak/itemshop.txt (client sub_5575C0/sub_5575F0 maps).
-
-    6011/6017 item loops abort avatar assembly with "Item load failed : %d" when an
-    unknown ItemCode reaches sub_557630 (unless exempted by sub_8F6090).
-    """
-    ids: set[int] = set(_SPECIAL_EFFECT_ITEMS)
-    pak = ROOT / "item_text.pak"
-    if pak.is_file():
-        for _name, raw in iter_entries_bytes(pak.read_bytes()):
-            if _name.lower() == b"itemshop.txt":
-                for line in raw.decode(ENCODING, errors="replace").splitlines()[1:]:
-                    first = line.split("\t", 1)[0].strip()
-                    if first.isdigit():
-                        ids.add(int(first))
-    return ids
+    """All ItemCodes passing the triple asset filter (catalog) + sub_8F6090 effect IDs."""
+    from .catalog import load_catalog
+    return frozenset(load_catalog(ROOT).items) | _SPECIAL_EFFECT_ITEMS
 
 
-def filter_known_items(items: Sequence[int]) -> tuple[int, ...]:
-    """Drop unknown/zero ItemCodes before they reach 6011/6017/6100."""
-    known = known_item_ids()
-    out: list[int] = []
-    seen: set[int] = set()
-    for item_id in items:
-        if item_id in known and item_id not in seen:
-            seen.add(item_id)
-            out.append(item_id)
-    return tuple(out)
+def filter_known_items(items: Sequence[int], char_type: int | None = None) -> tuple[int, ...]:
+    """Drop unknown/asset-incomplete/duplicate-channel ItemCodes before 6011/6017/6100."""
+    from .catalog import filter_items_for_char
+    return filter_items_for_char(items, char_type, special_effects=_SPECIAL_EFFECT_ITEMS)
+
+
+# Server-side EXP curve (official level table lived in the game-server DB, not the client).
+# Level L -> L+1 requires 600 + 180 * (L - 1) EXP (~180s match = ~80..120 EXP, MVP bonus).
+EXP_BASE_TO_LEVEL = 600
+EXP_STEP_PER_LEVEL = 180
+MAX_CHAR_LEVEL = 45
+DEFAULT_NEW_CHAR_BP = 5000
+MAX_OWNED_SKILLS = 200
+
+
+def exp_for_next_level(level: int) -> int:
+    lv = max(1, min(MAX_CHAR_LEVEL, int(level)))
+    return EXP_BASE_TO_LEVEL + EXP_STEP_PER_LEVEL * (lv - 1)
+
+
+@dataclass(frozen=True)
+class OwnedItem:
+    """Persistent inventory entry (M-11 / F-22): unique per-character item instance UID."""
+
+    item_code: int
+    item_uid: int
+    equipped: bool = False
+    period_sec: int = 0  # 0 = permanent; >0 = remaining seconds / rental period
+    created_at: int = 0
 
 
 @dataclass(frozen=True)
@@ -345,6 +381,8 @@ class CharSummary:
     face defaults to 0 (c0.bml): the only base face with complete meshes/textures for all
     5 char_types in this repo's .pak set (sub_90CC30 loads customize\\item\\c<face>.bml).
     items=None selects the asset-complete starter outfit for char_type; pass () for none.
+    When owned_items is supplied, `items` is always derived from its equipped entries so
+    `replace(ch, owned_items=...)` never leaves `ch.items` stale.
     """
 
     char_id: int = 1
@@ -355,6 +393,23 @@ class CharSummary:
     height: int = 180  # cm; scaled by /100.0 in sub_813C60 (L497458)
     position: int = 0  # 0=C, 1=F, 2=G (m[172])
     items: tuple[int, ...] | None = None
+    bp: int = DEFAULT_NEW_CHAR_BP
+    sp: int = 0
+    exp: int = 0
+    wins: int = 0
+    losses: int = 0
+    season_wins: int = 0
+    season_losses: int = 0
+    season: int = 1
+    points: int = 0       # season ladder points (6222 @0 / 6221)
+    play_time_sec: int = 0
+    skin: int = 0
+    extra_slots: int = 0  # 6116 @0 slot_cnt = min(20, 5 + extra_slots) per row
+    owned_items: tuple[OwnedItem, ...] | None = None
+    learned_skills: tuple[tuple[int, int], ...] = ()     # (type, id)
+    equipped_skills: tuple[tuple[int, int, int], ...] = ()  # (type, id, slot 0..4+extra)
+    stat_totals: tuple[int, ...] = ()                    # 14 x i32 career totals (7072 order)
+    stats22: tuple[int, ...] = ()                        # optional 22 x i32 win/loss pairs (6039)
 
     def __post_init__(self) -> None:
         # Normalize so 6100/6009/6017 (all char[15]) carry the exact same name;
@@ -362,10 +417,51 @@ class CharSummary:
         object.__setattr__(self, "name", read_cstr(cstr(self.name, 15)))
         if not (1 <= self.char_type <= 5):
             raise ValueError("char_type must be 1..5 (sub_57B400 NULL-deref otherwise)")
-        if self.items is None:
-            object.__setattr__(self, "items", default_items(self.char_type))
+        object.__setattr__(self, "level", max(1, min(MAX_CHAR_LEVEL, int(self.level))))
+        object.__setattr__(self, "bp", max(0, int(self.bp)))
+        object.__setattr__(self, "sp", max(0, int(self.sp)))
+        if self.owned_items is not None:
+            owned = tuple(self.owned_items)
+            object.__setattr__(self, "owned_items", owned)
+            raw_items = [o.item_code for o in owned if o.equipped]
+        elif self.items is None:
+            raw_items = list(default_items(self.char_type))
+            object.__setattr__(
+                self, "owned_items",
+                tuple(OwnedItem(code, idx + 1, True) for idx, code in enumerate(raw_items)),
+            )
         else:
-            object.__setattr__(self, "items", tuple(self.items))
+            raw_items = list(self.items)
+            object.__setattr__(
+                self, "owned_items",
+                tuple(OwnedItem(code, idx + 1, True) for idx, code in enumerate(raw_items)),
+            )
+        object.__setattr__(self, "items", filter_known_items(raw_items, self.char_type))
+        object.__setattr__(self, "learned_skills", tuple((int(t), int(i)) for t, i in self.learned_skills))
+        object.__setattr__(
+            self, "equipped_skills",
+            tuple((int(t), int(i), int(s)) for t, i, s in self.equipped_skills),
+        )
+        if self.stat_totals:
+            object.__setattr__(
+                self, "stat_totals",
+                tuple(max(0, int(x)) for x in (tuple(self.stat_totals) + (0,) * 14)[:14]),
+            )
+
+    @property
+    def games_played(self) -> int:
+        return max(0, self.wins) + max(0, self.losses)
+
+    @property
+    def slot_count(self) -> int:
+        return min(20, 5 + max(0, self.extra_slots))
+
+    def equipped_item(self, channel: int) -> int:
+        from .catalog import channel_of
+        for code in self.items or ():
+            if channel_of(code) == channel:
+                return code
+        return 0
 
 
 @dataclass(frozen=True)
@@ -604,7 +700,7 @@ def build_6100(
     if char is None or (state1 is not None and state1 > 1):
         return struct.pack("<iiii", 0, slot, state0, 2 if state1 is None else state1)
     st1 = 1 if state1 is None else state1
-    items = filter_known_items(char.items or ())
+    items = filter_known_items(char.items or (), char.char_type)
     p = bytearray(83 + 4 * len(items))
     struct.pack_into("<iiii", p, 0, 0, slot, state0, st1)
     p[16:31] = cstr(char.name, 15)
@@ -719,7 +815,7 @@ def build_6017_add_user(
     """
     if not (1 <= char_type <= 5):
         raise ValueError("char_type must be 1..5")
-    items = filter_known_items(items)
+    items = filter_known_items(items, char_type)
     p = bytearray(150 + 4 * len(items))
     struct.pack_into("<ii", p, 0, 1, uid_or_team)
     p[8:23] = cstr(name, 15)
@@ -900,8 +996,8 @@ def build_6033(max_players: int = 6, sub_mode: int = 0, flag: int = 0) -> bytes:
 
 def build_6011(
     char: CharSummary,
-    points: int = 10000,
-    cash: int = 10000,
+    points: int | None = None,
+    cash: int | None = None,
     mode_lock: int = 0,
     tutorial_lock: int = 0,
     emblem: tuple[int, int] = (0, 0),
@@ -936,7 +1032,11 @@ def build_6011(
     """
     if not (1 <= char.char_type <= 5):
         raise ValueError("char_type must be 1..5")
-    items = filter_known_items(char.items or ())
+    if points is None:
+        points = char.bp
+    if cash is None:
+        cash = char.sp
+    items = filter_known_items(char.items or (), char.char_type)
     p = bytearray(87 + 4 * len(items))
     struct.pack_into("<5i", p, 0, 1, 0, 0, 0, 0)
     p[20:35] = cstr(char.name, 15)
@@ -1178,6 +1278,7 @@ def build_6039_user_info(
     stats22: Sequence[int] | None = None,
     sp: int = 0,
     bp: int = 0,
+    play_time_sec: int = 0,
 ) -> bytes:
     """Lobby S->C 6039 player-info card (sub_7188B0 L388612 -> CInterfaceLayer_UserInfo::sub_870320 L537427).
 
@@ -1212,10 +1313,508 @@ def build_6039_user_info(
     p[24:41] = cstr(club, 17)
     struct.pack_into("<HHHH", p, 41, 0, 0, 0, 1 if online else 0)
     struct.pack_into("<22i", p, 49, *(int(x) for x in stats22))
-    struct.pack_into("<HHiHiHH", p, 137, 0, max(0, min(65535, level)), 0, 0, 0, 0, 0)
+    # sub_870320 L537702..537706: @147 is DWORD m+456 AND @151 is DWORD m+460 (NOT u16!).
+    pt = max(0, min(0x7FFFFFFF, int(play_time_sec)))
+    struct.pack_into("<HHiHii", p, 137, 0, max(0, min(65535, level)), 0, 0, pt, pt)
     struct.pack_into("<6i", p, 157, 0, 0, 0, 0, 0, 0)
     struct.pack_into("<iii", p, 181, max(0, sp), max(0, bp), 0)
     return bytes(p)
+
+
+def build_6039_for_char(
+    char: CharSummary,
+    *,
+    online: int = 1,
+    club: str = "",
+    uid: int = 0,
+    mode_wins: int = 0,
+    mode_losses: int = 0,
+) -> bytes:
+    """Build a 193B 6039 player-info card from a CharSummary (M-17 persisted W/L + BP/SP)."""
+    if len(char.stats22) == 22:
+        s22: tuple[int, ...] = tuple(max(0, int(x)) for x in char.stats22)
+    else:
+        s22 = (
+            max(0, char.wins), max(0, char.losses),
+            max(0, char.season_wins), max(0, char.season_losses),
+            max(0, mode_wins), max(0, mode_losses),
+        ) + (0,) * 16
+    return build_6039_user_info(
+        char.name,
+        level=char.level,
+        online=online,
+        club=club,
+        uid=uid,
+        stats22=s22,
+        sp=char.sp,
+        bp=char.bp,
+        play_time_sec=char.play_time_sec,
+    )
+
+
+# ---------------------------------------------------------------------------
+# M-11: ItemShop / MyItemShop / SkillShop / MySkillShop (docs/08 §1.4)
+# ---------------------------------------------------------------------------
+
+
+def build_6062(res: int = 0) -> bytes:
+    """Layer-switch ACK for 6061{0|1} (ItemShop 6DCCF0 / MyItemShop 74D350 / Lobby): 4B."""
+    return struct.pack("<i", res)
+
+
+def build_6064(res: int = 0) -> bytes:
+    """Layer-switch ACK for 6063{0} return-to-lobby (AF8F80 / 6DB4E0 / 74BE20): 4B."""
+    return struct.pack("<i", res)
+
+
+def build_6102(res: int = 0) -> bytes:
+    """Layer-switch ACK for 6101{0} (SkillShop 859990 / MySkillShop 75FD50 / Club): 4B."""
+    return struct.pack("<i", res)
+
+
+def build_6066(
+    kind: int,
+    total: int,
+    page: int,
+    entries: Sequence[OwnedItem],
+    *,
+    b188: int = 0,
+    period_type: int = 0,
+    period_extra: Sequence[int] = (),
+) -> bytes:
+    """MyItemShop paged inventory (sub_749330 L410132..410232): 16B hdr + n*39B + 1B b188.
+
+    Permanent entry (period_type=0) is **39B** `<iiiHi6iB`:
+      @0 uid, @4 item_code (sub_5E9BF0 itemshop.txt lookup), @8 d8=0, @12 u16 d12=0,
+      @14 i32 equipped (Destination[13] -> v53[17] equip flag), @18 i32 period_type=0,
+      @22 v17=0, @26 v18=0, @30 v21[36]=0, @34 v22=0 (MUST be 0 else 12B*v22 follows),
+      @38 u8 v23=0.
+    Trailing 1B @end -> this+188.
+    """
+    p = bytearray(struct.pack("<4i", kind, total, page, len(entries)))
+    for o in entries:
+        p += struct.pack(
+            "<iiiH5i", o.item_uid, o.item_code, 0, 0, 1 if o.equipped else 0,
+            period_type, 0, 0, 0,
+        )
+        if period_type in (1, -2):
+            vals = (tuple(period_extra) + (0, 0, 0))[:3]
+            p += struct.pack("<3i", *(int(x) for x in vals))
+        elif period_type == 2:
+            val = period_extra[0] if period_extra else 0
+            p += struct.pack("<i", int(val))
+        p += struct.pack("<iB", 0, 0)  # v22 = 0 (no ability rows), v23 = 0
+    p += struct.pack("<B", b188 & 0xFF)
+    return bytes(p)
+
+
+def build_6068_marker(op: int, gender: int) -> bytes:
+    """6068 stream boundary: op=1 clears list, op=4 sets ready=1 (sub_6D49D0 / sub_718D10)."""
+    if op not in (1, 4):
+        raise ValueError("6068 marker op must be 1 or 4")
+    return struct.pack("<2i", op, gender)
+
+
+def build_6068_chunk(gender: int, items: Sequence["object"]) -> bytes:
+    """6068 data packet `{0, gender, cnt, cnt x 110B}` (sub_6D49D0 0x6d49d0..0x6d4ffb).
+
+    Each item is a catalog.ShopItem. 110B entry layout (S = ebp-0xdc):
+      @0..15   4xi32: S[3] subtab=0, S[2] kind, S[4]=0, S[6]=0
+      @16..35  5xi32: S[7..11] item_codes (S[7] = primary code)
+      @36..47  3xi32: S[23]=0, S[24]=0, v31=0
+      @48      u8 v32=0
+      @49..104 14xi32 S[25..38]:
+         S[25](@49) coin: 0=SP, 1=BP, 2=trophy (OPPOSITE of 6080/6069!)
+         S[26](@53) price (>0; <=0 hides price!)
+         S[30](@69) = -1 (not -1 triggers event badge sub_60EB80)
+         S[32](@77) = 1 if already owned else 0 (overwritten by 6096)
+         S[36](@93 = 49+11*4) = 1 (==0 sets S[1]=28 in sub_556E30 -> item completely HIDDEN!)
+      @105     u8 S[40] = 0 (visible in both coin sub-tab modes)
+      @106..109 i32 S[43] = 0
+    """
+    if len(items) > 74:
+        raise ValueError("6068 chunk exceeds 74 entries (client 8196B pop buffer)")
+    p = bytearray(struct.pack("<3i", 0, gender, len(items)))
+    for it in items:
+        code = int(getattr(it, "code"))
+        kind = int(getattr(it, "kind"))
+        coin_68 = int(getattr(it, "coin_6068"))
+        price = int(getattr(it, "price"))
+        owned = 1 if bool(getattr(it, "owned", False)) else 0
+        e = bytearray(110)
+        struct.pack_into("<4i", e, 0, 0, kind, 0, 0)
+        struct.pack_into("<5i", e, 16, code, -1, -1, -1, -1)
+        struct.pack_into("<3iB", e, 36, 0, 0, 0, 0)
+        s25_38 = [0] * 14
+        s25_38[0] = coin_68          # @49
+        s25_38[1] = max(1, price)    # @53
+        s25_38[5] = -1               # @69
+        s25_38[7] = owned            # @77
+        s25_38[11] = 1               # @93 = 49+11*4 (visibility gate!)
+        struct.pack_into("<14i", e, 49, *s25_38)
+        struct.pack_into("<Bi", e, 105, 0, 0)
+        p += e
+    return bytes(p)
+
+
+def build_6096(owned_codes: Sequence[int]) -> bytes:
+    """ItemShop owned-marker list for 6095 (sub_6DCA00): `{2, cnt, cnt x (code, flag)}`."""
+    codes = list(dict.fromkeys(int(c) for c in owned_codes))
+    p = bytearray(struct.pack("<2i", 2, len(codes)))
+    for c in codes:
+        p += struct.pack("<2i", c, 1)
+    return bytes(p)
+
+
+def build_6080(
+    op: int,
+    code: int = 0,
+    *,
+    coin_opt: int = 0,
+    price: int = 0,
+    amount: int = -1,
+    flag: int = 0,
+    period_type: int = 0,
+) -> bytes:
+    """Buy-popup reply to 6079 (sub_6D5020 -> ItemPopup::sub_6B5DB0 L346391..346518).
+
+    Error: 8B `{op, -1|-2}` (or `{op, flag!=0}` is ignored by 6D5020).
+    Success: 61B `{op, 0, code, u8 0, 5xi32(period_type@29=0), opt_cnt=1,
+             {coin_opt(0=BP,1=SP,2=trophy), amount(-1=permanent), price, 0, 0}, mode=-1}`.
+    mode=-1 skips all nested color/ability tables in sub_6B5DB0.
+    """
+    if flag != 0:
+        return struct.pack("<2i", op, flag)
+    return (
+        struct.pack("<3iB5i", op, 0, code, 0, 0, 0, 0, 0, period_type)
+        + struct.pack("<i5i", 1, coin_opt, amount, max(1, price), 0, 0)
+        + struct.pack("<i", -1)
+    )
+
+
+def build_6070_buy(op: int, code: int, err: int = 0) -> bytes:
+    """ItemShop 6069 order reply (sub_6D7CB0 L360615..360650): 16B `{op, rc, code, next_op=-1}`.
+
+    Verified cursor: @0 op (v322), @4 rc (v314, 0=success), @8 item_code (v320 -> sub_5E9BF0!),
+    [+8B when rc in (11,12)], @12 next_op (-1). Sending 12B `{op, code, -1}` would feed `code`
+    into `rc` and `-1` into sub_5E9BF0!
+    """
+    return struct.pack("<4i", op, err, code, -1)
+
+
+def build_6070_myitem_chain(
+    steps: Sequence[tuple[int, int, int, int]],
+    *,
+    b188: int = 0,
+    extras: dict[int, int] | None = None,
+) -> bytes:
+    """MyItemShop 6070 chain (sub_74B5C0 L411180..411220).
+
+    Each step is `(op, rc, item_code, equip_flag)`. NOTE: @8 is **item_code**, NOT uid
+    (passed directly to sub_5E9BF0 itemshop.txt lookup!). For op<=1 appends u8 equip_flag
+    + u8 b188. Appends i32 extra when rc in (11, 12). Terminated by i32 -1.
+    Same-slot swap MUST send unequip step (1, 0, old_code, 0) before equip (0, 0, new_code, 1).
+    """
+    extras = extras or {}
+    p = bytearray()
+    for idx, (op, rc, code, equip_flag) in enumerate(steps):
+        p += struct.pack("<3i", op, rc, code)
+        if op <= 1:
+            p += struct.pack("<2B", 1 if equip_flag else 0, b188 & 0xFF)
+        if rc in (11, 12):
+            p += struct.pack("<i", extras.get(idx, 0))
+    p += struct.pack("<i", -1)
+    return bytes(p)
+
+
+def build_6077(sp: int, bp: int, flag: int = 0) -> bytes:
+    """Real-time balance push (sub_5F5110 / 71A0B0 / 6D5450 / 749A70 / 858CE0).
+
+    12B `{flag, SP @4 -> CharManager+3916, BP @8 -> CharManager+3912}`.
+    6070/6108 do NOT update currency labels; always push 6077 after a transaction.
+    """
+    return struct.pack("<3i", flag, max(0, int(sp)), max(0, int(bp)))
+
+
+def build_6106(kind: int, total: int, page: int, skills: Sequence["object"]) -> bytes:
+    """SkillShop paged list (sub_8576F0 L526500): 16B hdr + cnt * 36B.
+
+    Minimal entry 36B `<9i {type, id, sp, bp, trophy, req_lvl, d24, opt_cnt=0, d263=0}>`
+    (v49[267]=sp, [271]=bp, [275]=trophy, [279]=req_lvl, [283]=d24; type 1 reads abil_cnt,
+    type 2/3 reads opt_cnt=0; then v49[263] trailing i32).
+    """
+    p = bytearray(struct.pack("<4i", kind, total, page, len(skills)))
+    for s in skills:
+        p += struct.pack(
+            "<9i",
+            int(getattr(s, "type")), int(getattr(s, "id")),
+            max(0, int(getattr(s, "price_sp"))), max(0, int(getattr(s, "price_bp"))),
+            0, max(1, int(getattr(s, "req_level"))), 0, 0, 0,
+        )
+    return bytes(p)
+
+
+def build_6108(rc: int, skill_id: int, skill_type: int, req_id: int | None = None) -> bytes:
+    """SkillShop 6107 buy reply (sub_858540): 12B `{rc, id, type}` (+req_id when rc==-3)."""
+    if rc == -3:
+        return struct.pack("<4i", rc, skill_id, skill_type, -1 if req_id is None else req_id)
+    return struct.pack("<3i", rc, skill_id, skill_type)
+
+
+def build_6114(learned: Sequence[tuple[int, int]], *, level_lookup: dict[tuple[int, int], int] | None = None) -> bytes:
+    """MySkillShop learned list for 6113 (sub_75F860): cnt + cnt x `<4i {type,id,lvl,0}>`."""
+    level_lookup = level_lookup or {}
+    items = list(dict.fromkeys((int(t), int(i)) for t, i in learned))
+    p = bytearray(struct.pack("<i", len(items)))
+    for t, sid in items:
+        p += struct.pack("<4i", t, sid, max(1, level_lookup.get((t, sid), 1)), 0)
+    return bytes(p)
+
+
+def build_6116(slot_cnt: int, equipped: Sequence[tuple[int, int]]) -> bytes:
+    """MySkillShop equipped slots for 6115 (sub_762260 L420240..420477).
+
+    `dword_11B6820` (.data zero-init == 0) selects the compact branch:
+      @0 i32 slot_cnt (base 5, <=20; client divides by 5: `v49 = slot_cnt/5 - 1`)
+      @4 i32 ext_cnt = 0
+      @8 3 x i16 = 0 (extra-slot days; -1/-2 = special strings)
+      @14 i32 equip_cnt
+      @18 equip_cnt x `<2i {type, id}>` (8B each; L420467..420477)
+    Empty minimal packet = 18B. Entries are packed in slot order.
+    """
+    sc = max(5, min(20, int(slot_cnt)))
+    # Client slot widget array starts at this[3329] and ends before this[7063]:
+    # (7063 - 3329) // 155 = 24 max slot widgets (sub_762260 L420470..420520).
+    eq = [(int(t), int(sid)) for t, sid in equipped if int(sid) >= 0][: min(24, sc * 2)]
+    return struct.pack("<2i3hi", sc, 0, 0, 0, 0, len(eq)) + b"".join(
+        struct.pack("<2i", t, sid) for t, sid in eq
+    )
+
+
+def build_6118(rc: int, skill_type: int, skill_id: int, req_id: int | None = None) -> bytes:
+    """Skill equip/unequip reply to 6117/6119 (sub_763580): 12B `{rc, type, id}` (+req_id if -3)."""
+    if rc == -3:
+        return struct.pack("<4i", rc, skill_type, skill_id, -1 if req_id is None else req_id)
+    return struct.pack("<3i", rc, skill_type, skill_id)
+
+
+# ---------------------------------------------------------------------------
+# M-16: Real create-character flow (Channel Win8 CreateChar_Special1 -> Win9 CreateChar_2)
+# ---------------------------------------------------------------------------
+
+
+def build_8717(entries: Sequence[tuple[int, str]]) -> bytes:
+    """Win8 special-character team list for 8716 (sub_669320 L313054): `<hi>` + cnt*39B `<ih33s>`."""
+    p = bytearray(struct.pack("<hi", 0, len(entries)))
+    for code, label in entries:
+        p += struct.pack("<ih", int(code), 0) + cstr(label, 33)
+    return bytes(p)
+
+
+def build_8052(entries: Sequence[tuple[int, str, int]]) -> bytes:
+    """Win8 character-type list for 8051 (sub_668E70 L312700): `<hi>` + cnt*54B `<i23s3i7hB>`.
+
+    Each entry `(char_type, label, state)`: @0 char_type, @4 char[23] label, @27 3xi32,
+    @39 7xi16, @53 u8 state (type==15 ChangeAvatar: 2 = unavailable; normal types: 1).
+    """
+    p = bytearray(struct.pack("<hi", 0, len(entries)))
+    for ctype, label, state in entries:
+        e = bytearray(54)
+        struct.pack_into("<i", e, 0, int(ctype))
+        e[4:27] = cstr(label, 23)
+        struct.pack_into("<3i", e, 27, 0, 0, 0)
+        struct.pack_into("<7hB", e, 39, 0, 0, 0, 0, 0, 0, 0, state & 0xFF)
+        p += e
+    return bytes(p)
+
+
+def build_8044(base_stats: Sequence[int] | None = None) -> bytes:
+    """Win8 -> Win9 transition for 8043 (sub_66A070 L313794..313816): 104B `<26i>`.
+
+    [0] MUST be 0 (non-zero = error popup, no Win9 open).
+    [1..5]  -> Win9 this[79..83], [6] -> this[96], [7..10] -> this[84..87],
+    [11..13]-> this[89], this[90], this[88], [14..25] -> 12 base ability values.
+    """
+    vals = list(base_stats) if base_stats is not None else [10] * 12
+    vals = (vals + [10] * 12)[:12]
+    return struct.pack("<26i", 0, 180, 160, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, *(int(v) for v in vals))
+
+
+def build_8037_sub0(
+    position: int = 0,
+    char_type: int = 1,
+    face: int = 0,
+    height: int = 180,
+    min_height: int = 160,
+    max_height: int = 200,
+    team: int = 300,
+    abilities: Sequence[int] | None = None,
+) -> bytes:
+    """8036{0,...} initial create-char params -> 128B 8037{0,...} (sub_665170 L312345..312375).
+
+    `<8i` {0, pos(this[52]), char_type(this[53]), face(this[54], c<face>.xml -> MUST be 0),
+           min_h(this[57]), max_h(this[58]), height(this[55], /100.0 scale), team(this[56])}
+    + 12 x `<2i {val, 100}>` = 32 + 96 = 128B. Without this Win9 attribute bars never init.
+    """
+    ab = list(abilities) if abilities is not None else [10] * 12
+    ab = (ab + [10] * 12)[:12]
+    p = bytearray(
+        struct.pack(
+            "<8i", 0, position, char_type, face,
+            min_height, max_height, min(max_height, max(min_height, height)), team,
+        )
+    )
+    for v in ab:
+        p += struct.pack("<2i", max(1, min(100, int(v))), 100)
+    assert len(p) == 128
+    return bytes(p)
+
+
+def build_8037_sub1(char_type: int, v59: int, upper: int, v61: int, items: Sequence[int]) -> bytes:
+    """8036{1,...} 3D preview rebuild -> `24 + 4n` B `{1, ctype, v59, upper, v61, cnt, items}`."""
+    codes = filter_known_items(items, char_type)
+    return struct.pack("<6i", 1, char_type, v59, upper, v61, len(codes)) + b"".join(
+        struct.pack("<I", c & 0xFFFFFFFF) for c in codes
+    )
+
+
+def build_8037_sub2(rc: int, extra: tuple[int, int] = (0, 0)) -> bytes:
+    """8036{2,...} name check / 6201 create result: 8B `{2, rc}` (rc==11 appends 2xi32 -> 16B)."""
+    if rc == 11:
+        return struct.pack("<4i", 2, 11, extra[0], extra[1])
+    return struct.pack("<2i", 2, rc)
+
+
+def build_8037_sub5(value: int) -> bytes:
+    """8036{5,...} special-character eligibility check -> 8B `{5, value}` (1 = allowed)."""
+    return struct.pack("<2i", 5, value)
+
+
+# ---------------------------------------------------------------------------
+# M-18 / F-26 / F-27 / M-17
+# ---------------------------------------------------------------------------
+
+
+def build_8498(
+    delete_gate: int = 1,
+    state: int = 0,
+    v3892: int = 0,
+    v3896: int = 0,
+    v3904: int = 0,
+    v3908: int = 0,
+) -> bytes:
+    """Account character-management gate push (sub_5EEDF0 L258314): 24B `<6i>`.
+
+    @0 -> CharManager+3888 (0=normal, 1=CHAR_036 lock, 2=MENTOR_001)
+    @12 -> CharManager+3900 (MUST be 1! sub_61FB00 L279673 only opens the delete dialog
+    when `+3888 % 100 == 0 && +3900 == 1`; otherwise clicking delete silently does nothing).
+    Send `build_8498()` = `{0, 0, 0, 1, 0, 0}` on channel entry / char-list refresh.
+    """
+    return struct.pack("<6i", state, v3892, v3896, 1 if delete_gate else 0, v3904, v3908)
+
+
+def build_8039(rc: int, a1: int = 0, slot: int = 0) -> bytes:
+    """Delete-character reply to 8038 (sub_622260 L282018): 12B `<3i {rc, a1, slot0}>`.
+
+    slot0 is the 0-based index: rc=0 erases map key `slot0 + 1` then client sends 8307{120};
+    -1..-5 map to CHAR_016 / CHAR_033 / CHAR_019 / CHAR_036 / SPECIALTEAM_031.
+    """
+    return struct.pack("<3i", rc, a1, slot)
+
+
+def build_6212(rc: int, name: str = "") -> bytes:
+    """Character-lock result for 6211 (sub_6242B0): `<i rc>` + char[] name (error = 4B only)."""
+    raw = name.encode(ENCODING, errors="replace").split(b"\x00", 1)[0] if rc == 0 and name else b""
+    return struct.pack("<i", rc) + (raw + b"\x00" if raw else b"")
+
+
+def build_8308(pcbang: int = 0, cmd: int = 120) -> bytes:
+    """Reply to 8307{120} (sub_623090 L282445): 8B `<2i {120, pcbang}>`.
+
+    Reads ONLY @0 (==120) and @4, setting `mgr+6596 = 1` iff @4==1 else 0 (non-PCBang = 0).
+    `tcp_layouts.json` min_len=26393 is a false positive: `result` is reassigned to `mgr`.
+    """
+    return struct.pack("<2i", cmd, 1 if pcbang == 1 else 0)
+
+
+def build_6054(password: str) -> bytes:
+    """Room password-change ACK/broadcast for 6053 (sub_836CC0 L511976): char[17] ONLY (no rc).
+
+    Also updates RoomSummary @45 plaintext password; client compares locally via strcmp.
+    """
+    return cstr(password, 17)
+
+
+def build_5506(rc: int) -> bytes:
+    """Room-master /changeentrancepw reply to 5505 (sub_722670 L392540): 4B `<i rc>` (1 = ok)."""
+    return struct.pack("<i", rc)
+
+
+def build_7019(score0: int, score1: int) -> bytes:
+    """Final-score / end-of-match trigger (sub_A2DBC0): 8B `<2i {score0, score1}>`.
+
+    Triggers Game -> Result transition unless `(mgr+4740) & 0x10` (free-court mode).
+    """
+    return struct.pack("<2i", max(0, int(score0)), max(0, int(score1)))
+
+
+def build_6222(points: int = 0, trophies: int = 0, *, badges: Sequence[tuple[int, int]] = ()) -> bytes:
+    """Lobby/Result season points & badge summary (sub_5EC360): variable.
+
+    `<i v22; if v22>-1: 3i; i v16; if v16>-1: 3i, i cnt(<=3), cnt*2i; i pcroom, i v25>`
+    Minimal with v22=points(>=0), v16=-1: 4 + 16 + 4 + 8 = 32B.
+    """
+    p = bytearray(struct.pack("<i", int(points)))
+    if points > -1:
+        p += struct.pack("<4i", 0, 0, 0, -1)  # 3i + v16=-1
+    else:
+        p += struct.pack("<i", int(trophies))
+        if trophies > -1:
+            bg = list(badges)[:3]
+            p += struct.pack("<3i", 0, 0, 0)
+            p += struct.pack("<i", len(bg))
+            for b0, b1 in bg:
+                p += struct.pack("<2i", int(b0), int(b1))
+    p += struct.pack("<2i", 0, 0)  # pcroom=0, v25=0
+    return bytes(p)
+
+
+def build_6220(value: int = 0) -> bytes:
+    """sub_5EC410: 4B `<i>` -> CharManager+3920."""
+    return struct.pack("<i", int(value))
+
+
+@dataclass(frozen=True)
+class MatchStatReport:
+    """Validated C2S 7072 80B self-report (sub_A2A940 L744542..744583)."""
+
+    stats14: tuple[int, ...]   # player obj +52..+104 (14 x i32: pts/reb/ast/stl/blk/...)
+    play_seconds: float        # +1224 float32
+    bitmasks5: tuple[int, ...] # sub_5BA950(+672, 3/4) + sub_5BA950(+736, 0/1/2)
+
+    @property
+    def points(self) -> int:
+        return self.stats14[0]
+
+
+def parse_7072(p: bytes) -> MatchStatReport | None:
+    """Strict 80B parser for C2S 7072 (`<14i f 5i>`). Rejects any other length or NaN/inf."""
+    if len(p) != 80:
+        return None
+    vals = struct.unpack("<14if5i", p)
+    raw_stats = vals[:14]
+    fsec = float(vals[14])
+    masks = tuple(int(x) for x in vals[15:20])
+    if not (-1.0 <= fsec <= 86400.0):
+        return None
+    # Reject absurd negative counters (a few slots may be signed rating deltas >= -100).
+    if any(x < -100 or x > 100000 for x in raw_stats):
+        return None
+    return MatchStatReport(
+        stats14=tuple(int(x) for x in raw_stats),
+        play_seconds=max(0.0, fsec),
+        bitmasks5=masks,
+    )
 
 
 def build_6174(title: str, v20: int = -1, v18: int = 0) -> bytes:
