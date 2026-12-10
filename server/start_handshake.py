@@ -31,12 +31,13 @@ import asyncio
 import enum
 import ipaddress
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Iterable, Optional, Sequence
 
 from server.p2p_relay import RelayPair
 
 from server.protocol import (
+    DEFAULT_P2P_BW_KBPS,
     NET_TYPE_ENET,
     P2PPeerEndpoint,
     PeerProbeResult,
@@ -60,6 +61,10 @@ if TYPE_CHECKING:
     from server.fs_server import ClientConnection, FreeStyleServer, GameRoom
 
 LOG = logging.getLogger("fs_start")
+
+# Defensive fallback for helper-level use with incomplete reports. The normal _run path waits
+# for every successful 32103 before announcing/electing a Host, so this is not a wire timeout value.
+UNKNOWN_RTT_MS = 999
 
 
 class StartPhase(enum.Enum):
@@ -105,7 +110,7 @@ class GameStartHandshake:
         on_success: Callable[["GameStartHandshake", str], None],
         on_failure: Callable[["GameStartHandshake", str], None],
         net_type: int = NET_TYPE_ENET,
-        bw_kbps: int = 128,
+        bw_kbps: int = DEFAULT_P2P_BW_KBPS,
         opts: Sequence[int] = (0, 0, 0, 0),
     ) -> None:
         self.server = server
@@ -364,9 +369,14 @@ class GameStartHandshake:
             return 2
         return 1
 
+    @staticmethod
+    def _rtt_ms(part: _Participant) -> int:
+        """Use the same conservative RTT fallback for scoring and UI signal bars."""
+        return max(0, part.stun.avg_rtt if part.stun is not None else UNKNOWN_RTT_MS)
+
     def _announce_host(self, host: _Participant) -> None:
         bars = [
-            (p.char_name, self._ping_bar(p.stun.avg_rtt if p.stun else 0))
+            (p.char_name, self._ping_bar(self._rtt_ms(p)))
             for p in self.parts.values()
         ]
         self._broadcast(32110, build_32110(self.seq, host.char_name, bars, host_missing=0))
@@ -374,7 +384,7 @@ class GameStartHandshake:
     def _host_score(self, p: _Participant) -> tuple:
         others = [q for q in self.parts.values() if q.account != p.account]
         heard_by = 0
-        rtts = [max(0, p.stun.avg_rtt if p.stun else 999)]
+        rtts = [self._rtt_ms(p)]
         for q in others:
             pr = q.punch.get(p.char_name) if q.punch else None
             if pr is not None and pr.recv_cnt > 0:

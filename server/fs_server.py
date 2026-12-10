@@ -4,7 +4,7 @@
 Implements:
   * Plaintext handshake 10 / 11 / 12 + encrypted CTCPPacketCoder framing (docs/01)
   * Context-dependent 1004 (Login / Channel / Lobby) + 1003 / 1023 / 15001 (docs/02, docs/06)
-  * Character slots 6134->6135->(6099<->6100) and create-character 1031->1032 (docs/06)
+  * Character slots 6134->6135->(6099<->6100), M-16 creation 8716/8051/8043/8036/6201, and fresh-connection Slot C re-auth 1031->1024 (docs/02, docs/06)
   * Channel list 6008{tab}->6007 (78B entries) + optional 8740 (docs/06)
   * Enter channel 15401{account}->15402->6010{ch_id,17B}->6009 (39B Slot B redirect) (docs/06)
   * Channel/mode entry 9184->9185 (24B Slot C redirect)
@@ -30,13 +30,12 @@ import asyncio
 import copy
 import json
 import logging
-import math
 import os
 import secrets
 import struct
 import time
 from dataclasses import dataclass, field, replace
-from typing import Any, Iterable, Optional, Sequence
+from typing import Any, Optional, Sequence
 
 from server.catalog import (
     MAX_6068_PER_PACKET,
@@ -45,32 +44,66 @@ from server.catalog import (
     MYITEM_PAGE_SIZE,
     SKILL_PAGE_SIZE,
     Catalog,
-    ShopItem,
-    SkillDef,
     channel_matches_kind,
     load_catalog,
 )
-from server.p2p_enet import ENetStunProtocol
+from server.p2p_enet import (
+    ENetStunProtocol,
+    MAX_CONFIGURED_PEERS,
+    MAX_PEER_IDLE_TIMEOUT,
+    MAX_PEERS,
+    MAX_RETRANSMIT_INTERVAL,
+    MAX_RETRANSMIT_RETRIES,
+    MAX_UNESTABLISHED_IDLE_TIMEOUT,
+    MAX_UNESTABLISHED_PER_IP,
+    MIN_RETRANSMIT_INTERVAL,
+    PEER_IDLE_TIMEOUT,
+    RETRANSMIT_INTERVAL,
+    RETRANSMIT_MAX,
+    UNESTABLISHED_IDLE_TIMEOUT,
+)
 from server.p2p_relay import P2PRelayManager
 from server.start_handshake import GameStartHandshake
 from server.storage import (
     DEFAULT_PBKDF2_ITERS,
     INITIAL_ACCOUNT_UID,
     INITIAL_ITEM_UID,
+    MAX_PBKDF2_ITERS,
     MIN_PBKDF2_ITERS,
     AccountStore,
     hash_password,
+    normalize_pbkdf2_iterations,
     password_bytes,
     verify_password,
 )
 from server.protocol import (
     CLIENT_VERSION,
+    DEFAULT_BAN_REASON,
+    DEFAULT_CHAR_NAME,
+    DEFAULT_GENERIC_CHAR_NAME,
+    CHAR_TYPE_IDS,
+    CHAR_POSITION_IDS,
+    MIN_CHAR_HEIGHT_CM,
+    MAX_CHAR_HEIGHT_CM,
+    DEFAULT_CHAR_TYPE,
+    DEFAULT_CHAR_POSITION,
+    DEFAULT_CHAR_HEIGHT_CM,
+    SYSTEM_SPEAKER_NAME,
+    ROOM_TITLE_TEMPLATE,
+    AUTO_NAME_FALLBACK_TEMPLATE,
+    MAX_CHAR_NAME_BYTES,
+    MAX_CHARACTER_SLOTS,
+    MAX_ROOM_NO,
+    iter_unique_char_name_suffixes,
+    validate_room_preview_map_id,
     DEFAULT_NEW_CHAR_BP,
     DEFAULT_NEW_CHAR_SP,
     ENCODING,
+    DEFAULT_P2P_BW_KBPS,
     MAX_CHANNEL_COUNT,
     MAX_CHAR_LEVEL,
     MAX_OWNED_SKILLS,
+    MAX_P2P_BW_KBPS,
     NET_TYPE_ENET,
     SPECIAL_EFFECT_ITEMS,
     MatchStatReport,
@@ -80,6 +113,7 @@ from server.protocol import (
     default_items,
     exp_for_next_level,
     truncate_cp950_bytes,
+    truncate_cp950_text,
     validate_account_name,
     validate_char_name,
     TCPPacketCoder,
@@ -89,10 +123,8 @@ from server.protocol import (
     RoomSummary,
     build_1004_channel,
     build_1004_error,
-    build_1004_lobby,
     build_1004_login,
     build_1024,
-    build_1032,
     build_4002,
     build_4016_unlock,
     build_15402,
@@ -102,7 +134,6 @@ from server.protocol import (
     build_6007_channels,
     build_6009,
     build_6011,
-    build_6013,
     build_6017_add_user,
     build_6017_mark_dirty,
     build_6017_remove,
@@ -140,9 +171,9 @@ from server.protocol import (
     build_6135,
     build_6168_no_mentor,
     build_6212,
+    build_6214,
     build_6220,
     build_6222,
-    build_7019,
     build_3002_begin,
     build_3002_end,
     build_3002_remove,
@@ -235,7 +266,8 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     6063: frozenset({"itemshop", "myitemshop"}),
     6101: frozenset({"lobby", "skillshop", "myskillshop"}),
     6095: frozenset({"lobby", "itemshop"}),
-    6065: frozenset({"myitemshop"}),
+    6065: frozenset({"myitemshop", "room"}),  # 6214 success refreshes MyItemShop, incl. Room quick-bag overlay
+    6213: frozenset({"myitemshop", "room"}),  # one-way item lock from MyItemShop, incl. Room quick bag
     6067: _LOBBY_OR_SHOP,
     6069: frozenset({"itemshop", "myitemshop"}),
     6079: frozenset({"itemshop"}),
@@ -245,6 +277,13 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     6115: frozenset({"myskillshop"}),
     6117: frozenset({"myskillshop"}),
     6119: frozenset({"myskillshop"}),
+    # M-19 ActionSlot read-only queries: 6880 is the fifth SkillShop tab; the other
+    # list/refresh requests are emitted by the MySkillShop ActionSlot panel.
+    6880: frozenset({"skillshop"}),
+    6886: frozenset({"myskillshop"}),
+    6888: frozenset({"myskillshop"}),
+    6890: frozenset({"myskillshop"}),
+    6897: frozenset({"myskillshop"}),
     6038: _LOBBY_OR_SHOP | _ROOM_LIKE,
     7072: frozenset({"game", "room"}),
     6016: _LOBBY_LIKE,
@@ -267,6 +306,8 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
     4015: frozenset({"game"}),
     4131: frozenset({"game"}),
     7051: frozenset({"game"}),
+    7064: _IN_GAME,
+    7065: _IN_GAME,
     8213: frozenset({"game"}),
     8263: frozenset({"game"}),
     8802: frozenset({"game"}),
@@ -296,6 +337,74 @@ STAGE_ALLOW: dict[int, frozenset[str]] = {
 # (F-33/F-41); the precise rejection reason is delivered via 5002 type=9 room chat.
 START_REJECT_UNLOCK = -8
 
+# Private-server policy for C->S 6040{dir +-1} (button_map_left/right, sub_81BD40 L500701).
+# The static sender confirms direction values only; it does not establish this tuple as the
+# official full/legal map pool. String-table map names (sub_5EAED0/sub_5EB090) and the
+# 6041 nonzero map check (sub_81BAC0 L500326) are not a complete asset/legality whitelist.
+# 20/21/30/31 are observer/special variants in client assets. Operators may override this
+# local cycle with --room-maps; the default is retained for compatibility, not officiality.
+DEFAULT_ROOM_MAPS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17)
+
+
+def validate_room_maps(map_ids: Sequence[int]) -> tuple[int, ...]:
+    """Validate a non-empty, unique private map cycle using the client's preview i16 bound."""
+    if isinstance(map_ids, (str, bytes, bytearray)):
+        raise ValueError("room_maps must be a sequence of integer map IDs")
+    try:
+        values = tuple(map_ids)
+    except TypeError as exc:
+        raise ValueError("room_maps must be a sequence of integer map IDs") from exc
+    if not values:
+        raise ValueError("room_maps must contain at least one map ID")
+    out: list[int] = []
+    seen: set[int] = set()
+    for pos, map_id in enumerate(values):
+        if isinstance(map_id, bool) or not isinstance(map_id, int):
+            raise ValueError(f"room_maps[{pos}] must be an integer (got {type(map_id).__name__})")
+        try:
+            value = validate_room_preview_map_id(map_id)
+        except ValueError as exc:
+            raise ValueError(f"room_maps[{pos}] invalid: {exc}") from exc
+        if value in seen:
+            raise ValueError(f"room_maps contains duplicate map_id={value}")
+        seen.add(value)
+        out.append(value)
+    return tuple(out)
+
+
+def validate_default_char_template(
+    char_type: int, position: int, height: int
+) -> tuple[int, int, int]:
+    """Validate the private compatibility template used only for automatic first characters."""
+    fields: tuple[tuple[str, int, Sequence[int]], ...] = (
+        ("default_char_type", char_type, CHAR_TYPE_IDS),
+        ("default_char_position", position, CHAR_POSITION_IDS),
+        ("default_char_height", height, range(MIN_CHAR_HEIGHT_CM, MAX_CHAR_HEIGHT_CM + 1)),
+    )
+    for label, value, choices in fields:
+        if isinstance(value, bool) or not isinstance(value, int) or value not in choices:
+            if label == "default_char_height":
+                allowed = f"{MIN_CHAR_HEIGHT_CM}..{MAX_CHAR_HEIGHT_CM}"
+            else:
+                allowed = ",".join(map(str, choices))
+            raise ValueError(f"{label} must be one of {allowed} (got {value!r})")
+    return char_type, position, height
+
+
+# M-16 client-submitted height tolerance. The create UI advertises 160..200 cm; this broader
+# 120..220 acceptance window and fallback are retained private compatibility policy, not a
+# verified official server rule.
+CREATE_CHAR_HEIGHT_INPUT_MIN_CM = 120
+CREATE_CHAR_HEIGHT_INPUT_MAX_CM = 220
+
+
+def normalize_create_char_height_cm(height: int) -> int:
+    """Fallback malformed Win9 heights, then clamp to the client-visible creation interval."""
+    if (isinstance(height, bool) or not isinstance(height, int)
+            or not CREATE_CHAR_HEIGHT_INPUT_MIN_CM <= height <= CREATE_CHAR_HEIGHT_INPUT_MAX_CM):
+        height = DEFAULT_CHAR_HEIGHT_CM
+    return max(MIN_CHAR_HEIGHT_CM, min(MAX_CHAR_HEIGHT_CM, height))
+
 
 @dataclass
 class ServerConfig:
@@ -308,9 +417,15 @@ class ServerConfig:
     strict_version: bool = True
     reject_duplicate: bool = False
     spawn_lobby_avatar: bool = True
-    default_char_name: str = "TestPlayer"
+    default_char_name: str = DEFAULT_CHAR_NAME
     # M-16: when False, new accounts start with 0 characters and use Win8/Win9 creation.
     auto_create_char: bool = True
+    # H-03: private policy for the compatibility auto-created starter only (not official defaults).
+    default_char_type: int = DEFAULT_CHAR_TYPE
+    default_char_position: int = DEFAULT_CHAR_POSITION
+    default_char_height: int = DEFAULT_CHAR_HEIGHT_CM
+    # H-16: operator may lower the creation cap, never exceed the client's three visible slots.
+    max_characters_per_account: int = MAX_CHARACTER_SLOTS
     # H-11: per-character starting currency (explicitly written on every character creation).
     initial_bp: int = DEFAULT_NEW_CHAR_BP
     initial_sp: int = DEFAULT_NEW_CHAR_SP
@@ -318,6 +433,8 @@ class ServerConfig:
     channels_json: str = ""
     room_max_players: int = 6  # 2 (1v1), 4 (2v2), 6 (3v3)
     default_map: int = 1
+    # H-27: operator-configurable private 6040 cycle; never presented as the official map pool.
+    room_maps: tuple[int, ...] = DEFAULT_ROOM_MAPS
     allow_solo_start: bool = True  # allow StartGame without two non-empty balanced teams
     # clientoption.opt [CLIENTOPTION] m_Readybutton defaults to 0: non-masters have NO Ready
     # button and never send 15301. Requiring ready by default would deadlock stock clients.
@@ -340,7 +457,14 @@ class ServerConfig:
     p2p_port: Optional[int] = None
     p2p_advertise_ip: str = ""  # empty = advertise_ip
     p2p_net_type: int = NET_TYPE_ENET  # only ENet (2) has a verified Python STUN endpoint so far
-    p2p_bw_kbps: int = 128  # 32108 @4 upload probe rate (kbps; sub_AED470 uses arg*1024/8 B/s)
+    p2p_bw_kbps: int = DEFAULT_P2P_BW_KBPS  # server policy; 32108 @4 is kbps
+    # H-14 ENet maintenance / resource-policy knobs; defaults preserve the audited baseline.
+    p2p_enet_retransmit_interval: float = RETRANSMIT_INTERVAL
+    p2p_enet_retransmit_max: int = RETRANSMIT_MAX
+    p2p_enet_peer_idle_timeout: float = PEER_IDLE_TIMEOUT
+    p2p_enet_max_peers: int = MAX_PEERS
+    p2p_enet_max_unestablished_per_ip: int = MAX_UNESTABLISHED_PER_IP
+    p2p_enet_unestablished_idle_timeout: float = UNESTABLISHED_IDLE_TIMEOUT
     p2p_init_timeout: float = 8.0
     p2p_stun_timeout: float = 12.0
     p2p_punch_timeout: float = 10.0
@@ -459,12 +583,6 @@ def load_channels_json(path: str | os.PathLike[str]) -> list[ChannelInfo]:
         except (TypeError, ValueError) as exc:
             raise ValueError(f"channels[{i}] invalid: {exc}") from exc
     return validate_channels(chans)
-
-# Normal-match map cycle for C->S 6040{dir +-1} (button_map_left/right, sub_81BD40 L500701).
-# Map names/stage pak numbers come from the client's string table (sub_5EAED0/sub_5EB090);
-# 6041 requires map_id != 0 (sub_81BAC0 L500326). 20/21/30/31 are observer/special variants.
-DEFAULT_ROOM_MAPS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17)
-
 
 @dataclass
 class AccountSession:
@@ -759,6 +877,29 @@ class GameRoom:
 
 class FreeStyleServer:
     def __init__(self, config: ServerConfig):
+        # Server startup already writes the bound port back to this mutable config object;
+        # normalize KDF policy on that same instance rather than detaching it via replace().
+        config.pw_iterations = normalize_pbkdf2_iterations(config.pw_iterations)
+        char_name_problem = validate_char_name(config.default_char_name)
+        if char_name_problem is not None:
+            raise ValueError(f"invalid default_char_name: {char_name_problem}")
+        try:
+            (config.default_char_type, config.default_char_position,
+             config.default_char_height) = validate_default_char_template(
+                config.default_char_type, config.default_char_position, config.default_char_height
+            )
+        except ValueError as exc:
+            raise ValueError(f"invalid default character template: {exc}") from exc
+        if not 1 <= config.max_characters_per_account <= MAX_CHARACTER_SLOTS:
+            raise ValueError(
+                f"max_characters_per_account must be 1..{MAX_CHARACTER_SLOTS} "
+                f"(got {config.max_characters_per_account})"
+            )
+        validate_room_preview_map_id(config.default_map)
+        try:
+            config.room_maps = validate_room_maps(config.room_maps)
+        except ValueError as exc:
+            raise ValueError(f"invalid room_maps: {exc}") from exc
         self.cfg = config
         self.accounts: dict[str, AccountSession] = _AccountMap()
         self.online: dict[str, "ClientConnection"] = {}
@@ -779,6 +920,9 @@ class FreeStyleServer:
         self.relay: Optional[P2PRelayManager] = None
         self.store: Optional[AccountStore] = AccountStore(config.db_path) if config.db_path else None
         self._dirty_accounts: set[str] = set()
+        # Serialize async account/default-character registration with M-16 creation so
+        # database lookups and worker-thread ID reservations cannot race name uniqueness.
+        self._char_creation_lock = asyncio.Lock()
         self._save_timer: Optional[asyncio.TimerHandle] = None
         self._flush_task: Optional[asyncio.Task[None]] = None
         self._conn_tasks: set[asyncio.Task[None]] = set()
@@ -802,17 +946,55 @@ class FreeStyleServer:
             return self.store.char_name_taken(name, exclude_char_id=exclude_char_id)
         return False
 
+    async def char_name_exists_async(self, name: str, *, exclude_char_id: int = 0) -> bool:
+        """F-28: run SQLite name checks off-loop; AccountStore's RLock may wait on a writer."""
+        low = name.casefold()
+        if any(
+            c.name.casefold() == low and c.char_id != exclude_char_id
+            for a in self.accounts.values() for c in a.chars
+        ):
+            return True
+        store = self.store
+        if store is not None and store.enabled:
+            return await asyncio.to_thread(
+                store.char_name_taken, name, exclude_char_id=exclude_char_id
+            )
+        return False
+
     def _unique_char_name(self, base: str) -> str:
+        base = truncate_cp950_text(base) or DEFAULT_GENERIC_CHAR_NAME
         if not self.char_name_exists(base):
             return base
-        base_raw = base.encode(ENCODING, errors="replace")
-        for i in range(2, 1000):
-            suffix = str(i)
-            prefix = truncate_cp950_bytes(base_raw, 14 - len(suffix)).decode(ENCODING)
-            cand = f"{prefix}{suffix}"
-            if not self.char_name_exists(cand):
-                return cand
-        return f"Plr{self._next_uid}"
+        for candidate in iter_unique_char_name_suffixes(base):
+            if not self.char_name_exists(candidate):
+                return candidate
+        fallback = truncate_cp950_text(
+            AUTO_NAME_FALLBACK_TEMPLATE.format(uid=self._next_uid)
+        ) or DEFAULT_GENERIC_CHAR_NAME
+        if not self.char_name_exists(fallback):
+            return fallback
+        for candidate in iter_unique_char_name_suffixes(fallback):
+            if not self.char_name_exists(candidate):
+                return candidate
+        raise RuntimeError("could not allocate a unique character name after suffix/fallback exhaustion")
+
+    async def _unique_char_name_async(self, base: str) -> str:
+        """Async counterpart for network paths; caller holds _char_creation_lock."""
+        base = truncate_cp950_text(base) or DEFAULT_GENERIC_CHAR_NAME
+        if not await self.char_name_exists_async(base):
+            return base
+        for candidate in iter_unique_char_name_suffixes(base):
+            if not await self.char_name_exists_async(candidate):
+                return candidate
+        fallback = truncate_cp950_text(
+            AUTO_NAME_FALLBACK_TEMPLATE.format(uid=self._next_uid)
+        ) or DEFAULT_GENERIC_CHAR_NAME
+        if not await self.char_name_exists_async(fallback):
+            return fallback
+        for candidate in iter_unique_char_name_suffixes(fallback):
+            if not await self.char_name_exists_async(candidate):
+                return candidate
+        raise RuntimeError("could not allocate a unique character name after suffix/fallback exhaustion")
 
     def allocate_uid(self) -> int:
         if self.store is not None and self.store.enabled:
@@ -840,12 +1022,36 @@ class FreeStyleServer:
         self._next_item_uid += 1
         return iuid
 
+    async def allocate_uid_async(self) -> int:
+        store = self.store
+        if store is not None and store.enabled:
+            uid = await asyncio.to_thread(store.reserve_uid, self._next_uid + 1)
+            self._next_uid = max(self._next_uid, uid)
+            return uid
+        return self.allocate_uid()
+
+    async def allocate_char_id_async(self) -> int:
+        store = self.store
+        if store is not None and store.enabled:
+            cid = await asyncio.to_thread(store.reserve_char_id, self._next_char_id)
+            self._next_char_id = max(self._next_char_id, cid + 1)
+            return cid
+        return self.allocate_char_id()
+
+    async def allocate_item_uid_async(self) -> int:
+        store = self.store
+        if store is not None and store.enabled:
+            iuid = await asyncio.to_thread(store.reserve_item_uid, self._next_item_uid)
+            self._next_item_uid = max(self._next_item_uid, iuid + 1)
+            return iuid
+        return self.allocate_item_uid()
+
     def mark_dirty(self, acct: AccountSession) -> None:
         if self.store is not None and self.store.enabled:
             self._dirty_accounts.add(acct.account.casefold())
 
     def save_now(self, acct: AccountSession, *, touch_auth: bool = False) -> None:
-        """Synchronous immediate save (used by tests, CLI, and non-loop setup/teardown)."""
+        """Sync-only setup/test helper; network handlers use snapshotting save_async instead."""
         self._dirty_accounts.discard(acct.account.casefold())
         if self.store is not None and self.store.enabled:
             self.store.save_account(acct, touch_auth=touch_auth)
@@ -857,18 +1063,35 @@ class FreeStyleServer:
             snap = acct.snapshot()
             await asyncio.to_thread(self.store.save_account, snap, touch_auth=touch_auth)
 
-    def refresh_acl(self, acct: AccountSession) -> None:
-        """Pull latest pw_*/is_gm/banned from SQLite (picks up external server.storage edits)."""
-        if self.store is None or not self.store.enabled:
-            return
-        acl = self.store.load_acl(acct.account)
+    def _apply_acl(self, acct: AccountSession, acl: Optional[dict[str, Any]]) -> None:
         if acl is not None:
             acct.pw_salt = acl["pw_salt"]
             acct.pw_hash = acl["pw_hash"]
-            acct.pw_iters = acl["pw_iters"]
-            acct.is_gm = acl["is_gm"]
-            acct.banned = acl["banned"]
-            acct.ban_reason = acl["ban_reason"]
+            acct.pw_iters = int(acl["pw_iters"])
+            acct.is_gm = bool(acl["is_gm"])
+            acct.banned = bool(acl["banned"])
+            acct.ban_reason = str(acl["ban_reason"])
+
+    def refresh_acl(self, acct: AccountSession) -> None:
+        """Synchronous ACL refresh for setup/tests; network handlers use refresh_acl_async."""
+        store = self.store
+        if store is not None and store.enabled:
+            self._apply_acl(acct, store.load_acl(acct.account))
+
+    async def refresh_acl_async(self, acct: AccountSession) -> None:
+        """F-28: offload ACL reads and preserve fields changed locally during the query."""
+        store = self.store
+        if store is None or not store.enabled:
+            return
+        fields = ("pw_salt", "pw_hash", "pw_iters", "is_gm", "banned", "ban_reason")
+        before = {field: getattr(acct, field) for field in fields}
+        acl = await asyncio.to_thread(store.load_acl, acct.account)
+        if acl is not None:
+            # A /passwd, /setgm, /ban, or /unban may run while the worker is reading. Merge
+            # per field so a stale DB snapshot cannot roll back a newer in-memory edit.
+            for field_name in fields:
+                if getattr(acct, field_name) == before[field_name]:
+                    setattr(acct, field_name, acl[field_name])
 
     def flush_dirty(self) -> None:
         if self.store is None or not self.store.enabled or not self._dirty_accounts:
@@ -975,14 +1198,14 @@ class FreeStyleServer:
             return None, -3
         acct = self.accounts.get(name)
         if acct is not None:
-            self.refresh_acl(acct)
+            await self.refresh_acl_async(acct)
             if acct.banned:
                 return None, -50
         elif validate_account_name(name) is not None:
             LOG.warning("rejected reserved/invalid new account name %r from %s", name, peer_ip)
             return None, -3
         if self.cfg.auth_mode == "open":
-            return self.get_or_create_account(name, peer_ip), 0
+            return await self.get_or_create_account_async(name, peer_ip), 0
         try:
             raw_pw = password_bytes(password)
         except ValueError:
@@ -992,7 +1215,7 @@ class FreeStyleServer:
         if acct is None:
             if self.cfg.auth_mode == "strict":
                 return None, -3
-            acct = self.get_or_create_account(name, peer_ip)
+            acct = await self.get_or_create_account_async(name, peer_ip)
         if acct.banned:
             return None, -50
         if acct.pw_hash:
@@ -1012,9 +1235,10 @@ class FreeStyleServer:
 
     @staticmethod
     def ban_message(acct: AccountSession) -> str:
-        return acct.ban_reason or "帳號已停權，請聯繫管理員。"
+        return acct.ban_reason or DEFAULT_BAN_REASON
 
     def get_or_create_account(self, name: str, peer_ip: str) -> AccountSession:
+        """Sync-only setup/test helper; the network login path must call the async variant."""
         acct = self.accounts.get(name) if name else None
         if acct is None:
             prob = validate_account_name(name) if name else "empty account name"
@@ -1042,16 +1266,56 @@ class FreeStyleServer:
         acct.sync_currency()
         return acct
 
+    async def get_or_create_account_async(self, name: str, peer_ip: str) -> AccountSession:
+        """F-28: create a login account without doing SQLite I/O on the event loop."""
+        acct = self.accounts.get(name) if name else None
+        if acct is not None:
+            acct.peer_ip = peer_ip
+            acct.sync_currency()
+            return acct
+        prob = validate_account_name(name) if name else "empty account name"
+        if prob is not None:
+            raise ValueError(f"cannot create account {name!r}: {prob}")
+        async with self._char_creation_lock:
+            acct = self.accounts.get(name)
+            if acct is None:
+                uid = await self.allocate_uid_async()
+                starter: list[CharSummary] = []
+                if self.cfg.auto_create_char:
+                    starter_name = await self._unique_char_name_async(self.cfg.default_char_name)
+                    starter.append(await self._make_starter_char_async(name=starter_name))
+                acct = AccountSession(
+                    account=name,
+                    uid=uid,
+                    ticket=secrets.token_hex(18).upper().encode("ascii"),
+                    chars=starter,
+                    points=max(0, int(self.cfg.initial_bp)),
+                    cash=max(0, int(self.cfg.initial_sp)),
+                    peer_ip=peer_ip,
+                )
+                acct.sync_currency()
+                # Publish before awaiting the save so concurrent name checks see the reserved
+                # default character; the lock prevents a second account/create flow racing it.
+                self.accounts[name] = acct
+                await self.save_async(acct, touch_auth=True)
+            acct.peer_ip = peer_ip
+            acct.sync_currency()
+            return acct
+
     def _make_starter_char(
         self,
         *,
         name: str,
-        char_type: int = 1,
+        char_type: int | None = None,
         face: int = 0,
-        height: int = 180,
-        position: int = 0,
+        height: int | None = None,
+        position: int | None = None,
         skin: int = 0,
     ) -> CharSummary:
+        """Create a character; omitted template fields use this server's private auto-create policy."""
+        char_type = self.cfg.default_char_type if char_type is None else char_type
+        height = self.cfg.default_char_height if height is None else height
+        position = self.cfg.default_char_position if position is None else position
         starters = default_items(char_type)
         owned = tuple(
             OwnedItem(code, self.allocate_item_uid(), True, 0, int(time.time()))
@@ -1067,6 +1331,38 @@ class FreeStyleServer:
             position=position,
             skin=skin,
             owned_items=owned,
+            bp=max(0, int(self.cfg.initial_bp)),
+            sp=max(0, int(self.cfg.initial_sp)),
+        )
+
+    async def _make_starter_char_async(
+        self,
+        *,
+        name: str,
+        char_type: int | None = None,
+        face: int = 0,
+        height: int | None = None,
+        position: int | None = None,
+        skin: int = 0,
+    ) -> CharSummary:
+        """Async path; omitted template fields use policy, while ID reservations use worker I/O."""
+        char_type = self.cfg.default_char_type if char_type is None else char_type
+        height = self.cfg.default_char_height if height is None else height
+        position = self.cfg.default_char_position if position is None else position
+        owned_list: list[OwnedItem] = []
+        for code in default_items(char_type):
+            iuid = await self.allocate_item_uid_async()
+            owned_list.append(OwnedItem(code, iuid, True, 0, int(time.time())))
+        return CharSummary(
+            char_id=await self.allocate_char_id_async(),
+            name=name,
+            level=1,
+            char_type=char_type,
+            face=face,
+            height=height,
+            position=position,
+            skin=skin,
+            owned_items=tuple(owned_list),
             bp=max(0, int(self.cfg.initial_bp)),
             sp=max(0, int(self.cfg.initial_sp)),
         )
@@ -1186,6 +1482,26 @@ class FreeStyleServer:
             if peer is not conn:
                 peer.send(6017, rm)
 
+    def allocate_room_no(self) -> int:
+        """Return an unused positive signed-i32 room ID, wrapping only after the wire ceiling.
+
+        Room numbers appear in signed i32 fields (e.g. 8002/3002/8006). Keep the historical
+        increasing sequence while possible; after MAX_ROOM_NO, wrap to 1 and skip IDs still
+        occupied. This avoids `struct.error` on long-lived servers without reusing a live room.
+        """
+        if len(self.rooms) >= MAX_ROOM_NO:
+            raise RuntimeError("all signed-i32 room IDs are occupied")
+        candidate = self._next_room_no
+        if not 1 <= candidate <= MAX_ROOM_NO:
+            candidate = 1
+        first = candidate
+        while candidate in self.rooms:
+            candidate = 1 if candidate == MAX_ROOM_NO else candidate + 1
+            if candidate == first:
+                raise RuntimeError("all signed-i32 room IDs are occupied")
+        self._next_room_no = 1 if candidate == MAX_ROOM_NO else candidate + 1
+        return candidate
+
     def create_room(self, conn: "ClientConnection", title: str = "") -> Optional[GameRoom]:
         """Create a waiting room, or return None if the account has no character (F-24)."""
         if conn.account is None:
@@ -1194,11 +1510,10 @@ class FreeStyleServer:
         if ch is None:
             return None
         self._remove_lobby_avatar_from_peers(conn)
-        room_no = self._next_room_no
-        self._next_room_no += 1
+        room_no = self.allocate_room_no()
         room = GameRoom(
             room_no=room_no,
-            title=title or f"{ch.name}'s Room",
+            title=title or ROOM_TITLE_TEMPLATE.format(name=ch.name),
             channel_id=conn.channel_id,
             max_players=self.cfg.room_max_players,
             map_id=self.cfg.default_map,
@@ -1384,7 +1699,10 @@ class FreeStyleServer:
                 for name in self._settle_match_now(room, seq):
                     acct = self.accounts.get(name)
                     if acct is not None:
-                        self.save_now(acct)
+                        try:
+                            await self.save_async(acct)
+                        except Exception:
+                            LOG.exception("failed to persist shutdown settlement for %r", name)
             raise
         finally:
             if room.collect_task is asyncio.current_task():
@@ -1678,7 +1996,7 @@ class FreeStyleServer:
         self._release_room_relays(room)
         if self.rooms.get(room.room_no) is not room or not room.members:
             return
-        notice = build_5002(9, "System", reason)
+        notice = build_5002(9, SYSTEM_SPEAKER_NAME, reason)
         unlock = build_6025(code)
         for m in list(room.members.values()):
             m.ready = False
@@ -1705,9 +2023,9 @@ class FreeStyleServer:
         Lobby sub_70C350 only renders chat_type 0/12; Room sub_819DD0 renders room chat as 9.
         A single chat_type broadcast would silently vanish in one of the two layers.
         """
-        pkt_lobby = build_5002(0, "System", text)
-        pkt_room = build_5002(9, "System", text)
-        pkt_shop = build_5002(3, "System", text)
+        pkt_lobby = build_5002(0, SYSTEM_SPEAKER_NAME, text)
+        pkt_room = build_5002(9, SYSTEM_SPEAKER_NAME, text)
+        pkt_shop = build_5002(3, SYSTEM_SPEAKER_NAME, text)
         n = 0
         for conn in list(self.online.values()):
             if channel_id is not None and conn.channel_id != channel_id:
@@ -1905,7 +2223,15 @@ class FreeStyleServer:
         if p2p_port >= 0:
             loop = asyncio.get_running_loop()
             _, stun = await loop.create_datagram_endpoint(
-                ENetStunProtocol, local_addr=(self.cfg.host, p2p_port)
+                lambda: ENetStunProtocol(
+                    retransmit_interval=self.cfg.p2p_enet_retransmit_interval,
+                    retransmit_max=self.cfg.p2p_enet_retransmit_max,
+                    peer_idle_timeout=self.cfg.p2p_enet_peer_idle_timeout,
+                    max_peers=self.cfg.p2p_enet_max_peers,
+                    max_unestablished_per_ip=self.cfg.p2p_enet_max_unestablished_per_ip,
+                    unestablished_idle_timeout=self.cfg.p2p_enet_unestablished_idle_timeout,
+                ),
+                local_addr=(self.cfg.host, p2p_port),
             )
             self.stun = stun
             LOG.info("listening on %s:%d (udp ENet STUN for 32102)", self.cfg.host, self.stun.port)
@@ -1995,8 +2321,6 @@ class ClientConnection:
         self.room: Optional[GameRoom] = None
         self.channel_id: int = 1
         self.stage: str = "handshake"
-        self.room_sort_key: int = 0
-        self.room_filter: tuple[int, int, int] = (0, 0, 0)
         # M-19 / D-19: which Lobby room-list system this connection last queried.
         # While room_list_new_tab is True the server must NEVER send 8002 subcmd=0.
         self.room_list_new_tab: bool = False
@@ -2038,7 +2362,8 @@ class ClientConnection:
             return False
         self.coder = TCPPacketCoder(skey, ckey)
         self.stage = "connected"
-        LOG.info("[%s] handshake OK (skey=%08X ckey=%08X)", self.label, skey, ckey)
+        # Session keys decrypt this connection's traffic; never persist or emit them to logs.
+        LOG.info("[%s] handshake OK", self.label)
         return True
 
     async def _handshake(self) -> bool:
@@ -2125,10 +2450,9 @@ class ClientConnection:
                 return
             await handler(p)
         else:
-            preview = p[:64].hex(" ")
-            more = f" ... (+{len(p) - 64}B)" if len(p) > 64 else ""
-            LOG.info("[%s] UNHANDLED C->S pid=%d len=%d stage=%s: %s%s",
-                     self.label, pid, len(p), self.stage, preview, more)
+            # Unknown packet payloads may carry credentials or user data; log metadata only.
+            LOG.info("[%s] UNHANDLED C->S pid=%d len=%d stage=%s",
+                     self.label, pid, len(p), self.stage)
 
     def _bind_account(self, acct: AccountSession) -> bool:
         if self.cfg.reject_duplicate and acct.account in self.server.online:
@@ -2149,7 +2473,7 @@ class ClientConnection:
         acct, auth_err = await self.server.authenticate_login(name, password, self.peer_ip)
         if auth_err == -50:
             banned_acct = self.server.accounts.get(name)
-            msg = self.server.ban_message(banned_acct) if banned_acct else "帳號已停權。"
+            msg = self.server.ban_message(banned_acct) if banned_acct else DEFAULT_BAN_REASON
             self.send(1004, build_1004_error(-50, msg))
             self._close_after_flush = True
             LOG.warning("[%s] banned account %r rejected -> 1004(-50)", self.label, name)
@@ -2175,7 +2499,7 @@ class ClientConnection:
         acct.sync_currency()
         await self.server.save_async(acct, touch_auth=True)
         self.stage = "channel_select"
-        is_gm = self._is_gm()
+        is_gm = await self._is_gm()
         channels = [
             ChannelLoad(index=i, percent=min(100, round(100 * c.cur_load / max(1, c.max_load))))
             for i, c in enumerate(self.server.live_channels()[:10])
@@ -2190,12 +2514,12 @@ class ClientConnection:
         ))
         LOG.info("[%s] login OK account=%r uid=%d gm=%s", self.label, acct.account, acct.uid, is_gm)
 
-    def _is_gm(self) -> bool:
+    async def _is_gm(self) -> bool:
         if self.account is None:
             return False
         if self.account.account in self.cfg.gm_accounts:
             return True
-        self.server.refresh_acl(self.account)
+        await self.server.refresh_acl_async(self.account)
         return self.account.is_gm
 
     def _is_loopback(self) -> bool:
@@ -2209,11 +2533,11 @@ class ClientConnection:
             ctype = 9
         else:
             ctype = 0
-        self.send(5002, build_5002(ctype, "System", text))
+        self.send(5002, build_5002(ctype, SYSTEM_SPEAKER_NAME, text))
 
-    def _enter_lobby(self, acct: AccountSession, channel_id: int) -> bool:
+    async def _enter_lobby(self, acct: AccountSession, channel_id: int) -> bool:
         """Bind and enter Lobby after re-checking live DB ACL (F-25) and bind result (F-22)."""
-        self.server.refresh_acl(acct)
+        await self.server.refresh_acl_async(acct)
         if acct.banned:
             LOG.warning("[%s] banned account %r blocked at lobby entry -> 1024(-3)", self.label, acct.account)
             self.send(1024, build_1024(-3))
@@ -2265,8 +2589,8 @@ class ClientConnection:
     async def on_1003(self, p: bytes) -> None:
         req = parse_login_request(1003, p, expected_version=self.cfg.client_version)
         LOG.info(
-            "[%s] 1003 len=%d acct=%r char=%r token=%r param=%d ver=%r local_ip=%r",
-            self.label, req.raw_len, req.account_input, req.char_name, req.session_token,
+            "[%s] 1003 len=%d acct=%r char=%r session_token_present=%s param=%d ver=%r local_ip=%r",
+            self.label, req.raw_len, req.account_input, req.char_name, bool(req.session_token),
             req.login_param, req.version_raw, req.local_ip,
         )
         if self.cfg.strict_version and not req.version_ok:
@@ -2288,20 +2612,20 @@ class ClientConnection:
                     self.send(1004, build_1004_error(-1))
                     self._close_after_flush = True
                     return
-                self.server.refresh_acl(acct)
+                await self.server.refresh_acl_async(acct)
                 if acct.banned:
                     self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
                     self._close_after_flush = True
                     return
                 acct.select_char_by_name(req.char_name)
                 self.server.mark_dirty(acct)
-                self._enter_lobby(acct, red.channel_id)
+                await self._enter_lobby(acct, red.channel_id)
                 return
             # Redirect expired (>redirect_ttl) while reconnecting to Slot B/C: valid own
             # session_token still proves identity (never a rotated/stale ticket37 alone).
             cand = self.server.accounts.get(req.account_input)
             if cand is not None and req.session_token and req.session_token == read_cstr(cand.session_token):
-                self.server.refresh_acl(cand)
+                await self.server.refresh_acl_async(cand)
                 if cand.banned:
                     self.send(1004, build_1004_error(-50, self.server.ban_message(cand)))
                     self._close_after_flush = True
@@ -2311,15 +2635,16 @@ class ClientConnection:
                 cand.select_char_by_name(req.char_name)
                 self.server.mark_dirty(cand)
                 LOG.info("[%s] 1003 Slot B/C re-auth (redirect expired, valid token) -> lobby ch=%d", self.label, ch_id)
-                self._enter_lobby(cand, ch_id)
+                await self._enter_lobby(cand, ch_id)
                 return
         # Account name is ALWAYS @0..40 (sub_7117B0 L386118); @225 is mgr+5602 (session token).
         await self._do_login(req.account_input, req.version_ok, req.password)
 
     async def on_1023(self, p: bytes) -> None:
         req = parse_login_request(1023, p, expected_version=self.cfg.client_version)
-        LOG.info("[%s] 1023 len=%d acct=%r char=%r token=%r ver_ok=%s",
-                 self.label, req.raw_len, req.account_input, req.char_name, req.session_token, req.version_ok)
+        LOG.info("[%s] 1023 len=%d acct=%r char=%r session_token_present=%s ver_ok=%s",
+                 self.label, req.raw_len, req.account_input, req.char_name,
+                 bool(req.session_token), req.version_ok)
         if self.cfg.strict_version and not req.version_ok:
             self.send(1004, build_1004_error(-11))
             self._close_after_flush = True
@@ -2347,7 +2672,7 @@ class ClientConnection:
             if read_cstr(cand.session_token) and read_cstr(cand.session_token) == req.session_token:
                 acct = cand
         if acct is not None:
-            self.server.refresh_acl(acct)
+            await self.server.refresh_acl_async(acct)
             if acct.banned:
                 self.send(1004, build_1004_error(-50, self.server.ban_message(acct)))
                 self._close_after_flush = True
@@ -2361,7 +2686,7 @@ class ClientConnection:
             slot = red.slot if red else "A"
             acct.pending_slot = None
             if slot in ("B", "C"):
-                self._enter_lobby(acct, red.channel_id if red else self.channel_id)
+                await self._enter_lobby(acct, red.channel_id if red else self.channel_id)
                 return
             # Client pops back to Channel (layer 14, sub_620DF0). 20B satisfies both the
             # 20B Channel reader and the 8B Lobby reader ({i32 0, u32 flag}).
@@ -2400,77 +2725,78 @@ class ClientConnection:
         await self._do_login(acct_name, ver_ok)
 
     async def on_1031(self, p: bytes) -> None:
-        """1031 (172B, sub_620B10 L281396): create-char on Channel, OR Slot C re-auth when m_Hsserverinterlock=1.
+        """Slot C re-authentication on a fresh connection; 1031 is not a character-create PID.
 
-        sub_6208C0 L281366: on Slot C reconnect with m_Hsserverinterlock!=0 the client sends
-        1031 {@0 i32, @4 acct[41], @45 i32, @49 char[21], @70 char_name[15], @85 pw[33],
-        @118 ticket37[37], @155 ver[17]} on a FRESH connection (self.account is None) and waits
-        for **1024{0}** (base-layer sub_5EB290 L256678), NOT 1032.
+        Confirmed client senders (`sub_620B10`, `sub_A71F70`, `sub_5FC500`) use this 172B request
+        when `m_Hsserverinterlock!=0`, with {@4 acct[41], @70 char_name[15], @118 ticket37[37],
+        @155 ver[17]}. The new connection receives **1024**, not 1032. `sub_A8DCE0` also calls
+        `sub_A71F70`, but `show.py` reports no direct callers; section-aware scans found no VA/RVA
+        pointer, `.text` E8/E9 rel32 CALL/JMP, or RTTI-vtable entry to it. This excludes those
+        static reference forms only; computed/runtime dispatch remains possible, so execution
+        reachability is unproven. Real character creation uses M-16 `8716/8051/8043/8036/6201`.
         """
-        name = read_cstr(p[70:85]).strip() if len(p) >= 85 else ""
         acct = self.account
-        if acct is None:
-            if self.cfg.strict_version and p[155:171] != self.cfg.client_version:
-                self.send(1024, build_1024(-11))
-                self._close_after_flush = True
-                return
-            account_name = read_cstr(p[4:45]) if len(p) >= 45 else ""
-            ticket = p[118:155] if len(p) >= 155 else b""
-            red = self.server.pop_redirect(
-                self.peer_ip, ticket=ticket, account=account_name,
-                allow_account_fallback=self._allow_account_fallback(),
-            )
-            bound: Optional[AccountSession] = None
-            channel_id = self.channel_id or 1
-            if red is not None and red.account in self.server.accounts:
-                bound = self.server.accounts[red.account]
-                channel_id = red.channel_id
-            elif account_name in self.server.accounts:
-                # Redirect expired (>redirect_ttl): ONLY a matching non-empty current ticket37
-                # may resume Slot C — never a bare account name on loopback (F-17).
-                cand = self.server.accounts[account_name]
-                t_str = read_cstr(ticket)
-                if t_str and t_str == read_cstr(cand.ticket):
-                    bound = cand
-            if bound is not None:
-                self.server.refresh_acl(bound)
-                if bound.banned:
-                    # 1024 has no -50 128B custom-string format (that is 1004-specific); use -3.
-                    self.send(1024, build_1024(-3))
-                    self._close_after_flush = True
-                    return
-                bound.select_char_by_name(name)
-                self.server.mark_dirty(bound)
-                LOG.info("[%s] 1031 Slot C re-auth as %r -> 1024(0)", self.label, bound.account)
-                self._enter_lobby(bound, channel_id)
-                return
-            LOG.warning("[%s] 1031 re-auth rejected (acct=%r) -> 1024(-1)", self.label, account_name)
+        if acct is not None:
+            # A bound session has no verified 1031 create request. Do not expose an undocumented
+            # alternate character-creation path; ignore it and leave the authenticated session intact.
+            LOG.warning("[%s] unexpected 1031 on bound session (account=%r, %dB); ignored",
+                        self.label, acct.account, len(p))
+            return
+        if len(p) != 172:
+            LOG.warning("[%s] malformed Slot C 1031 length=%d (expected 172B)", self.label, len(p))
             self.send(1024, build_1024(-1))
             self._close_after_flush = True
             return
-        name_prob = validate_char_name(name) if name else "empty character name"
-        if name_prob is not None:
-            LOG.warning("[%s] 1031 invalid char name %r (%s) -> 1032(-2)", self.label, name, name_prob)
-            self.send(1032, build_1032(-2))
+        name = read_cstr(p[70:85]).strip()
+        if self.cfg.strict_version and p[155:171] != self.cfg.client_version:
+            self.send(1024, build_1024(-11))
+            self._close_after_flush = True
             return
-        # Check BOTH online and offline characters case-insensitively (M-14 / F-23).
-        if self.server.char_name_exists(name):
-            LOG.warning("[%s] 1031 duplicate char name %r -> 1032(-3)", self.label, name)
-            self.send(1032, build_1032(-3))
+        account_name = read_cstr(p[4:45])
+        ticket = p[118:155]
+        red = self.server.pop_redirect(
+            self.peer_ip, ticket=ticket, account=account_name,
+            allow_account_fallback=self._allow_account_fallback(),
+        )
+        bound: Optional[AccountSession] = None
+        channel_id = self.channel_id or 1
+        if red is not None and red.account in self.server.accounts:
+            bound = self.server.accounts[red.account]
+            channel_id = red.channel_id
+        elif account_name in self.server.accounts:
+            # Redirect expired (>redirect_ttl): ONLY a matching non-empty current ticket37
+            # may resume Slot C — never a bare account name on loopback (F-17).
+            cand = self.server.accounts[account_name]
+            t_str = read_cstr(ticket)
+            if t_str and t_str == read_cstr(cand.ticket):
+                bound = cand
+        if bound is not None:
+            await self.server.refresh_acl_async(bound)
+            if bound.banned:
+                # 1024 has no -50 128B custom-string format (that is 1004-specific); use -3.
+                self.send(1024, build_1024(-3))
+                self._close_after_flush = True
+                return
+            bound.select_char_by_name(name)
+            self.server.mark_dirty(bound)
+            LOG.info("[%s] 1031 Slot C re-auth as %r -> 1024(0)", self.label, bound.account)
+            await self._enter_lobby(bound, channel_id)
             return
-        if len(acct.chars) >= 3:
-            self.send(1032, build_1032(-4))
-            return
-        acct.chars.append(self.server._make_starter_char(name=name))
-        acct.selected_char = len(acct.chars) - 1
-        acct.sync_currency()
-        await self.server.save_async(acct)
-        self.send(1032, build_1032(0))
-        LOG.info("[%s] 1031 create char %r (%dB) -> 1032(0)", self.label, name, len(p))
+        LOG.warning("[%s] 1031 re-auth rejected (acct=%r) -> 1024(-1)", self.label, account_name)
+        self.send(1024, build_1024(-1))
+        self._close_after_flush = True
 
     async def on_3407(self, p: bytes) -> None:
+        """Record the client-supplied MD5 value without claiming integrity verification.
+
+        3407 has a startup value and a post-3408 locally matched-count path. With no
+        trusted manifest, this handler must not imply server-side file verification.
+        """
         cnt = struct.unpack_from("<I", p, 0)[0] if len(p) >= 4 else 0
-        LOG.info("[%s] 3407 version MD5 check passed count=%d", self.label, cnt)
+        LOG.info(
+            "[%s] 3407 client-supplied MD5 count=%d; server-side verification not implemented",
+            self.label, cnt,
+        )
 
     async def on_6134(self, p: bytes) -> None:
         """Character slot count request (sub_61E480, L280345; sent from Channel OnShow L275600)."""
@@ -2478,9 +2804,10 @@ class ClientConnection:
         if acct is None:
             return
         max_lv = max((c.level for c in acct.chars), default=1)
+        max_chars = self.server.cfg.max_characters_per_account
         self.send(6135, build_6135(
             char_count=len(acct.chars),
-            can_create=1 if len(acct.chars) < 3 else 0,
+            can_create=1 if len(acct.chars) < max_chars else 0,
             account_level=max_lv,
         ))
         # M-18: sub_61FB00 L279673 ONLY opens delete dialog when +3888%100==0 && +3900==1.
@@ -2532,7 +2859,7 @@ class ClientConnection:
         acct = self.account
         if acct is None:
             return
-        self.server.refresh_acl(acct)
+        await self.server.refresh_acl_async(acct)
         if acct.banned:
             LOG.warning("[%s] 6010 banned account %r -> 6009(-2)", self.label, acct.account)
             self.send(6009, build_6009(-2))
@@ -2639,7 +2966,7 @@ class ClientConnection:
         acct = self.account
         if acct is None:
             return
-        self.server.refresh_acl(acct)
+        await self.server.refresh_acl_async(acct)
         if acct.banned or acct.current_char() is None:
             self.send(9185, build_9185(-1))
             self._close_after_flush = True
@@ -2690,7 +3017,7 @@ class ClientConnection:
             return
         red = self.server.pop_redirect(self.peer_ip)
         if red is not None and red.account in self.server.accounts:
-            self._enter_lobby(self.server.accounts[red.account], red.channel_id)
+            await self._enter_lobby(self.server.accounts[red.account], red.channel_id)
             return
         LOG.warning("[%s] 6385 without armed redirect rejected -> 1024(-1)", self.label)
         self.send(1024, build_1024(-1))
@@ -2699,7 +3026,7 @@ class ClientConnection:
     async def on_7415(self, p: bytes) -> None:
         """Lobby OnInit fixed query 4B {i32 -1} (sub_6EE640 L370683); no S2C handler (F-27)."""
         val = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else None
-        LOG.debug("[%s] 7415 lobby OnInit query (%s) ack", self.label, val)
+        LOG.debug("[%s] 7415 lobby OnInit query (%s) received (no reply)", self.label, val)
 
     async def on_6016(self, p: bytes) -> None:
         self._send_lobby_users()
@@ -2723,13 +3050,14 @@ class ClientConnection:
             if await self._handle_admin_command(text, chat_type):
                 return
         if cmd == "/announce" and chat_type != 3:
-            if not self._is_gm():
+            if not await self._is_gm():
                 self._send_system("/announce: GM permission required.")
                 return
             msg = text[len("/announce"):].strip()
             if msg:
                 n = self.server.broadcast_system(msg, channel_id=self.channel_id)
-                LOG.info("[%s] GM /announce ch=%d -> %d clients: %s", self.label, self.channel_id, n, msg)
+                LOG.info("[%s] GM /announce ch=%d -> %d clients (message_chars=%d)",
+                         self.label, self.channel_id, n, len(msg))
             else:
                 self._send_system("Usage: /announce <message>")
             return
@@ -2744,33 +3072,42 @@ class ClientConnection:
             dst = self.server.find_by_char_name(target)
             if dst is None:
                 self._send_system(f"Player '{target}' is not online.")
-                LOG.info("[%s] whisper %s -> %s (offline): %s", self.label, sender, target, text)
+                LOG.info("[%s] whisper %s -> %s (offline, message_chars=%d)",
+                         self.label, sender, target, len(text))
                 return
             pkt = build_5002(3, sender, text)
             if dst is not self:
                 dst.send(5002, pkt)
             self.send(5002, pkt)
-            LOG.info("[%s] whisper %s -> %s: %s", self.label, sender, target, text)
+            LOG.info("[%s] whisper %s -> %s (message_chars=%d)",
+                     self.label, sender, target, len(text))
         elif self.room is not None and chat_type in (0, 9):
             # Room tab 0 (normal room chat) sends chat_type=9 (sub_825E40 L506268:
             # sub_5E8D70(9, Str, nullptr)); Room 5002 handler sub_819DD0 routes 9 -> room tab.
             # Normalize legacy type=0 inside a room to 9 so tab alarms render correctly.
             self.room.broadcast(5002, build_5002(9, sender, text))
-            LOG.info("[%s] chat[room %d type=9] %s: %s",
-                     self.label, self.room.room_no, sender, text)
+            LOG.info("[%s] chat[room %d type=9] sender=%s message_chars=%d",
+                     self.label, self.room.room_no, sender, len(text))
         elif self.room is not None and chat_type == 4:
             # Room tab 2 (team chat) sends chat_type=4 (sub_825E40 L506263) -> same team only.
+            # Game's 5002 path reaches GamePlayGround::sub_933F60(event 0) then sub_6974D0.
+            # For a known sender, sub_6974D0 renders non-9 chat through T_INFO_CHAT_020
+            # (translated string: "Team>%s> %s") when sub_5815A0's participant fields compare equal.
+            # Those fields are unsymbolized; their team/side meaning is inferred from the key and
+            # player-list context. type=4 is therefore retained in Game too; keep server-side
+            # filtering so opposing teams never receive the payload, independent of the client guard.
             me = self._room_member()
             pkt = build_5002(4, sender, text)
             for m in list(self.room.members.values()):
                 if me is not None and m.team == me.team:
                     m.conn.send(5002, pkt)
-            LOG.info("[%s] chat[room %d team=%s type=4] %s: %s",
-                     self.label, self.room.room_no, me.team if me else None, sender, text)
+            LOG.info("[%s] chat[room %d team=%s type=4] sender=%s message_chars=%d",
+                     self.label, self.room.room_no, me.team if me else None, sender, len(text))
         elif chat_type == 2:
             # Club chat (sub_825E40 L506258 / Lobby): club system is not implemented.
             self._send_system("Club chat is not available on this server.")
-            LOG.info("[%s] chat[type=2 club] %s: %s (club unsupported)", self.label, sender, text)
+            LOG.info("[%s] chat[type=2 club] sender=%s message_chars=%d (unsupported)",
+                     self.label, sender, len(text))
         elif chat_type in (0, 12):
             # FIXED (F-35): Lobby chat tab 3 sends type=12 (GroupBattle recruit channel).
             # sub_70D370() (L384230) is false unless GroupBattle is active, so echoing 12
@@ -2778,10 +3115,11 @@ class ClientConnection:
             pkt = build_5002(0, sender, text)
             for peer in self._lobby_peers():
                 peer.send(5002, pkt)
-            LOG.info("[%s] chat[lobby type=%d->0] %s: %s", self.label, chat_type, sender, text)
+            LOG.info("[%s] chat[lobby type=%d->0] sender=%s message_chars=%d",
+                     self.label, chat_type, sender, len(text))
         else:
-            LOG.info("[%s] chat[type=%d] %s: %s (no group subscribed; dropped)",
-                     self.label, chat_type, sender, text)
+            LOG.info("[%s] chat[type=%d] sender=%s message_chars=%d (no group subscribed; dropped)",
+                     self.label, chat_type, sender, len(text))
 
     async def _handle_admin_command(self, text: str, chat_type: int) -> bool:
         """M-14 account/ACL chat commands. /passwd is intercepted BEFORE any chat broadcast or
@@ -2810,7 +3148,7 @@ class ClientConnection:
             return True
         if chat_type == 3:
             return False
-        if not self._is_gm():
+        if not await self._is_gm():
             self._send_system(f"{cmd}: GM permission required.")
             return True
         if cmd == "/setgm":
@@ -2841,12 +3179,12 @@ class ClientConnection:
                 self._send_system(f"Unbanned '{target.account}'.")
                 LOG.info("[%s] GM /unban %s", self.label, target.account)
                 return True
-            reason = " ".join(parts[2:]).strip() or "帳號已停權，請聯繫管理員。"
+            reason = " ".join(parts[2:]).strip() or DEFAULT_BAN_REASON
             target.banned = True
             target.ban_reason = reason
             await self.server.save_async(target, touch_auth=True)
             self._send_system(f"Banned '{target.account}': {reason}")
-            LOG.info("[%s] GM /ban %s: %s", self.label, target.account, reason)
+            LOG.info("[%s] GM /ban %s (reason_chars=%d)", self.label, target.account, len(reason))
             victim = self.server.online.get(target.account)
             if victim is self:
                 # FIXED (F-21): self-ban must also terminate this session — flush the notice
@@ -2865,7 +3203,7 @@ class ClientConnection:
             return
         op, arg, arg2 = struct.unpack_from("<iii", p, 0)
         acct = self.account
-        if not self._is_gm():
+        if not await self._is_gm():
             LOG.warning("[%s] 40001 GM op=%d denied (account=%r not in gm_accounts)",
                         self.label, op, acct.account if acct else None)
             self.send(40000, build_40000(op, 0, 0))
@@ -2913,10 +3251,17 @@ class ClientConnection:
             me = self._room_member()
             if me is not None:
                 self.room.broadcast_6017(me.add_packet())
+        elif op in (4, 5) and res == 1 and acct is not None and self.stage == "room":
+            cur = acct.current_char()
+            if cur is not None:
+                # F-19: the Room-owned dispatcher has no 6077 binding, but every
+                # CInterfaceLayer packet loop calls sub_5ECE70 before slot[43]. Its
+                # common 6077 route updates the local CharManager SP/BP without 6011.
+                self.send(6077, build_6077(cur.sp, cur.bp))
         if self.stage in _SHOP_STAGES:
             # F-19 (R14): 40000 is only registered in Lobby, so give the four shop layers a
             # layer-visible receipt (5002 type=3) AFTER any 40000 above. Room op=1 already
-            # broadcasts 6017; Game/Room have no BP/SP label or 6011/6077 handler.
+            # broadcasts 6017; Room op=4/5 uses the common 6077 pre-dispatch route (not 6011).
             self._send_system(f"GM op={op}: res={res} value={val}")
             if op in (1, 4, 5) and res == 1 and acct is not None:
                 cur = acct.current_char()
@@ -2924,8 +3269,8 @@ class ClientConnection:
                     # ItemShop/MyItemShop/SkillShop/MySkillShop all register 6077 AND 6011:
                     # immediately refresh local CharManager level + BP/SP without leaving shop.
                     self._push_shop_sync(cur)
-            # Room has no 6011/6077 handler and displays no BP/SP label; op=4/5 take effect
-            # server-side immediately (persisted above) and sync to mgr on Lobby 6012->6011.
+            # Room's own dispatcher has no 6077/6011 bindings; its 6077 balance update is
+            # handled by common sub_5ECE70, while a full 6011 character refresh remains Lobby-only.
         LOG.info("[%s] 40001 GM op=%d arg=%d arg2=%d -> 40000(res=%d, val=%d) stage=%s",
                  self.label, op, arg, arg2, res, val, self.stage)
 
@@ -2959,15 +3304,8 @@ class ClientConnection:
     def _channel_rooms_sorted(
         self, *, wait_only: bool = False, hide_empty: bool = False
     ) -> list[GameRoom]:
-        key = self.room_sort_key
-        if key == 1:
-            sort_fn = lambda r: (not r.is_waiting_open(), r.room_no)
-        elif key == 2:
-            sort_fn = lambda r: (-len(r.members), r.room_no)
-        elif key == 3:
-            sort_fn = lambda r: (r.map_id, r.room_no)
-        else:
-            sort_fn = lambda r: r.room_no
+        # `8080` is a gated Lobby detail-overlay query, not a list-sort setting (D-07/F-20).
+        # Keep the actual room-list order deterministic and independent of its opaque query key.
         return sorted(
             (
                 r for r in self.server.rooms.values()
@@ -2975,7 +3313,7 @@ class ClientConnection:
                 and (not hide_empty or len(r.members) > 0)  # 3002 hides cur_players==0 rows
                 and (not wait_only or r.is_waiting_open())
             ),
-            key=sort_fn,
+            key=lambda r: r.room_no,
         )
 
     def _slice_room_page(
@@ -3012,9 +3350,9 @@ class ClientConnection:
         filt = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
         arg = struct.unpack_from("<i", p, 4)[0] if len(p) >= 8 else 0
         dir_flag = struct.unpack_from("<i", p, 8)[0] if len(p) >= 12 else 1
-        # H-09 / F-20 / R14 RE: 8082 is a dev-flag (byte_11B6A99) 4B echo whose 8083 target
-        # fields (this+736..744) have no reader; 8001 @0 selects page vs cursor mode (NOT a
-        # room-state filter), so arbitrary 8082{7,8,9} must never hide rooms.
+        # D-07/F-20 correction: 8001 @0 selects page vs cursor mode, not a room-state filter.
+        # The separate 8080/8082 packets feed a gated Lobby detail overlay (sub_721EE0), not
+        # this list; their opaque query arguments must never affect room-list order or contents.
         rooms = self._channel_rooms_sorted()
         chunk, page = self._slice_room_page(rooms, filt == 0, arg, dir_flag)
         # list_mode=1 (v50=1 -> this+648=6) makes sub_7178C0 index rows by list order
@@ -3242,7 +3580,7 @@ class ClientConnection:
 
     async def on_6034(self, p: bytes) -> None:
         """Sent by Room OnInit for room+1228 in {0,4,5} (sub_811E20 L496228); no S->C 6035 handler."""
-        LOG.debug("[%s] 6034 (%dB) acknowledged (no client 6035 handler)", self.label, len(p))
+        LOG.debug("[%s] 6034 (%dB) received (no wire reply; no client 6035 handler)", self.label, len(p))
 
     async def on_7302(self, p: bytes) -> None:
         LOG.debug("[%s] 7302 (%dB) ignored (no client 7303 handler)", self.label, len(p))
@@ -3476,8 +3814,36 @@ class ClientConnection:
             self.room.last_seed = seed
             LOG.debug("room %d [%s] 6085 kickoff seed=%#x", self.room.room_no, self.label, seed)
 
+    async def on_7064(self, p: bytes) -> None:
+        """Game/Practice update marker (sub_A31370): client emits 4B {i32 0}, no S2C reply.
+
+        The sender's update/lifecycle condition is not fully named in the available static
+        evidence. Accept only the verified fixed length, log at debug level, and do not infer
+        match state or manufacture a response.
+        """
+        if len(p) != 4:
+            LOG.warning("[%s] malformed 7064 (%dB; expected 4) ignored", self.label, len(p))
+            return
+        marker, = struct.unpack("<i", p)
+        LOG.debug("[%s] 7064 Game update marker=%d (no reply)", self.label, marker)
+
+    async def on_7065(self, p: bytes) -> None:
+        """Game/P2P local status report (sub_A31450): 8B {i32 reason, u32 elapsed_ms}; no reply.
+
+        Four reason-1 call sites are local wait timers: GamePlayGround and GamePractice use
+        >30s, while the base Game path uses a conditional >30s/>60s threshold. The two reason-0
+        call sites are client-side P2P event type 4 paths. These reports are diagnostic only;
+        they do not prove server-side peer health or authoritative match progress.
+        """
+        if len(p) != 8:
+            LOG.warning("[%s] malformed 7065 (%dB; expected 8) ignored", self.label, len(p))
+            return
+        reason, elapsed_ms = struct.unpack("<iI", p)
+        LOG.debug("[%s] 7065 client status reason=%d elapsed_ms=%d (no reply)",
+                  self.label, reason, elapsed_ms)
+
     async def on_7051(self, p: bytes) -> None:
-        """Host regulation time expired (sub_A48BD0 L757515, state 2->13): 4B {i32 1} -> 7052 (0B)."""
+        """Host regulation time expired (sub_A48BD0 L757515, state 2->13): 4B {i32 1} -> 7052. Current 0B reply is a placeholder; static client dispatch goes through Game UI selector 8 to manager getter index 13 selectors 1/2, but the getter's runtime vptr is unproven. Factory case 13 constructs Result, but that does not prove the getter returns it; the sub_69F1C0 can conditionally enqueue the getter-13 value for a type-1 push, but the slot-41/42 stack path still does not establish the factory case or runtime vptr. If the receiver is Result, sub_7FF510 does not check a4 and reads at least 60/126B on the zero-list branch (D-15). Official 7052 layout remains unresolved; wire behavior is unchanged."""
         val = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else -1
         LOG.info("[%s] 7051 regulation time over (%d) -> 7052", self.label, val)
         self.send(7052, b"")
@@ -3538,7 +3904,7 @@ class ClientConnection:
     async def on_6040(self, p: bytes) -> None:
         """Map prev/next (sub_82DAF0 L508281; button_map_left=-1 / right=+1, L500701): 4B {i32 dir}.
 
-        Payload is a DIRECTION, not a map_id! Cycle DEFAULT_ROOM_MAPS and broadcast 6041{map_id}.
+        Payload is a DIRECTION, not a map_id; step through the validated private room_maps cycle and broadcast 6041{map_id}. The default is not official pool evidence.
         """
         room = self._room_chief_only("change the map")
         if room is None:
@@ -3554,8 +3920,9 @@ class ClientConnection:
                       self.label, room.room_no, room.map_id)
             return
         step = 1 if delta > 0 else -1
-        maps = DEFAULT_ROOM_MAPS
-        idx = maps.index(room.map_id) if room.map_id in maps else (-step)
+        maps = self.server.cfg.room_maps
+        # Off-cycle map IDs step right to the first entry and left to the last.
+        idx = maps.index(room.map_id) if room.map_id in maps else (-1 if step > 0 else 0)
         room.map_id = maps[(idx + step) % len(maps)]
         room.broadcast(6041, build_6041(room.map_id))
         self.server.broadcast_room_upsert(room, subcmd=2)
@@ -3642,7 +4009,8 @@ class ClientConnection:
         room.title = title
         room.broadcast(6176, build_6176(title))
         self.server.broadcast_room_upsert(room, subcmd=2)
-        LOG.info("[%s] 6173 -> room %d title=%r (6176)", self.label, room.room_no, title)
+        LOG.info("[%s] 6173 -> room %d (6176; title_chars=%d)",
+                 self.label, room.room_no, len(title))
 
     async def on_6175(self, p: bytes) -> None:
         """Change club-team name (button_changeteamname, L501045, 33B) -> broadcast 6174 (41B)."""
@@ -3653,7 +4021,8 @@ class ClientConnection:
         if not title:
             return
         room.broadcast(6174, build_6174(title, v20=-1))
-        LOG.info("[%s] 6175 -> room %d team title=%r (6174)", self.label, room.room_no, title)
+        LOG.info("[%s] 6175 -> room %d (6174; team_title_chars=%d)",
+                 self.label, room.room_no, len(title))
 
     async def on_4003(self, p: bytes) -> None:
         """Room /invite <name> (sub_825E40 L506129): 16B {u8 mode @0, char[15] target @1}.
@@ -3688,7 +4057,7 @@ class ClientConnection:
         if self.room is None:
             if self.stage != "lobby":
                 return
-            if not self._is_gm():
+            if not await self._is_gm():
                 LOG.warning("[%s] Lobby 5503 /kick %r denied (not GM)", self.label, target_name)
                 self._send_system("/kick: GM permission required in the lobby.")
                 return
@@ -3725,7 +4094,7 @@ class ClientConnection:
 
     async def on_5507(self, p: bytes) -> None:
         """GM chat /kickall (0B, sub_702D30 L380191) -> 5508{i32 1|0} (sub_722530 L392513)."""
-        if not self._is_gm():
+        if not await self._is_gm():
             LOG.warning("[%s] 5507 /kickall denied (not GM)", self.label)
             self.send(5508, struct.pack("<i", 0))
             self._send_system("/kickall: GM permission required.")
@@ -3755,7 +4124,9 @@ class ClientConnection:
         sub, target, _a3, _a4 = parse_6038_query(p)
         in_lobby = self.room is None and self.stage in _LOBBY_OR_SHOP
         if sub != 0:
-            # sub 1/2/5/10 are friend/block/achievement requests (CInterfaceLayer_UserInfo tabs).
+            # The Lobby UserInfo sender emits nonzero subtypes (notably 1/5/8/10), but the
+            # corresponding server data/reply semantics are unverified. Keep an explicit safe
+            # fallback rather than fabricate a 6039 payload that could mislead the client.
             self._send_system(f"Info query type {sub} for '{target}' is not supported yet.")
             return
         found = self.server.find_character(target) if target else None
@@ -3779,22 +4150,27 @@ class ClientConnection:
                  "not found" if found is None else f"lv={found[1].level} online={found[2] is not None}")
 
     async def on_8080(self, p: bytes) -> None:
-        """Room list sort key (sub_712E00 L386506): 4B {i32 key} -> 8081{key}; stored for 8001."""
+        """C->S Lobby detail-query argument (4B) -> S->C 8081 (4B compatibility echo).
+
+        Static RE: sub_712E00 has one direct caller, sub_721EE0. The Lobby overlay stores the
+        8081 value at this+728 and formats it as `T_TOUR_REMAIN_TIME` (minutes:seconds); it is
+        not a room-list sort key. The server has no tournament/detail data source, so retain the
+        legacy echo but do not let it reorder 8001/3001 room pages.
+        """
         key = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
-        self.room_sort_key = key
         self.send(8081, build_8081(key))
 
     async def on_8082(self, p: bytes) -> None:
-        """Dev room-list query (sub_712E00 L386525..386530): 4B `{i32 key}` -> 8083 3xi32 echo.
+        """Gated Lobby detail query (4B key) -> 8083 (12B `{i32×3}` compatibility reply).
 
-        R14 RE closure (F-20 / M-08 / H-09): stock clients only send 8082 when BOTH
-        this+644==0 AND dev BSS byte_11B6A99 != 0 (default 0); sub_707630 stores the 3xi32
-        reply into this+736..744 which no code reads (D-07). Real filtering lives in 3001
-        (`button_wholeroom` / `button_waitroom`) and sorting in 8080 -> room_sort_key. Keep
-        recording + echoing verbatim for dev-flagged clients without hiding arbitrary rooms.
+        Static RE: `sub_712E00` sends 8082 only when this+644==0 and BSS byte_11B6A99 != 0;
+        the `sub_6F7F50` room-card overlay path dispatches the reply to `sub_707630`, and
+        `sub_721EE0` consumes its three fields for `T_FORM_TARGET_SCORE` / `T_FORM_REMAIN_SCORE`.
+        These packets are not a room filter. The server has no backing tournament/form data,
+        so preserve the current opaque echo (zero-filling absent words) without changing 8001
+        or 3001 results; the exact meaning of the query key/score fields remains unresolved.
         """
         vals = struct.unpack_from("<iii", p[:12].ljust(12, b"\x00"), 0)
-        self.room_filter = vals
         self.send(8083, build_8083(*vals))
 
     # -- M-17: C->S 7072 match statistics self-report --------------------------
@@ -3827,7 +4203,7 @@ class ClientConnection:
         self._pending_create["req_type"] = req_type
         if req_type == 15:
             # ChangeAvatar mode: unavailable on this private server unless GM (state=2).
-            st = 1 if self._is_gm() else 2
+            st = 1 if await self._is_gm() else 2
             entries = [(15, "ChangeAvatar", st)]
         else:
             entries = [
@@ -3845,9 +4221,11 @@ class ClientConnection:
         if len(p) >= 35:
             v0, v500, v484 = struct.unpack_from("<i", p, 0)[0], *struct.unpack_from("<2i", p, 27)
             self._pending_create["win8_sel"] = (v0, v500, v484)
-            if v500 in (1, 2, 3, 4, 5):
+            if v500 in CHAR_TYPE_IDS:
                 self._pending_create["char_type"] = v500
-                self._pending_create["position"] = {1: 0, 2: 1, 3: 2}.get(v500, 0)
+                self._pending_create["position"] = {1: 0, 2: 1, 3: 2}.get(
+                    v500, DEFAULT_CHAR_POSITION
+                )
         self.send(8044, build_8044())
         LOG.debug("[%s] 8043 (%dB) -> 8044 (open Win9 CreateChar_2)", self.label, len(p))
 
@@ -3865,13 +4243,15 @@ class ClientConnection:
         sub = struct.unpack_from("<i", p, 0)[0]
         d = self._pending_create
         if sub == 0:
-            pos, ctype, face, height = (1, 0, 0, 180)
+            pos, ctype, _requested_face, height = (1, 0, 0, DEFAULT_CHAR_HEIGHT_CM)
             if len(p) >= 24:
-                _s, _flag, pos, ctype, face, height = struct.unpack_from("<6i", p, 0)
-            ctype = ctype if ctype in (1, 2, 3, 4, 5) else 1
-            height = max(160, min(200, height if 120 <= height <= 220 else 180))
-            pos = max(0, min(2, pos))
+                _s, _flag, pos, ctype, _requested_face, height = struct.unpack_from("<6i", p, 0)
+            ctype = ctype if ctype in CHAR_TYPE_IDS else DEFAULT_CHAR_TYPE
+            height = normalize_create_char_height_cm(height)
+            pos = max(CHAR_POSITION_IDS[0], min(CHAR_POSITION_IDS[-1], pos))
             d.update(position=pos, char_type=ctype, height=height)
+            # Deliberately ignore the client-supplied face here: only c0.bml has verified
+            # complete base meshes/textures for every supported character type in this build.
             self.send(8037, build_8037_sub0(position=pos, char_type=ctype, face=0, height=height))
         elif sub == 1:
             # sub_664DC0 (u16 v9[17], 34B): @0=1, @4=this[252], @8=team, @12=+212(ctype),
@@ -3879,10 +4259,12 @@ class ClientConnection:
             if len(p) >= 34:
                 _s, _flag, _team, ctype, pos, it_a, it_b, it_c, _sp = struct.unpack("<8iH", p[:34])
             else:
-                ctype, pos, it_a, it_b, it_c = d.get("char_type", 1), d.get("position", 0), 0, 0, 0
-            ctype = ctype if ctype in (1, 2, 3, 4, 5) else 1
+                ctype = d.get("char_type", DEFAULT_CHAR_TYPE)
+                pos = d.get("position", DEFAULT_CHAR_POSITION)
+                it_a, it_b, it_c = 0, 0, 0
+            ctype = ctype if ctype in CHAR_TYPE_IDS else DEFAULT_CHAR_TYPE
             d["char_type"] = ctype
-            d["position"] = pos if pos in (0, 1, 2) else d.get("position", 0)
+            d["position"] = pos if pos in CHAR_POSITION_IDS else d.get("position", DEFAULT_CHAR_POSITION)
             self.send(8037, build_8037_sub1(ctype, it_a, it_b, it_c, default_items(ctype)))
         elif sub == 2:
             if len(p) < 73:
@@ -3910,7 +4292,7 @@ class ClientConnection:
             LOG.debug("[%s] 8036 sub=3 (dead sub_664CC0) ack without popping Win9", self.label)
         elif sub == 5:
             max_lv = max((c.level for c in self.account.chars), default=1)
-            allowed = 1 if (max_lv >= 16 or self._is_gm()) else 0
+            allowed = 1 if (max_lv >= 16 or await self._is_gm()) else 0
             self.send(8037, build_8037_sub5(allowed))
         else:
             LOG.debug("[%s] 8036 unknown sub=%d (%dB) ignored", self.label, sub, len(p))
@@ -3927,16 +4309,16 @@ class ClientConnection:
         team, mode = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
         d = self._pending_create
         name = d.get("name") or self.server._unique_char_name(
-            truncate_cp950_bytes(acct.account.encode(ENCODING, errors="replace"), 10).decode(ENCODING, errors="ignore") or "Player"
+            truncate_cp950_bytes(acct.account.encode(ENCODING, errors="replace"), 10).decode(ENCODING, errors="ignore") or DEFAULT_GENERIC_CHAR_NAME
         )
         if len(name.encode(ENCODING, errors="replace")) < 4:
-            name = self.server._unique_char_name("Player")
+            name = self.server._unique_char_name(DEFAULT_GENERIC_CHAR_NAME)
         rc = await self._commit_create_char(
             name=name,
-            position=int(d.get("position", 0)),
-            char_type=int(d.get("char_type", 1)),
+            position=int(d.get("position", DEFAULT_CHAR_POSITION)),
+            char_type=int(d.get("char_type", DEFAULT_CHAR_TYPE)),
             skin=int(d.get("skin", 0)),
-            height=int(d.get("height", 180)),
+            height=int(d.get("height", DEFAULT_CHAR_HEIGHT_CM)),
             face=0,
             special_type=6 if team not in (300, 302, 307, 308) else 0,
             team=team,
@@ -3958,28 +4340,47 @@ class ClientConnection:
         special_type: int = 0,
         team: int = 300,
     ) -> int:
+        """Serialize M-16 creation against registrations and reserve IDs off the event loop."""
+        async with self.server._char_creation_lock:
+            return await self._commit_create_char_locked(
+                name=name, position=position, char_type=char_type, skin=skin, height=height,
+                face=face, special_type=special_type, team=team,
+            )
+
+    async def _commit_create_char_locked(
+        self,
+        *,
+        name: str,
+        position: int,
+        char_type: int,
+        skin: int,
+        height: int,
+        face: int,
+        special_type: int = 0,
+        team: int = 300,
+    ) -> int:
         """Validate & persist a new character; return 8037{2, rc} code (sub_665170 switch)."""
         acct = self.account
         if acct is None:
             return -1
-        if len(acct.chars) >= 3:
-            return -10  # T_MSG_ITEM_024 (slot limit)
+        if len(acct.chars) >= self.server.cfg.max_characters_per_account:
+            return -10  # T_MSG_ITEM_024 (configured cap, max 3 client slots)
         rc = char_name_error_code(name)
         if rc != 1:
             return rc
-        if self.server.char_name_exists(name):
+        if await self.server.char_name_exists_async(name):
             return -1   # T_MSG_CHAR_012 duplicate
         if special_type == 6:
             max_lv = max((c.level for c in acct.chars), default=1)
-            if max_lv < 16 and not self._is_gm():
+            if max_lv < 16 and not await self._is_gm():
                 return -6  # T_MSG_CHAR_046 requires Lv16+
-        if char_type not in (1, 2, 3, 4, 5):
+        if char_type not in CHAR_TYPE_IDS:
             return -5
-        if position not in (0, 1, 2):
-            position = {1: 0, 2: 1, 3: 2}.get(char_type, 0)
-        height = max(160, min(200, height if 120 <= height <= 220 else 180))
+        if position not in CHAR_POSITION_IDS:
+            position = {1: 0, 2: 1, 3: 2}.get(char_type, DEFAULT_CHAR_POSITION)
+        height = normalize_create_char_height_cm(height)
         # face MUST be 0: c0.bml/c0.xml is the only base face with complete assets in the 2013 TW paks.
-        new_ch = self.server._make_starter_char(
+        new_ch = await self.server._make_starter_char_async(
             name=name, char_type=char_type, face=0, height=height, position=position, skin=max(0, skin),
         )
         acct.chars.append(new_ch)
@@ -3989,7 +4390,7 @@ class ClientConnection:
         LOG.info(
             "[%s] M-16 created char %r id=%d type=%d pos=%d h=%d team=%d sp=%d (%d/%d slots)",
             self.label, new_ch.name, new_ch.char_id, char_type, position, height, team, special_type,
-            len(acct.chars), 3,
+            len(acct.chars), self.server.cfg.max_characters_per_account,
         )
         return 1
 
@@ -4114,7 +4515,7 @@ class ClientConnection:
             self.server.broadcast_room_upsert(room, subcmd=2)
             self._send_system(f"Room #{room.room_no} title/state refreshed.")
             return
-        if not self._is_gm():
+        if not await self._is_gm():
             self._send_system("/rt: GM permission required.")
             return
         dst = self.server.find_by_char_name(target_name) if target_name else None
@@ -4147,10 +4548,11 @@ class ClientConnection:
                 self.room.broadcast_6017(me.add_packet())
 
     def _push_shop_sync(self, ch: CharSummary) -> None:
-        """Push 6077 + 6011 only in layers that register BOTH (Lobby & the four shop stages).
+        """Push 6077 + 6011 only in layers that register both (Lobby & the four shop stages).
 
-        Room's dispatcher (sub_80D250) registers neither 6077 nor 6011; Room quick-bag (5060)
-        refreshes outfits via Room 6017 op=1 instead (M-19 / F-19).
+        Room's own dispatcher (sub_80D250) has no 6011/6077 binding, but the common
+        CInterfaceLayer pre-dispatch consumes 6077 there. Room GM BP/SP changes send that
+        balance-only packet directly; Room quick-bag (5060) refreshes outfits via 6017 op=1.
         """
         if self.stage in _LOBBY_OR_SHOP:
             self.send(6077, build_6077(ch.sp, ch.bp))
@@ -4225,8 +4627,42 @@ class ClientConnection:
         total = len(visible)
         pg = max(0, page)
         chunk = visible[pg * MYITEM_PAGE_SIZE : (pg + 1) * MYITEM_PAGE_SIZE]
-        self.send(6066, build_6066(kind, total, page, chunk))
+        sell_bp_by_code = {o.item_code: cat.items[o.item_code].sell_bp for o in chunk}
+        self.send(6066, build_6066(kind, total, page, chunk, sell_bp_by_code=sell_bp_by_code))
         LOG.debug("[%s] 6065 kind=%d page=%d -> 6066 total=%d cnt=%d", self.label, kind, page, total, len(chunk))
+
+    async def on_6213(self, p: bytes) -> None:
+        """Permanently lock one owned item (`{uid, item_code}` 8B) and ACK with 6214{0}.
+
+        The client dialog explicitly says the item cannot later be unlocked. The lock bit is
+        persisted per item, returned as 6066 d12=1, and enforced by the sell path; repeated
+        matching requests are idempotent. The client refreshes MyItemShop by sending 6065 after
+        a successful 6214. Failures return nonzero rc (the client does not refresh on them).
+        """
+        acct = self.account
+        ch = acct.current_char() if acct else None
+        if acct is None or ch is None:
+            return
+        if len(p) != 8:
+            LOG.warning("[%s] malformed 6213 item-lock request (%dB)", self.label, len(p))
+            self.send(6214, build_6214(-1))
+            return
+        uid, item_code = struct.unpack("<2i", p)
+        owned = list(ch.owned_items or ())
+        idx = next((i for i, item in enumerate(owned) if item.item_uid == uid), -1)
+        if (uid <= 0 or item_code <= 0 or idx < 0
+                or owned[idx].item_code != item_code
+                or item_code not in self.server.catalog.items):
+            self.send(6214, build_6214(-1))
+            return
+        if owned[idx].locked:
+            self.send(6214, build_6214(0))
+            return
+        owned[idx] = replace(owned[idx], locked=True)
+        acct.replace_selected_char(replace(ch, owned_items=tuple(owned)))
+        await self.server.save_async(acct)
+        self.send(6214, build_6214(0))
+        LOG.info("[%s] locked owned item uid=%d code=%d (one-way)", self.label, uid, item_code)
 
     async def on_6067(self, p: bytes) -> None:
         """ItemShop/Lobby shop list `6067{gender(0M/1F), kind(12=all), 0}` -> 6068 1 -> 0*N -> 4."""
@@ -4255,7 +4691,15 @@ class ClientConnection:
         self.send(6096, build_6096(codes))
 
     async def on_6079(self, p: bytes) -> None:
-        """Pre-purchase popup query `6079{op(2|8), code}` -> 6080 (61B popup / 8B error)."""
+        """Serve ItemShop self-buy popup queries `6079{op(2|8), code}` -> 6080.
+
+        The client also has a distinct ItemShop present flow: S2C 6094 status=0 emits
+        `6079{3, dword, dword}` (12B), then 6080 op=3 routes to PopupPresent. Client RE
+        shows a gift-result UI branch in the ItemShop 6070 op=3 reader, but does not
+        establish server transaction conditions or a PopupPresent reply contract. This
+        lookup/UI chain has no server handler; do not reinterpret it as self-purchase or
+        synthesize a success.
+        """
         op, code = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
         ch = self.account.current_char() if self.account else None
         it = self.server.catalog.get_item(code)
@@ -4272,12 +4716,18 @@ class ClientConnection:
         ))
 
     async def on_6069(self, p: bytes) -> None:
-        """Shop order / MyItemShop equip-unequip-sell dispatcher -> 6070 (+6077 + 6011/6017)."""
+        """Handle supported ItemShop self-buy and MyItemShop equip/unequip/sell records.
+
+        PopupPresent's button_ok senders use a separate dynamic `55+4*N+L` 6069 layout;
+        their field meanings and server transaction reply are not implemented or inferred here.
+        The client ItemShop 6070 op=3 gift-result UI branch is evidence for result rendering,
+        not enough to bind a server reply format or success rule to this sender.
+        """
         acct = self.account
         ch = acct.current_char() if acct else None
         if acct is None or ch is None or len(p) < 8:
             return
-        op, arg1 = struct.unpack_from("<2i", p, 0)
+        op, _arg1 = struct.unpack_from("<2i", p, 0)
         if op in (2, 8):
             await self._shop_buy_item(op, p, ch)
         elif op in (0, 1, 4, 11):
@@ -4288,11 +4738,15 @@ class ClientConnection:
     async def _shop_buy_item(self, op: int, p: bytes, ch: CharSummary) -> None:
         """ItemShop 6069 order: `{op(2|8)@0, -1|coin@4, item_code@8, u8 color@12, i32 cnt@13, ...}`.
 
-        Official ItemBuy/Present path (`gen_docs_tables.py` cursor + sub_6CC280 L355258..355264)
-        mirrors S->C 6070's item_code at **@8**, with @4 = -1 (use item's default coin) or coin
-        (0=BP, 1=SP, 2=trophy — OPPOSITE of 6068 @49!). Real shop item_codes are >=6-digit integers
-        and never collide with {-1,0,1,2}, so we also accept `{op, item_code@4, coin@8}` unambiguously.
-        Each order buys 1 permanent item.
+        ItemShop self-buy sender `sub_6CC280` (gen_docs_tables.py cursor, L355258..355264)
+        places item_code at **@8**, with @4 = -1 (use item's default coin) or coin
+        (0=BP, 1=SP, 2=trophy — OPPOSITE of 6068 @49!). The sender's full record is
+        `17+4*N` bytes (the client sends N dwords after @17; their business meaning is not
+        assigned here). This server models permanent catalog purchases and also accepts the
+        historical `{op, item_code@4, coin@8}` test layout. Real item_codes are >=6 digits and
+        do not overlap {-1,0,1,2}. PopupPresent's separate
+        `55+4*N+L` gift sender is not parsed by this method; no gift success rule is inferred.
+        Each supported order buys one permanent item.
         """
         acct = self.account
         assert acct is not None
@@ -4344,7 +4798,7 @@ class ClientConnection:
         else:
             await _fail(-3)
             return
-        iuid = self.server.allocate_item_uid()
+        iuid = await self.server.allocate_item_uid_async()
         owned = tuple(ch.owned_items or ()) + (
             OwnedItem(code, iuid, False, 0, int(time.time())),
         )
@@ -4423,7 +4877,11 @@ class ClientConnection:
             if cur is not None:
                 self._push_shop_sync(cur)
             self._broadcast_avatar_refresh()
-        elif op == 4:  # sell -> BP refund (cannot sell legacy special-effect IDs)
+        elif op == 4:  # sell -> BP refund (cannot sell locked items or legacy special-effect IDs)
+            if entry.locked:
+                self.send(reply_pid, build_6070_myitem_chain([(4, -1, entry.item_code, 0)]))
+                LOG.warning("[%s] rejected sale of locked item uid=%d code=%d", self.label, uid, entry.item_code)
+                return
             if it is None or entry.item_code in SPECIAL_EFFECT_ITEMS:
                 self.send(reply_pid, build_6070_myitem_chain([(4, -4, entry.item_code, 0)]))
                 return
@@ -4466,10 +4924,12 @@ class ClientConnection:
         await self._myitem_mutate(op, p, ch, reply_pid=5061)
 
     async def on_6105(self, p: bytes) -> None:
-        """SkillShop page `6105{kind(1 training/2 skill/3 freestyle), page}` -> 6106 (6/page)."""
+        """Legacy `6105{kind, page}` query -> 6106; the original fifth radio uses ActionSlot `6880`."""
         kind, page = struct.unpack_from("<2i", p.ljust(8, b"\x00"), 0)
         if kind == 5:
-            # Extra skill-slot expansion tab (M-19): empty list unless expansion is enabled.
+            # Compatibility fallback only: the original SkillShop fifth tab routes to the
+            # ActionSlot flow (6880+), not a 6105 kind=5 page. Keep unexpected/legacy requests
+            # harmless; this list is not the paid `extra_slots` acquisition path.
             self.send(6106, build_6106(kind, 0, page, ()))
             return
         skills = self.server.catalog.skills_for_kind(kind if kind in (1, 2, 3) else 2)
@@ -4606,6 +5066,48 @@ class ClientConnection:
         if cur is not None:
             self.send(6116, build_6116(cur.slot_count, self._equipped_pairs(cur)))
 
+    # -- M-19: ActionSlot read-only empty-state replies ---------------------
+
+    def _is_empty_action_slot_query(self, p: bytes, pid: int) -> bool:
+        """Guard the RE-verified no-body ActionSlot queries against malformed payloads."""
+        if p:
+            LOG.warning("[%s] malformed ActionSlot query pid=%d len=%d; ignored", self.label, pid, len(p))
+            return False
+        return True
+
+    async def on_6880(self, p: bytes) -> None:
+        """ActionSlot shop catalogue query (0B) -> 6881{ i32 count=0 }.
+
+        The client RE proves the 6881 row format, but the server has no verified ActionSlot
+        offer/pricing table. Return a well-formed empty catalogue rather than fabricate stock.
+        """
+        if self._is_empty_action_slot_query(p, 6880):
+            self.send(6881, struct.pack("<i", 0))
+
+    async def on_6886(self, p: bytes) -> None:
+        """MySkillShop owned-ActionSlot query (0B) -> 6887{ u16 count=0 }."""
+        if self._is_empty_action_slot_query(p, 6886):
+            self.send(6887, struct.pack("<H", 0))
+
+    async def on_6888(self, p: bytes) -> None:
+        """MySkillShop ActionSlot list query (0B) -> 6889{ u16 count=0 }."""
+        if self._is_empty_action_slot_query(p, 6888):
+            self.send(6889, struct.pack("<H", 0))
+
+    async def on_6890(self, p: bytes) -> None:
+        """MySkillShop ActionSlot list query (0B) -> 6891{ u16 count=0 }."""
+        if self._is_empty_action_slot_query(p, 6890):
+            self.send(6891, struct.pack("<H", 0))
+
+    async def on_6897(self, p: bytes) -> None:
+        """MySkillShop ActionSlot refresh (0B) -> 6898{ i16 status=0 }.
+
+        The client then issues 6886/6888/6890; their empty replies keep an account with no
+        modeled ActionSlot inventory in a valid empty state. This does not buy/equip actions.
+        """
+        if self._is_empty_action_slot_query(p, 6897):
+            self.send(6898, struct.pack("<h", 0))
+
     async def on_20000(self, p: bytes) -> None:
         # Login layer handles 20001 (error.log check); other layers ignore it safely.
         self.send(20001, b"")
@@ -4626,6 +5128,39 @@ class ClientConnection:
             LOG.warning("[%s] malformed 32118: %s", self.label, exc)
 
 
+def _parse_default_char_name(raw: str) -> str:
+    problem = validate_char_name(raw)
+    if problem is not None:
+        raise argparse.ArgumentTypeError(problem)
+    return raw
+
+
+def _parse_room_map_id(raw: str) -> int:
+    try:
+        value = int(raw, 10)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected an integer map ID, got {raw!r}") from exc
+    try:
+        validate_room_preview_map_id(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return value
+
+
+def _parse_room_maps(raw: str) -> tuple[int, ...]:
+    parts = raw.split(",")
+    if not parts or any(not part.strip() for part in parts):
+        raise argparse.ArgumentTypeError("expected one or more comma-separated map IDs")
+    try:
+        values = tuple(int(part.strip(), 10) for part in parts)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected comma-separated integer map IDs, got {raw!r}") from exc
+    try:
+        return validate_room_maps(values)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="FreeStyle TW 2013-04-16 minimal TCP bring-up server")
     ap.add_argument("--host", default="0.0.0.0", help="bind address (default: 0.0.0.0)")
@@ -4640,9 +5175,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="return 1004(-2) instead of kicking an existing session for the same account")
     ap.add_argument("--no-lobby-avatar", action="store_true",
                     help="send empty 6017(op=4) instead of spawning the player's 3D lobby avatar")
-    ap.add_argument("--char-name", default="TestPlayer", help="default first character name (<=14 ASCII chars recommended)")
+    ap.add_argument(
+        "--char-name", type=_parse_default_char_name, default=DEFAULT_CHAR_NAME,
+        help=f"default first character name (must be valid and <= {MAX_CHAR_NAME_BYTES} CP950 bytes)",
+    )
     ap.add_argument("--no-auto-create-char", action="store_true",
                     help="M-16: new accounts start with 0 characters and create via Win8/Win9 (8036/8043/8051/8716)")
+    ap.add_argument("--default-char-type", type=int, choices=CHAR_TYPE_IDS, default=DEFAULT_CHAR_TYPE,
+                    metavar="1..5", help="H-03 private compatibility template for auto-created characters only")
+    ap.add_argument("--default-char-position", type=int, choices=CHAR_POSITION_IDS,
+                    default=DEFAULT_CHAR_POSITION, metavar="0..2",
+                    help="H-03 private position template for auto-created characters only")
+    ap.add_argument("--default-char-height", type=int,
+                    choices=range(MIN_CHAR_HEIGHT_CM, MAX_CHAR_HEIGHT_CM + 1),
+                    default=DEFAULT_CHAR_HEIGHT_CM, metavar="160..200",
+                    help="H-03 private height (cm) template for auto-created characters only")
+    ap.add_argument("--max-characters", type=int, choices=range(1, MAX_CHARACTER_SLOTS + 1),
+                    default=MAX_CHARACTER_SLOTS, metavar="1..3",
+                    help=f"H-16: maximum characters an account may create (default: {MAX_CHARACTER_SLOTS}; "
+                         "cannot exceed the client's three character slots)")
     ap.add_argument("--initial-bp", type=int, default=DEFAULT_NEW_CHAR_BP, metavar="BP",
                     help=f"H-11: starting BP for every newly created character (default: {DEFAULT_NEW_CHAR_BP})")
     ap.add_argument("--initial-sp", type=int, default=DEFAULT_NEW_CHAR_SP, metavar="SP",
@@ -4652,12 +5203,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
                          "max_load>=1, 1<=min_level<=max_level<=MAX_CHAR_LEVEL)")
     ap.add_argument("--room-size", type=int, choices=(2, 4, 6), default=6,
                     help="default max players for created rooms: 2=1v1, 4=2v2, 6=3v3 (default: 6)")
-    ap.add_argument("--map-id", type=int, default=1, help="default room map_id for 8024/6041 (default: 1)")
+    ap.add_argument("--map-id", type=_parse_room_map_id, default=1,
+                    help="default room map_id for 8024/6041 (cannot encode the hidden-row sentinel 0xFFFF)")
+    ap.add_argument(
+        "--room-maps", type=_parse_room_maps, default=DEFAULT_ROOM_MAPS, metavar="ID[,ID...]",
+        help="H-27 private 6040 map cycle as comma-separated unique IDs (default: current private policy; "
+             "each ID must fit the visible signed-i16 range 0..0x7FFF; not an official map whitelist)",
+    )
     ap.add_argument("--no-solo-start", action="store_true",
                     help="require two non-empty balanced teams (team0 == team1 > 0) before 6022")
     ap.add_argument("--require-ready", action="store_true",
                     help="also require all non-master players to send 15301 Ready before 6022 "
-                         "(only use when clientoption.opt sets m_Readybutton=1)")
+                         "(only use when every client has clientoption.opt m_Readybutton=1)")
     ap.add_argument("--gm-account", action="append", default=[], metavar="ACCOUNT",
                     help="allow ACCOUNT to use 40001 GM commands (repeatable; default: none)")
     ap.add_argument("--allow-insecure-reauth", action="store_true",
@@ -4677,10 +5234,30 @@ def build_arg_parser() -> argparse.ArgumentParser:
                     help="UDP port for ENet STUN/RTT probes in 32102 (default: --port + 1; -1 = off)")
     ap.add_argument("--p2p-advertise-ip", default="",
                     help="IP advertised in 32102 for STUN probes (default: --advertise-ip)")
-    ap.add_argument("--p2p-bw-kbps", type=int, default=128, metavar="KBPS",
-                    help="32108 peer upload probe rate in kbps (default: 128)")
+    ap.add_argument("--p2p-bw-kbps", type=int, default=DEFAULT_P2P_BW_KBPS, metavar="KBPS",
+                    help=f"32108 peer upload probe rate in kbps (default: {DEFAULT_P2P_BW_KBPS}; "
+                         f"clamped to 0..{MAX_P2P_BW_KBPS})")
     ap.add_argument("--p2p-net-type", type=int, choices=(NET_TYPE_ENET,), default=NET_TYPE_ENET,
                     help="P2P network backend sent in 32100 @8 (H-18; only 2=ENet is implemented)")
+    ap.add_argument("--p2p-enet-retransmit-interval", type=float, default=RETRANSMIT_INTERVAL,
+                    metavar="SEC", help=f"H-14: ENet reliable-command retransmit interval "
+                    f"(default: {RETRANSMIT_INTERVAL}; bounded to {MIN_RETRANSMIT_INTERVAL}..{MAX_RETRANSMIT_INTERVAL}s)")
+    ap.add_argument("--p2p-enet-retransmit-max", type=int, default=RETRANSMIT_MAX, metavar="N",
+                    help=f"H-14: ENet retransmissions before dropping a command (default: {RETRANSMIT_MAX}; "
+                         f"bounded to 0..{MAX_RETRANSMIT_RETRIES})")
+    ap.add_argument("--p2p-enet-peer-idle-timeout", type=float, default=PEER_IDLE_TIMEOUT,
+                    metavar="SEC", help=f"H-14: established ENet peer idle expiry "
+                    f"(default: {PEER_IDLE_TIMEOUT}; bounded to 0.1..{MAX_PEER_IDLE_TIMEOUT}s)")
+    ap.add_argument("--p2p-enet-max-peers", type=int, default=MAX_PEERS, metavar="N",
+                    help=f"H-14: total ENet peer cap (default: {MAX_PEERS}; bounded to 1..{MAX_CONFIGURED_PEERS})")
+    ap.add_argument("--p2p-enet-max-half-open-per-ip", type=int,
+                    default=MAX_UNESTABLISHED_PER_IP, metavar="N",
+                    help=f"H-14/F-39: half-open ENet cap per source IP "
+                    f"(default: {MAX_UNESTABLISHED_PER_IP}; never exceeds total peer cap)")
+    ap.add_argument("--p2p-enet-half-open-idle-timeout", type=float,
+                    default=UNESTABLISHED_IDLE_TIMEOUT, metavar="SEC",
+                    help=f"H-14/F-39: half-open ENet peer idle expiry "
+                    f"(default: {UNESTABLISHED_IDLE_TIMEOUT}; bounded to 0.1..{MAX_UNESTABLISHED_IDLE_TIMEOUT}s)")
     ap.add_argument("--p2p-init-timeout", type=float, default=8.0, metavar="SEC",
                     help="wait for all 32101 replies after 32100 (H-13; default: 8.0)")
     ap.add_argument("--p2p-stun-timeout", type=float, default=12.0, metavar="SEC",
@@ -4715,7 +5292,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
                          "(pre-create via python3 -m server.storage passwd --create)")
     ap.add_argument("--pbkdf2-iters", type=int, default=DEFAULT_PBKDF2_ITERS, metavar="N",
                     help=f"PBKDF2-HMAC-SHA256 iterations for new passwords (default: {DEFAULT_PBKDF2_ITERS}, "
-                         f"min: {MIN_PBKDF2_ITERS})")
+                         f"clamped to min {MIN_PBKDF2_ITERS}; max {MAX_PBKDF2_ITERS})")
     ap.add_argument("--save-interval", type=float, default=5.0, metavar="SEC",
                     help="periodic flush interval for dirty accounts (default: 5.0; 0 = only "
                          "flush on create/GM/disconnect/stop)")
@@ -4755,6 +5332,10 @@ async def _amain(cfg: ServerConfig) -> None:
 def main(argv: Optional[list[str]] = None) -> None:
     args = build_arg_parser().parse_args(argv)
     try:
+        pw_iterations = normalize_pbkdf2_iterations(args.pbkdf2_iters)
+    except ValueError as exc:
+        raise SystemExit(f"--pbkdf2-iters: {exc}") from exc
+    try:
         raw_ver = bytes.fromhex(args.client_version[2:]) if args.client_version.startswith("0x") else (
             args.client_version.encode("ascii")
         )
@@ -4766,6 +5347,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
     )
+    enet_max_peers = max(1, min(MAX_CONFIGURED_PEERS, args.p2p_enet_max_peers))
+    enet_half_open_per_ip = max(1, min(enet_max_peers, args.p2p_enet_max_half_open_per_ip))
     cfg = ServerConfig(
         host=args.host,
         port=args.port,
@@ -4776,6 +5359,10 @@ def main(argv: Optional[list[str]] = None) -> None:
         spawn_lobby_avatar=not args.no_lobby_avatar,
         default_char_name=args.char_name,
         auto_create_char=not args.no_auto_create_char,
+        default_char_type=args.default_char_type,
+        default_char_position=args.default_char_position,
+        default_char_height=args.default_char_height,
+        max_characters_per_account=args.max_characters,
         initial_bp=max(0, args.initial_bp),
         initial_sp=max(0, args.initial_sp),
         channels_json=args.channels_json,
@@ -4786,6 +5373,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         max_stat_per_min=max(1.0, args.max_stat_per_min),
         room_max_players=args.room_size,
         default_map=args.map_id,
+        room_maps=args.room_maps,
         allow_solo_start=not args.no_solo_start,
         require_ready=args.require_ready,
         redirect_ttl=args.redirect_ttl,
@@ -4796,7 +5384,17 @@ def main(argv: Optional[list[str]] = None) -> None:
         p2p_port=args.p2p_port,
         p2p_advertise_ip=args.p2p_advertise_ip,
         p2p_net_type=args.p2p_net_type,
-        p2p_bw_kbps=max(0, args.p2p_bw_kbps),
+        p2p_bw_kbps=max(0, min(MAX_P2P_BW_KBPS, args.p2p_bw_kbps)),
+        p2p_enet_retransmit_interval=max(
+            MIN_RETRANSMIT_INTERVAL, min(MAX_RETRANSMIT_INTERVAL, args.p2p_enet_retransmit_interval)
+        ),
+        p2p_enet_retransmit_max=max(0, min(MAX_RETRANSMIT_RETRIES, args.p2p_enet_retransmit_max)),
+        p2p_enet_peer_idle_timeout=max(0.1, min(MAX_PEER_IDLE_TIMEOUT, args.p2p_enet_peer_idle_timeout)),
+        p2p_enet_max_peers=enet_max_peers,
+        p2p_enet_max_unestablished_per_ip=enet_half_open_per_ip,
+        p2p_enet_unestablished_idle_timeout=max(
+            0.1, min(MAX_UNESTABLISHED_IDLE_TIMEOUT, args.p2p_enet_half_open_idle_timeout)
+        ),
         p2p_init_timeout=max(0.1, args.p2p_init_timeout),
         p2p_stun_timeout=max(0.1, args.p2p_stun_timeout),
         p2p_punch_timeout=max(0.1, args.p2p_punch_timeout),
@@ -4809,7 +5407,7 @@ def main(argv: Optional[list[str]] = None) -> None:
         p2p_relay_idle_timeout=max(10.0, args.p2p_relay_idle_timeout),
         db_path="" if args.no_db else args.db_path,
         auth_mode=args.auth_mode,
-        pw_iterations=max(MIN_PBKDF2_ITERS, args.pbkdf2_iters),
+        pw_iterations=pw_iterations,
         save_interval=max(0.0, args.save_interval),
         chat_min_interval=max(0.0, args.chat_min_interval),
         max_c2s_payload=max(1024, args.max_c2s_payload),

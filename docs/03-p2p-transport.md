@@ -5,7 +5,7 @@
 
 ## 1. TCP 中繼控制通道（`32100..32118`）與後端選擇
 
-> **第五輪勘誤與結案（M-01）**：舊版本節／`docs/08` §2.1 的長度（`32102=42B`、`32112=54B`、`32106=0B`）與順序（`32108` 建 socket）有誤——42B/54B 其實是 **VSLobby 聯賽層**（`sub_AA5970`/`sub_AA61B0`/`sub_AA6690`）的讀取下界。以下為**一般對戰 Room 層**逐指令 `objdump`＋`.c` 核對後的精確佈局，並已由 `server/protocol.py`（builders/parsers）、`server/p2p_enet.py`（UDP ENet STUN）與 `server/start_handshake.py`（非同步狀態機）實作。
+> **第五輪勘誤與結案（M-01）**：舊版本節／`docs/08` §2.1 把一般對戰長度寫成 `32102=42B`、`32112=54B`、`32106=0B`，並誤判 `32108` 建 socket。逐指令比對一般對戰 Room 的 send/receive 路徑後，Room 長度確認為 `32102/32114=22B`、`32112=44B`、`32106=8+51*k`。先前另稱的 VSLobby `42B/54B` 長度，現有 client handler 只能證明讀取下界：`sub_AA5970`/`sub_AA6690` 讀至 `@21`（≥22B），`sub_AA61B0` 讀至 `@43`（≥44B）。VSLobby dispatcher `sub_A879E0` 雖將 payload length 傳給這三個 handler，但 handlers 不使用該參數；未找到 VSLobby 封包 builder／server protocol path 可確認完整 wire 長度，因此不把 `42B/54B` 當成已證實長度。以下表格描述一般對戰 Room 層逐指令 `objdump`＋`.c` 核對後的佈局，並已由 `server/protocol.py`（builders/parsers）、`server/p2p_enet.py`（UDP ENet STUN）與 `server/start_handshake.py`（非同步狀態機）實作。
 >
 > **玩家 Host vs 官方專用 HSServer（關鍵勘誤）**：追查 `CLogicLayer_Host` 的 `IFSP2PNetEventHandler` vtable（`0x10B0A18`，slot 0 = `sub_A58E70` → `sub_A4BE60` L758711）證實：**玩家客戶端當 Host 時只透過 `sub_C6EF10` 驗 checksum 分派 `CPacketComposer` PID（`1101`/`1200`/…），完全沒有 raw `0x35 ('5')` 分支**；`FSP2PNetEnetServer::sub_C70120` 也不會自動回覆 `'5'`。因此 `32112 @4!=0`（state 7/8，送 45B `0xD1 '5'+44B 規則` 向對方索取新球局 port）是 **`32110 host_missing>0`（UI 顯示 `"host-server is now hosting"`）時連官方專用 Host Server** 的協定。**當 `host_missing==0` 由玩家擔任 Host 時，Client 必須收 `32114`（22B）→ state 6 直接 ENet `CONNECT` 到 Host 的 `mgr+404` 並回 `32115`**。
 
@@ -15,16 +15,21 @@
 |---:|---|---:|---|---|
 | `32100` | S->C | **12** | `{u32 seq@0, u32 arg1@4, u32 net_type@8}` | `sub_83D060` (L514649) → `sub_AEF150`：`mgr+276=seq`、`mgr+560=arg1`、`mgr+552=net_type`，本機角色名取自 `byte_11B1920` 存 `mgr+316`；不建 socket，立即回 `32101` |
 | `32101` | C->S | **12** | `{u32 seq@0, i32 code@4, i32 mgr+556@8}` | 全員（含未來 Host）確認後端設定 |
-| `32102` | S->C | **22**（VSLobby 42） | `{u32 seq@0, char[16] ip@4, u16 port@20}` | `sub_83D320` → `sub_AEE230`：以 `local_port=0` 啟動 ENet/RakNet client（role 5/1），連至 `(ip,port)` 進 **state 1（8s 逾時）**；每 300ms 送 `0xD1 '0'+seq+tick`（9B），收滿 5 次 echo 回 `32103`。seq 不符回 `32103` **5B** `{0,-3}` |
+| `32102` | S->C | **22** | `{u32 seq@0, char[16] ip@4, u16 port@20}` | `sub_83D320` → `sub_AEE230`：以 `local_port=0` 啟動 ENet/RakNet client（role 5/1），連至 `(ip,port)` 進 **state 1（8s 逾時）**；每 300ms 送 `0xD1 '0'+seq+tick`（9B），收滿 5 次 echo 回 `32103`。seq 不符回 `32103` **5B** `{0,-3}` |
 | `32103` | C->S | **53**（早期中止 5） | `{u32 seq@0, i8 status@4, char[16] pub_ip@5, u16 pub_port@21, char[16] loc_ip@23, u16 loc_port@39, i32 avg_rtt@41, i32 +548@45, i32 a3@49}` | `sub_AEF220` (L836285)：回報 STUN 觀察到的公網位址、本機位址（`mgr+404`）與平均 RTT；逾時 `status=-1, a3=-2`。收滿 5 次後 ENet 主動對 STUN 端 `DISCONNECT` |
 | `32110` | S->C | **213** | `{u32 seq@0, i32 host_missing@4, char[15] host_name@8, 10×{char[15] name, i32 ping_bar}@23}` | `sub_83DC70` → `sub_AF0000`：**純 UI 公告**（`"%s is hosting the game."` 與房內訊號格），**不改變交握 state** |
 | `32106` | S->C | **`8+51*k`** | `{u32 seq@0, u32 k@4, k×{char[15] name@0, char[16] pub_ip@15, u16 pub_port@31, char[16] loc_ip@33, u16 loc_port@49}}` | `sub_83D520` → `sub_AEE4F0`/`sub_AEE7D0`：填入 148B/筆 peer 表（`mgr+300`），進 **state 2**（8s 逾時，重用 `mgr+404` socket 對 peers 打洞）；`k==0`（單人）立即回 `32107`。seq 不符回 `32107` 12B 全 0 |
 | `32107` | C->S | **`12+41*k`** | `{u32 seq@0, i32 +556@4, i32 k@8, k×{char[15] name@0, char[16] obs_ip@15, u16 obs_port@31, i32 recv_cnt@33, i32 rtt_sum@37}}` | `sub_AEF630` (L836365)：回報對各 peer 實際觀察到的打洞位址、收到次數（上限 8）與 RTT 總和 |
 | `32108` | S->C | **8** | `{u32 seq@0, u32 bw_kbps@4}` | `sub_83DB10` → `sub_AEE8E0`：`mgr+532=bw_kbps`，進 **state 4（1500ms）**，經 `vtbl[9]`（raw UDP `0x0A` / RakNet `0x2A`）對 peers 打洞位址單向發 200B `'a'` 封包；seq 不符回 `32109` 4B `{0}` |
 | `32109` | C->S | **`8+19*k`** | `{u32 seq@0, i32 k@4, k×{char[15] name@0, i32 speed@15}}` | `sub_AEFA40` (L836420)：統計 500..1300ms 窗口收到的對端測速包數，`speed = 1600*cnt / 0.8` |
-| `32112` | S->C | **44**（VSLobby 54） | `{u32 seq@0, i32 nat_flag@4, u16 port1@8, char[16] ip@10, u16 port2@26, 4×i32 opts@28..40}` | `sub_83E120` (L515173)：`opts = {rule0, golden_ball, rule_3sec, rule2}`（印 `"GoldenBall : %d, 3sce : %d\n"`）。**`@4==0` → `sub_AEEA20`（state 5，is_host=1，綁 `mgr+404` 建 `FSP2PNetEnetServer`，註冊 `CLogicLayer_Host+4` 回呼；`sub_AEDBA0` 對各 peer 的 `obs_ip:obs_port` 經 `sub_C70710` 送 5B 零值 raw UDP 預打洞）**；`@4!=0` → `sub_AEECC0`（**僅 HSServer 模式**：state 7 每 700ms 送 45B `0xD1 '5'+44B 規則`，收 `0x35` 回覆後轉 state 8 重連指定 port）。seq 不符回 `32113{0,-1,0}` |
+
+> **P2P 計數界限（伺服器端防線，非客戶端 wire 上限證據）**：此專案的 Room `max_players` 僅接受 2/4/6，入房也受房間容量限制；`GameStartHandshake` 只從該房間成員建 participant 集合，所以正常 `32106` 每位玩家最多收到其餘 5 人（`k≤5`）。`parse_32107`／`parse_32109` 另以 `0≤k≤64` 作為一致的防禦性 parser 上限和精確 payload 長度檢查；`build_32106` 現亦套用相同 64 上限。**64 不是由 client layout 推得的合法最大房間人數**，正常房間仍是至多 6 人；邊界回歸測試涵蓋 64/65。
+>
+> **32108 測速頻寬界限（伺服器政策，不是 client layout 上限）**：預設 `DEFAULT_P2P_BW_KBPS=128`，可由 `--p2p-bw-kbps` 調低或調高；單一 `MAX_P2P_BW_KBPS=4096` 上限用於 CLI 設定及 `build_32108` 防禦性夾取，`0` 可停用測速流量。這些數值是伺服器的負載政策，不能解讀為客戶端協定的硬限制；預設值與上限共用常數並有邊界回歸測試。
+
+| `32112` | S->C | **44** | `{u32 seq@0, i32 nat_flag@4, u16 port1@8, char[16] ip@10, u16 port2@26, 4×i32 opts@28..40}` | `sub_83E120` (L515173)：`opts = {rule0, golden_ball, rule_3sec, rule2}`（印 `"GoldenBall : %d, 3sce : %d\n"`）。**`@4==0` → `sub_AEEA20`（state 5，is_host=1，綁 `mgr+404` 建 `FSP2PNetEnetServer`，註冊 `CLogicLayer_Host+4` 回呼；`sub_AEDBA0` 對各 peer 的 `obs_ip:obs_port` 經 `sub_C70710` 送 5B 零值 raw UDP 預打洞）**；`@4!=0` → `sub_AEECC0`（**僅 HSServer 模式**：state 7 每 700ms 送 45B `0xD1 '5'+44B 規則`，收 `0x35` 回覆後轉 state 8 重連指定 port）。seq 不符回 `32113{0,-1,0}` |
 | `32113` | C->S | **10** | `{u32 seq@0, i32 res@4, u16 port@8}` | `sub_AEFD10`：玩家 Host ready（state 5→0，`sub_AEDB20`）送 `{seq,0,0}`；HSServer 模式 Client state 8 ready 送 `{seq,0,port}`。錯誤：`-1` Host 綁定 8s 逾時、`-2` state 7 8s 逾時、`-3` state 8 5s 逾時 |
-| `32114` | S->C | **22**（VSLobby 42） | `{u32 seq@0, char[16] ip@4, u16 port@20}` | `sub_83E6C0` → `sub_AEEB40` → `sub_AEDD10`：**state 6（玩家 Host 模式下 Client 連 Host 的標準路徑）**：重設計時並以 `mgr+404` 同一 socket `CONNECT` 至 `(ip,port)`，5s 內 `IsConnected` 回 `32115{seq,0}`，逾時 `{seq,-1}`；seq 不符回 `{0,-2}` |
+| `32114` | S->C | **22** | `{u32 seq@0, char[16] ip@4, u16 port@20}` | `sub_83E6C0` → `sub_AEEB40` → `sub_AEDD10`：**state 6（玩家 Host 模式下 Client 連 Host 的標準路徑）**：重設計時並以 `mgr+404` 同一 socket `CONNECT` 至 `(ip,port)`，5s 內 `IsConnected` 回 `32115{seq,0}`，逾時 `{seq,-1}`；seq 不符回 `{0,-2}` |
 | `32115` | C->S | **8** | `{u32 seq@0, i32 res@4}` | `sub_AEFE90` (L836505)：state 6 ENet 已連上玩家 Host 回 `{seq,0}`（`6025` 後於同一 peer 送 Composer `1101`）；5s 逾時回 `{seq,-1}` |
 | `32117` | C->S | **12** | `{i32 1000, i32 op, i32 val}` | `sub_A2B040` (L744688)：Game OnInit 遙測（非交握封包） |
 | `32118` | C->S | **10** | `{u16 orig_pid@0, i32 res@2, i32 wsa_err@6}` | `sub_C6E650`：**僅在 TCP `sub_C6E600` 發送失敗時**回報 |
@@ -56,7 +61,7 @@
 3. **生命週期與防護**：
    - 交握成功時 relay 配對移交 `room.relays` **保留整場比賽**，直到 `8107` 比賽結束、交握失敗／取消、相關玩家離房或閒置超過 `p2p_relay_idle_timeout`（預設 180s）才釋放。
    - 每側僅接受該玩家已知的 `pub_ip`/`loc_ip`/TCP `peer_ip`（同 IP 允許 port 更新以容錯重綁），**雙端皆學習到位址前絕不發包**，杜絕第三方 UDP 反射放大；全服上限 `p2p_relay_max_pairs`（預設 256）。
-   - **F-39 加固**：白名單收斂為**非空集合**（`_allowed_ips` 移除任何空白字串，若該玩家無可用位址則整側丟棄，不再出現 `if allowed and ip not in allowed` 對空名單放行的漏洞）；`release` 回收後若同一 `(A,B)` pair 被重用，舊 `RelayPair` 實例的 `addr_a/addr_b` 即歸零，不會沿用上一局殘留的對端位址。另 Python ENet STUN 端點（`p2p_enet.py`）區分 half-open（未收 ACK）與 established peer：每 IP 最多 **16** 個 half-open CONNECT、全表上限 **512**（滿表優先逐出最舊 half-open，不踢已建立 STUN 連線），half-open 閒置 **5s**、established 閒置 **20s** 回收。
+   - **F-39 加固**：白名單收斂為**非空集合**（`_allowed_ips` 移除任何空白字串，若該玩家無可用位址則整側丟棄，不再出現 `if allowed and ip not in allowed` 對空名單放行的漏洞）；`release` 回收後若同一 `(A,B)` pair 被重用，舊 `RelayPair` 實例的 `addr_a/addr_b` 即歸零，不會沿用上一局殘留的對端位址。另 Python ENet STUN 端點（`p2p_enet.py`）區分 half-open（未收 ACK）與 established peer：預設每 IP 最多 **16** 個 half-open CONNECT、全表上限 **512**（滿表優先逐出最舊 half-open，不踢已建立 STUN 連線），half-open 閒置 **5s**、established 閒置 **20s** 回收；H-14 第二十三輪新增 `--p2p-enet-retransmit-interval`（預設 `0.25s`）、`--p2p-enet-retransmit-max`（`12`）、`--p2p-enet-peer-idle-timeout`（`20s`）、`--p2p-enet-half-open-idle-timeout`（`5s`）、`--p2p-enet-max-peers`（`512`）及 `--p2p-enet-max-half-open-per-ip`（`16`），並限制在安全範圍；預設 wire 行為不變。
    - 星狀拓撲只需保證 **Client↔Host** 連通（Client 動作請求送給 Host 驗證後再由 Host 廣播給其他玩家，見 [05 章 §1](05-p2p-game-protocol.md)），3v3 最多僅需 5 條 relay 配對而非 full-mesh。
 
 ### `mgr+552` 後端類型（`32100 @8` → `sub_AEF150` 寫入）

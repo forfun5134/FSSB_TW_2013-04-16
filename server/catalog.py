@@ -1,10 +1,11 @@
-"""Asset-verified item/skill catalogs parsed directly from the client .pak archives (M-11).
+r"""Asset-verified item/skill catalogs parsed directly from the client .pak archives (M-11).
 
 Triple filter required by the 2013 TW client:
   1. `itemshop.txt` in `item_text.pak` (client sub_557630 / sub_5E9BF0 name lookup: an
      unknown ItemCode aborts 6011/6017 avatar assembly with "Item load failed : %d").
   2. `i<code>.bml` present in any `item*.pak` (XOR-0xFF XML with <channel> and
-     <character type="N">). Item .bml files are split across ~200 item*.pak archives;
+     <character type="N">, decoded as CP950 before XML parsing). Item .bml files are split
+     across ~200 item*.pak archives;
      later numeric archives override earlier ones for the same code.
   3. Every <mesh>/<texture> referenced for the target char_type exists in the VFS:
      `<head>\<tail>` resolves to `<head>.pak` entry `<tail>` first (e.g. res02.pak,
@@ -26,20 +27,14 @@ import logging
 import mmap
 import re
 import struct
-import sys
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Iterable
 
-ROOT = Path(__file__).resolve().parents[1]
-_RE_DIR = str(ROOT / "tools" / "re")
-if _RE_DIR not in sys.path:
-    sys.path.insert(0, _RE_DIR)
-
-ENCODING = "cp950"
+from server.protocol import ENCODING, MAX_CHAR_LEVEL, ROOT
 
 LOG = logging.getLogger("fs_catalog")
 
@@ -260,11 +255,11 @@ def _scan_vfs(root: Path) -> tuple[dict[str, frozenset[str]], frozenset[str], di
     )
 
 
-def _decode_bml(raw: bytes) -> bytes:
+def _decode_bml(raw: bytes) -> str:
+    """Undo the optional BML XOR layer and decode the client's CP950 XML bytes."""
     stripped = raw.lstrip()
-    if stripped.startswith(b"<"):
-        return raw
-    return bytes(b ^ 0xFF for b in raw)
+    xml_bytes = raw if stripped.startswith(b"<") else bytes(b ^ 0xFF for b in raw)
+    return xml_bytes.decode(ENCODING)
 
 
 @lru_cache(maxsize=1)
@@ -305,7 +300,8 @@ def load_catalog(root: Path = ROOT) -> Catalog:
             continue
         try:
             xml_root = ET.fromstring(_decode_bml(raw))
-        except ET.ParseError:
+        except (ET.ParseError, UnicodeDecodeError):
+            # Ignore malformed or unsupported asset metadata; never broaden the catalog.
             continue
         ch_el = xml_root.find("channel")
         try:
@@ -387,7 +383,7 @@ def load_catalog(root: Path = ROOT) -> Catalog:
         bp = base + (sid // 8) * 1000
         skills[(skind, sid)] = SkillDef(
             type=skind, id=sid, kind=skind, name=name,
-            price_bp=bp, price_sp=0, req_level=min(45, req_lv), req_id=-1,
+            price_bp=bp, price_sp=0, req_level=min(MAX_CHAR_LEVEL, req_lv), req_id=-1,
         )
 
     curse: set[str] = set()

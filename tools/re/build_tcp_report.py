@@ -3,9 +3,9 @@ import os as _os, sys, json, re, time
 HERE = _os.path.dirname(_os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from collections import defaultdict
-from cparse import FUNCS, BODIES, ADDR2IDX, find_calls, split_args, parse_int
+from cparse import FUNCS, BODIES, ADDR2IDX, split_args
 from switchwalk import strip_comments
-from analyze_tcp import analyze_tcp_reader, analyze_tcp_senders, get_params, extract_strings_with_text, XREFS
+from analyze_tcp import analyze_tcp_reader, analyze_tcp_senders, combine_read_bounds, get_params, XREFS
 
 t0 = time.time()
 with open(_os.path.join(HERE, 'inventory.json')) as f:
@@ -113,11 +113,69 @@ for pid_s, bindings in inv['tcp_s2c'].items():
         r = reader_cache[ckey]
         rec = {
             'owner': b['owner'], 'dispatcher': b['dispatcher'], 'handler': h, 'sig': r['sig'],
-            'buf_param': r['buf_param'], 'min_len': max(r['min_len_needed'] if isinstance(r['min_len_needed'], int) else 0, max([cr['off']+cr['width'] for cr in callsite_reads] or [0])), 'reads': callsite_reads + r['reads'],
+            'buf_param': r['buf_param'], 'min_len': combine_read_bounds(r['min_len_needed'], callsite_reads), 'reads': callsite_reads + r['reads'],
             'len_checks': r['len_checks'], 'strings': r['strings'], 'msg_calls': r['msg_calls'],
             'via': b.get('via'), 'n_reads': len(r['reads'])
         }
         s2c_by_pid[pid_s].append(rec)
+
+# Independently analyze the CInterfaceLayer base dispatcher. These routes are
+# not copied into the per-layer inventory: a concrete layer is covered only if
+# its code actually calls this base implementation.
+s2c_base_by_pid = defaultdict(list)
+for pid_s, actions in inv.get('tcp_s2c_base', {}).items():
+    for action in actions:
+        analyzed_calls = []
+        for call in action.get('calls', []):
+            handler = call.get('handler')
+            call_record = {'handler': handler, 'via': call.get('via')}
+            if handler == '005EB9C0':
+                call_record.update({
+                    'indirect': True,
+                    'sig': FUNCS[ADDR2IDX[handler]]['sig'].split('\n')[0],
+                    'min_len': None,
+                    'reads': [],
+                    'n_reads': 0,
+                    'strings': [],
+                    'note': 'forwards to current UI window vtable slot 43 (+172); payload reader is dynamic',
+                })
+            elif handler and handler in ADDR2IDX:
+                reader = analyze_tcp_reader(ADDR2IDX[handler])
+                call_record.update({
+                    'indirect': False,
+                    'sig': reader['sig'],
+                    'buf_param': reader['buf_param'],
+                    'min_len': reader['min_len_needed'],
+                    'reads': reader['reads'],
+                    'n_reads': len(reader['reads']),
+                    'strings': reader['strings'],
+                })
+            else:
+                base_slot_handler = call.get('base_vtable_handler')
+                note = 'unresolved call target'
+                if base_slot_handler:
+                    note = (
+                        f"runtime `{call.get('via')}` dispatch; dynamic object target not resolved; "
+                        f"CInterfaceLayer default slot implementation is {base_slot_handler}"
+                    )
+                call_record.update({
+                    'indirect': True,
+                    'base_vtable_handler': base_slot_handler,
+                    'sig': None,
+                    'min_len': None,
+                    'reads': [],
+                    'n_reads': 0,
+                    'strings': [],
+                    'note': note,
+                })
+            analyzed_calls.append(call_record)
+        s2c_base_by_pid[pid_s].append({
+            'owner': action.get('owner', 'CInterfaceLayer_base'),
+            'dispatcher': action.get('dispatcher', '005EB290'),
+            'scope': action.get('scope', 'base-only; not a per-layer binding'),
+            'stmt': action.get('stmt', ''),
+            'calls': analyzed_calls,
+        })
 
 # Stats for S->C
 s2c_ids = [k for k in inv['tcp_s2c'] if k.isdigit()]
@@ -127,6 +185,12 @@ s2c_zero = [k for k in s2c_ids if not any(r.get('n_reads', 0) > 0 for r in s2c_b
 out = {
     'c2s': dict(sorted(c2s_by_pid.items(), key=lambda x: (not x[0].isdigit(), int(x[0]) if x[0].isdigit() else x[0]))),
     's2c': dict(sorted(s2c_by_pid.items(), key=lambda x: int(x[0]) if x[0].isdigit() else 0)),
+    's2c_base': dict(sorted(s2c_base_by_pid.items(), key=lambda x: int(x[0]))),
+    's2c_base_meta': inv.get('tcp_s2c_base_meta', {}),
+    's2c_base_callers': inv.get('tcp_s2c_base_callers', []),
+    's2c_base_slot43_scope': inv.get('tcp_s2c_base_slot43_scope', {}),
+    's2c_base_call_graph': inv.get('tcp_s2c_base_call_graph', {}),
+    's2c_base_forwarder_meta': inv.get('tcp_s2c_base_forwarder_meta', {}),
 }
 with open(_os.path.join(HERE, 'tcp_layouts.json'), 'w') as f:
     json.dump(out, f, indent=1, ensure_ascii=False)
@@ -141,4 +205,49 @@ for b in bad_lens[:20]:
 for d in len_disagree[:20]:
     print("  LEN DISAGREE:", d)
 print(f"S->C packet IDs: {len(s2c_ids)}; with >=1 extracted read: {len(s2c_with_reads)}; zero reads: {len(s2c_zero)}")
+base_meta = out['s2c_base_meta']
+print(
+    "S->C base routine: "
+    f"{len(s2c_base_by_pid)} PIDs / {sum(len(actions) for actions in s2c_base_by_pid.values())} actions; "
+    f"overlap {base_meta.get('layer_overlap_pid_count')}, "
+    f"base-only {base_meta.get('base_only_pid_count')}, "
+    f"union {base_meta.get('union_pid_count')} (scope remains independent)"
+)
+base_slot43_scope = out['s2c_base_slot43_scope']
+print(
+    "S->C primary RTTI slot[43] scope: "
+    f"{base_slot43_scope.get('primary_derived_class_count', 0)} classes; "
+    f"{base_slot43_scope.get('confirmed_direct_caller_class_count', 0)} direct-xref confirmed, "
+    f"{base_slot43_scope.get('not_confirmed_by_direct_xref_class_count', 0)} without direct-xref evidence "
+    "(indirect/runtime paths unresolved)"
+)
+slot43_target_analysis = base_slot43_scope.get('target_analysis', {})
+print(
+    "S->C slot[43] target-body audit: "
+    f"{slot43_target_analysis.get('unique_target_function_count', 0)} unique targets / "
+    f"{slot43_target_analysis.get('decompiled_target_body_count', 0)} decompiled bodies; "
+    f"{slot43_target_analysis.get('shared_target_function_count', 0)} target addresses shared across RTTI vtables "
+    f"({slot43_target_analysis.get('shared_target_extra_class_entry_count', 0)} extra class entries); "
+    f"entry classifications {slot43_target_analysis.get('target_entry_body_classification_counts', {})}; "
+    f"{slot43_target_analysis.get('runtime_vtable_dispatch_route_count', 0)} runtime vtable routes; "
+    f"{slot43_target_analysis.get('runtime_vtable_receiver_binding_verified_count', 0)} this-bound; "
+    f"{slot43_target_analysis.get('runtime_vtable_primary_rtti_candidate_count', 0)} owner-primary RTTI candidates/"
+    f"{slot43_target_analysis.get('runtime_vtable_primary_rtti_unique_candidate_count', 0)} unique "
+    f"({slot43_target_analysis.get('runtime_vtable_primary_rtti_candidate_body_count', 0)} bodies); "
+    f"factory cases {slot43_target_analysis.get('runtime_vtable_owner_factory_case_route_count', 0)}/"
+    f"{slot43_target_analysis.get('runtime_vtable_dispatch_route_count', 0)} routes across "
+    f"{slot43_target_analysis.get('runtime_vtable_owner_factory_case_owner_count', 0)} owners; "
+    f"unique primary RTTI route-pair tables "
+    f"{slot43_target_analysis.get('runtime_vtable_primary_rtti_route_pair_unique_count', 0)}/"
+    f"{slot43_target_analysis.get('runtime_vtable_dispatch_route_count', 0)}; "
+    "runtime class/override unproven"
+)
+base_call_graph = out['s2c_base_call_graph']
+print(
+    "S->C direct-call xref closure: "
+    f"{base_call_graph.get('reachable_slot43_entry_count', 0)} / "
+    f"{base_call_graph.get('slot43_entry_count', 0)} slot[43] entries reach base; "
+    f"{base_call_graph.get('transitive_only_entry_count', 0)} transitive-only "
+    "(vtable/function-pointer edges excluded)"
+)
 print("S->C zero-read IDs:", [int(k) for k in s2c_zero])

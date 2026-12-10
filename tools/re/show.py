@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import sys, re, bisect, json, os
+import sys, re, json, os
 
 import os as _os
 HERE = _os.path.dirname(_os.path.abspath(__file__))

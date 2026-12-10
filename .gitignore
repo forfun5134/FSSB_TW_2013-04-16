@@ -15,3 +15,6 @@ server/data/
 *.db-shm
 *.sqlite
 *.sqlite3
+
+# Regenerable RE archive extractions (source .pak files remain tracked)
+tools/re/extracted/

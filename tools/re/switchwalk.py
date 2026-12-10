@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import re, sys, json
+import re, sys
 import os as _os
 HERE = _os.path.dirname(_os.path.abspath(__file__))
 
 sys.path.insert(0, HERE)
-from cparse import FUNCS, BODIES, ADDR2IDX, parse_int, find_calls
+from cparse import FUNCS, BODIES, ADDR2IDX, parse_int
 
 _RE_WS = re.compile(r'\s+')
 _RE_LABEL = re.compile(r'([A-Za-z_]\w*)\s*:\s*(?!:)')
@@ -14,9 +14,18 @@ _RE_SWITCH = re.compile(r'switch\s*\(')
 _RE_LOOP = re.compile(r'(for|while)\s*\(')
 _RE_DO = re.compile(r'do\b')
 _RE_SPC = re.compile(r'\s+')
+# Hex-Rays renders compiler-generated pseudo-functions with IDA's paired
+# backtick/apostrophe quoting (for example, `eh vector constructor iterator').
+# These are identifiers, not C character literals; leaving the apostrophe in
+# place makes the statement scanner think the rest of the function is quoted.
+_RE_IDA_QUOTED_IDENTIFIER = re.compile(r"`[^']*'")
+
+def _normalize_ida_quoted_identifiers(s):
+    return _RE_IDA_QUOTED_IDENTIFIER.sub('__ida_quoted_identifier__', s)
 
 def tokenize_stmts(s):
     """Split a block body into top-level items: if/switch/label/simple-stmt (single pass, O(N))."""
+    s = _normalize_ida_quoted_identifiers(s)
     items = []
     i = 0
     n = len(s)
@@ -184,6 +193,7 @@ def read_block_or_stmt(s, i):
     return tokenize_stmts_one(s, i)
 
 def tokenize_stmts_one(s, start=0):
+    s = _normalize_ida_quoted_identifiers(s)
     n = len(s)
     i = start
     while i < n and s[i].isspace(): i += 1
@@ -334,21 +344,56 @@ def tokenize_stmts_cases(s):
         cstart = pos + hlen
         cend = headers[idx+1][0] if idx + 1 < len(headers) else n
         nodes = tokenize_stmts(s[cstart:cend])
-        if nodes and nodes[-1] == ('stmt', 'break'):
-            nodes = nodes[:-1]
         raw_cases.append([val, nodes])
 
     merged = []
-    for val, nodes in raw_cases:
-        if merged and merged[-1][1] == [] and nodes != []:
-            merged[-1][1] = nodes
-            prev = merged[-1][0]
-            merged[-1][0] = (prev if isinstance(prev, list) else [prev]) + [val]
-        elif merged and merged[-1][1] == nodes and nodes != []:
-            prev = merged[-1][0]
-            merged[-1][0] = (prev if isinstance(prev, list) else [prev]) + [val]
+    fallthrough_values = []
+    fallthrough_default = False
+
+    def expand_values(value):
+        if value is None:
+            return None
+        return value if isinstance(value, list) else [value]
+
+    def append_case(values, nodes):
+        if values is None:
+            if merged and merged[-1][1] == nodes and merged[-1][0] is None and nodes:
+                return
+            merged.append([None, nodes])
+            return
+        value = values[0] if len(values) == 1 else values
+        if merged and merged[-1][1] == nodes and merged[-1][0] is not None and nodes:
+            merged[-1][0] = expand_values(merged[-1][0]) + values
         else:
-            merged.append([val, nodes])
+            merged.append([value, nodes])
+
+    for val, nodes in raw_cases:
+        values = expand_values(val)
+        if not nodes:
+            if values is None:
+                fallthrough_default = True
+            else:
+                fallthrough_values.extend(values)
+            continue
+
+        # Consecutive empty case labels all fall through to the next action.
+        # Preserve every label, not only the last one, so switchwalk can resolve
+        # grouped cases such as the long sub_5EB290 forwarder block.
+        if values is None:
+            if fallthrough_values:
+                append_case(fallthrough_values, nodes)
+            append_case(None, nodes)
+        else:
+            append_case(fallthrough_values + values, nodes)
+            if fallthrough_default:
+                append_case(None, nodes)
+        fallthrough_values = []
+        fallthrough_default = False
+
+    if fallthrough_values:
+        append_case(fallthrough_values, [])
+    if fallthrough_default:
+        append_case(None, [])
     return [(v, nd) for v, nd in merged]
 
 # ---------- Symbolic constraint walker ----------
@@ -412,10 +457,10 @@ def cond_domains(cond, pkt_vars, offsets, dom):
         try:
             if match_paren(c, 0) == len(c)-1: c = c[1:-1].strip()
             else: break
-        except Exception: break
+        except ValueError: break
     # find top-level || or &&
     for op in ('||', '&&'):
-        d = 0; in_str = False
+        d = 0
         for i in range(len(c)-1):
             ch = c[i]
             if ch == '(': d += 1
@@ -483,14 +528,13 @@ def intersect_dom(a, b):
     for k in d.excl: d.exclude(k)
     return d
 
-def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24', 'v19')):
+def extract_dispatcher(body):
     clean = strip_comments(body)
     b_start = clean.find('{')
     b_end = clean.rfind('}')
     items = tokenize_stmts(clean[b_start+1:b_end])
     results = {}   # pkt_id -> list of action dicts
-    aliases = {}   # var -> root pkt var (only track offsets relative to root)
-    pending_labels = {}  # label -> (dom, aliases)
+    pending_labels = {}  # label -> (domain, offsets)
 
     def record(dom, action):
         vals = dom.values_if_small(100)
@@ -503,7 +547,7 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
             results.setdefault(v, []).append(action)
 
     pre_actions = []
-    def walk(nodes, dom, offs, pkt_root, in_dispatch=False):
+    def walk(nodes, dom, offs, in_dispatch=False):
         if dom.is_empty(): return
         i = 0
         while i < len(nodes):
@@ -554,7 +598,7 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
                 _, cond, then_n, else_n = nd
                 td, fd, handled = cond_domains(cond, offs, offs, dom)
                 # check if then branch is pure goto / short action
-                walk(then_n, td, dict(offs), pkt_root, in_dispatch or handled)
+                walk(then_n, td, dict(offs), in_dispatch or handled)
                 # if then branch ends with goto, capture it
                 for g in find_gotos(then_n):
                     if g in pending_labels:
@@ -566,12 +610,12 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
                     dom = fd
                 else:
                     dom = union_dom(td, fd) if not handled else fd  # conservative: after non-terminating if, constraints mostly unchanged
-                walk(else_n, fd, dict(offs), pkt_root, in_dispatch)
+                walk(else_n, fd, dict(offs), in_dispatch)
                 i += 1
                 continue
             if kind == 'loop':
                 # process loop body once (conservative: clear offsets modified inside)
-                walk(nd[3], dom.clone(), dict(offs), pkt_root, in_dispatch)
+                walk(nd[3], dom.clone(), dict(offs), in_dispatch)
                 i += 1
                 continue
             if kind == 'switch':
@@ -580,7 +624,7 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
                 off = offs.get(var, 0) if var in offs else None
                 if off is None:
                     for vals, cnodes in cases:
-                        walk(cnodes, dom.clone(), dict(offs), pkt_root, in_dispatch)
+                        walk(cnodes, dom.clone(), dict(offs), in_dispatch)
                         for g in find_gotos(cnodes):
                             if g in pending_labels:
                                 pending_labels[g] = (union_dom(pending_labels[g][0], dom), {**pending_labels[g][1], **offs})
@@ -607,7 +651,7 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
                             one = dom.clone().only(cv - off)
                             cd = union_dom(cd, one)
                             covered = union_dom(covered, one)
-                        walk(cnodes, cd, dict(offs), pkt_root, True)
+                        walk(cnodes, cd, dict(offs), True)
                         for g in find_gotos(cnodes):
                             if g in pending_labels:
                                 pending_labels[g] = (union_dom(pending_labels[g][0], cd), {**pending_labels[g][1], **offs})
@@ -618,7 +662,7 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
                     rem = intersect_dom(dom, complement_dom(covered))
                     for vals, cnodes in cases:
                         if vals is None:
-                            walk(cnodes, rem, dict(offs), pkt_root, True)
+                            walk(cnodes, rem, dict(offs), True)
                             for g in find_gotos(cnodes):
                                 if g in pending_labels:
                                     pending_labels[g] = (union_dom(pending_labels[g][0], rem), {**pending_labels[g][1], **offs})
@@ -649,7 +693,7 @@ def extract_dispatcher(body, pkt_param_candidates=('a2', 'v2', 'v8', 'v31', 'v24
         offs[mm.group(1)] = 0
     for mm in re.finditer(r'([A-Za-z_]\w*)\s*=\s*\(?(?:unsigned __int16|__int16)?\)?\s*sub_C6EFF0\s*\(', body):
         offs[mm.group(1)] = 0
-    walk(items, Domain(0, 65535), offs, None)
+    walk(items, Domain(0, 65535), offs)
     return results, pre_actions
 
 def complement_dom(d):

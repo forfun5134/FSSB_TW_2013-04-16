@@ -45,7 +45,6 @@ def main():
         # Match show.py convention: end just before next '//----- (' header line
         funcs[k]['end_line'] = (funcs[k + 1]['line'] - 1) if k + 1 < n else len(lines)
 
-    addr2idx = {fn['addr']: i for i, fn in enumerate(funcs)}
     name2idx = {}
     for i, fn in enumerate(funcs):
         m = re.search(r'\b(sub_[0-9A-Fa-f]+|[A-Za-z_]\w*)\s*(?:@<[^>]*>)?\s*\(', fn['sig'])

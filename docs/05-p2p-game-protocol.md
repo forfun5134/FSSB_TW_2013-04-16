@@ -31,9 +31,11 @@
 |---:|---|---|---|---|---|
 | `1000` | C2H | `sub_A4E430` (`0x00A4E430`, L759619) | `{w32 char_id, w32 flag, f32 x, f32 y, f32 z}`（20B） | `C2H_CHARACTER_MOVE`：Client 上報自身位置與持球/動作旗標 | 已驗證 |
 | `6500` | H2C | 見附錄 C | 位置/動作同步 | 對照 VSLobby 錯誤字串 `S2C_MOVE_DATA` | 部分 |
-| `6501` | H2C | `sub_A25200` (`0x00A25200`, L742500) | `{w32 id, w32 flag, f32 x, f32 y, f32 z, u8 a, u8 b}`（22B） | Host 廣播各角色權威位置 + 2B 動作/面向狀態 | 已驗證（22B 結構） |
+| `6501` | H2C reader／P2P sender candidate（sender direction unresolved） | Reader `sub_A25200` (`0x00A25200`, L742500)；serializer `sub_A4BB00` (`0x00A4BB00`, L758622) | Reader `{w32 id, w32 flag, f32 x, f32 y, f32 z, u8 a, u8 b}`（22B）；serializer `{w32 id, w32 flag, f32 x, f32 y, f32 z, w32 a, u8 b}`（25B） | 欄位寬度／長度不一致，未能以靜態證據化解 | 推定／待 runtime 證據 |
 
-> **已知 layout 差異說明（`6501`，已結案）**：附錄 C 標示 `6501` 為「send↔recv 差異」，因為另一個 sender `sub_A4BB00`（`0x00A4BB00`, L758622）寫入 **25B**（第 21~24B 為 `w32`，第 25B 為 `u8`），而 `sub_A25200` 讀寫皆為 **22B**。經查：`sub_A4BB00` 唯一呼叫者 `sub_A4B600`（`0x00A4B600`, L758496）沒有任何直接呼叫者、不在任何 vtable，且在整個 PE image 中搜尋 `0x00A4B600` / `0x00A4BB00` 指標皆為 **0 筆引用**（舊版協定遺留死碼）。因此線上 `6501` 確定為 **`sub_A25200` 的 22B 格式**（信心度：已驗證）。
+> **`6501` 仍是未結案的靜態差異**：`sub_A25200` 在已確認的 Game P2P dispatcher 路徑被呼叫，讀取 `w32×2 + f32×3 + u8×2 = 22B`。唯一抽取到的 composer sender `sub_A4BB00` 則寫入 `w32×2 + f32×3 + w32 + u8 = 25B`；兩者從第 21 byte 起的欄位寬度與後續偏移不同，不能僅以總長差異推定語義。
+>
+> 靜態 call xref 顯示 `sub_A4BB00` 唯一 direct-caller function 是 `sub_A4B600`（`0x00A4B600`, L758496）；`sub_A4B600` 沒有已知 direct caller。交叉掃描本 PE 六個 raw-backed sections 中 `A4B600`／`A4BB00` 的 VA 與 RVA 32-bit 值均為 0 命中；569 張抽取 RTTI vtables 中兩者皆為 0 個 slot。另對完整 `.text` 做 `objdump` direct CALL/JMP target sweep：沒有 direct transfer 指向 `A4B600`；指向 `A4BB00` 的兩個 direct CALL site（`00A4B963`、`00A4B9B7`）都在 `sub_A4B600` 內。這些證據支持「**強靜態孤立候選**」，但只排除已掃描的直接呼叫、絕對 VA/RVA 指標與已抽取 RTTI slot，不能排除計算式函式指標、未辨識 callback、外部注入或 runtime-only dispatch，因此**不能把 sender 標成已證 dead code，也不能把 22B 升格為唯一線上格式**。目前 22B 是 reader 的靜態讀取結構，25B 是唯一抽取到的 sender 序列；有效 sender 可達性、封包實際長度與尾欄位語義仍待 Windows/Wine runtime／封包錄製證據（M-15）。
 
 ## 4. 球員動作（`1001..1060`）與投籃（`1007`）
 
@@ -51,11 +53,13 @@
 ## 5. 籃球物理與球權（`1200..1305`）
 
 - `1200..12xx`：球的位置、彈地、籃板落點、傳球軌跡、進球後球狀態重設（由 Host 權威廣播）。
-- **`1300`**（C2H/H2C，`sub_A1CBE0` `0x00A1CBE0` L738690 / `sub_A4D770` `0x00A4D770` L759359，信心度：已驗證）：
+- **`1300`**（C2H/H2C，`sub_A1CBE0` `0x00A1CBE0` L738690 / `sub_A4D770` `0x00A4D770` L759359，結構信心度：已交叉驗證；業務語義仍屬候選）：
   ```text
-  { u8 slot, u8 count, count × { u8 id, u8 weight } }     // 長度 = 2 + 2*count
+  { u8 field0, u8 count, count × { u8, u8 } }             // 對應分支靜態讀寫為 2 + 2*count
   ```
-  用途為球權／籃板競爭候選與權重表（`sub_A4D770` L759391–759417 先讀 `v18`、`v20`，再依 `v20` 迴圈讀取 `(v11, v12)`，最後原樣用 Composer 重建 `1300` 轉發）。附錄 C 中此 ID 的 `relay↔H2C 差異` 是分析器將 `for (i=0; i<v17; ++i)` 展開為 `<until_break>` 所致，實際線上格式完全一致。
+  用途候選為球權／籃板競爭候選與權重表。`sub_A4D770` L759391–759417 依序以 byte reader `sub_C6F320`／`sub_C6F0E0` 讀兩個 header bytes，再按第二 byte 迴圈讀取 `(id, weight)`；Composer `sub_C6F8C0` 輸出兩個 header bytes，並遍歷剛建立的容器逐 entry 寫兩個 byte。H2C `sub_A1CBE0` 先讀第一 byte，只有走到相應狀態分支才讀第二 byte 與 count 個 pair；對應分支的靜態讀寫欄位序可匹配，其他分支讀取較短。這是欄位結構對帳，不證明每個 runtime state 都使用相同長度。
+
+> **分析器修正（本輪）**：原始 `switchwalk.tokenize_stmts` 把 Hex-Rays 的 `` `eh vector constructor iterator'(...) `` 當成含單引號的字元常值，導致 `A4D770` 整個剩餘函式被吞成一個 statement，漏掉兩個迴圈並錯報 `relay↔H2C` 差異。現在 tokenizer 先正規化 IDA 的 backtick/apostrophe pseudo-function 名稱；新增 synthetic parser regression 與 `1300` writer/reader loop layout regression。重跑後 `1300` relay↔H2C 對帳一致（不再有 mismatch）。這是靜態分析校正，不等於 runtime packet capture。
 
 ## 6. `66xx` 賽事流程與裁判事件（Host → Client，已驗證字串錨點）
 
@@ -98,10 +102,25 @@ P2P `6601` 讓各客戶端進入 `CInterfaceLayer_Result` 結算畫面，但**�
 | 階段 | C->S（客戶端 → 伺服器） | 伺服器行為（`server/fs_server.py`） | 證據（VA / `.c` 行號） |
 |---|---|---|---|
 | 每節開球 | Host 送 `6085` **4B** `{u32 seed}` | 記錄 `room.last_seed`（Host 已將同一 seed 放進 P2P `6602 @8`，無需 S2C 回覆） | `sub_A48800` L757422；`sub_A47220` L756886 |
-| 正規時間到 | Host 送 `7051` **4B** `{i32 1}`（state 2→13，19s 慶祝，並送 P2P `6640`/`6608`） | 回 `7052`（**0B**，GamePlayGround `vtbl[68]=sub_978B10` no-op） | `sub_A48EB0` L757747；`sub_A48BD0` L757515 |
+| Game update／P2P status | `7064` **4B** `{i32 0}`（`sub_A31370`）；`7065` **8B** `{i32 reason,u32 elapsed_ms}`（`sub_A31450`；六個 direct callsites 全數核對：reason 1 四處為本地 wait timer，GamePlayGround `sub_979240` 與 GamePractice `sub_986C80` 門檻 >30s、base Game `sub_A15760` 為條件式 >30s/>60s；reason 0 兩處為 client P2P event type 4，GamePractice `sub_9898B0` 與 Game `sub_A28000`） | Client reports 無 S2C 回覆；server `STAGE_ALLOW=game`、嚴格驗 4/8B 並 debug 記錄，不改 room／match state。這不證明 client-side trigger 的完整玩法效果或 server 可驗證 peer health | `sub_A31370` L747310；`sub_A31450` L747330；reason 1: L661623/L667015/L735879/L735885；reason 0: L668189/L743437；`7064` callsites: L661823/L667091/L736171 |
+| 正規時間到 | Host 送 `7051` **4B** `{i32 1}`（state 2→13，19s 慶祝，並送 P2P `6640`/`6608`） | 伺服器目前回 `7052` **0B placeholder**，客戶端 dispatch 並非 no-op：Game／GamePlayGround logic slot 68=`sub_A2E090`（`mgr+4740&0x10==0`）送 manager getter index 5、selector 8；factory constructor case 5 建構 `CInterfaceLayer_Game`，但 getter index→factory case/runtime vptr 尚未直接證明。Game UI slot 40 selector 8 到 `sub_69F1C0`，再送 getter index 13、selector 1 或 2（`mgr+4760==2` 選 2，否則選 1）。Factory case 13 建構 `CInterfaceLayer_Result`；case 55 建構 `CInterfaceLayer_ResultPractice`，其 slot 40=`sub_950710` 是空本文；兩個 factory case 均不證明 getter index 13 的 runtime receiver。只有 receiver 為 Result 時才會由 slot 40=`sub_7FE1C0` 進 `sub_7FF510`。該 parser 對 selector 1/2 不檢查 `a4`；當首個 `u16@0=0` 且兩個名單 count=0，selector 1 最短讀取為初始 2B＋兩個 u16 4B＋count 4B＋固定尾段 50B＝**60B**；selector 2 另有兩個 33B 名稱區塊，故為 **126B**；其他分支可變長。Practice override `sub_9A0800` 送 getter index 52、selector 8；factory case 52 建構 `CInterfaceLayer_GamePractice`，其 slot 40=`sub_937D00` case 8 也進 `sub_69F1C0`，但 index 52→factory/runtime receiver 關係仍未證。因此 0B 回覆尚未證實安全／正確，官方 payload 欄位與實際 getter vptr 仍待閉合（D-15）。 | `sub_A48EB0` L757747；`sub_A48BD0` L757515；`sub_A28430` L743904–743908；`sub_A2E090` L745896–745929；`sub_9A0800` L676574–676606；`sub_69F1C0` L335948–335993；factory `sub_59B7B0` L214063–215157；GamePractice UI `sub_937D00` L630018–630324；Result parser `sub_7FF510` L488912–489602 |
 | 19s 慶祝結束 | Host state 13→14 送 `7012` **4B** `{i32 1}`＋`6200`（**0B**），並廣播 P2P `6601` 結算 | 記入 `room.finish_votes`，並啟動 `--p2p-result-timeout`（預設 45s）保底回房計時器 | `sub_A48EB0` L757714..757725；`sub_A48B00`/`sub_A47E60` |
 | 結算畫面按「回房間」 | 玩家按 `button_goroom`（或 Result 逾時自動）送 `6200`（0B）＋`7012{1}`（4B），設 `result+1820=1` 等待伺服器 | **所有仍在 Game 的成員皆送達 `6200` 或 `7012` → 立即 `end_room_game()` 廣播 `8107{0}`**（或 Host 保底計時器到點強制 `8107{0}`） | `CInterfaceLayer_Result::sub_7F7B80` L485762；OnUpdate `sub_7F9A60` L486812 |
 | 結算畫面按「回大廳」 | 送 `7012{1}` 後呼叫 `sub_8043B0` 送 `4001`/`8007`；一般玩家 Game `button_exit` 送 `4001{1,0}`（L628520）；觀戰／特殊模式 `button_exit` 送 `8063`（0B） | 走 `leave_room` 送 **`4002{0}`** 回大廳（**不可送 `8064`**，`0x596B4D` NULL 解參考必崩，F-36）；若殘局 ≤1 人或空隊，對其餘人送 `8107{0}`；若其餘人皆已表決回房也立即 `8107{0}` | `sub_7F7B80` L485768；`sub_8043B0` L490711；L336412 |
+
+**UI layer lifetime／receiver 限定（R27 靜態對帳）**：`CFrameTask::sub_595100` 把傳入 context 存到 `this+15`（L210608–210621）；`sub_5969A0` 消費 interface commands：type 1/2 push_back/push_front 後，只有 context 非空才對 layer 呼 vtable `+0xA4`（slot 41）並傳該 context；type 3 remove、type 4 clear 呼 `+0xA8`（slot 42），type 5 replacement 會對被替換的舊 layer 呼 slot 42。靜態 primary vtable 的 slot 41／42 如下：
+
+| UI class | vtable | slot 41 (`+0xA4`) | slot 42 (`+0xA8`) |
+|---|---:|---:|---:|
+| `CInterfaceLayer_Game` | `0x0108EEFC` | `sub_6894B0` (`0x006894B0`) | `sub_68E7D0` (`0x0068E7D0`) |
+| `CInterfaceLayer_GamePlayGround` | `0x010AA964` | `sub_931E50` (`0x00931E50`) | `sub_935770` (`0x00935770`) |
+| `CInterfaceLayer_GamePractice` | `0x010AAFAC` | `sub_9387C0` (`0x009387C0`) | inherited `sub_68E7D0` (`0x0068E7D0`) |
+| `CInterfaceLayer_Result` | `0x0109E324` | `sub_7F1EB0` (`0x007F1EB0`) | `sub_7F43C0` (`0x007F43C0`) |
+| `CInterfaceLayer_ResultPractice` | `0x010AC2BC` | `sub_94F4E0` (`0x0094F4E0`) | inherited `sub_7F43C0` (`0x007F43C0`) |
+
+`CInterfaceLayer::sub_5E6EB0` 將呼叫者傳入的 context 存在 layer `this+144`（L254282–254292）。`CInterfaceLayerCommand::possible_ctor_or_dtor` 配置 12B 命令並記錄 type／layer pointer（L211051–211078）；`sub_5969A0` 的 push/remove 消費者由 `CFrameTask::sub_5954C0` 與 `sub_5955F0` 呼叫（L210683–210693、L210800–210802）。與 7052 直接相關的更窄連線：`sub_69F1C0` 由已存 context 的 vslot[11] 取子管理物件，再以其 `vslot[11](13)` 取 `v6`、呼 `v6` slot40 selector 1/2；只有 selector 2 分支且 `v6+1258==0` 時，才經 command queue 排入 type 1 push（L335956–335979）。後續 `sub_5969A0` 將該 layer 放入 stack，context 非空時呼 slot41。這證明 getter index13 的回傳值在該條件分支可交給 interface-layer stack，但沒有把該回傳值連到 `CGameFactoryImp::sub_59B7B0` 的 selector 或某個 runtime vptr。
+
+slot 41 本文也需按類別看：Result `sub_7F1EB0` 特定旗標路徑先改走 `sub_8021A0`；其餘路徑呼 base init，依 mode／flag 載入 `ui_result_fullcourt.bml`、`ui_result.bml` 或 `ui_game/ui_halftime.bml`（L483340–483385、L483571–483650）。ResultPractice `sub_94F4E0` 呼 base init，載入 `ui_singleplay/ui_minigame_result.bml` 並初始化 level-up／EXP 元件（L642243–L642306）。故它們支持「初始化／載入」描述，不證明 slot41 是 add-only callback；`CGControlSys::sub_5A10A0`、`sub_B8F200` 另有條件式 `slot41(layer, 0)`（L216522–216540、L911552–911566）。factory switch case 5/13/52/55/60 的靜態類別表仍未給出 getter index→factory selector→runtime vptr 的連接證據；不能用 slot41 的存在或數字相同，推定 getter index13 一定回傳 Result。來源：`FreeStyleU_DEVM.exe.c` L210608–210621、L211051–211078、L211300–211413、L254282–254292、L335956–335979、L483340–L483650、L642243–L642306；`tools/re/vtables.json`。
 
 > **注意**：客戶端**沒有 S2C `6201` handler**；S2C `7013`（0B，Game pump L743921）與 `8107`（4B `{i32 0}`）都進 `sub_A2C910`，一般對戰（`dword_11B687C==0 && mgr+5708==0`）會彈出 Game/Result 三層、重顯示 Room（`sub_805F10(room,1)` 設 `room+1228=1`），客戶端隨即自動送 `8023`＋`6018` 完成回房同步。本伺服器統一以 **`8107{0}`** 收尾。
 

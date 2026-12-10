@@ -8,20 +8,26 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import contextlib
+import io
 import json
-import math
+import os
+import stat
 from dataclasses import replace
 import re
 import socket
+import sqlite3
 import struct
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from server import storage as storage_mod
 from server.fs_server import (
+    DEFAULT_ROOM_MAPS,
     ChannelInfo,
     FreeStyleServer,
     GameRoom,
@@ -29,40 +35,71 @@ from server.fs_server import (
     build_arg_parser,
     load_channels_json,
     validate_channels,
+    validate_room_maps,
+    validate_default_char_template,
+    normalize_create_char_height_cm,
 )
 from server.p2p_enet import (
     MAX_UNESTABLISHED_PER_IP,
     ENetStunProtocol,
 )
 from server.p2p_relay import P2PRelayManager
-from server.start_handshake import GameStartHandshake, _Participant
-from server.catalog import load_catalog
+from server.start_handshake import GameStartHandshake, UNKNOWN_RTT_MS, _Participant
+from server.catalog import MAX_CHAR_LEVEL as CATALOG_MAX_CHAR_LEVEL, _decode_bml, load_catalog
 from server.storage import (
     DEFAULT_PBKDF2_ITERS,
     INITIAL_ACCOUNT_UID,
     INITIAL_ITEM_UID,
+    MAX_PBKDF2_ITERS,
+    MIN_PBKDF2_ITERS,
+    PBKDF2_HASH_BYTES,
+    PBKDF2_SALT_BYTES,
     AccountStore,
     hash_password,
+    normalize_pbkdf2_iterations,
     verify_password,
 )
 from server.protocol import (
+    ENCODING,
     CLIENT_VERSION,
+    DEFAULT_BAN_REASON,
+    DEFAULT_CHAR_NAME,
+    DEFAULT_GENERIC_CHAR_NAME,
+    DEFAULT_CHAR_TYPE,
+    DEFAULT_CHAR_POSITION,
+    DEFAULT_CHAR_HEIGHT_CM,
+    MIN_CHAR_HEIGHT_CM,
+    MAX_CHAR_HEIGHT_CM,
+    DEFAULT_ROOM_TITLE,
+    SYSTEM_SPEAKER_NAME,
+    ROOM_TITLE_TEMPLATE,
+    CLI_CREATE_CHAR_TEMPLATE,
+    AUTO_NAME_FALLBACK_TEMPLATE,
+    MAX_CHAR_NAME_BYTES,
+    MAX_CHARACTER_SLOTS,
+    MAX_ROOM_NO,
+    CHAR_NAME_SUFFIX_START,
+    CHAR_NAME_SUFFIX_STOP,
+    iter_unique_char_name_suffixes,
     DEFAULT_ITEMS_FEMALE,
     DEFAULT_ITEMS_MALE,
-    DEFAULT_NEW_CHAR_BP,
     DEFAULT_NEW_CHAR_SP,
+    DEFAULT_P2P_BW_KBPS,
+    MAX_P2P_BW_KBPS,
     MAX_CHANNEL_COUNT,
     MAX_CHAR_LEVEL,
+    MAX_P2P_PEERS,
     NET_TYPE_ENET,
     ROOT,
     TCPPacketCoder,
     CharSummary,
-    OwnedItem,
+    RoomSummary,
+    pack_room_map_thumbnails,
     P2PPeerEndpoint,
     StunReport,
-    build_handshake_11,
     build_6011,
     build_6011_stub,
+    build_6017_add_user,
     build_6017_update_lobby_user,
     build_6039_user_info,
     build_32100,
@@ -74,7 +111,12 @@ from server.protocol import (
     build_32114,
     build_5002,
     build_6033,
+    build_6220,
+    build_6222,
+    build_8024,
     build_8002_begin,
+    build_8037_sub0,
+    build_8044,
     compose_p2p,
     cstr,
     decode_plain_header,
@@ -94,8 +136,10 @@ from server.protocol import (
     parse_6038_query,
     read_cstr,
     truncate_cp950_bytes,
+    truncate_cp950_text,
     validate_account_name,
     validate_char_name,
+    validate_room_preview_map_id,
 )
 from unpack_pgfn import iter_entries
 
@@ -107,6 +151,8 @@ class WireClient:
         self.reader: asyncio.StreamReader | None = None
         self.writer: asyncio.StreamWriter | None = None
         self.coder: TCPPacketCoder | None = None
+        self.skey: int | None = None
+        self.ckey: int | None = None
 
     async def connect(self, port: int) -> None:
         self.reader, self.writer = await asyncio.open_connection("127.0.0.1", port)
@@ -119,6 +165,7 @@ class WireClient:
         assert pid == 11, f"expected 11, got {pid}"
         body = await self.reader.readexactly(length)
         skey, ckey = parse_handshake_11(body)
+        self.skey, self.ckey = skey, ckey
         # 3. plaintext 12 (0B)
         self.writer.write(encode_plain(12, b""))
         await self.writer.drain()
@@ -140,6 +187,13 @@ class WireClient:
         if got_pid != pid:
             raise AssertionError(f"expected S->C {pid}, got {got_pid} ({len(payload)}B: {payload[:64].hex()})")
         return payload
+
+    async def expect_no_packet(self, timeout: float = 0.05) -> None:
+        try:
+            pid, payload = await asyncio.wait_for(self.recv(), timeout)
+        except asyncio.TimeoutError:
+            return
+        raise AssertionError(f"unexpected S->C {pid} ({len(payload)}B: {payload[:64].hex()})")
 
     async def collect_until(self, stop_pid: int, stop_op: int | None = None) -> list[tuple[int, bytes]]:
         out: list[tuple[int, bytes]] = []
@@ -252,6 +306,7 @@ class FakeENetStunClient(asyncio.DatagramProtocol):
                         ">HHIIIIIII", data, pos + 4
                     )
                     assert (ch_cnt, mtu) == (2, 1400), (ch_cnt, mtu)
+                    assert (in_bw, out_bw) == (0, 0), (in_bw, out_bw)
                     assert (t0, t1, t2) == (5000, 2, 2), (t0, t1, t2)
                     assert 4096 <= win <= 32768
                     self.server_peer_id = srv_pid
@@ -656,6 +711,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         char_cnt, can_create, acct_lv, _ = struct.unpack("<iiii", p)
         self.assertGreaterEqual(char_cnt, 1)
         self.assertEqual(can_create, 1 if char_cnt < 3 else 0)
+        self.assertEqual(acct_lv, max(ch.level for ch in self.server.accounts[account].chars))
         # Real client chains 6099{-1} then 6099{0..} until char_cnt slots are loaded.
         expected_names = [ch.name for ch in self.server.accounts[account].chars]
         for i in range(char_cnt):
@@ -663,7 +719,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             c.send(6099, struct.pack("<i", req_slot))
             p = await c.expect(6100)
             res, slot0, st0, st1 = struct.unpack_from("<iiii", p, 0)
-            self.assertEqual((res, slot0, st1), (0, req_slot, 1))  # @4 echoes req_slot verbatim
+            self.assertEqual((res, slot0, st0, st1), (0, req_slot, 1, 1))
             self.assertEqual(read_cstr(p[16:31]), expected_names[i])
             item_cnt, = struct.unpack_from("<i", p, 71)
             self.assertEqual(len(p), 83 + 4 * item_cnt)
@@ -673,6 +729,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
 
         # button_multiplay: optional 8740 (0B, no reply), then ChannelList OnShow: 6008 -> 6007
         c.send(8740, b"")
+        await c.expect_no_packet()
         c.send(6008, struct.pack("<i", 0))
         p = await c.expect(6007)
         tab, nch = struct.unpack_from("<iI", p, 0)
@@ -800,11 +857,17 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         uid, acct_type, flag1, flag2, cnt = struct.unpack_from("<IIBBI", p, 25)
         self.assertGreater(uid, 0)
         self.assertLess(acct_type, 4)
+        self.assertEqual((flag1, flag2), (0, 0))
         self.assertEqual(cnt, 3)
         token21, ticket37 = parse_1004_credentials(p)
         self.assertEqual(read_cstr(token21), self.server.accounts["smoke_acct"].session_token.decode())
         self.assertNotEqual(read_cstr(token21), "smoke_acct")  # @4 is session token, NOT account
         self.assertEqual(read_cstr(ticket37), self.server.accounts["smoke_acct"].ticket.decode())
+
+        # Table B: fixed 6006{0} is a login-layer metadata/no-reply query.
+        c.send(6006, struct.pack("<i", 0))
+        await c.expect_no_packet()
+        self.assertEqual(self.server.online["smoke_acct"].stage, "channel_select")
 
         ip, port = await self.channel_to_redirect(c, "smoke_acct")
         self.assertEqual(port, self.cfg.port)
@@ -829,6 +892,18 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(height, 0)
         self.assertLessEqual(k12, 0)
         self.assertLessEqual(k248, 0)
+
+        # 3407 has no trusted checksum manifest: log its client value as unverified, never as a pass.
+        with self.assertLogs("fs_server", level="INFO") as md5_logs:
+            lobby.send(3407, struct.pack("<I", 1))
+            await lobby.expect_no_packet()
+        self.assertTrue(any("verification not implemented" in line for line in md5_logs.output))
+        self.assertFalse(any("check passed" in line for line in md5_logs.output))
+
+        # Table B: 7415{-1} is a Lobby OnInit query logged locally, with no S2C ACK.
+        lobby.send(7415, struct.pack("<i", -1))
+        await lobby.expect_no_packet()
+        self.assertEqual(self.server.online["smoke_acct"].stage, "lobby")
 
         # Heartbeat while in lobby + codec state stays synchronized over many frames
         for _ in range(25):
@@ -917,16 +992,29 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await ok.expect(6135)
         await ok.expect(8498)
 
-        # Create character: 172B with name @70 -> 1032(0); duplicate name -> 1032(-3)
+        # A bound-session 1031 is not the verified Slot C flow and must never create a character.
         req1031 = bytearray(172)
         req1031[70:85] = cstr("Second", 15)
         ok.send(1031, bytes(req1031))
-        p = await ok.expect(1032)
-        self.assertEqual(struct.unpack("<i", p), (0,))
+        with self.assertRaises(asyncio.TimeoutError):
+            await asyncio.wait_for(ok.recv(), timeout=0.1)
+        self.assertEqual([c.name for c in self.server.accounts["err_acct"].chars], ["TestPlayer"])
+
+        # Real M-16 Win9 sub=2 create path; duplicate names and invalid names use 8037, not 1032.
+        ok.send(8036, self._create8036("Second"))
+        self.assertEqual(struct.unpack("<2i", await ok.expect(8037)), (2, 1))
         self.assertEqual([c.name for c in self.server.accounts["err_acct"].chars], ["TestPlayer", "Second"])
-        ok.send(1031, bytes(req1031))
-        p = await ok.expect(1032)
-        self.assertEqual(struct.unpack("<i", p), (-3,))
+        ok.send(8036, self._create8036("Second"))
+        self.assertEqual(struct.unpack("<2i", await ok.expect(8037)), (2, -1))
+        for bad_name, rc in (("System", -4), ("abc", -3), ("has/slash", -5)):
+            ok.send(8036, self._create8036(bad_name))
+            self.assertEqual(struct.unpack("<2i", await ok.expect(8037)), (2, rc), bad_name)
+        # char[15] permits 15 non-NUL bytes on the wire, but valid names are <=14B.
+        overlong_raw = "測試籃球帳號名A".encode("cp950")
+        self.assertEqual(len(overlong_raw), 15)
+        ok.send(8036, self._create8036_raw_name(overlong_raw))
+        self.assertEqual(struct.unpack("<2i", await ok.expect(8037)), (2, -3))
+
         # 6135 now reports 2 characters
         ok.send(6134, b"")
         p = await ok.expect(6135)
@@ -972,25 +1060,41 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         # Auto-uniquified default names for a third account using TestPlayer as well
         self.assertEqual(self.server.get_or_create_account("carol", "127.0.0.1").chars[0].name, "TestPlayer2")
 
-        # Lobby broadcast chat
-        msg = "哈囉大廳".encode("cp950")
-        a.send(5001, struct.pack("<iI", 0, len(msg)) + msg + b"\x00")
-        for c in (a, b):
-            p = await c.expect(5002)
-            ctype, is_gm = struct.unpack_from("<iB", p, 0)
-            self.assertEqual((ctype, is_gm), (0, 0))
-            self.assertEqual(read_cstr(p[5:20]), "TestPlayer")
-            mlen, = struct.unpack_from("<I", p, 20)
-            self.assertEqual(p[24 : 24 + mlen], msg)
+        # Lobby chat is delivered unchanged, but user-authored message bodies stay out of INFO logs.
+        msg = b"LOBBY_CHAT_PRIVACY_SENTINEL"
+        with self.assertLogs("fs_server", level="INFO") as chat_logs:
+            a.send(5001, struct.pack("<iI", 0, len(msg)) + msg + b"\x00")
+            for c in (a, b):
+                p = await c.expect(5002)
+                ctype, is_gm = struct.unpack_from("<iB", p, 0)
+                self.assertEqual((ctype, is_gm), (0, 0))
+                self.assertEqual(read_cstr(p[5:20]), "TestPlayer")
+                mlen, = struct.unpack_from("<I", p, 20)
+                self.assertEqual(p[24 : 24 + mlen], msg)
+        captured_chat_logs = "\n".join(chat_logs.output)
+        self.assertNotIn(msg.decode("ascii"), captured_chat_logs)
+        self.assertIn(f"message_chars={len(msg)}", captured_chat_logs)
 
-        # Whisper (chat_type=3 carries char[15] target)
-        w = b"psst"
-        b.send(5001, struct.pack("<i", 3) + cstr("TestPlayer", 15) + struct.pack("<I", len(w)) + w + b"\x00")
-        for c in (a, b):
-            p = await c.expect(5002)
-            self.assertEqual(struct.unpack_from("<iB", p, 0), (3, 0))
-            self.assertEqual(read_cstr(p[5:20]), "BobChar")
-            self.assertEqual(p[24:29], b"psst\x00")
+        # Whisper (chat_type=3 carries char[15] target); neither the online nor offline path logs text.
+        w = b"WHISPER_PRIVACY_SENTINEL"
+        with self.assertLogs("fs_server", level="INFO") as whisper_logs:
+            b.send(5001, struct.pack("<i", 3) + cstr("TestPlayer", 15) + struct.pack("<I", len(w)) + w + b"\x00")
+            for c in (a, b):
+                p = await c.expect(5002)
+                self.assertEqual(struct.unpack_from("<iB", p, 0), (3, 0))
+                self.assertEqual(read_cstr(p[5:20]), "BobChar")
+                self.assertEqual(p[24:24 + len(w) + 1], w + b"\x00")
+        captured_whisper_logs = "\n".join(whisper_logs.output)
+        self.assertNotIn(w.decode("ascii"), captured_whisper_logs)
+        self.assertIn(f"message_chars={len(w)}", captured_whisper_logs)
+
+        offline_msg = b"OFFLINE_WHISPER_PRIVACY_SENTINEL"
+        with self.assertLogs("fs_server", level="INFO") as offline_whisper_logs:
+            a.send(5001, struct.pack("<i", 3) + cstr("NotOnline", 15) + struct.pack("<I", len(offline_msg)) + offline_msg + b"\x00")
+            await a.expect(5002)
+        captured_offline_logs = "\n".join(offline_whisper_logs.output)
+        self.assertNotIn(offline_msg.decode("ascii"), captured_offline_logs)
+        self.assertIn(f"message_chars={len(offline_msg)}", captured_offline_logs)
 
         # GM command without --gm-account is denied (res=0, level unchanged)
         a.send(40001, struct.pack("<iii", 1, 45, -1))
@@ -1291,9 +1395,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         rooms_back = [struct.unpack_from("<i", pl, 4)[0] for pid, pl in frames if pid == 8002 and len(pl) == 101]
         self.assertEqual(rooms_back, list(range(1, 11)))
 
-        # 8082 echoes all 3 i32 in 8083 (H-09); 8080 sort_key=1 puts playing rooms last (M-08),
-        # and cursor paging still follows the sorted order without dropping rooms.
-        a.send(8082, struct.pack("<iii", 7, 8, 9))
+        # 8082 is a gated detail query, not a list filter: preserve its 12B reply and the
+        # stock client's 4B-key -> {key,0,0} compatibility response. 8080 -> 8081 is likewise
+        # echoed for the Lobby detail overlay and must not reorder room-list pages.
+        a.send(8082, struct.pack("<i", 7))
+        self.assertEqual(struct.unpack("<iii", await a.expect(8083)), (7, 0, 0))
+        a.send(8082, struct.pack("<iii", 7, 8, 9))  # permissive legacy 12B request remains echoed
         self.assertEqual(struct.unpack("<iii", await a.expect(8083)), (7, 8, 9))
         self.server.rooms[2].playing = True
         a.send(8080, struct.pack("<i", 1))
@@ -1301,11 +1408,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         a.send(8001, struct.pack("<iii", 1, 0, 1))
         frames = await a.collect_until(6017, stop_op=4)
         s_p1 = [struct.unpack_from("<i", pl, 4)[0] for pid, pl in frames if pid == 8002 and len(pl) == 101]
-        self.assertEqual(s_p1, [1, 3, 4, 5, 6, 7, 8, 9, 10, 11])
-        a.send(8001, struct.pack("<iii", 1, 12, 1))  # after last room_no 11 -> [12, 2]
+        self.assertEqual(s_p1, list(range(1, 11)))
+        a.send(8001, struct.pack("<iii", 1, 11, 1))  # room-list cursor order stays room_no ascending
         frames = await a.collect_until(6017, stop_op=4)
         s_p2 = [struct.unpack_from("<i", pl, 4)[0] for pid, pl in frames if pid == 8002 and len(pl) == 101]
-        self.assertEqual(s_p2, [12, 2])
+        self.assertEqual(s_p2, [11, 12])
         # 8029 (ClubLobby / new filter) has no 8030/8031 handler: served via the same 8002 stream.
         a.send(8029, struct.pack("<iii", 0, 1, 0))
         frames = await a.collect_until(6017, stop_op=4)
@@ -1322,14 +1429,24 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         cb = await self.new_client()
         cb.send(1003, build_1003("bob"))
         tok_b, tkt_b = parse_1004_credentials(await cb.expect(1004))
-        # Give Bob a second character so we can verify 1023 @70 char_name selection sync.
-        req1031 = bytearray(172)
-        req1031[70:85] = cstr("BobAlt", 15)
-        cb.send(1031, bytes(req1031))
-        self.assertEqual(struct.unpack("<i", await cb.expect(1032)), (0,))
+        # Seed Bob's second character through the real M-16 Win9 create path, then verify 1023 @70 selection sync.
+        cb.send(8036, self._create8036("BobAlt"))
+        self.assertEqual(struct.unpack("<2i", await cb.expect(8037)), (2, 1))
         self.server.accounts["bob"].selected_char = 0
         ipb, portb = await self.channel_to_redirect(cb, "bob")
         self.assertEqual(len(self.server.redirects["127.0.0.1"]), 2)
+
+        # D-18: 0B 6385 cannot identify a caller when different accounts are pending on
+        # the same IP. Simulate a non-loopback policy context over the loopback TCP harness;
+        # the real per-IP redirect queue and on_6385 dispatch still run unchanged.
+        with patch("server.fs_server.ClientConnection._is_loopback", return_value=False):
+            ambiguous = await self.new_client()
+            ambiguous.send(6385, b"")
+            self.assertEqual(struct.unpack("<i", await ambiguous.expect(1024)), (-1,))
+        self.assertEqual(
+            [(red.account, red.channel_id) for red in self.server.redirects["127.0.0.1"]],
+            [("alice", 1), ("bob", 1)],
+        )  # fail closed before pop_redirect; neither account is silently claimed
 
         # Forged/stale token on 1023 must be rejected (-1) even from loopback.
         evil = await self.new_client()
@@ -1439,8 +1556,19 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             cl.send(6024, b"")
             cl.send(32117, struct.pack("<iii", 1000, 1, 0))
             cl.send(6197, struct.pack("<i", 0))
+        # 7064/7065 are client-side Game/P2P status reports with no S2C reply. All six
+        # sub_A31450 callsites are accounted for: reason 0 on two P2P event-type-4 paths;
+        # reason 1 on four local wait-timer paths (30s or conditional 30/60s thresholds).
+        # Malformed fixed lengths are ignored without changing authoritative room state.
+        a.send(7064, struct.pack("<i", 0))
+        a.send(7065, struct.pack("<iI", 0, 750))
+        a.send(7065, struct.pack("<iI", 1, 30_001))
+        a.send(7064, b"\x00" * 3)
+        a.send(7065, b"\x00" * 9)
         await asyncio.sleep(0.03)
         self.assertTrue(room.playing)
+        await a.expect_no_packet()
+        await b.expect_no_packet()
 
         # 4015 (0B) -> 4016{i32 1} unlocks +2357 without needing 67B MVP data.
         a.send(4015, b"")
@@ -1587,10 +1715,56 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         for cl in (a, b):
             self.assertEqual(struct.unpack("<i", await cl.expect(6041)), (1,))
 
-        # Chief Alice: 6173 title -> both get 6176 (33B)
-        a.send(6173, cstr("Finals 1v1", 33))
-        for cl in (a, b):
-            self.assertEqual(read_cstr(await cl.expect(6176)), "Finals 1v1")
+        # Exercise the server's private default policy end-to-end (not an official pool claim).
+        self.assertEqual(DEFAULT_ROOM_MAPS, tuple(range(1, 9)) + tuple(range(10, 18)))
+        for expected_map_id in DEFAULT_ROOM_MAPS[1:] + DEFAULT_ROOM_MAPS[:1]:
+            a.send(6040, struct.pack("<i", 1))
+            for cl in (a, b):
+                self.assertEqual(
+                    struct.unpack("<i", await cl.expect(6041)), (expected_map_id,)
+                )
+
+        # --room-maps is an operator-owned cycle, not a claim about the official map pool.
+        self.server.cfg.room_maps = (17, 23, 5)
+        room = self.server.rooms[rno]
+        room.map_id = 17
+        for direction, expected_map_id in ((1, 23), (-1, 17), (-1, 5), (1, 17)):
+            a.send(6040, struct.pack("<i", direction))
+            for cl in (a, b):
+                self.assertEqual(
+                    struct.unpack("<i", await cl.expect(6041)), (expected_map_id,)
+                )
+
+        # A configured cycle may exclude --map-id: right starts at its first entry,
+        # left starts at its last entry, and a later step returns to the cycle normally.
+        for direction, initial_map_id, expected_map_id in ((1, 1, 17), (-1, 1, 5), (1, 5, 17)):
+            room.map_id = initial_map_id
+            a.send(6040, struct.pack("<i", direction))
+            for cl in (a, b):
+                self.assertEqual(
+                    struct.unpack("<i", await cl.expect(6041)), (expected_map_id,)
+                )
+
+        # Chief Alice: 6173 title -> both get 6176 (33B), while user-authored titles stay out of logs.
+        room_title = "ROOM_TITLE_PRIVACY_SENTINEL"
+        with self.assertLogs("fs_server", level="INFO") as title_logs:
+            a.send(6173, cstr(room_title, 33))
+            for cl in (a, b):
+                self.assertEqual(read_cstr(await cl.expect(6176)), room_title)
+        captured_title_logs = "\n".join(title_logs.output)
+        self.assertNotIn(room_title, captured_title_logs)
+        self.assertIn(f"title_chars={len(room_title)}", captured_title_logs)
+
+        team_title = "TEAM_TITLE_PRIVACY_SENTINEL"
+        with self.assertLogs("fs_server", level="INFO") as team_title_logs:
+            a.send(6175, cstr(team_title, 33))
+            for cl in (a, b):
+                team_packet = await cl.expect(6174)
+                self.assertEqual(len(team_packet), 41)
+                self.assertEqual(read_cstr(team_packet[8:41]), team_title)
+        captured_team_title_logs = "\n".join(team_title_logs.output)
+        self.assertNotIn(team_title, captured_team_title_logs)
+        self.assertIn(f"team_title_chars={len(team_title)}", captured_team_title_logs)
 
         # Chief Alice: 6032{1,0,0,2} -> 1v1: each gets 6017 op=2 (x2) + 6033(2) + 8024(@86==2)
         a.send(6032, struct.pack("<4i", 1, 0, 0, 2))
@@ -1613,6 +1787,24 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parse_6038_query(q_find), (0, "CarolChar", 0, 0))
         self.assertEqual(parse_6038_query(struct.pack("<Hi", 1, 7) + cstr("DaveChar", 15) + struct.pack("<i", 9)),
                          (1, "DaveChar", 7, 9))
+        # Client sender templates do not have one uniform nonzero-subtype size:
+        # type 10 can be 17B (name@2), 21B (a3@2/name@6), or 25B (+a4@21).
+        self.assertEqual(parse_6038_query(struct.pack("<H", 10) + cstr("EveChar", 15)),
+                         (10, "EveChar", 0, 0))
+        self.assertEqual(parse_6038_query(struct.pack("<Hi", 10, 7) + cstr("EveChar", 15)),
+                         (10, "EveChar", 7, 0))
+        self.assertEqual(parse_6038_query(struct.pack("<Hi", 1, 7) + cstr("EveChar", 15)),
+                         (1, "EveChar", 7, 0))
+        self.assertEqual(parse_6038_query(struct.pack("<Hi", 5, 7) + cstr("EveChar", 15)),
+                         (5, "EveChar", 7, 0))
+        self.assertEqual(parse_6038_query(struct.pack("<Hi", 10, 7) + cstr("EveChar", 15) + struct.pack("<i", 9)),
+                         (10, "EveChar", 7, 9))
+        # Nonzero UserInfo subtypes have no verified server-side data model: keep the explicit
+        # fallback and never send the Lobby 6039 card format as a guessed reply.
+        d.send(6038, struct.pack("<Hi", 1, 7) + cstr("DaveChar", 15) + struct.pack("<i", 9))
+        unsupported = await d.expect(5002)
+        self.assertIn(b"not supported yet", unsupported)
+        await d.expect_no_packet(0.05)
         # /find from Room: 5002 type=9 system message (never 6039 — Room 6039 sets map!).
         b.send(6038, q_find)
         pf = await b.expect(5002)
@@ -1791,7 +1983,52 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read_cstr(p106[8:23]), "BobChar")
         self.assertEqual(struct.unpack_from("<H", p106, 8 + 31)[0], 5000)
         self.assertEqual(struct.unpack_from("<H", p106, 8 + 49)[0], 5001)
-        self.assertEqual(build_32108(7, 128), struct.pack("<II", 7, 128))
+        # Parser and builder share the same defensive ceiling, although a real room has <=5 peers.
+        max_peers = peers * MAX_P2P_PEERS
+        self.assertEqual(len(build_32106(7, max_peers)), 8 + 51 * MAX_P2P_PEERS)
+        with self.assertRaises(ValueError):
+            build_32106(7, peers * (MAX_P2P_PEERS + 1))
+        with self.assertRaises(ValueError):
+            parse_32107(struct.pack("<Iii", 7, 0, MAX_P2P_PEERS + 1))
+        with self.assertRaises(ValueError):
+            parse_32109(struct.pack("<Ii", 7, MAX_P2P_PEERS + 1))
+        self.assertEqual(
+            len(parse_32107(struct.pack("<Iii", 7, 0, MAX_P2P_PEERS) + bytes(41 * MAX_P2P_PEERS))[2]),
+            MAX_P2P_PEERS,
+        )
+        self.assertEqual(
+            len(parse_32109(struct.pack("<Ii", 7, MAX_P2P_PEERS) + bytes(19 * MAX_P2P_PEERS))[1]),
+            MAX_P2P_PEERS,
+        )
+        self.assertEqual(build_32108(7), struct.pack("<II", 7, DEFAULT_P2P_BW_KBPS))
+        self.assertEqual(build_32108(7, DEFAULT_P2P_BW_KBPS), struct.pack("<II", 7, 128))
+        self.assertEqual(build_32108(7, -1), struct.pack("<II", 7, 0))
+        self.assertEqual(build_32108(7, MAX_P2P_BW_KBPS + 1),
+                         struct.pack("<II", 7, MAX_P2P_BW_KBPS))
+        self.assertEqual(ServerConfig().p2p_bw_kbps, DEFAULT_P2P_BW_KBPS)
+        self.assertEqual(build_arg_parser().get_default("p2p_bw_kbps"), DEFAULT_P2P_BW_KBPS)
+
+        # Helper-level no-STUN fallback must be identical for Host scoring and UI signal bars.
+        policy_room = GameRoom(room_no=0, title="policy")
+        policy_hs = GameStartHandshake(
+            SimpleNamespace(cfg=ServerConfig()), policy_room, 7,
+            on_success=lambda *_: None, on_failure=lambda *_: None,
+        )
+        self.assertEqual(policy_hs.bw_kbps, DEFAULT_P2P_BW_KBPS)
+        sent_policy: list[tuple[int, bytes]] = []
+        no_stun = _Participant(
+            account="no-stun", char_name="NoStun",
+            conn=SimpleNamespace(
+                writer=SimpleNamespace(is_closing=lambda: False), room=policy_room,
+                send=lambda pid, payload: sent_policy.append((pid, payload)),
+            ),
+            order=0, chief=False,
+        )
+        policy_hs.parts[no_stun.account] = no_stun
+        policy_hs._announce_host(no_stun)
+        self.assertEqual(sent_policy[0][0], 32110)
+        self.assertEqual(struct.unpack_from("<i", sent_policy[0][1], 23 + 15)[0], 1)
+        self.assertEqual(policy_hs._host_score(no_stun)[3], -UNKNOWN_RTT_MS)
         p110 = build_32110(7, "AliceChar", [("AliceChar", 5), ("BobChar", 3)])
         self.assertEqual(len(p110), 213)
         self.assertEqual(read_cstr(p110[8:23]), "AliceChar")
@@ -1833,8 +2070,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         solo = await self.enter_lobby("solo", char_name="SoloChar")
         await self.await_lobby_self(solo, "solo")
         solo.send(8005, struct.pack("<i", 1))
-        _, res, rno_solo, _ = struct.unpack("<iiiB", await solo.expect(8006))
-        self.assertEqual(res, 0)
+        req_type, res, room_no, room_kind = struct.unpack("<iiiB", await solo.expect(8006))
+        self.assertEqual((req_type, res, room_kind), (1, 0, 0))
+        solo_room = self.server.online["solo"].room
+        self.assertIsNotNone(solo_room)
+        assert solo_room is not None
+        self.assertEqual(room_no, solo_room.room_no)
         solo.send(6018, struct.pack("<i", 0))
         await self.recv_room_init(solo)
         bot_s = P2PWireBot(solo, "SoloChar", rtt_ms=5)
@@ -2013,7 +2254,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         bot_b.close()
 
     async def test_game_tcp_result_return_and_tutorial_acks(self) -> None:
-        """M-01 (part 2): Game TCP telemetry, Result return votes (6200/7012 -> 8107),
+        """M-01 (part 2): Game TCP telemetry/status, Result return votes (6200/7012 -> 8107),
         Host result-timeout fallback, tutorial/AI acks (8213/8263/8802/7051/4131) and 8063 exit."""
         self.cfg.allow_solo_start = False
         self.cfg.p2p_result_timeout = 0.08
@@ -2034,6 +2275,15 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await self.recv_room_init(b)
         await a.expect(6017)
         room = self.server.rooms[rno]
+
+        # Table B log-only Room queries have no reply and must not mutate room/game state.
+        a.send(6034, struct.pack("<i", 0))
+        a.send(7302, struct.pack("<i", 0))
+        a.send(8003, struct.pack("<3i", 0, 0, 0))
+        await a.expect_no_packet()
+        self.assertEqual(self.server.online["alice"].stage, "room")
+        self.assertFalse(room.playing)
+        self.assertEqual(room.room_no, rno)
 
         async def start_and_return_to_room() -> None:
             if not room.playing:
@@ -2059,6 +2309,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.01)
         self.assertEqual(room.last_seed, 0xCAFEBABE)
         a.send(7051, struct.pack("<i", 1))
+        # Locks the current server placeholder only; static client analysis shows
+        # 7052 dispatches via getter index 13 selectors 1/2; this empty reply proves neither a Result receiver nor the stock layout.
         self.assertEqual(await a.expect(7052), b"")
         a.send(4131, b"")
         self.assertEqual(await a.expect(4132), struct.pack("<i", 0))
@@ -2282,13 +2534,12 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 session_token=acct_a.session_token,
             ))
             self.assertEqual(struct.unpack_from("<i", await back.expect(1004), 0)[0], 0)
-            req1031 = bytearray(172)
-            req1031[70:85] = cstr("BobMain", 15)
-            back.send(1031, bytes(req1031))
-            self.assertEqual(struct.unpack("<i", await back.expect(1032)), (-3,))
-            req1031[70:85] = cstr("AltChar", 15)
-            back.send(1031, bytes(req1031))
-            self.assertEqual(struct.unpack("<i", await back.expect(1032)), (0,))
+            # M-16 is the only character-create path: an existing BobMain collision is rejected,
+            # then AltChar commits through Win9 sub=2 with a globally unique char_id.
+            back.send(8036, self._create8036("BobMain"))
+            self.assertEqual(struct.unpack("<2i", await back.expect(8037)), (2, -1))
+            back.send(8036, self._create8036("AltChar"))
+            self.assertEqual(struct.unpack("<2i", await back.expect(8037)), (2, 1))
             cid_a1 = acct_a.chars[1].char_id
             self.assertEqual(len({cid_a0, cid_b0, cid_a1}), 3)
             await lb.close()
@@ -2390,12 +2641,71 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(self.server.accounts["bob"].banned)
             self.assertEqual(self.server.accounts["bob"].ban_reason, "測試停權")
 
+    async def test_f28_new_account_sqlite_work_stays_off_event_loop(self) -> None:
+        """F-28: ID reservations, account saves, and ACL reads must not block asyncio."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "f28.db")
+            # Keep a regression failure bounded while preserving the production timeout policy.
+            with patch.object(storage_mod, "DB_TIMEOUT_SEC", 0.25), patch.object(
+                storage_mod, "DB_BUSY_TIMEOUT_MS", 250
+            ):
+                await self._restart_server(db_path=db_path)
+
+            blocker = sqlite3.connect(db_path, timeout=1.0, isolation_level=None)
+            release_handle: asyncio.TimerHandle | None = None
+            try:
+                blocker.execute("BEGIN IMMEDIATE")
+                loop = asyncio.get_running_loop()
+                released: list[bool] = []
+
+                def release_writer() -> None:
+                    blocker.execute("COMMIT")
+                    released.append(True)
+
+                release_handle = loop.call_later(0.04, release_writer)
+                acct, rc = await asyncio.wait_for(
+                    self.server.authenticate_login("f28_user", "pw", "127.0.0.1"), 5.0
+                )
+                self.assertEqual(rc, 0)
+                self.assertIsNotNone(acct)
+                self.assertTrue(released, "event loop timer could not release the external SQLite writer")
+                assert acct is not None
+                self.assertTrue(acct.chars)
+                self.assertIn("f28_user", self.server.accounts)
+                assert self.server.store is not None
+                self.assertIn("f28_user", {row["account"] for row in self.server.store.load_all()})
+
+                # A synchronous ACL read would monopolize this loop while it waits on the
+                # deliberately slow storage call; the async wrapper lets the timer run first.
+                original_load_acl = self.server.store.load_acl
+                ticks: list[float] = []
+
+                def slow_load_acl(name: str) -> object:
+                    time.sleep(0.15)
+                    return original_load_acl(name)
+
+                def mutate_acl_while_reading() -> None:
+                    ticks.append(loop.time())
+                    acct.is_gm = True
+
+                loop.call_later(0.02, mutate_acl_while_reading)
+                with patch.object(self.server.store, "load_acl", side_effect=slow_load_acl):
+                    await self.server.refresh_acl_async(acct)
+                self.assertTrue(ticks, "ACL refresh blocked the event loop instead of using to_thread")
+                self.assertTrue(acct.is_gm, "stale ACL read overwrote a concurrent in-memory GM update")
+            finally:
+                if release_handle is not None:
+                    release_handle.cancel()
+                if blocker.in_transaction:
+                    blocker.execute("ROLLBACK")
+                blocker.close()
+
     async def test_storage_kdf_and_custom_client_version(self) -> None:
         """M-14 KDF boundaries (real default 120k PBKDF2-HMAC-SHA256) + H-01 --client-version."""
         salt, digest, iters = hash_password("密碼Pass123", iterations=DEFAULT_PBKDF2_ITERS)
         self.assertEqual(iters, DEFAULT_PBKDF2_ITERS)
-        self.assertEqual(len(salt), 16)
-        self.assertEqual(len(digest), 32)
+        self.assertEqual(len(salt), PBKDF2_SALT_BYTES)
+        self.assertEqual(len(digest), PBKDF2_HASH_BYTES)
         self.assertTrue(verify_password("密碼Pass123", salt, digest, iters))
         self.assertFalse(verify_password("密碼Pass124", salt, digest, iters))
         self.assertFalse(verify_password("密碼Pass123", b"\x00" * 16, digest, iters))
@@ -2405,10 +2715,44 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(verify_password("密碼Pass123", b"", b"", 0))
         with self.assertRaises(ValueError):
             hash_password("")
+        with self.assertRaisesRegex(ValueError, "CP950"):
+            hash_password("🙂")
+        self.assertFalse(verify_password("🙂", salt, digest, iters))
+        with self.assertRaisesRegex(ValueError, "NUL"):
+            hash_password("prefix\x00suffix")  # C-string terminator must not create ambiguous credentials
+        self.assertFalse(verify_password("prefix\x00suffix", s32, d32, i32_))
         with self.assertRaises(ValueError):
             hash_password("x" * 33)  # > char[33] @85 buffer (32B + NUL)
         with self.assertRaises(ValueError):
             hash_password("ok", salt=b"short")
+        with self.assertRaises(ValueError):
+            hash_password("ok", salt=b"x" * (PBKDF2_SALT_BYTES + 1))
+
+        self.assertEqual(normalize_pbkdf2_iterations(0), MIN_PBKDF2_ITERS)
+        self.assertEqual(normalize_pbkdf2_iterations(MIN_PBKDF2_ITERS), MIN_PBKDF2_ITERS)
+        self.assertEqual(normalize_pbkdf2_iterations(MAX_PBKDF2_ITERS), MAX_PBKDF2_ITERS)
+        with self.assertRaisesRegex(ValueError, "local maximum"):
+            normalize_pbkdf2_iterations(MAX_PBKDF2_ITERS + 1)
+        with self.assertRaisesRegex(ValueError, "local maximum"):
+            hash_password("pw", iterations=MAX_PBKDF2_ITERS + 1)
+        for invalid_iterations in (True, 1.5, "120000", None):
+            with self.subTest(invalid_iterations=invalid_iterations):
+                with self.assertRaisesRegex(ValueError, "must be an integer"):
+                    normalize_pbkdf2_iterations(invalid_iterations)
+        self.assertFalse(verify_password("pw", s32[:-1], d32, i32_))
+        self.assertFalse(verify_password("pw", s32 + b"x", d32, i32_))
+        self.assertFalse(verify_password("pw", s32, d32[:-1], i32_))
+        self.assertFalse(verify_password("pw", s32, d32, MIN_PBKDF2_ITERS - 1))
+        self.assertFalse(verify_password("pw", s32, d32, MAX_PBKDF2_ITERS + 1))
+        self.assertFalse(verify_password("pw", s32, d32, True))
+        self.assertFalse(verify_password(["pw"], s32, d32, i32_))  # type: ignore[arg-type]
+        low_config_server = FreeStyleServer(ServerConfig(pw_iterations=0, db_path=""))
+        self.assertEqual(low_config_server.cfg.pw_iterations, MIN_PBKDF2_ITERS)
+        with self.assertRaisesRegex(ValueError, "local maximum"):
+            FreeStyleServer(ServerConfig(pw_iterations=MAX_PBKDF2_ITERS + 1, db_path=""))
+        self.assertIn(
+            str(MAX_PBKDF2_ITERS), build_arg_parser().format_help()
+        )
 
         custom_ver = b"0123456789ABCDEF"
         await self._restart_server(db_path=":memory:", client_version=custom_ver)
@@ -2432,10 +2776,216 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         slot_c.send(1031, bytes(req))
         self.assertEqual(struct.unpack("<i", await slot_c.expect(1024)), (0,))
 
+    async def test_storage_password_hash_audit_is_read_only(self) -> None:
+        """The credential preflight emits aggregates and never mutates main DB/WAL contents."""
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "audit credentials.sqlite"
+            salt1, digest1, _ = hash_password("audit-one", iterations=MIN_PBKDF2_ITERS)
+            salt2, digest2, _ = hash_password("audit-two", iterations=1_200)
+            salt3, digest3, _ = hash_password("audit-three", iterations=1_500)
+            conn = sqlite3.connect(db_path)
+            conn.execute(
+                "CREATE TABLE accounts (name TEXT, pw_salt BLOB, pw_hash BLOB, pw_iters INTEGER)"
+            )
+            conn.executemany(
+                "INSERT INTO accounts VALUES (?, ?, ?, ?)",
+                (
+                    ("private_good_one", salt1, digest1, MIN_PBKDF2_ITERS),
+                    ("private_good_two", salt2, digest2, 1_200),
+                    ("private_high_iterations", salt3, digest3, MAX_PBKDF2_ITERS + 1),
+                    ("private_bad_format", b"short", digest3[:-1], 1_500),
+                    ("private_unbound", b"", b"", 0),
+                    ("private_low_iterations", salt1, digest1, MIN_PBKDF2_ITERS - 1),
+                    ("private_unparseable_iterations", salt1, digest1, "bad-iterations"),
+                    ("private_text_salt", "not-a-blob", digest3, 1_600),
+                    ("private_text_digest", salt1, "not-a-blob", 1_600),
+                ),
+            )
+            conn.commit()
+            conn.close()
+            before = db_path.read_bytes()
+
+            report = storage_mod.audit_password_hashes(str(db_path))
+            self.assertEqual(report.accounts, 9)
+            self.assertEqual(report.unbound_accounts, 1)
+            self.assertEqual(report.hashed_accounts, 8)
+            self.assertEqual(report.compatible_hashes, 2)
+            self.assertEqual(report.incompatible_hashes, 6)
+            self.assertEqual(report.low_iterations, 1)
+            self.assertEqual(report.high_iterations, 1)
+            self.assertEqual(report.unparseable_iterations, 1)
+            self.assertEqual(report.invalid_salts, 2)
+            self.assertEqual(report.invalid_digests, 2)
+            self.assertEqual(
+                dict(report.iterations_histogram),
+                {
+                    "999": 1, "1000": 1, "1200": 1, "1500": 1,
+                    "1600": 2, "1000001": 1, "<unparseable>": 1,
+                },
+            )
+            self.assertEqual(db_path.read_bytes(), before)
+            self.assertFalse(Path(f"{db_path}-wal").exists())
+            self.assertFalse(Path(f"{db_path}-shm").exists())
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                rc = storage_mod.main(["--db", str(db_path), "audit-passwords"])
+            self.assertEqual(rc, 1, output.getvalue())
+            self.assertIn("1200: 1", output.getvalue())
+            self.assertIn("Incompatible hash rows: 6", output.getvalue())
+            self.assertIn("<unparseable>: 1", output.getvalue())
+            for private_value in (
+                "private_good_one", "private_high_iterations", "private_bad_format",
+                "private_unparseable_iterations", digest1.hex(), salt1.hex(),
+            ):
+                self.assertNotIn(private_value, output.getvalue())
+            self.assertEqual(db_path.read_bytes(), before)
+
+            # Production uses WAL: audit a live writer's committed WAL frames without migrating
+            # the file or omitting rows that have not yet been checkpointed.
+            wal_db = Path(tmp) / "active-wal.sqlite"
+            wal_writer = sqlite3.connect(wal_db)
+            try:
+                wal_writer.execute("PRAGMA journal_mode=WAL")
+                wal_writer.execute("PRAGMA wal_autocheckpoint=0")
+                wal_writer.execute(
+                    "CREATE TABLE accounts (name TEXT, pw_salt BLOB, pw_hash BLOB, pw_iters INTEGER)"
+                )
+                wal_writer.commit()
+                wal_writer.execute(
+                    "INSERT INTO accounts VALUES (?, ?, ?, ?)",
+                    ("private_wal", salt1, digest1, MIN_PBKDF2_ITERS),
+                )
+                wal_writer.commit()
+                wal_file = Path(f"{wal_db}-wal")
+                self.assertTrue(wal_file.exists())
+                main_bytes_before = wal_db.read_bytes()
+                wal_bytes_before = wal_file.read_bytes()
+                wal_report = storage_mod.audit_password_hashes(str(wal_db))
+                self.assertEqual(wal_report.accounts, 1)
+                self.assertEqual(wal_report.compatible_hashes, 1)
+                self.assertTrue(wal_file.exists())
+                self.assertEqual(wal_db.read_bytes(), main_bytes_before)
+                self.assertEqual(wal_file.read_bytes(), wal_bytes_before)
+            finally:
+                wal_writer.close()
+
+            clean_db = Path(tmp) / "compatible.sqlite"
+            clean_conn = sqlite3.connect(clean_db)
+            clean_conn.execute(
+                "CREATE TABLE accounts (name TEXT, pw_salt BLOB, pw_hash BLOB, pw_iters INTEGER)"
+            )
+            clean_conn.execute(
+                "INSERT INTO accounts VALUES (?, ?, ?, ?)",
+                ("private_clean", salt1, digest1, MIN_PBKDF2_ITERS),
+            )
+            clean_conn.commit()
+            clean_conn.close()
+            clean_before = clean_db.read_bytes()
+            clean_output = io.StringIO()
+            with contextlib.redirect_stdout(clean_output):
+                clean_rc = storage_mod.main(["--db", str(clean_db), "audit-passwords"])
+            self.assertEqual(clean_rc, 0, clean_output.getvalue())
+            self.assertIn("all stored hashes pass", clean_output.getvalue())
+            self.assertNotIn("private_clean", clean_output.getvalue())
+            self.assertEqual(clean_db.read_bytes(), clean_before)
+
+            missing = Path(tmp) / "does-not-exist.db"
+            error_output = io.StringIO()
+            with contextlib.redirect_stderr(error_output):
+                missing_rc = storage_mod.main(["--db", str(missing), "audit-passwords"])
+            self.assertEqual(missing_rc, 2)
+            self.assertFalse(missing.exists(), "read-only audit must never create a database")
+
+            wrong_schema = Path(tmp) / "wrong-schema.sqlite"
+            schema_conn = sqlite3.connect(wrong_schema)
+            schema_conn.execute("CREATE TABLE accounts (name TEXT)")
+            schema_conn.commit()
+            schema_conn.close()
+            schema_before = wrong_schema.read_bytes()
+            schema_error = io.StringIO()
+            with contextlib.redirect_stderr(schema_error):
+                schema_rc = storage_mod.main(["--db", str(wrong_schema), "audit-passwords"])
+            self.assertEqual(schema_rc, 2)
+            self.assertIn("lacks password columns", schema_error.getvalue())
+            self.assertEqual(wrong_schema.read_bytes(), schema_before)
+
+            non_file = Path(tmp) / "not-a-database-file"
+            non_file.mkdir()
+            special_error = io.StringIO()
+            with contextlib.redirect_stderr(special_error):
+                special_rc = storage_mod.main(["--db", str(non_file), "audit-passwords"])
+            self.assertEqual(special_rc, 2)
+            self.assertIn("regular database file", special_error.getvalue())
+            self.assertEqual(list(non_file.iterdir()), [])
+
     # -- P1-A core protocol correctness & security regressions ------------------
 
     async def test_p1a_wire_layout_and_name_validation(self) -> None:
         """F-21 Big5-safe 999B/cstr truncation; F-29 name rules; F-31 8002 @12; F-34 6033 @16/@20."""
+        # H-25: server, protocol models and storage CLI share naming templates and byte-safe suffixes.
+        self.assertEqual(ServerConfig().default_char_name, DEFAULT_CHAR_NAME)
+        self.assertEqual(build_arg_parser().parse_args([]).char_name, DEFAULT_CHAR_NAME)
+        self.assertEqual(CharSummary().name, DEFAULT_GENERIC_CHAR_NAME)
+        self.assertEqual(RoomSummary().title, DEFAULT_ROOM_TITLE)
+        self.assertEqual(DEFAULT_ROOM_TITLE, "Room")
+        self.assertEqual(ROOM_TITLE_TEMPLATE.format(name="TestPlayer"), "TestPlayer's Room")
+        self.assertEqual(SYSTEM_SPEAKER_NAME, "System")
+        self.assertEqual(CLI_CREATE_CHAR_TEMPLATE.format(uid=1001), "Player_1001")
+        self.assertEqual(AUTO_NAME_FALLBACK_TEMPLATE.format(uid=1001), "Plr1001")
+        self.assertEqual((MAX_CHAR_NAME_BYTES, CHAR_NAME_SUFFIX_START, CHAR_NAME_SUFFIX_STOP), (14, 2, 1000))
+        suffixes = tuple(iter_unique_char_name_suffixes("測" * 7))
+        self.assertEqual(len(suffixes), 998)  # 2..999
+        self.assertEqual(suffixes[0], "測" * 6 + "2")  # does not split the 14B CP950 base
+        self.assertEqual(suffixes[-1], "測" * 5 + "999")
+        self.assertTrue(all(len(name.encode("cp950")) <= MAX_CHAR_NAME_BYTES for name in suffixes))
+        self.assertEqual(truncate_cp950_text("測" * 8), "測" * 7)
+        from server.fs_server import AccountSession
+        naming_server = FreeStyleServer(ServerConfig(db_path=""))
+        naming_server.accounts["suffix_seed"] = AccountSession(
+            account="suffix_seed", uid=1, ticket=b"", chars=[CharSummary(name="測" * 7)],
+        )
+        self.assertEqual(naming_server._unique_char_name("測" * 8), suffixes[0])
+
+        # H-27: five separate previews; client reads map IDs as signed i16 and hides all-negative rows.
+        map_previews = struct.pack("<hH", 17, 0) * 5
+        self.assertEqual(ServerConfig().room_maps, DEFAULT_ROOM_MAPS)
+        self.assertEqual(validate_room_maps([0, 17, 0x7FFF]), (0, 17, 0x7FFF))
+        for invalid_room_maps in ((), (1, 1), (-1,), (0x8000,), (True,), ("1",), "1,2", None):
+            with self.subTest(invalid_room_maps=invalid_room_maps):
+                with self.assertRaises(ValueError):
+                    validate_room_maps(invalid_room_maps)  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, "invalid room_maps"):
+            FreeStyleServer(ServerConfig(room_maps=(1, 1), db_path=""))
+        room_map_cli = build_arg_parser().parse_args(["--room-maps", "17, 20,32767"])
+        self.assertEqual(room_map_cli.room_maps, (17, 20, 0x7FFF))
+        self.assertEqual(validate_room_preview_map_id(0), 0)
+        self.assertEqual(validate_room_preview_map_id(0x7FFF), 0x7FFF)
+        self.assertEqual(pack_room_map_thumbnails(0x7FFF), struct.pack("<hH", 0x7FFF, 0) * 5)
+        self.assertEqual(RoomSummary(map_id=17).pack_body()[62:82], map_previews)
+        self.assertEqual(build_8024(1, "Map Preview", map_id=17)[62:82], map_previews)
+        for invalid_map_id in (-2, -1, 0x8000, 0xFFFF, 0x1FFFF):
+            with self.assertRaises(ValueError):
+                validate_room_preview_map_id(invalid_map_id)
+            with self.assertRaises(ValueError):
+                RoomSummary(map_id=invalid_map_id).pack_body()
+            with self.assertRaises(ValueError):
+                build_8024(1, "Invalid", map_id=invalid_map_id)
+            with self.assertRaises(ValueError):
+                FreeStyleServer(ServerConfig(default_map=invalid_map_id, db_path=""))
+        with contextlib.redirect_stderr(io.StringIO()):
+            for invalid_cli_map_id in ("32768", "65535"):
+                with self.assertRaises(SystemExit):
+                    build_arg_parser().parse_args(["--map-id", invalid_cli_map_id])
+            for invalid_room_maps in ("", "1,,2", "1,1", "-1", "32768", "north"):
+                with self.subTest(invalid_room_maps=invalid_room_maps):
+                    with self.assertRaises(SystemExit):
+                        build_arg_parser().parse_args(["--room-maps", invalid_room_maps])
+            with self.assertRaises(SystemExit):
+                build_arg_parser().parse_args(["--char-name", "測" * 8])
+        with self.assertRaises(ValueError):
+            FreeStyleServer(ServerConfig(default_char_name="測" * 8, db_path=""))
+
         # F-21: odd byte cut inside a 2-byte Big5 char drops the dangling lead byte.
         raw = "測試AB".encode("cp950")  # 2 + 2 + 1 + 1 = 6B
         self.assertEqual(truncate_cp950_bytes(raw, 3), "測".encode("cp950"))
@@ -2468,7 +3018,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(validate_account_name("System"))
         self.assertIsNone(validate_account_name("normal_user"))
 
-        # Wire: reserved new account -> 1004(-3); invalid char name via 1031 -> 1032(-2).
+        # Wire: reserved new account -> 1004(-3); true M-16 create rejects malformed names via 8037.
         bad = await self.new_client()
         bad.send(1003, build_1003("guest_hacker"))
         self.assertEqual(struct.unpack_from("<i", await bad.expect(1004), 0)[0], -3)
@@ -2477,16 +3027,14 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         c = await self.new_client()
         c.send(1003, build_1003("name_tester"))
         self.assertEqual(struct.unpack_from("<i", await c.expect(1004), 0)[0], 0)
-        for bad_name in ("System", "abc", "has/slash"):
-            req = bytearray(172)
-            req[70:85] = cstr(bad_name, 15)
-            c.send(1031, bytes(req))
-            self.assertEqual(struct.unpack("<i", await c.expect(1032)), (-2,))
-        # Overlong CP950 char name (16B) must also be rejected, never silently truncated.
-        req = bytearray(172)
-        req[70:85] = "測試籃球帳號名稱".encode("cp950") + b"\x00"
-        c.send(1031, bytes(req))
-        self.assertEqual(struct.unpack("<i", await c.expect(1032)), (-2,))
+        for bad_name, rc in (("System", -4), ("abc", -3), ("has/slash", -5)):
+            c.send(8036, self._create8036(bad_name))
+            self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, rc), bad_name)
+        # The fixed char[15] wire field can carry 15 non-NUL CP950 bytes, but only 14 are valid.
+        overlong_raw = "測試籃球帳號名A".encode("cp950")
+        self.assertEqual(len(overlong_raw), 15)
+        c.send(8036, self._create8036_raw_name(overlong_raw))
+        self.assertEqual(struct.unpack("<2i", await c.expect(8037)), (2, -3))
 
         # Wire F-31: on_8001 emits 20B begin with @12==1 with 12 rooms (room_no >= 10 included).
         for n in range(1, 13):
@@ -2516,6 +3064,49 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         w1.close()
         await w1.wait_closed()
 
+        # R57/F-17: bearer credentials and per-connection cipher keys must never enter logs.
+        probe_token = "LOG_SECRET_TOKEN"
+        with self.assertLogs("fs_server", level="INFO") as secret_logs:
+            token_probe = await self.new_client()
+            token_probe.send(1023, build_1023("missing_account", session_token=probe_token))
+            self.assertEqual(struct.unpack("<i", await token_probe.expect(1004)), (-1,))
+        captured_secret_logs = "\n".join(secret_logs.output)
+        self.assertNotIn(probe_token, captured_secret_logs)
+        self.assertNotIn("skey=", captured_secret_logs)
+        self.assertNotIn("ckey=", captured_secret_logs)
+        self.assertIsNotNone(token_probe.skey)
+        self.assertIsNotNone(token_probe.ckey)
+        for key in (token_probe.skey, token_probe.ckey):
+            self.assertNotIn(f"{key:08X}", captured_secret_logs.upper())
+            if len(str(key)) >= 8:
+                self.assertNotIn(str(key), captured_secret_logs)
+        self.assertIn("session_token_present=True", captured_secret_logs)
+        self.assertTrue(any(line.endswith("handshake OK") for line in secret_logs.output))
+
+        # Unknown packet diagnostics must not hex-dump opaque payloads that may contain secrets.
+        opaque_payload = b"OPAQUE_LOG_SECRET_PAYLOAD"
+        with self.assertLogs("fs_server", level="INFO") as opaque_logs:
+            unknown_client = await self.new_client()
+            unknown_client.send(65000, opaque_payload)
+            await unknown_client.expect_no_packet()
+        captured_opaque_logs = "\n".join(opaque_logs.output)
+        self.assertIn("UNHANDLED C->S pid=65000", captured_opaque_logs)
+        self.assertNotIn(opaque_payload.decode("ascii"), captured_opaque_logs)
+        self.assertNotIn(opaque_payload.hex(), captured_opaque_logs.lower())
+
+        # Table B: 20002 is accepted pre-auth, but only report length is logged, never report bytes.
+        report_secret = b"DIRECTX_REPORT_SECRET"
+        report_payload = (report_secret + b"\x00").ljust(2049, b"\x00")
+        with self.assertLogs("fs_server", level="WARNING") as report_logs:
+            report_client = await self.new_client()
+            report_client.send(20002, report_payload)
+            await report_client.expect_no_packet()
+        captured_report_logs = "\n".join(report_logs.output)
+        self.assertIn("20002", captured_report_logs)
+        self.assertIn("2049B", captured_report_logs)
+        self.assertNotIn(report_secret.decode("ascii"), captured_report_logs)
+        self.assertNotIn(report_secret.hex(), captured_report_logs.lower())
+
         # H-28b: valid 10 -> 11, then plaintext 12 with non-zero body -> EOF.
         r2, w2 = await asyncio.open_connection("127.0.0.1", self.cfg.port)
         w2.write(encode_plain(10, b""))
@@ -2531,19 +3122,27 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         w2.close()
         await w2.wait_closed()
 
-        # F-17a: authenticated-only PIDs before login are closed immediately (no reply).
+        # F-17a: auth-only PIDs close pre-login; keep 3407 gated until startup order is captured.
         for early_pid, body in ((6134, b""), (6099, struct.pack("<i", 0)),
                                 (6010, struct.pack("<i", 1) + b"\x00" * 17),
-                                (9184, struct.pack("<II", 1, 0))):
+                                (9184, struct.pack("<II", 1, 0)), (3407, struct.pack("<I", 0))):
             cl = await self.new_client()
             cl.send(early_pid, body)
             with self.assertRaises(asyncio.IncompleteReadError):
                 await cl.recv()
 
-        # F-17b: 6385 without redirect -> 1024(-1); 1031 without redirect/ticket -> 1024(-1).
+        # F-17b: 6385 without redirect -> 1024(-1); 1031 requires an exact 172B request.
         seed = await self.new_client()
         seed.send(1003, build_1003("victim"))
         self.assertEqual(struct.unpack_from("<i", await seed.expect(1004), 0)[0], 0)
+        req = bytearray(172)
+        req[4:45] = cstr("victim", 41)
+        req[70:85] = cstr("TestPlayer", 15)
+        req[155:171] = CLIENT_VERSION
+        for malformed in (bytes(req[:-1]), bytes(req) + bytes([0])):
+            bad_len = await self.new_client()
+            bad_len.send(1031, malformed)
+            self.assertEqual(struct.unpack("<i", await bad_len.expect(1024)), (-1,))
         no_red = await self.new_client()
         no_red.send(6385, b"")
         self.assertEqual(struct.unpack("<i", await no_red.expect(1024)), (-1,))
@@ -2678,7 +3277,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_p1a_host_leave_room_level_and_chat_rules(self) -> None:
         """F-18 P2P Host leave ends 2v2 immediately; F-19 room 6017 level refresh;
-        F-21 '/banana' passthrough + self-ban disconnect; F-35 type=12->0 & rate-limit."""
+        D-16 Game team-chat type=4 filtering and /announce type=9; F-21 '/banana' passthrough
+        + self-ban disconnect; F-35 type=12->0 & rate-limit."""
         self.cfg.gm_accounts = frozenset({"alice"})
         a = await self.enter_lobby("alice", char_name="AliceP1A")
         b = await self.enter_lobby("bob", char_name="BobP1A")
@@ -2739,6 +3339,37 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
         self.assertTrue(room.playing)
         self.assertEqual(room.host_account, "alice")
+        self.assertEqual((room.members["bob"].team, room.members["dave"].team), (1, 1))
+        await self.sync_barrier(a, b, c, d)
+
+        # D-16: static RE found a T_INFO_CHAT_020 path for non-9 chat when the participant-field
+        # equality helper matches (team/side is inferred); the server filters opposite teams too.
+        team_msg = b"team-only"
+        b.send(5001, struct.pack("<iI", 4, len(team_msg)) + team_msg + b"\x00")
+        for cl in (b, d):
+            p = await cl.expect(5002)
+            self.assertEqual(struct.unpack_from("<iB", p, 0), (4, 0))
+            self.assertEqual(read_cstr(p[5:20]), "BobP1A")
+            self.assertEqual(p[24:24 + len(team_msg) + 1], team_msg + b"\x00")
+        for cl in (a, c):
+            cl.send(20000, b"")
+            self.assertEqual((await cl.recv())[0], 20001)  # no cross-team chat frame
+
+        # D-05 / D-16: /announce uses type=9 in Game (the generic normal-chat path; the
+        # server's "System" sender follows the handler's sender-not-found display branch).
+        # Verify the server emits it to every in-game room member.
+        announce_body = "GAME_ANNOUNCE_PRIVACY_SENTINEL"
+        announcement = f"/announce {announce_body}".encode("ascii")
+        with self.assertLogs("fs_server", level="INFO") as announce_logs:
+            a.send(5001, struct.pack("<iI", 0, len(announcement)) + announcement + b"\x00")
+            for cl in (a, b, c, d):
+                p = await cl.expect(5002)
+                self.assertEqual(struct.unpack_from("<iB", p, 0), (9, 0))
+                self.assertEqual(read_cstr(p[5:20]), "System")
+                self.assertEqual(p[24:], announce_body.encode("ascii") + b"\x00")
+        captured_announce_logs = "\n".join(announce_logs.output)
+        self.assertNotIn(announce_body, captured_announce_logs)
+        self.assertIn(f"message_chars={len(announce_body)}", captured_announce_logs)
 
         # F-18: elected P2P Host (Alice) exits Game -> match ends immediately for ALL 3 remaining
         # players even though 2v1 could otherwise stay stuck in Game forever.
@@ -2780,17 +3411,29 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                         break
 
         # F-21: GM self-ban sends notices then closes THIS session too.
-        ban_cmd = b"/ban alice selftest"
-        a.send(5001, struct.pack("<iI", 0, len(ban_cmd)) + ban_cmd + b"\x00")
+        ban_reason = "SELF_BAN_PRIVACY_SENTINEL"
+        ban_cmd = f"/ban alice {ban_reason}".encode("ascii")
         seen_suspended = False
-        with self.assertRaises(asyncio.IncompleteReadError):
-            while True:
-                pid, pl = await a.recv()
-                if pid == 5002 and b"suspended" in pl[24:]:
-                    seen_suspended = True
+        with self.assertLogs("fs_server", level="INFO") as ban_logs:
+            a.send(5001, struct.pack("<iI", 0, len(ban_cmd)) + ban_cmd + b"\x00")
+            with self.assertRaises(asyncio.IncompleteReadError):
+                while True:
+                    pid, pl = await a.recv()
+                    if pid == 5002 and b"suspended" in pl[24:]:
+                        seen_suspended = True
+        captured_ban_logs = "\n".join(ban_logs.output)
+        self.assertNotIn(ban_reason, captured_ban_logs)
+        self.assertIn(f"reason_chars={len(ban_reason)}", captured_ban_logs)
         self.assertTrue(seen_suspended)
         self.assertTrue(self.server.accounts["alice"].banned)
         self.assertNotIn("alice", self.server.online)
+
+        # A reason-less in-game /ban uses the same shared fallback stored by the CLI.
+        default_ban_cmd = b"/ban alice"
+        b.send(5001, struct.pack("<iI", 0, len(default_ban_cmd)) + default_ban_cmd + b"\x00")
+        default_ban_notice = await b.expect(5002)
+        self.assertIn(DEFAULT_BAN_REASON.encode(ENCODING), default_ban_notice[24:])
+        self.assertEqual(self.server.accounts["alice"].ban_reason, DEFAULT_BAN_REASON)
 
         # F-35 rate-limit: 0.15s window drops rapid second message, accepts after the window.
         await self.sync_barrier(b, c, d)
@@ -3047,6 +3690,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
 
         # --- F-39 ENet: half-open per-IP cap, ACK establishes, 5s vs 20s expiry ---
         enet = ENetStunProtocol()
+        self.assertEqual(
+            (enet.retransmit_interval, enet.retransmit_max, enet.peer_idle_timeout,
+             enet.max_peers, enet.max_unestablished_per_ip, enet.unestablished_idle_timeout),
+            (0.25, 12, 20.0, 512, 16, 5.0),
+        )
         enet._send_raw = lambda addr, data: None  # type: ignore[method-assign]
 
         def send_connect(ip: str, port: int, cid: int) -> None:
@@ -3107,19 +3755,80 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         part.stun = StunReport(1, 0, "203.0.113.50", 5000, "203.0.113.50", 5000, 20, 0, 0)
         self.assertEqual(hs._normalized_endpoint(part).loc_ip, "203.0.113.50")  # direct public IP kept
 
-        # --- H-13: CLI flags parse & every ServerConfig field is wired in main() ---
+        # --- H-04: room IDs stay positive signed-i32 and wrap without colliding with live rooms ---
+        self.server._next_room_no = MAX_ROOM_NO
+        self.assertEqual(self.server.allocate_room_no(), MAX_ROOM_NO)
+        self.assertEqual(self.server._next_room_no, 1)
+        self.server.rooms.update({1: None, 2: None})
+        self.server._next_room_no = MAX_ROOM_NO + 1
+        self.assertEqual(self.server.allocate_room_no(), 3)
+        self.server.rooms.clear()
+        self.server._next_room_no = 1
+
+        # --- H-14: ENet tuning defaults remain stable and config reaches the live endpoint ---
+        tuned_cfg = ServerConfig(
+            host="127.0.0.1", port=0, p2p_port=0, p2p_handshake=False,
+            p2p_relay=False, db_path="", p2p_enet_retransmit_interval=0.5,
+            p2p_enet_retransmit_max=3, p2p_enet_peer_idle_timeout=30.0,
+            p2p_enet_max_peers=8, p2p_enet_max_unestablished_per_ip=2,
+            p2p_enet_unestablished_idle_timeout=1.5,
+        )
+        tuned_server = FreeStyleServer(tuned_cfg)
+        await tuned_server.start()
+        try:
+            tuned_enet = tuned_server.stun
+            self.assertIsNotNone(tuned_enet)
+            assert tuned_enet is not None
+            self.assertEqual(
+                (tuned_enet.retransmit_interval, tuned_enet.retransmit_max,
+                 tuned_enet.peer_idle_timeout, tuned_enet.max_peers,
+                 tuned_enet.max_unestablished_per_ip, tuned_enet.unestablished_idle_timeout),
+                (0.5, 3, 30.0, 8, 2, 1.5),
+            )
+            tuned_enet._send_raw = lambda addr, data: None  # type: ignore[method-assign]
+            for idx in range(2):
+                cmd = bytearray(40)
+                struct.pack_into(">HHI", cmd, 4, 1, 1400, 32768)
+                struct.pack_into(">I", cmd, 12, 2)
+                struct.pack_into("<I", cmd, 36, 0x3000 + idx)
+                tuned_enet._handle_connect(bytes(cmd), 0, ("198.51.100.77", 31000 + idx))
+            self.assertEqual(len(tuned_enet._peers), 2)
+            cmd = bytearray(40)
+            struct.pack_into(">HHI", cmd, 4, 1, 1400, 32768)
+            struct.pack_into(">I", cmd, 12, 2)
+            struct.pack_into("<I", cmd, 36, 0x3999)
+            tuned_enet._handle_connect(bytes(cmd), 0, ("198.51.100.77", 31999))
+            self.assertEqual(len(tuned_enet._peers), 2)  # configured per-IP half-open cap
+        finally:
+            await tuned_server.stop()
+        with self.assertRaises(ValueError):
+            ENetStunProtocol(max_peers=1, max_unestablished_per_ip=2)
+
+        # --- H-13/H-16: CLI flags parse & every ServerConfig field is wired in main() ---
+        self.assertEqual(ServerConfig().max_characters_per_account, MAX_CHARACTER_SLOTS)
+        with self.assertRaises(ValueError):
+            FreeStyleServer(ServerConfig(max_characters_per_account=MAX_CHARACTER_SLOTS + 1, db_path=""))
         ns = build_arg_parser().parse_args([
             "--handshake-timeout", "4.5", "--idle-timeout", "90",
             "--p2p-net-type", "2", "--p2p-init-timeout", "3",
             "--p2p-stun-timeout", "6", "--p2p-punch-timeout", "7",
             "--p2p-speed-timeout", "2.5", "--p2p-host-timeout", "8",
-            "--p2p-client-timeout", "11",
+            "--p2p-client-timeout", "11", "--p2p-enet-retransmit-interval", "0.5",
+            "--p2p-enet-retransmit-max", "3", "--p2p-enet-peer-idle-timeout", "30",
+            "--p2p-enet-max-peers", "8", "--p2p-enet-max-half-open-per-ip", "2",
+            "--p2p-enet-half-open-idle-timeout", "1.5", "--room-maps", "5,7,11",
+            "--default-char-type", "4", "--default-char-position", "2", "--default-char-height", "200",
         ])
         self.assertEqual(
             (ns.handshake_timeout, ns.idle_timeout, ns.p2p_net_type, ns.p2p_init_timeout,
              ns.p2p_stun_timeout, ns.p2p_punch_timeout, ns.p2p_speed_timeout,
-             ns.p2p_host_timeout, ns.p2p_client_timeout),
-            (4.5, 90.0, 2, 3.0, 6.0, 7.0, 2.5, 8.0, 11.0),
+             ns.p2p_host_timeout, ns.p2p_client_timeout,
+             ns.p2p_enet_retransmit_interval, ns.p2p_enet_retransmit_max,
+             ns.p2p_enet_peer_idle_timeout, ns.p2p_enet_max_peers,
+             ns.p2p_enet_max_half_open_per_ip, ns.p2p_enet_half_open_idle_timeout,
+             ns.room_maps, ns.default_char_type, ns.default_char_position, ns.default_char_height),
+            (4.5, 90.0, 2, 3.0, 6.0, 7.0, 2.5, 8.0, 11.0, 0.5, 3, 30.0, 8, 2, 1.5,
+             (5, 7, 11), 4, 2, 200),
         )
         tree = ast.parse(Path("server/fs_server.py").read_text())
         cfg_cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ServerConfig")
@@ -3133,18 +3842,157 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "ServerConfig"
         )
         self.assertEqual(cfg_fields - {k.arg for k in ctor.keywords}, set())
-        self.assertEqual(len(cfg_fields), 49)  # R14: R13(46) + initial_bp + initial_sp + channels_json
+        self.assertEqual(len(cfg_fields), 60)  # H-03 auto-char policy + H-27/H-16/H-14 policies
+        self.assertEqual(
+            (ServerConfig().default_char_type, ServerConfig().default_char_position,
+             ServerConfig().default_char_height),
+            (DEFAULT_CHAR_TYPE, DEFAULT_CHAR_POSITION, DEFAULT_CHAR_HEIGHT_CM),
+        )
+        default_cli = build_arg_parser().parse_args([])
+        self.assertEqual(
+            (default_cli.default_char_type, default_cli.default_char_position,
+             default_cli.default_char_height, default_cli.no_auto_create_char),
+            (DEFAULT_CHAR_TYPE, DEFAULT_CHAR_POSITION, DEFAULT_CHAR_HEIGHT_CM, False),
+        )
+        self.assertTrue(build_arg_parser().parse_args(["--no-auto-create-char"]).no_auto_create_char)
+        self.assertEqual(
+            (CharSummary().char_type, CharSummary().position, CharSummary().height),
+            (DEFAULT_CHAR_TYPE, DEFAULT_CHAR_POSITION, DEFAULT_CHAR_HEIGHT_CM),
+        )
+        lobby_record = build_6017_add_user("Template")
+        self.assertEqual(struct.unpack_from("<3i", lobby_record, 49),
+                         (DEFAULT_CHAR_POSITION, DEFAULT_CHAR_TYPE, 0))
+        self.assertEqual(struct.unpack_from("<i", lobby_record, 61)[0], DEFAULT_CHAR_HEIGHT_CM)
+        self.assertEqual(
+            struct.unpack_from("<8i", build_8037_sub0()),
+            (0, DEFAULT_CHAR_POSITION, DEFAULT_CHAR_TYPE, 0,
+             MIN_CHAR_HEIGHT_CM, MAX_CHAR_HEIGHT_CM, DEFAULT_CHAR_HEIGHT_CM, 300),
+        )
+        p8044 = struct.unpack("<26i", build_8044())
+        self.assertEqual(p8044[:4], (0, DEFAULT_CHAR_HEIGHT_CM, MIN_CHAR_HEIGHT_CM, MAX_CHAR_HEIGHT_CM))
+        for invalid_char_type in (0, 6, True, 1.0):
+            with self.subTest(char_type=invalid_char_type), self.assertRaises(ValueError):
+                CharSummary(char_type=invalid_char_type)
+        self.assertEqual(validate_default_char_template(5, 2, MAX_CHAR_HEIGHT_CM), (5, 2, 200))
+        self.assertEqual(validate_default_char_template(1, 0, MIN_CHAR_HEIGHT_CM), (1, 0, 160))
+        # Explicit Win9 input normalization is a separate, unverified compatibility policy.
+        for raw_height, expected_height in ((119, 180), (120, 160), (160, 160), (180, 180),
+                                            (200, 200), (220, 200), (221, 180), (True, 180)):
+            self.assertEqual(normalize_create_char_height_cm(raw_height), expected_height)
+        for template in ((0, 0, 180), (6, 0, 180), (1, 3, 180), (1, 0, 159),
+                         (1, 0, 201), (True, 0, 180), (1, False, 180),
+                         (1, 0, True), (1, 0, 180.0)):
+            with self.subTest(default_char_template=template), self.assertRaises(ValueError):
+                FreeStyleServer(ServerConfig(
+                    default_char_type=template[0], default_char_position=template[1],
+                    default_char_height=template[2], db_path="",
+                ))
+        with contextlib.redirect_stderr(io.StringIO()):
+            for option, value in (("--default-char-type", "0"),
+                                  ("--default-char-position", "3"),
+                                  ("--default-char-height", "201")):
+                with self.assertRaises(SystemExit):
+                    build_arg_parser().parse_args([option, value])
+
+        # H-03: opt-in template values configure both sync/setup and async account creation;
+        # their default outfit still goes through the character-specific asset filter.
+        template_server = FreeStyleServer(ServerConfig(
+            db_path="", default_char_type=4, default_char_position=2, default_char_height=200,
+        ))
+        sync_template = template_server.get_or_create_account("template_sync", "127.0.0.1").chars[0]
+        async_template = (await template_server.get_or_create_account_async(
+            "template_async", "127.0.0.1"
+        )).chars[0]
+        for char in (sync_template, async_template):
+            self.assertEqual((char.char_type, char.position, char.height), (4, 2, 200))
+            self.assertEqual(char.items, default_items(4))
+
+        no_auto_server = FreeStyleServer(ServerConfig(db_path="", auto_create_char=False))
+        self.assertEqual(no_auto_server.get_or_create_account("sync_empty", "127.0.0.1").chars, [])
+        self.assertEqual(
+            (await no_auto_server.get_or_create_account_async("async_empty", "127.0.0.1")).chars,
+            [],
+        )
+
+        # An existing empty account follows the same opt-out; enabling the compatibility
+        # policy later may materialize the private template, but this is not official behavior.
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "empty-template.db")
+            common = dict(
+                host="127.0.0.1", port=0, p2p_port=-1, p2p_relay=False,
+                p2p_handshake=False, db_path=db_path, save_interval=0,
+            )
+            seed_server = FreeStyleServer(ServerConfig(**common, auto_create_char=False))
+            await seed_server.start()
+            try:
+                seeded = await seed_server.get_or_create_account_async("emptytemplate", "127.0.0.1")
+                self.assertEqual(seeded.chars, [])
+            finally:
+                await seed_server.stop()
+
+            no_auto_reload = FreeStyleServer(ServerConfig(**common, auto_create_char=False))
+            await no_auto_reload.start()
+            try:
+                self.assertEqual(no_auto_reload.accounts["emptytemplate"].chars, [])
+            finally:
+                await no_auto_reload.stop()
+
+            auto_reload = FreeStyleServer(ServerConfig(
+                **common, auto_create_char=True, default_char_type=4,
+                default_char_position=2, default_char_height=200,
+            ))
+            await auto_reload.start()
+            try:
+                restored = auto_reload.accounts["emptytemplate"].chars[0]
+                self.assertEqual((restored.char_type, restored.position, restored.height), (4, 2, 200))
+                self.assertEqual(restored.items, default_items(4))
+            finally:
+                await auto_reload.stop()
+
         ap = build_arg_parser()
-        cli = ap.parse_args(["--initial-bp", "7500", "--initial-sp", "25", "--channels-json", "ch.json"])
-        self.assertEqual((cli.initial_bp, cli.initial_sp, cli.channels_json), (7500, 25, "ch.json"))
+        cli = ap.parse_args([
+            "--initial-bp", "7500", "--initial-sp", "25", "--channels-json", "ch.json",
+            "--max-characters", "2",
+        ])
+        self.assertEqual(
+            (cli.initial_bp, cli.initial_sp, cli.channels_json, cli.max_characters),
+            (7500, 25, "ch.json", 2),
+        )
 
         # --- storage CLI: passwd --create validates account name & avoids char-name collision ---
         with tempfile.TemporaryDirectory() as tmp:
             db = str(Path(tmp) / "cli.db")
-            rc_bad = storage_mod.main(["--db", db, "passwd", "guest_1", "--create", "--password", "pw"])
+            too_high_db = str(Path(tmp) / "too-high.db")
+            with contextlib.redirect_stdout(io.StringIO()) as too_high_out:
+                rc_high_iters = storage_mod.main([
+                    "--db", too_high_db, "passwd", "cli_user", "--create",
+                    "--iterations", str(MAX_PBKDF2_ITERS + 1),
+                ])
+            self.assertEqual(rc_high_iters, 2)
+            self.assertIn("local maximum", too_high_out.getvalue())
+            self.assertFalse(Path(too_high_db).exists(), "invalid KDF configuration must not create/open the DB")
+            with patch.object(storage_mod.getpass, "getpass", side_effect=AssertionError("must validate before prompting")):
+                rc_bad = storage_mod.main(["--db", db, "passwd", "guest_1", "--create"])
             self.assertEqual(rc_bad, 2)
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    storage_mod._build_cli().parse_args([
+                        "passwd", "cli_user", "--password", "pw",
+                    ])
+                with self.assertRaises(SystemExit):
+                    storage_mod._build_cli().parse_args([
+                        "ban", "cli_user", "--reason", "private moderation details",
+                    ])
+            if os.name == "posix":
+                os.chmod(db, 0o644)
             st = AccountStore(db)
             st.open()
+            if os.name == "posix":
+                for sensitive_file in (db, db + "-wal", db + "-shm"):
+                    self.assertEqual(
+                        stat.S_IMODE(os.stat(sensitive_file).st_mode), 0o600,
+                        f"SQLite credential file must be owner-only: {sensitive_file}",
+                    )
             try:
                 self.assertFalse(st.account_exists("guest_1"))
                 next_uid, _ = st.counters()
@@ -3154,18 +4002,64 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 from server.fs_server import AccountSession
                 seed = AccountSession(
                     account="seed", uid=uid0, ticket=b"A" * 36,
-                    chars=[CharSummary(char_id=st.reserve_char_id(), name=f"Player_{next_uid + 1}")],
+                    chars=[
+                        CharSummary(char_id=st.reserve_char_id(), name=f"Player_{next_uid + 1}"),
+                        CharSummary(char_id=st.reserve_char_id(), name="測" * 7),
+                    ],
                 )
                 st.save_account(seed)
+                self.assertEqual(st.unique_char_name("測" * 8), "測" * 6 + "2")
             finally:
                 st.close()
-            rc_ok = storage_mod.main(["--db", db, "passwd", "cli_user", "--create", "--password", "pw"])
+            with patch("sys.stdin", io.StringIO("pw\n")):
+                with patch.object(storage_mod.getpass, "getpass", side_effect=AssertionError("stdin mode must not prompt")):
+                    rc_ok = storage_mod.main([
+                        "--db", db, "passwd", "cli_user", "--create", "--password-stdin",
+                    ])
             self.assertEqual(rc_ok, 0)
+            with patch.object(storage_mod.getpass, "getpass", side_effect=["pw2", "pw2"]) as prompt:
+                rc_update = storage_mod.main(["--db", db, "passwd", "cli_user"])
+            self.assertEqual(rc_update, 0)
+            self.assertEqual(prompt.call_count, 2)
+            rc_default_ban = storage_mod.main(["--db", db, "ban", "cli_user"])
+            self.assertEqual(rc_default_ban, 0)
+            st_default = AccountStore(db)
+            st_default.open()
+            try:
+                default_rows = {r["account"]: r for r in st_default.load_all()}
+                self.assertEqual(default_rows["cli_user"]["ban_reason"], DEFAULT_BAN_REASON)
+            finally:
+                st_default.close()
+            with patch("sys.stdin", SimpleNamespace(
+                isatty=lambda: True, readline=lambda: self.fail("must not read from a TTY")
+            )):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc_tty_reason = storage_mod.main([
+                        "--db", db, "ban", "cli_user", "--reason-stdin",
+                    ])
+            self.assertEqual(rc_tty_reason, 2)
+            for invalid_reason in ("\n", "private\x00reason\n"):
+                with patch("sys.stdin", io.StringIO(invalid_reason)):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        rc_bad_reason = storage_mod.main([
+                            "--db", db, "ban", "cli_user", "--reason-stdin",
+                        ])
+                self.assertEqual(rc_bad_reason, 2)
+            with patch("sys.stdin", io.StringIO("private moderation details\n")):
+                rc_ban = storage_mod.main([
+                    "--db", db, "ban", "cli_user", "--reason-stdin",
+                ])
+            self.assertEqual(rc_ban, 0)
             st2 = AccountStore(db)
             st2.open()
             try:
                 rows = {r["account"]: r for r in st2.load_all()}
                 self.assertEqual(rows["cli_user"]["chars"][0].name, f"Player_{next_uid + 1}2")
+                self.assertEqual(rows["cli_user"]["ban_reason"], "private moderation details")
+                self.assertTrue(verify_password(
+                    "pw2", rows["cli_user"]["pw_salt"], rows["cli_user"]["pw_hash"],
+                    rows["cli_user"]["pw_iters"],
+                ))
             finally:
                 st2.close()
 
@@ -3182,6 +4076,15 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         struct.pack_into("<i", p, 63, -1)
         struct.pack_into("<i", p, 67, team)
         struct.pack_into("<H", p, 71, sp_type)
+        return bytes(p)
+
+    @staticmethod
+    def _create8036_raw_name(raw_name: bytes) -> bytes:
+        """Build a commit with exact name-field bytes (including a full non-NUL 15B field)."""
+        if len(raw_name) > 15:
+            raise ValueError("8036 name field is exactly 15 bytes")
+        p = bytearray(SmokeTest._create8036("WireName"))
+        p[8:23] = raw_name.ljust(15, b"\x00")
         return bytes(p)
 
     @staticmethod
@@ -3218,6 +4121,13 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(struct.unpack_from("<i", await c.expect(1004), 0)[0], 0)
             acct = self.server.accounts["newbie"]
             self.assertEqual(acct.chars, [])
+
+            # Table B: 8310 keeps an empty-account dormancy/VIP panel well-formed but grants nothing.
+            before_empty_state = (acct.points, acct.cash, len(acct.chars), acct.trophies)
+            c.send(8310, b"")
+            self.assertEqual(await c.expect(6222), build_6222(0, acct.trophies))
+            self.assertEqual(await c.expect(6220), build_6220(0))
+            self.assertEqual((acct.points, acct.cash, len(acct.chars), acct.trophies), before_empty_state)
 
             c.send(6134, b"")
             self.assertEqual(struct.unpack("<4i", await c.expect(6135))[:2], (0, 1))
@@ -3327,8 +4237,74 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             await fresh.expect(1004)
             self.assertEqual(self.server.accounts["brandnew"].chars, [])
 
+            # H-16: operators may lower (not raise above 3) the account creation cap.
+            self.server.cfg.max_characters_per_account = 2
+            fresh.send(6134, b"")
+            slots = await fresh.expect(6135)
+            self.assertEqual(struct.unpack("<4i", slots)[:2], (0, 1))
+            self.assertEqual(struct.unpack("<6i", await fresh.expect(8498)), (0, 0, 0, 1, 0, 0))
+            for nm in ("PolicyOne", "PolicyTwo"):
+                fresh.send(8036, self._create8036(nm))
+                self.assertEqual(struct.unpack("<2i", await fresh.expect(8037)), (2, 1), nm)
+            fresh.send(8036, self._create8036("PolicyThree"))
+            self.assertEqual(struct.unpack("<2i", await fresh.expect(8037)), (2, -10))
+            fresh.send(6134, b"")
+            slots = await fresh.expect(6135)
+            self.assertEqual(struct.unpack("<4i", slots)[:2], (2, 0))
+            self.assertEqual(struct.unpack("<6i", await fresh.expect(8498)), (0, 0, 0, 1, 0, 0))
+
     async def test_r13_itemshop_and_myitemshop(self) -> None:
-        """M-11 ItemShop/MyItemShop 8 PIDs + F-19 shop stage isolation + F-21/F-28 persistence."""
+        """M-11 ItemShop/MyItemShop, D-12 quote/lock flow, shop isolation and persistence."""
+        import xml.etree.ElementTree as ET
+
+        # Full product-asset census: XOR-wrapped XML must be decoded as CP950 before
+        # ElementTree sees it. Keep the one source-malformed, non-shop BML fail-closed.
+        product_paks = sorted(
+            p for p in ROOT.glob("*.pak")
+            if p.name.casefold().startswith("item") and p.name.casefold() != "item_text.pak"
+        )
+        bml_count = 0
+        malformed_bml: list[tuple[str, str]] = []
+        cp950_asset: tuple[bytes, ET.Element] | None = None
+        for archive in product_paks:
+            for name, raw in iter_entries(str(archive)):
+                if not re.fullmatch(r"i\d+\.bml", name, re.IGNORECASE):
+                    continue
+                bml_count += 1
+                decoded = _decode_bml(raw)
+                try:
+                    root = ET.fromstring(decoded)
+                except ET.ParseError:
+                    malformed_bml.append((archive.name.casefold(), name.casefold()))
+                    continue
+                if archive.name.casefold() == "item.pak" and name.casefold() == "i2411121.bml":
+                    cp950_asset = (raw, root)
+        self.assertEqual(len(product_paks), 212)
+        self.assertEqual(bml_count, 9479)
+        self.assertEqual(malformed_bml, [("item50.pak", "i2216173.bml")])
+        if cp950_asset is None:
+            self.fail("expected CP950 product BML i2411121.bml")
+        encoded_bml, bml_root = cp950_asset
+        self.assertEqual(bml_root.findtext("channel"), "8")
+        self.assertIn("＊", bml_root.findtext(".//mesh") or "")
+        with self.assertRaises(ET.ParseError):
+            ET.fromstring(_decode_bml(encoded_bml).encode(ENCODING))
+
+        # The client text tables contain identifiers/names/descriptions only; no
+        # price or requirement-level data can be safely imported from these PAKs.
+        for archive_name, table_name, expected_header in (
+            ("item_text.pak", "itemshop.txt", ["ItemCode", "PakNum", "ItemName", "Comment"]),
+            ("text_data.pak", "skillshop.txt", ["SkillNo", "Kind", "Name", "Comment", "Description"]),
+            ("text_data.pak", "trainingshop.txt", ["TrainingNo", "Name", "Comment"]),
+        ):
+            archive_path = ROOT / archive_name
+            table_bytes = next(
+                raw for name, raw in iter_entries(str(archive_path))
+                if name.casefold() == table_name.casefold()
+            )
+            header = table_bytes.decode(ENCODING).splitlines()[0].split("\t")
+            self.assertEqual(header, expected_header, f"{archive_name}:{table_name}")
+
         with tempfile.TemporaryDirectory() as tmp:
             db = str(Path(tmp) / "shop.db")
             await self._restart_server(db_path=db)
@@ -3435,12 +4411,15 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((kind66, pg66), (2, 0))
             self.assertGreaterEqual(total66, 3)  # starter upper + 321401 + 321402
             self.assertEqual(len(p66), 17 + 39 * cnt66)
-            by_code: dict[int, tuple[int, int]] = {}
+            by_code: dict[int, tuple[int, int, int, int]] = {}
             for i in range(cnt66):
-                uid_e, code_e, _z, _h, eq_e = struct.unpack_from("<iiiHi", p66, 16 + 39 * i)
-                by_code[code_e] = (uid_e, eq_e)
-            uid1, _ = by_code[321401]
-            uid2, _ = by_code[321402]
+                uid_e, code_e, d8_e, d12_e, eq_e = struct.unpack_from("<iiiHi", p66, 16 + 39 * i)
+                by_code[code_e] = (uid_e, d8_e, d12_e, eq_e)
+            for code_e in (321401, 321402):
+                self.assertEqual(by_code[code_e][1], cat.items[code_e].sell_bp)  # quote matches local BP refund
+                self.assertEqual(by_code[code_e][2], 0)  # d12: item is initially unlocked
+            uid1 = by_code[321401][0]
+            uid2 = by_code[321402][0]
 
             # Equip 321401: displaces starter upper 2313381 FIRST, then equips (@8 is item_code!).
             a.send(6069, struct.pack("<4i", 0, uid1, 0, 0))
@@ -3466,6 +4445,31 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             await a.expect(6011)
             await a.expect(6096)
 
+            # D-12: 6213 irreversibly locks the owned item; 6214{0} triggers a 6065 refresh.
+            a.send(6213, struct.pack("<2i", uid2, 321402))
+            self.assertEqual(struct.unpack("<i", await a.expect(6214)), (0,))
+            a.send(6065, struct.pack("<3i", 2, 0, 0))
+            p66_locked = await a.expect(6066)
+            locked_row = None
+            cnt_locked = struct.unpack_from("<i", p66_locked, 12)[0]
+            for i in range(cnt_locked):
+                uid_e, code_e, quote_e, lock_e, eq_e = struct.unpack_from("<iiiHi", p66_locked, 16 + 39 * i)
+                if code_e == 321402:
+                    locked_row = (uid_e, quote_e, lock_e, eq_e)
+                    break
+            self.assertIsNotNone(locked_row)
+            self.assertEqual(locked_row, (uid2, cat.items[321402].sell_bp, 1, 1))
+            # Repeated lock is idempotent; a mismatched UID/code pair cannot target another row.
+            a.send(6213, struct.pack("<2i", uid2, 321402))
+            self.assertEqual(struct.unpack("<i", await a.expect(6214)), (0,))
+            a.send(6213, struct.pack("<2i", uid2, 321401))
+            self.assertEqual(struct.unpack("<i", await a.expect(6214)), (-1,))
+            bp_before_locked_sale = acct.current_char().bp
+            a.send(6069, struct.pack("<4i", 4, uid2, 0, 0))
+            self.assertEqual(self._parse_6070_chain(await a.expect(6070)), [(4, -1, 321402, 0)])
+            self.assertEqual(acct.current_char().bp, bp_before_locked_sale)
+            self.assertTrue(next(o for o in acct.current_char().owned_items if o.item_uid == uid2).locked)
+
             # 6063{0} back to Lobby -> watcher receives op=1 re-add (never op=2 after op=3).
             a.send(6063, struct.pack("<i", 0))
             self.assertEqual(struct.unpack("<i", await a.expect(6064)), (0,))
@@ -3482,12 +4486,13 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             codes_owned = {o.item_code: o for o in re_s.owned_items}
             self.assertNotIn(321401, codes_owned)
             self.assertTrue(codes_owned[321402].equipped)
+            self.assertTrue(codes_owned[321402].locked)
             self.assertEqual(re_s.equipped_item(4), 321402)
             all_uids = [o.item_uid for c in self.server.accounts.values() for ch in c.chars for o in ch.owned_items]
             self.assertEqual(len(all_uids), len(set(all_uids)))
 
     async def test_r13_skillshop_and_myskillshop(self) -> None:
-        """M-11 SkillShop/MySkillShop 6 PIDs: 6101/6105/6107/6113/6115/6117/6119 + prereq -3."""
+        """M-11 SkillShop/MySkillShop 7 C2S PIDs plus prereq -3 and kind=5 fallback."""
         c = await self.enter_lobby("skiller", char_name="SkillGuy")
         await self.await_lobby_self(c, "skiller")
         acct = self.server.accounts["skiller"]
@@ -3499,10 +4504,16 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await c.expect(6011)
         self.assertEqual(self.server.online["skiller"].stage, "skillshop")
 
+        # The original fifth SkillShop tab is ActionSlot (6880+), not 6105 kind=5.
+        # Retain an empty, harmless compatibility response for non-client kind=5 requests.
+        c.send(6105, struct.pack("<2i", 5, 0))
+        self.assertEqual(await c.expect(6106), struct.pack("<4i", 5, 0, 0, 0))
+
         c.send(6105, struct.pack("<2i", 2, 0))
         p106 = await c.expect(6106)
-        k106, tot106, pg106, cnt106 = struct.unpack_from("<4i", p106, 0)
+        k106, total106, pg106, cnt106 = struct.unpack_from("<4i", p106, 0)
         self.assertEqual((k106, pg106, cnt106), (2, 0, 6))
+        self.assertEqual(total106, len(self.server.catalog.skills_for_kind(2)))
         self.assertEqual(len(p106), 16 + 36 * cnt106)
         t0, id0, _sp0, bp_cost0 = struct.unpack_from("<4i", p106, 16)
         self.assertEqual((t0, id0, bp_cost0), (2, 0, 3000))
@@ -3558,6 +4569,65 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await c.expect(6116)), 18)
         self.assertEqual(acct.current_char().learned_skills, ((2, 0),))
         self.assertEqual(acct.current_char().equipped_skills, ())
+
+        # `extra_slots` affects 6116 directly; RE does not tie this entitlement to 6880+.
+        acct.replace_selected_char(replace(acct.current_char(), extra_slots=2))
+        c.send(6115, struct.pack("<i", 2))
+        p116_ext = await c.expect(6116)
+        self.assertEqual(struct.unpack_from("<i", p116_ext, 0)[0], 7)
+        acct.replace_selected_char(replace(acct.current_char(), extra_slots=99))
+        c.send(6115, struct.pack("<i", 2))
+        p116_cap = await c.expect(6116)
+        self.assertEqual(struct.unpack_from("<i", p116_cap, 0)[0], 20)
+
+    async def test_r15_m19_action_slot_readonly_fallbacks(self) -> None:
+        """RE-verified ActionSlot query replies are well-formed and never mutate 6116 state."""
+        c = await self.enter_lobby("actionuser", char_name="ActionHero")
+        await self.await_lobby_self(c, "actionuser")
+        acct = self.server.accounts["actionuser"]
+        original_char = acct.current_char()
+        self.assertIsNotNone(original_char)
+
+        # The original fifth SkillShop radio enters the ActionSlot panel and requests 6880.
+        c.send(6101, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await c.expect(6102)), (0,))
+        await c.expect(6011)
+        self.assertEqual(self.server.online["actionuser"].stage, "skillshop")
+        c.send(6880)
+        self.assertEqual(await c.expect(6881), struct.pack("<i", 0))
+
+        async def assert_malformed_query_is_ignored(request_pid: int) -> None:
+            c.send(request_pid, b"\x00")
+            with self.assertRaises(asyncio.TimeoutError):
+                await asyncio.wait_for(c.recv(), timeout=0.1)
+
+        # The query endpoints are strictly 0B; extra bytes must not trigger a reply or close.
+        await assert_malformed_query_is_ignored(6880)
+        self.assertEqual(acct.current_char(), original_char)
+
+        # MySkillShop list replies use u16 count headers; no ActionSlot rows are fabricated.
+        c.send(6101, struct.pack("<i", 0))
+        self.assertEqual(struct.unpack("<i", await c.expect(6102)), (0,))
+        await c.expect(6011)
+        c.send(6101, struct.pack("<i", 1))
+        self.assertEqual(struct.unpack("<i", await c.expect(6102)), (0,))
+        await c.expect(6011)
+        self.assertEqual(self.server.online["actionuser"].stage, "myskillshop")
+
+        for request_pid in (6886, 6888, 6890, 6897):
+            await assert_malformed_query_is_ignored(request_pid)
+
+        list_replies = ((6886, 6887), (6888, 6889), (6890, 6891))
+        for request_pid, response_pid in list_replies:
+            c.send(request_pid)
+            self.assertEqual(await c.expect(response_pid), struct.pack("<H", 0))
+        c.send(6897)
+        self.assertEqual(await c.expect(6898), struct.pack("<h", 0))
+        # RE's 6898 success callback issues the three list requests; simulate those client sends.
+        for request_pid, response_pid in list_replies:
+            c.send(request_pid)
+            self.assertEqual(await c.expect(response_pid), struct.pack("<H", 0))
+        self.assertEqual(acct.current_char(), original_char)
 
     async def test_r13_room_modes_passwords_and_match_settlement(self) -> None:
         """F-20 6032 @4/@8 + F-26 6053 + F-27 5505/40002 + F-24 GM replace + M-17/D-17 settle."""
@@ -3875,7 +4945,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(room.allow_observer)
 
     async def test_r14_room_quickbag_and_shop_gm_refresh(self) -> None:
-        """5060->5061 outfit chain/6017, 6040{0} no-op, and F-19 40001 refresh inside shops."""
+        """Room quick-bag 5060/6213 refresh, 6017, GM balance sync, and shop refresh."""
         self.cfg.gm_accounts = frozenset({"r14_gm"})
         c = await self.enter_lobby("r14_gm", char_name="ShopHero14")
         await self.await_lobby_self(c, "r14_gm")
@@ -3902,6 +4972,18 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(struct.unpack_from("<i", p_avatar, 0)[0], 1)
         self.assertTrue(next(o for o in acct.current_char().owned_items if o.item_uid == uid).equipped)
 
+        # Item-lock flow also runs from the Room quick-bag overlay; 6214{0} then sends 6065.
+        c.send(6213, struct.pack("<2i", uid, code))
+        self.assertEqual(struct.unpack("<i", await c.expect(6214)), (0,))
+        self.assertTrue(next(o for o in acct.current_char().owned_items if o.item_uid == uid).locked)
+        c.send(6065, struct.pack("<3i", 12, 0, 0))
+        p66 = await c.expect(6066)
+        cnt66 = struct.unpack_from("<i", p66, 12)[0]
+        row66 = [struct.unpack_from("<iiiHi", p66, 16 + 39 * i) for i in range(cnt66)
+                 if struct.unpack_from("<i", p66, 20 + 39 * i)[0] == code]
+        self.assertEqual(len(row66), 1)
+        self.assertEqual(row66[0][3], 1)  # d12 lock state
+
         c.send(5060, struct.pack("<2i", 4, uid))  # quick bag does not sell
         rejected = self._parse_6070_chain(await c.expect(5061))
         self.assertEqual(rejected[0][:2], (4, -4))
@@ -3911,6 +4993,19 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.TimeoutError):
             await asyncio.wait_for(c.recv(), 0.06)
         self.assertEqual(room.map_id, old_map)
+
+        # Room's own dispatcher has no 6077 binding, but common sub_5ECE70 runs
+        # before slot[43] and updates the current CharManager balance fields.
+        for op, value in ((4, 8765), (5, 321)):
+            c.send(40001, struct.pack("<3i", op, value, 0))
+            self.assertEqual(struct.unpack("<3i", await c.expect(40000)), (op, 1, value))
+            current = acct.current_char()
+            self.assertIsNotNone(current)
+            self.assertEqual(
+                struct.unpack("<3i", await c.expect(6077)),
+                (0, current.sp, current.bp),
+            )
+        self.assertEqual((acct.current_char().bp, acct.current_char().sp), (8765, 321))
 
         c.send(8007, struct.pack("<i", 0))
         self.assertEqual(struct.unpack("<i", await c.expect(4002)), (0,))
@@ -3986,6 +5081,36 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             ch_over = CharSummary(level=MAX_CHAR_LEVEL)
             object.__setattr__(ch_over, "level", MAX_CHAR_LEVEL + 99)
             self.assertEqual(struct.unpack_from("<i", build_6011(ch_over), 35)[0], MAX_CHAR_LEVEL)
+
+            # H-12 cross-layer audit: persistence clamping and catalog skill gates must use
+            # the same protocol constant, not another literal 45.
+            self.assertEqual(CATALOG_MAX_CHAR_LEVEL, MAX_CHAR_LEVEL)
+            self.assertEqual(storage_mod.MAX_CHAR_LEVEL, MAX_CHAR_LEVEL)
+            catalog = load_catalog()
+            self.assertTrue(catalog.skills)
+            raw_skill_caps = [1 + (skill_id // 8) * 5
+                              for kind, skill_id in catalog.skills if kind in (2, 3)]
+            capped_skill_levels = [skill.req_level for (kind, _), skill in catalog.skills.items()
+                                   if kind in (2, 3)]
+            self.assertGreater(max(raw_skill_caps), MAX_CHAR_LEVEL)
+            self.assertEqual(max(capped_skill_levels), MAX_CHAR_LEVEL)
+            cap_store = AccountStore(":memory:")
+            cap_store.open()
+            try:
+                conn = cap_store._require()
+                with conn:
+                    conn.execute(
+                        "INSERT INTO accounts(name, uid, created_at) VALUES (?, ?, ?)",
+                        ("cap_probe", INITIAL_ACCOUNT_UID, time.time()),
+                    )
+                    conn.execute(
+                        "INSERT INTO characters(char_id, account, slot, name, level) VALUES (?, ?, ?, ?, ?)",
+                        (1, "cap_probe", 0, "CapProbe", MAX_CHAR_LEVEL + 99),
+                    )
+                loaded = cap_store.load_all()
+                self.assertEqual(loaded[0]["chars"][0].level, MAX_CHAR_LEVEL)
+            finally:
+                cap_store.close()
 
             uid_db = str(Path(tmp) / "uid.db")
             store = AccountStore(uid_db)

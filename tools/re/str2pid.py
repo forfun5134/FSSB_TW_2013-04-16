@@ -6,7 +6,7 @@ import os as _os, sys, json, struct, bisect, re
 HERE = _os.path.dirname(_os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from pe import DATA
-from cparse import FUNCS, BODIES, ADDR2IDX
+from cparse import ADDR2IDX
 
 with open(_os.path.join(HERE, 'index.json')) as f:
     FUNCS_J = json.load(f)['funcs']
@@ -30,9 +30,6 @@ for pid, e in P2P.items():
             h = b.get('handler')
             if h:
                 HANDLER_MAP.setdefault(h, set()).add(f"P2P_{k.upper()}:{pid}")
-for s in INV.get('tcp_c2s_const', []):
-    pass
-
 # game vtable slot -> P2P PIDs that invoke that slot on `this` / game object
 GAME_VTABLE = {
     '0x10acf9c': 'GamePlayGround', '0x10ad484': 'GamePractice', '0x10b00d4': 'Game',

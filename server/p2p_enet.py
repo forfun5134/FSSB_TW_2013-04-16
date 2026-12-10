@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import struct
 import time
 from dataclasses import dataclass, field
@@ -70,6 +71,15 @@ MAX_PEERS = 512
 MAX_UNESTABLISHED_PER_IP = 16
 UNESTABLISHED_IDLE_TIMEOUT = 5.0
 
+# H-14 operational bounds for the CLI-tunable values below. MTU/window clamps and the 100ms
+# maintenance tick are protocol/internal implementation limits, not deployment policy knobs.
+MIN_RETRANSMIT_INTERVAL = 0.05
+MAX_RETRANSMIT_INTERVAL = 10.0
+MAX_RETRANSMIT_RETRIES = 100
+MAX_CONFIGURED_PEERS = 65_536
+MAX_PEER_IDLE_TIMEOUT = 86_400.0
+MAX_UNESTABLISHED_IDLE_TIMEOUT = 600.0
+
 
 @dataclass
 class _Outgoing:
@@ -108,9 +118,51 @@ def _clamp_window(w: int) -> int:
 
 
 class ENetStunProtocol(asyncio.DatagramProtocol):
-    """Asyncio datagram endpoint implementing just enough ENet 1.1-variant server for 32102."""
+    """Asyncio datagram endpoint implementing just enough ENet 1.1-variant server for 32102.
 
-    def __init__(self) -> None:
+    H-14 exposes conservative operational tuning while keeping the verified wire behavior and
+    default values unchanged. Invalid programmatic values fail fast rather than silently disabling
+    a timeout or flood guard.
+    """
+
+    def __init__(
+        self,
+        *,
+        retransmit_interval: float = RETRANSMIT_INTERVAL,
+        retransmit_max: int = RETRANSMIT_MAX,
+        peer_idle_timeout: float = PEER_IDLE_TIMEOUT,
+        max_peers: int = MAX_PEERS,
+        max_unestablished_per_ip: int = MAX_UNESTABLISHED_PER_IP,
+        unestablished_idle_timeout: float = UNESTABLISHED_IDLE_TIMEOUT,
+    ) -> None:
+        self.retransmit_interval = float(retransmit_interval)
+        self.retransmit_max = int(retransmit_max)
+        self.peer_idle_timeout = float(peer_idle_timeout)
+        self.max_peers = int(max_peers)
+        self.max_unestablished_per_ip = int(max_unestablished_per_ip)
+        self.unestablished_idle_timeout = float(unestablished_idle_timeout)
+        if not math.isfinite(self.retransmit_interval) or not (
+            MIN_RETRANSMIT_INTERVAL <= self.retransmit_interval <= MAX_RETRANSMIT_INTERVAL
+        ):
+            raise ValueError(
+                f"retransmit_interval must be {MIN_RETRANSMIT_INTERVAL}..{MAX_RETRANSMIT_INTERVAL}s"
+            )
+        if not 0 <= self.retransmit_max <= MAX_RETRANSMIT_RETRIES:
+            raise ValueError(f"retransmit_max must be 0..{MAX_RETRANSMIT_RETRIES}")
+        if not math.isfinite(self.peer_idle_timeout) or not (
+            0.1 <= self.peer_idle_timeout <= MAX_PEER_IDLE_TIMEOUT
+        ):
+            raise ValueError(f"peer_idle_timeout must be 0.1..{MAX_PEER_IDLE_TIMEOUT}s")
+        if not math.isfinite(self.unestablished_idle_timeout) or not (
+            0.1 <= self.unestablished_idle_timeout <= MAX_UNESTABLISHED_IDLE_TIMEOUT
+        ):
+            raise ValueError(
+                f"unestablished_idle_timeout must be 0.1..{MAX_UNESTABLISHED_IDLE_TIMEOUT}s"
+            )
+        if not 1 <= self.max_peers <= MAX_CONFIGURED_PEERS:
+            raise ValueError(f"max_peers must be 1..{MAX_CONFIGURED_PEERS}")
+        if not 1 <= self.max_unestablished_per_ip <= self.max_peers:
+            raise ValueError("max_unestablished_per_ip must be 1..max_peers")
         self.transport: Optional[asyncio.DatagramTransport] = None
         self._peers: dict[tuple[str, int], _Peer] = {}
         self._maintain_task: Optional[asyncio.Task[None]] = None
@@ -297,17 +349,17 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
             unestablished_from_ip = sum(
                 1 for p in self._peers.values() if not p.established and p.addr[0] == addr[0]
             )
-            if unestablished_from_ip >= MAX_UNESTABLISHED_PER_IP:
+            if unestablished_from_ip >= self.max_unestablished_per_ip:
                 return
-            if len(self._peers) >= MAX_PEERS:
+            if len(self._peers) >= self.max_peers:
                 self._expire_peers()
-                if len(self._peers) >= MAX_PEERS:
+                if len(self._peers) >= self.max_peers:
                     # Evict the oldest half-open peer first; never drop established STUN clients.
                     half_open = [p for p in self._peers.values() if not p.established]
                     if half_open:
                         oldest = min(half_open, key=lambda p: p.last_seen)
                         self._peers.pop(oldest.addr, None)
-                if len(self._peers) >= MAX_PEERS:
+                if len(self._peers) >= self.max_peers:
                     return
         peer = _Peer(
             addr=addr,
@@ -326,7 +378,7 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
     def _expire_peers(self) -> None:
         now = time.monotonic()
         for addr, p in list(self._peers.items()):
-            ttl = PEER_IDLE_TIMEOUT if p.established else UNESTABLISHED_IDLE_TIMEOUT
+            ttl = self.peer_idle_timeout if p.established else self.unestablished_idle_timeout
             if now - p.last_seen >= ttl:
                 self._peers.pop(addr, None)
 
@@ -338,9 +390,9 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
                 self._expire_peers()
                 for peer in list(self._peers.values()):
                     for key, out in list(peer.unacked.items()):
-                        if now - out.last_sent < RETRANSMIT_INTERVAL:
+                        if now - out.last_sent < self.retransmit_interval:
                             continue
-                        if out.retries >= RETRANSMIT_MAX:
+                        if out.retries >= self.retransmit_max:
                             peer.unacked.pop(key, None)
                             continue
                         out.retries += 1

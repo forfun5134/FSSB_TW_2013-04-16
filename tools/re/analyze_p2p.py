@@ -2,8 +2,7 @@
 import os as _os, sys, json, re
 HERE = _os.path.dirname(_os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from collections import defaultdict
-from cparse import FUNCS, BODIES, ADDR2IDX, parse_locals, find_calls, split_args, parse_int, eval_len_expr, eval_stack_expr
+from cparse import FUNCS, BODIES, ADDR2IDX, parse_locals, find_calls, split_args, parse_int, eval_len_expr
 from switchwalk import tokenize_stmts, strip_comments
 
 READ_OPS = {
@@ -103,9 +102,7 @@ def analyze_p2p_fn(idx, pkt_param_hint=None, mode=None, depth=0, seen=None):
     for m in re.finditer(r'\b(v\d+|a\d+)\s*=\s*([^;]+);', clean):
         assigns.setdefault(m.group(1), []).append(m.group(2).strip())
 
-    # Parameter names from signature
-    params = re.findall(r'([A-Za-z_]\w*)\s*(?:,|$|\))', sig[sig.find('(')+1:])
-    # more robust: split top-level commas of param list
+    # Parameter names from signature; split top-level commas to handle nested types.
     pstr = sig[sig.find('(')+1:sig.rfind(')')]
     pnames = []
     for p in split_args(pstr):

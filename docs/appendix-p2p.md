@@ -5,7 +5,7 @@
 > 前綴 `?` 代表該欄位只在特定條件分支讀取；`*loop<N>` 代表迴圈重複；`-` 代表 0-byte payload（無 decomposer 讀取）。
 > 所有 P2P 發送皆為 **reliable**（RakNet `RELIABLE_ORDERED` ch0 / ENet `ENET_PACKET_FLAG_RELIABLE` ch0；objdump 驗證 `sub_A1A8D0`/`sub_A57890` 忽略可靠性參數並硬編碼 `push 1`）。
 
-- 唯一 P2P PID 數：**111**（sender↔handler 完全一致 81；host-relay↔H2C 一致 48；2 個已知差異（`6501` 死碼 sender、`1300` 迴圈展開）見 [05-p2p-game-protocol.md](05-p2p-game-protocol.md)）
+- 唯一 P2P PID 數：**111**（sender↔handler exact=81、mismatch=1、no_counterpart=29；host-relay↔H2C verified=49、mismatch=0；6501 的靜態 sender discrepancy 未定案，見 [05-p2p-game-protocol.md](05-p2p-game-protocol.md)）
 
 | PID | 方向 | Handler（VA / `.c` 行） | Payload 結構 | 靜態長度 | 交叉驗證 | 字串 / Lua 事件 | 語義註解 | 信心度 |
 |---:|---|---|---|---:|---|---|---|---|
@@ -66,7 +66,7 @@
 | `1243` | C2H | `0x00A4D450` (L759259) | `u8[1] u8[1] u8[1]` | 3 | send↔recv 一致 |  |  | 結構已交叉驗證 |
 | `1244` | C2H | `0x00A4C900` (L758984) | `u8[1] u8[1]` | 2 | send↔recv 一致 |  |  | 結構已交叉驗證 |
 | `1245` | C2H | `0x00A4CA70` (L759017) | `-` | 0 | 無對照端 |  |  | 結構已抽出 |
-| `1300` | C2H/H2C | `0x00A1CBE0` (L738690)<br>`0x00989B00` (L668208)<br>（共 3） | `u8[1] ?u8[1] ?u8[1]*loop<until_break> ?u8[1]*loop<until_break>` | 可變/條件 | send↔recv 一致<br>**relay↔H2C 差異** |  | 球權/籃板候選權重表 {u8 slot, u8 cnt, cnt×(u8 id, u8 weight)}（2+2*cnt B；relay 差異為分析器迴圈展開所致） | 已驗證 |
+| `1300` | C2H/H2C | `0x00A1CBE0` (L738690)<br>`0x00989B00` (L668208)<br>（共 3） | `u8[1] ?u8[1] ?u8[1]*loop<until_break> ?u8[1]*loop<until_break>` | 可變/條件 | send↔recv 一致<br>relay↔H2C 一致 |  | 候選權重／pair list（業務用途僅推定；結構 `{u8 field0, u8 count, count×{u8, u8}}`，相應讀取分支為 2+2*count B；A4D770 的 count-bounded read loop 與 iterator write loop 均被解析，並與 H2C 對應分支 layout 對上；未做 runtime capture） | 結構已交叉驗證 |
 | `1301` | C2H | `0x00A487C0` (L757410) | `u8[1]` | 1 | send↔recv 一致 |  |  | 結構已交叉驗證 |
 | `1304` | C2H | `0x00A4CFA0` (L759147) | `u8[1] u8[1]` | 2 | send↔recv 一致 |  |  | 結構已交叉驗證 |
 | `1305` | H2C | `0x00A391E0` (L750366) | `u8[1] u8[1]` | 2 | send↔recv 一致 |  |  | 結構已交叉驗證 |
@@ -75,7 +75,7 @@
 | `5014` | C2H | `0x00A58DE0` (L763561) | `-` | 0 | 無對照端 |  |  | 結構已抽出 |
 | `5015` | C2H | `0x00A58E00` (L763568) | `-` | 0 | 無對照端 |  |  | 結構已抽出 |
 | `6500` | H2C | `0x00A25270` (L742512)<br>`0x00A089D0` (L729447)<br>（共 3） | `w32[4] w32[4] f32[4] f32[4] f32[4] f32[4] f32[4] f32[4] f32[4]`<br>（另有 sink 不讀取） | 36 | send↔recv 一致 |  | S2C_MOVE_DATA 移動同步（對照 VSLobby 同名錯誤字串） | 部分 |
-| `6501` | H2C | `0x00A25200` (L742500)<br>`0x00549600` (L170669) | `w32[4] w32[4] f32[4] f32[4] f32[4] u8[1] u8[1]`<br>（另有 sink 不讀取） | 22 | **send↔recv 差異** |  | 移動/位置同步 {u32 id, u32 flag, f32 x,y,z, u8 a, u8 b}（22B；25B sender A4BB00 經查無任何引用，屬死碼） | 已驗證 |
+| `6501` | H2C | `0x00A25200` (L742500)<br>`0x00549600` (L170669) | `w32[4] w32[4] f32[4] f32[4] f32[4] u8[1] u8[1]`<br>（另有 sink 不讀取） | 22 | **send↔recv 差異** |  | H2C reader A25200 讀取 {u32 id, u32 flag, f32 x,y,z, u8 a, u8 b}（22B）；目前唯一抽出的 P2P sender candidate A4BB00 寫入 {u32 id, u32 flag, f32 x,y,z, u32 a, u8 b}（25B），其 runtime 可達性及 P2P sender direction/role 均未證。A4BB00 只有 direct caller A4B600；A4B600 無 direct caller，完整 raw-backed PE sections 的 VA/RVA scan 未命中指標，抽出的 RTTI vtables 亦無 entry，故是強靜態 orphan 候選，非已證 runtime dead code。6501 的有效線上 sender／layout 留待 runtime 證據 | 推定／待驗證 |
 | `6600` | H2C | `0x00A31CB0` (L747506) | `w32[4] w32[4] w32[4] w32[4]` | 16 | send↔recv 一致 |  | 比賽時間/節次狀態（4×u32；呼叫 Game.v[9] +36） | 部分 |
 | `6601` | H2C | `0x00A32A90` (L747861)<br>`0x0097FB00` (L664156)<br>（共 3） | `?w32[4] ?w32[4] ?w32[4] ?w32[4]*loop<Src> ?w32[4]*loop<Src> ?w32[4]*loop<Src> ?w32[4]*loop<Src> ?w32[4]*loop<Src>` | 可變/條件 | send↔recv 一致 |  | 比賽結束/延長賽與結算（呼叫 v[9] overtime / v[10] endgame -> call_endgame/call_overtime） | 已驗證 |
 | `6602` | H2C | `0x00A35060` (L748487)<br>`0x00981250` (L664585)<br>（共 3） | `?w32[4] ?w32[4] ?w32[4] ?f32[4]`<br>`w32[4] w32[4] w32[4] f32[4]` | 16 | send↔recv 一致 | call_event_xmas<br>call_start | 開賽/跳球/節慶事件（call_start, call_event_xmas, call_straight_victory） | 已驗證 |

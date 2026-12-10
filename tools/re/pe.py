@@ -64,8 +64,8 @@ def cstr_guess(va):
             s = b.decode(enc)
             if enc != 'latin1':
                 return s
-        except Exception:
-            pass
+        except UnicodeDecodeError:
+            continue
     return b.decode('latin1', errors='replace')
 
 if __name__ == '__main__':

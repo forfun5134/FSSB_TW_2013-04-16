@@ -73150,8 +73150,8 @@
     "owner": "CLogicLayer_Host_C2H",
     "handler": "00A4D770",
     "sig": "void __thiscall sub_A4D770(_DWORD **this, _DWORD *a2) {",
-    "layout": "u8[1] u8[1] u8[1] u8[1]",
-    "static_len": 4,
+    "layout": "u8[1] u8[1] u8[1]*loop<v17> u8[1]*loop<v17>",
+    "static_len": null,
     "ops": [
      {
       "off": 0,
@@ -73186,7 +73186,9 @@
       "obj": "a2",
       "pid": null,
       "cond": [],
-      "loop": [],
+      "loop": [
+       "loop<v17>"
+      ],
       "fn": "00A4D770"
      },
      {
@@ -73198,14 +73200,16 @@
       "obj": "a2",
       "pid": null,
       "cond": [],
-      "loop": [],
+      "loop": [
+       "loop<v17>"
+      ],
       "fn": "00A4D770"
      }
     ],
     "paths": [
      {
-      "end_off": 4,
-      "layout": "u8[1] u8[1] u8[1] u8[1]",
+      "end_off": "2+N(v17)*2+N(until_break)*(2+N(v17)*2-2+N(v17)*2)",
+      "layout": "u8[1] u8[1] u8[1]*loop<v17> u8[1]*loop<v17>",
       "ops": [
        {
         "off": 0,
@@ -73240,7 +73244,9 @@
         "obj": "a2",
         "pid": null,
         "cond": [],
-        "loop": [],
+        "loop": [
+         "loop<v17>"
+        ],
         "fn": "00A4D770"
        },
        {
@@ -73252,17 +73258,49 @@
         "obj": "a2",
         "pid": null,
         "cond": [],
+        "loop": [
+         "loop<v17>"
+        ],
+        "fn": "00A4D770"
+       }
+      ]
+     },
+     {
+      "end_off": "2+N(until_break)*0",
+      "layout": "u8[1] u8[1]",
+      "ops": [
+       {
+        "off": 0,
+        "width": 1,
+        "type": "u8",
+        "val": "&v18 [i8]",
+        "raw_val": "&v18",
+        "obj": "a2",
+        "pid": null,
+        "cond": [],
+        "loop": [],
+        "fn": "00A4D770"
+       },
+       {
+        "off": 1,
+        "width": 1,
+        "type": "u8",
+        "val": "&v20",
+        "raw_val": "&v20",
+        "obj": "a2",
+        "pid": null,
+        "cond": [],
         "loop": [],
         "fn": "00A4D770"
        }
       ]
      }
     ],
-    "write_layout": "u8[1] u8[1] u8[1] u8[1]",
+    "write_layout": "u8[1] u8[1] u8[1]*loop<until_break> u8[1]*loop<until_break>",
     "write_paths": [
      {
-      "end_off": 4,
-      "layout": "u8[1] u8[1] u8[1] u8[1]",
+      "end_off": "2+N(until_break)*2",
+      "layout": "u8[1] u8[1] u8[1]*loop<until_break> u8[1]*loop<until_break>",
       "ops": [
        {
         "off": 0,
@@ -73297,7 +73335,9 @@
         "obj": "v19",
         "pid": 1300,
         "cond": [],
-        "loop": [],
+        "loop": [
+         "loop<until_break>"
+        ],
         "fn": "00A4D770"
        },
        {
@@ -73309,7 +73349,67 @@
         "obj": "v19",
         "pid": 1300,
         "cond": [],
+        "loop": [
+         "loop<until_break>"
+        ],
+        "fn": "00A4D770"
+       }
+      ]
+     },
+     {
+      "end_off": "0+N(v17)*0+1+1+N(until_break)*(0+N(v17)*0+1+1+1+1-0+N(v17)*0+1+1)",
+      "layout": "u8[1] u8[1] u8[1]*loop<until_break> u8[1]*loop<until_break>",
+      "ops": [
+       {
+        "off": "0+N(v17)*0",
+        "width": 1,
+        "type": "u8",
+        "val": "v18",
+        "raw_val": "v18",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
         "loop": [],
+        "fn": "00A4D770"
+       },
+       {
+        "off": "0+N(v17)*0+1",
+        "width": 1,
+        "type": "u8",
+        "val": "v20",
+        "raw_val": "v20",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
+        "loop": [],
+        "fn": "00A4D770"
+       },
+       {
+        "off": "0+N(v17)*0+1+1",
+        "width": 1,
+        "type": "u8",
+        "val": "v7",
+        "raw_val": "v7",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
+        "loop": [
+         "loop<until_break>"
+        ],
+        "fn": "00A4D770"
+       },
+       {
+        "off": "0+N(v17)*0+1+1+1",
+        "width": 1,
+        "type": "u8",
+        "val": "v8",
+        "raw_val": "v8",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
+        "loop": [
+         "loop<until_break>"
+        ],
         "fn": "00A4D770"
        }
       ]
@@ -73349,7 +73449,9 @@
       "obj": "v19",
       "pid": 1300,
       "cond": [],
-      "loop": [],
+      "loop": [
+       "loop<until_break>"
+      ],
       "fn": "00A4D770"
      },
      {
@@ -73361,7 +73463,9 @@
       "obj": "v19",
       "pid": 1300,
       "cond": [],
-      "loop": [],
+      "loop": [
+       "loop<until_break>"
+      ],
       "fn": "00A4D770"
      }
     ],
@@ -73369,7 +73473,6 @@
     "subcalls": [
      "SUB_A57890",
      "SUB_A59D60",
-     "SUB_A5A290",
      "SUB_A5B780",
      "SUB_A5BF90"
     ],
@@ -73932,11 +74035,11 @@
     "fn": "00A4D770",
     "sig": "void __thiscall sub_A4D770(_DWORD **this, _DWORD *a2) {",
     "buf": "v19",
-    "write_layout": "u8[1] u8[1] u8[1] u8[1]",
+    "write_layout": "u8[1] u8[1] u8[1]*loop<until_break> u8[1]*loop<until_break>",
     "write_paths": [
      {
-      "end_off": 4,
-      "layout": "u8[1] u8[1] u8[1] u8[1]",
+      "end_off": "2+N(until_break)*2",
+      "layout": "u8[1] u8[1] u8[1]*loop<until_break> u8[1]*loop<until_break>",
       "ops": [
        {
         "off": 0,
@@ -73971,7 +74074,9 @@
         "obj": "v19",
         "pid": 1300,
         "cond": [],
-        "loop": [],
+        "loop": [
+         "loop<until_break>"
+        ],
         "fn": "00A4D770"
        },
        {
@@ -73983,13 +74088,73 @@
         "obj": "v19",
         "pid": 1300,
         "cond": [],
+        "loop": [
+         "loop<until_break>"
+        ],
+        "fn": "00A4D770"
+       }
+      ]
+     },
+     {
+      "end_off": "0+N(v17)*0+1+1+N(until_break)*(0+N(v17)*0+1+1+1+1-0+N(v17)*0+1+1)",
+      "layout": "u8[1] u8[1] u8[1]*loop<until_break> u8[1]*loop<until_break>",
+      "ops": [
+       {
+        "off": "0+N(v17)*0",
+        "width": 1,
+        "type": "u8",
+        "val": "v18",
+        "raw_val": "v18",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
         "loop": [],
+        "fn": "00A4D770"
+       },
+       {
+        "off": "0+N(v17)*0+1",
+        "width": 1,
+        "type": "u8",
+        "val": "v20",
+        "raw_val": "v20",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
+        "loop": [],
+        "fn": "00A4D770"
+       },
+       {
+        "off": "0+N(v17)*0+1+1",
+        "width": 1,
+        "type": "u8",
+        "val": "v7",
+        "raw_val": "v7",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
+        "loop": [
+         "loop<until_break>"
+        ],
+        "fn": "00A4D770"
+       },
+       {
+        "off": "0+N(v17)*0+1+1+1",
+        "width": 1,
+        "type": "u8",
+        "val": "v8",
+        "raw_val": "v8",
+        "obj": "v19",
+        "pid": 1300,
+        "cond": [],
+        "loop": [
+         "loop<until_break>"
+        ],
         "fn": "00A4D770"
        }
       ]
      }
     ],
-    "static_len": 4,
+    "static_len": null,
     "ops": [
      {
       "off": 0,
@@ -74024,7 +74189,9 @@
       "obj": "v19",
       "pid": 1300,
       "cond": [],
-      "loop": [],
+      "loop": [
+       "loop<until_break>"
+      ],
       "fn": "00A4D770"
      },
      {
@@ -74036,7 +74203,9 @@
       "obj": "v19",
       "pid": 1300,
       "cond": [],
-      "loop": [],
+      "loop": [
+       "loop<until_break>"
+      ],
       "fn": "00A4D770"
      }
     ],
@@ -74044,7 +74213,6 @@
     "subcalls": [
      "SUB_A57890",
      "SUB_A59D60",
-     "SUB_A5A290",
      "SUB_A5B780",
      "SUB_A5BF90"
     ]

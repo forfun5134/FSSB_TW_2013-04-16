@@ -8501,6 +8501,4425 @@
    }
   ]
  },
+ "tcp_s2c_base": {
+  "1024": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F2F70",
+      "via": "SUB_5F2F70"
+     }
+    ],
+    "stmt": "sub_5F2F70(this, a3, a4)"
+   }
+  ],
+  "1032": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005FC3C0",
+      "via": "SUB_5FC3C0"
+     }
+    ],
+    "stmt": "sub_5FC3C0((int *)this, a3, a4)"
+   }
+  ],
+  "1501": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00602840",
+      "via": "SUB_602840"
+     }
+    ],
+    "stmt": "sub_602840(this, a3, a4)"
+   }
+  ],
+  "5002": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "5504": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F5F60",
+      "via": "SUB_5F5F60"
+     }
+    ],
+    "stmt": "sub_5F5F60((int)this, a3, a4)"
+   }
+  ],
+  "6057": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EC5E0",
+      "via": "SUB_5EC5E0"
+     }
+    ],
+    "stmt": "sub_5EC5E0(this, a3, a4)"
+   }
+  ],
+  "6082": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005FC230",
+      "via": "SUB_5FC230"
+     }
+    ],
+    "stmt": "sub_5FC230(this, (int)a3, a4)"
+   },
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F2D40",
+      "via": "SUB_5F2D40"
+     }
+    ],
+    "stmt": "sub_5F2D40(this, a3, a4)"
+   }
+  ],
+  "6171": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[51]",
+      "base_vtable_handler": "005F0BF0"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[51])(this, a3, a4)"
+   }
+  ],
+  "6194": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F3450",
+      "via": "SUB_5F3450"
+     }
+    ],
+    "stmt": "sub_5F3450(this, a3, a4)"
+   }
+  ],
+  "6195": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F3A20",
+      "via": "SUB_5F3A20"
+     }
+    ],
+    "stmt": "sub_5F3A20(this, a3, a4)"
+   }
+  ],
+  "6196": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F3F10",
+      "via": "SUB_5F3F10"
+     }
+    ],
+    "stmt": "sub_5F3F10(this, a3, a4)"
+   }
+  ],
+  "6220": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005ECC80",
+      "via": "SUB_5ECC80"
+     }
+    ],
+    "stmt": "sub_5ECC80(this, a3, a4)"
+   }
+  ],
+  "6222": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005FBBC0",
+      "via": "SUB_5FBBC0"
+     }
+    ],
+    "stmt": "sub_5FBBC0(this, a3, a4)"
+   }
+  ],
+  "6420": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[44]",
+      "base_vtable_handler": "005F25D0"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[44])(this, a3, a4)"
+   }
+  ],
+  "6421": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[45]",
+      "base_vtable_handler": "005F2910"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[45])(this, a3, a4)"
+   }
+  ],
+  "6422": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[47]",
+      "base_vtable_handler": "005F2CE0"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[47])(this, a3, a4)"
+   }
+  ],
+  "6423": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[46]",
+      "base_vtable_handler": "005F2B60"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[46])(this, a3, a4)"
+   }
+  ],
+  "6827": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00600860",
+      "via": "SUB_600860"
+     }
+    ],
+    "stmt": "sub_600860(this, a3, a4)"
+   }
+  ],
+  "6828": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00600670",
+      "via": "SUB_600670"
+     }
+    ],
+    "stmt": "sub_600670(this, a3, a4)"
+   }
+  ],
+  "6894": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00602D60",
+      "via": "SUB_602D60"
+     }
+    ],
+    "stmt": "sub_602D60((int)a3, a4)"
+   }
+  ],
+  "8066": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8214": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005ECAA0",
+      "via": "SUB_5ECAA0"
+     }
+    ],
+    "stmt": "sub_5ECAA0(this, a3, a4)"
+   }
+  ],
+  "8281": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[56]",
+      "base_vtable_handler": "00600970"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[56])(this, a3, a4)"
+   }
+  ],
+  "8362": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8363": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8365": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8367": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8370": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8372": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8373": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EC1C0",
+      "via": "SUB_5EC1C0"
+     }
+    ],
+    "stmt": "sub_5EC1C0(this, a3, a4)"
+   }
+  ],
+  "8375": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8377": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EBF80",
+      "via": "SUB_5EBF80"
+     }
+    ],
+    "stmt": "sub_5EBF80(this, a3, a4)"
+   }
+  ],
+  "8378": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EBB50",
+      "via": "SUB_5EBB50"
+     }
+    ],
+    "stmt": "sub_5EBB50(this, a3, a4)"
+   }
+  ],
+  "8381": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005FA120",
+      "via": "SUB_5FA120"
+     }
+    ],
+    "stmt": "sub_5FA120((int)this, a3, a4)"
+   }
+  ],
+  "8385": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8387": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EBD10",
+      "via": "SUB_5EBD10"
+     }
+    ],
+    "stmt": "sub_5EBD10(this, a3, a4)"
+   }
+  ],
+  "8388": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8390": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8392": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8394": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8395": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8397": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8398": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8399": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8400": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8401": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8403": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F9920",
+      "via": "SUB_5F9920"
+     }
+    ],
+    "stmt": "sub_5F9920(this, (int)a3, a4)"
+   }
+  ],
+  "8404": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005F9BC0",
+      "via": "SUB_5F9BC0"
+     }
+    ],
+    "stmt": "sub_5F9BC0(this, a3, a4)"
+   }
+  ],
+  "8407": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8410": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8413": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EBAF0",
+      "via": "SUB_5EBAF0"
+     }
+    ],
+    "stmt": "sub_5EBAF0(a3, a4)"
+   }
+  ],
+  "8414": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8416": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8417": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8418": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8419": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00601EC0",
+      "via": "SUB_601EC0"
+     }
+    ],
+    "stmt": "sub_601EC0(this, a3, a4)"
+   }
+  ],
+  "8421": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8422": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8424": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8426": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "8430": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00601230",
+      "via": "SUB_601230"
+     }
+    ],
+    "stmt": "sub_601230(this, a3, a4)"
+   }
+  ],
+  "8431": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "00601100",
+      "via": "SUB_601100"
+     }
+    ],
+    "stmt": "sub_601100(this, (int)a3, a4)"
+   }
+  ],
+  "8432": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[60]",
+      "base_vtable_handler": "00600FB0"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[60])(this, a3, a4)"
+   }
+  ],
+  "8450": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[59]",
+      "base_vtable_handler": "00602180"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[59])(this, a3, a4)"
+   }
+  ],
+  "8760": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EC920",
+      "via": "SUB_5EC920"
+     }
+    ],
+    "stmt": "sub_5EC920(this, (int)a3, a4)"
+   }
+  ],
+  "9181": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005FC330",
+      "via": "SUB_5FC330"
+     }
+    ],
+    "stmt": "sub_5FC330(this, a3, a4)"
+   }
+  ],
+  "9185": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005FBF60",
+      "via": "SUB_5FBF60"
+     }
+    ],
+    "stmt": "sub_5FBF60(this, a3, a4)"
+   }
+  ],
+  "10022": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": "005EB9C0",
+      "via": "SUB_5EB9C0"
+     }
+    ],
+    "stmt": "sub_5EB9C0(this, a2, a3, a4)"
+   }
+  ],
+  "40003": [
+   {
+    "owner": "CInterfaceLayer_base",
+    "dispatcher": "005EB290",
+    "scope": "base-only; not a per-layer binding",
+    "calls": [
+     {
+      "handler": null,
+      "via": "vtable[61]",
+      "base_vtable_handler": "00448130"
+     }
+    ],
+    "stmt": "((void (__thiscall *)(const char ****, int *, _DWORD))(*this)[61])(this, a3, a4)"
+   }
+  ]
+ },
+ "tcp_s2c_base_meta": {
+  "dispatcher": "005EB290",
+  "scope": "CInterfaceLayer base routine only; not called by every layer by assumption",
+  "pid_count": 69,
+  "action_count": 70,
+  "forwarder_pid_count": 31,
+  "named_or_virtual_pid_count": 38,
+  "layer_overlap_pid_count": 47,
+  "base_only_pid_count": 22,
+  "union_pid_count": 523,
+  "base_only_pids": [
+   6057,
+   6171,
+   6194,
+   6195,
+   6196,
+   6422,
+   6423,
+   6828,
+   6894,
+   8214,
+   8365,
+   8373,
+   8377,
+   8378,
+   8381,
+   8387,
+   8403,
+   8413,
+   8419,
+   8430,
+   8760,
+   40003
+  ]
+ },
+ "tcp_s2c_base_callers": [
+  {
+   "owner": "CInterfaceLayer_AllUserPaper",
+   "dispatcher": "006119D0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 0
+  },
+  {
+   "owner": "CInterfaceLayer_ChannelEntrance",
+   "dispatcher": "00630ED0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 0
+  },
+  {
+   "owner": "CInterfaceLayer_ClubList",
+   "dispatcher": "00635580",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 35
+  },
+  {
+   "owner": "CInterfaceLayer_ClubLobby",
+   "dispatcher": "00642EC0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 57
+  },
+  {
+   "owner": "CInterfaceLayer_ClubManage",
+   "dispatcher": "0065AD90",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 9
+  },
+  {
+   "owner": "CInterfaceLayer_CoachCardShop",
+   "dispatcher": "008D82B0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 26
+  },
+  {
+   "owner": "CInterfaceLayer_ItemShop",
+   "dispatcher": "006CD310",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 40
+  },
+  {
+   "owner": "CInterfaceLayer_Lobby",
+   "dispatcher": "006F4690",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 96
+  },
+  {
+   "owner": "CInterfaceLayer_Mission",
+   "dispatcher": "00ADC410",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 0
+  },
+  {
+   "owner": "CInterfaceLayer_MyClub",
+   "dispatcher": "0072F360",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 40
+  },
+  {
+   "owner": "CInterfaceLayer_MyCoachCard",
+   "dispatcher": "008E8590",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 33
+  },
+  {
+   "owner": "CInterfaceLayer_MyItemShop",
+   "dispatcher": "00740BF0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 47
+  },
+  {
+   "owner": "CInterfaceLayer_MySkillShop",
+   "dispatcher": "0075C0F0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 39
+  },
+  {
+   "owner": "CInterfaceLayer_MySpecialTeam",
+   "dispatcher": "00771450",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 26
+  },
+  {
+   "owner": "CInterfaceLayer_RandomCardShop",
+   "dispatcher": "00452800",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 25
+  },
+  {
+   "owner": "CInterfaceLayer_Rank",
+   "dispatcher": "007D2BF0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 29
+  },
+  {
+   "owner": "CInterfaceLayer_ReplayRoom",
+   "dispatcher": "007EC0B0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 1
+  },
+  {
+   "owner": "CInterfaceLayer_Room",
+   "dispatcher": "0080D250",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 107
+  },
+  {
+   "owner": "CInterfaceLayer_Room_AI",
+   "dispatcher": "00951980",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 6
+  },
+  {
+   "owner": "CInterfaceLayer_SkillShop",
+   "dispatcher": "00856660",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 38
+  },
+  {
+   "owner": "CInterfaceLayer_SpecialClothesShop",
+   "dispatcher": "00462070",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 21
+  },
+  {
+   "owner": "CInterfaceLayer_SpecialTeamList",
+   "dispatcher": "00867CB0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 21
+  },
+  {
+   "owner": "CInterfaceLayer_TOTournamentWholeList",
+   "dispatcher": "008C8540",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 25
+  },
+  {
+   "owner": "CInterfaceLayer_TournamentMatchList",
+   "dispatcher": "008B7850",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 26
+  },
+  {
+   "owner": "CInterfaceLayer_VSLobby",
+   "dispatcher": "00A879E0",
+   "vtable_slot": 43,
+   "base_call_before_first_control_flow": true,
+   "local_dispatch_pid_count": 88
+  }
+ ],
+ "tcp_s2c_base_slot43_scope": {
+  "rtti_vtable_offset": 0,
+  "owner_prefix": "CInterfaceLayer_",
+  "pyclassinformer_direct_base_additions": [
+   "CInterfacePopupSelect"
+  ],
+  "vtable_slot": 43,
+  "primary_derived_class_count": 112,
+  "raw_direct_xref_function_count": 25,
+  "confirmed_direct_caller_class_count": 25,
+  "not_confirmed_by_direct_xref_class_count": 87,
+  "unmapped_direct_xref_callers": [],
+  "target_analysis": {
+   "target_entry_count": 112,
+   "unique_target_function_count": 107,
+   "shared_target_function_count": 4,
+   "shared_target_extra_class_entry_count": 5,
+   "shared_target_vtable_owner_groups": [
+    {
+     "dispatcher": "00685DD0",
+     "vtable_owners": [
+      "CInterfaceLayer_Game",
+      "CInterfaceLayer_GamePlayGround",
+      "CInterfaceLayer_GamePractice"
+     ]
+    },
+    {
+     "dispatcher": "00782570",
+     "vtable_owners": [
+      "CInterfaceLayer_Popup",
+      "CInterfaceLayer_PopupAISelect"
+     ]
+    },
+    {
+     "dispatcher": "007953E0",
+     "vtable_owners": [
+      "CInterfaceLayer_PopupCreate",
+      "CInterfaceLayer_PopupSpecialAvatarSupply"
+     ]
+    },
+    {
+     "dispatcher": "007F1AB0",
+     "vtable_owners": [
+      "CInterfaceLayer_Result",
+      "CInterfaceLayer_ResultPractice"
+     ]
+    }
+   ],
+   "decompiled_target_body_count": 107,
+   "unavailable_target_body_count": 0,
+   "target_entry_body_classification_counts": {
+    "direct_base_call": 25,
+    "empty_body": 71,
+    "local_pid_dispatch_without_direct_base_call": 12,
+    "returns_first_argument": 4
+   },
+   "unique_target_body_classification_counts": {
+    "direct_base_call": 25,
+    "empty_body": 66,
+    "local_pid_dispatch_without_direct_base_call": 12,
+    "returns_first_argument": 4
+   },
+   "runtime_vtable_dispatch_function_count": 11,
+   "runtime_vtable_dispatch_route_count": 20,
+   "runtime_vtable_slots": [
+    44,
+    45,
+    48,
+    49,
+    56,
+    57
+   ],
+   "runtime_vtable_primary_rtti_candidate_count": 20,
+   "runtime_vtable_primary_rtti_candidate_body_count": 20,
+   "runtime_vtable_primary_rtti_unique_candidate_count": 20,
+   "runtime_vtable_receiver_binding_verified_count": 20,
+   "runtime_vtable_owner_factory_method": "0059B7B0",
+   "runtime_vtable_owner_factory_vtable_slot": 7,
+   "runtime_vtable_owner_factory_case_route_count": 20,
+   "runtime_vtable_owner_factory_case_owner_count": 11,
+   "runtime_vtable_owner_factory_cases": [
+    {
+     "owner": "CInterfaceLayer_Channel",
+     "selector": 1
+    },
+    {
+     "owner": "CInterfaceLayer_ClubLobby",
+     "selector": 57
+    },
+    {
+     "owner": "CInterfaceLayer_IDCheck",
+     "selector": 42
+    },
+    {
+     "owner": "CInterfaceLayer_Lobby",
+     "selector": 2
+    },
+    {
+     "owner": "CInterfaceLayer_Login",
+     "selector": 0
+    },
+    {
+     "owner": "CInterfaceLayer_MyClub",
+     "selector": 44
+    },
+    {
+     "owner": "CInterfaceLayer_MySkillShop",
+     "selector": 27
+    },
+    {
+     "owner": "CInterfaceLayer_Room",
+     "selector": 3
+    },
+    {
+     "owner": "CInterfaceLayer_SkillShop",
+     "selector": 20
+    },
+    {
+     "owner": "CInterfaceLayer_Tournament",
+     "selector": 76
+    },
+    {
+     "owner": "CInterfaceLayer_VSLobby",
+     "selector": 62
+    }
+   ],
+   "runtime_vtable_primary_rtti_dispatcher_unique_count": 20,
+   "runtime_vtable_primary_rtti_slot_target_unique_count": 20,
+   "runtime_vtable_primary_rtti_route_pair_unique_count": 20,
+   "runtime_vtable_candidate_direct_call_graph_reaches_base_count": 0,
+   "runtime_vtable_target_resolution": "owner primary RTTI candidates recorded; runtime class/override and downstream indirect calls remain unresolved",
+   "runtime_vtable_dispatches": [
+    {
+     "owner": "CInterfaceLayer_Channel",
+     "dispatcher": "00617160",
+     "pid": 5202,
+     "slot": 48,
+     "byte_offset": 192,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 1,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Channel"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Channel"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Channel"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00622D10",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Channel"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_ClubLobby",
+     "dispatcher": "00642EC0",
+     "pid": 5202,
+     "slot": 48,
+     "byte_offset": 192,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 57,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "0064D4A0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_ClubLobby",
+     "dispatcher": "00642EC0",
+     "pid": 6420,
+     "slot": 44,
+     "byte_offset": 176,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 57,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00644610",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_ClubLobby",
+     "dispatcher": "00642EC0",
+     "pid": 6421,
+     "slot": 45,
+     "byte_offset": 180,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 57,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "006510C0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_ClubLobby",
+     "dispatcher": "00642EC0",
+     "pid": 8281,
+     "slot": 56,
+     "byte_offset": 224,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 57,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00643C00",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_ClubLobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_IDCheck",
+     "dispatcher": "006AD9F0",
+     "pid": 5202,
+     "slot": 48,
+     "byte_offset": 192,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 42,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_IDCheck"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_IDCheck"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_IDCheck"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "006ADBE0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_IDCheck"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Lobby",
+     "dispatcher": "006F4690",
+     "pid": 5202,
+     "slot": 48,
+     "byte_offset": 192,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 2,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00710640",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Lobby",
+     "dispatcher": "006F4690",
+     "pid": 6084,
+     "slot": 49,
+     "byte_offset": 196,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 2,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "006F66E0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Lobby",
+     "dispatcher": "006F4690",
+     "pid": 6420,
+     "slot": 44,
+     "byte_offset": 176,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 2,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00720D80",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Lobby",
+     "dispatcher": "006F4690",
+     "pid": 6421,
+     "slot": 45,
+     "byte_offset": 180,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 2,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00720DE0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Lobby",
+     "dispatcher": "006F4690",
+     "pid": 8281,
+     "slot": 56,
+     "byte_offset": 224,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 2,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "006F6950",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Lobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Login",
+     "dispatcher": "0072AE20",
+     "pid": 5202,
+     "slot": 48,
+     "byte_offset": 192,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 0,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Login"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Login"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Login"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "0072C190",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Login"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_MyClub",
+     "dispatcher": "0072F360",
+     "pid": 6420,
+     "slot": 44,
+     "byte_offset": 176,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 44,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_MyClub"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_MyClub"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_MyClub"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00730B20",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_MyClub"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_MySkillShop",
+     "dispatcher": "0075C0F0",
+     "pid": 6084,
+     "slot": 49,
+     "byte_offset": 196,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 27,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_MySkillShop"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_MySkillShop"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_MySkillShop"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00763AE0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_MySkillShop"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Room",
+     "dispatcher": "0080D250",
+     "pid": 5202,
+     "slot": 48,
+     "byte_offset": 192,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 3,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "0081FD90",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Room",
+     "dispatcher": "0080D250",
+     "pid": 6084,
+     "slot": 49,
+     "byte_offset": 196,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 3,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "0080E9F0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Room"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_SkillShop",
+     "dispatcher": "00856660",
+     "pid": 6084,
+     "slot": 49,
+     "byte_offset": 196,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 20,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_SkillShop"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_SkillShop"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_SkillShop"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "0085A4B0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_SkillShop"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_Tournament",
+     "dispatcher": "008A9510",
+     "pid": 8372,
+     "slot": 57,
+     "byte_offset": 228,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 76,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_Tournament"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_Tournament"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_Tournament"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "008AE5E0",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_Tournament"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_VSLobby",
+     "dispatcher": "00A879E0",
+     "pid": 8281,
+     "slot": 56,
+     "byte_offset": 224,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 62,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00A8AA60",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    },
+    {
+     "owner": "CInterfaceLayer_VSLobby",
+     "dispatcher": "00A879E0",
+     "pid": 8372,
+     "slot": 57,
+     "byte_offset": 228,
+     "owner_factory_method": "0059B7B0",
+     "owner_factory_vtable_slot": 7,
+     "owner_factory_case_selector": 62,
+     "owner_factory_case_selector_count": 1,
+     "primary_rtti_dispatcher_match_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_slot_target_match_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_route_pair_match_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_route_pair_match_count": 1,
+     "primary_rtti_candidate_receiver_argument": "this",
+     "primary_rtti_candidate_vptr_base": "this",
+     "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+     "primary_rtti_vtable_target": "00AAEA90",
+     "primary_rtti_vtable_target_body_status": "decompiled",
+     "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+      "CInterfaceLayer_VSLobby"
+     ],
+     "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+     "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+    }
+   ]
+  },
+  "entries": [
+   {
+    "owner": "CInterfaceLayer_AllUserPaper",
+    "dispatcher": "006119D0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_AllUserPaper"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_AllUserPaper"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_BackGround",
+    "dispatcher": "00611A20",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_BackGround"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_BackGround"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Channel",
+    "dispatcher": "00617160",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Channel"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Channel"
+    ],
+    "slot43_local_dispatch_pid_count": 41,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 5202,
+      "slot": 48,
+      "byte_offset": 192,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 1,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Channel"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Channel"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Channel"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00622D10",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Channel"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_ChannelEntrance",
+    "dispatcher": "00630ED0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ChannelEntrance"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ChannelEntrance"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ChannelList",
+    "dispatcher": "00630F80",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ChannelList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ChannelList"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ClubList",
+    "dispatcher": "00635580",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ClubList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ClubList"
+    ],
+    "slot43_local_dispatch_pid_count": 35,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ClubLobby",
+    "dispatcher": "00642EC0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ClubLobby"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ClubLobby"
+    ],
+    "slot43_local_dispatch_pid_count": 57,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 5202,
+      "slot": 48,
+      "byte_offset": 192,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 57,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "0064D4A0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 6420,
+      "slot": 44,
+      "byte_offset": 176,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 57,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00644610",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 6421,
+      "slot": 45,
+      "byte_offset": 180,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 57,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "006510C0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 8281,
+      "slot": 56,
+      "byte_offset": 224,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 57,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00643C00",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_ClubLobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_ClubManage",
+    "dispatcher": "0065AD90",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ClubManage"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ClubManage"
+    ],
+    "slot43_local_dispatch_pid_count": 9,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CoachCardPopup",
+    "dispatcher": "008D3D90",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CoachCardPopup"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CoachCardPopup"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CoachCardShop",
+    "dispatcher": "008D82B0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CoachCardShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CoachCardShop"
+    ],
+    "slot43_local_dispatch_pid_count": 26,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CreateChar_1",
+    "dispatcher": "0065FDC0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CreateChar_1"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CreateChar_1"
+    ],
+    "slot43_local_dispatch_pid_count": 2,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CreateChar_2",
+    "dispatcher": "00662810",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CreateChar_2"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CreateChar_2"
+    ],
+    "slot43_local_dispatch_pid_count": 5,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CreateChar_PCBang",
+    "dispatcher": "008984B0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CreateChar_PCBang"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CreateChar_PCBang"
+    ],
+    "slot43_local_dispatch_pid_count": 3,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CreateChar_Special1",
+    "dispatcher": "00668C50",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CreateChar_Special1"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CreateChar_Special1"
+    ],
+    "slot43_local_dispatch_pid_count": 6,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_CreateChar_Special2",
+    "dispatcher": "00671E00",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_CreateChar_Special2"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_CreateChar_Special2"
+    ],
+    "slot43_local_dispatch_pid_count": 4,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Dropdown",
+    "dispatcher": "00678670",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Dropdown"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Dropdown"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Episode",
+    "dispatcher": "0092AFD0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Episode"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Episode"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Game",
+    "dispatcher": "00685DD0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Game",
+     "CInterfaceLayer_GamePlayGround",
+     "CInterfaceLayer_GamePractice"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Game",
+     "CInterfaceLayer_GamePlayGround",
+     "CInterfaceLayer_GamePractice"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_GamePlayGround",
+    "dispatcher": "00685DD0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Game",
+     "CInterfaceLayer_GamePlayGround",
+     "CInterfaceLayer_GamePractice"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Game",
+     "CInterfaceLayer_GamePlayGround",
+     "CInterfaceLayer_GamePractice"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_GamePractice",
+    "dispatcher": "00685DD0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Game",
+     "CInterfaceLayer_GamePlayGround",
+     "CInterfaceLayer_GamePractice"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Game",
+     "CInterfaceLayer_GamePlayGround",
+     "CInterfaceLayer_GamePractice"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_GroupBattle",
+    "dispatcher": "008F7640",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_GroupBattle"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_GroupBattle"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_GroupBattleList",
+    "dispatcher": "008FCCC0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_GroupBattleList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_GroupBattleList"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_GroupBattleResult",
+    "dispatcher": "00449210",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_GroupBattleResult"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_GroupBattleResult"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_IDCheck",
+    "dispatcher": "006AD9F0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_IDCheck"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_IDCheck"
+    ],
+    "slot43_local_dispatch_pid_count": 11,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 5202,
+      "slot": 48,
+      "byte_offset": 192,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 42,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_IDCheck"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_IDCheck"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_IDCheck"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "006ADBE0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_IDCheck"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_Info",
+    "dispatcher": "006AFF50",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Info"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Info"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Invite",
+    "dispatcher": "006B1A90",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Invite"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Invite"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Item",
+    "dispatcher": "00AF4640",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Item"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Item"
+    ],
+    "slot43_local_dispatch_pid_count": 19,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ItemPopup",
+    "dispatcher": "006B4F30",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ItemPopup"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ItemPopup"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ItemShop",
+    "dispatcher": "006CD310",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ItemShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ItemShop"
+    ],
+    "slot43_local_dispatch_pid_count": 40,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Loading",
+    "dispatcher": "006E75D0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Loading"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Loading"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Lobby",
+    "dispatcher": "006F4690",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Lobby"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Lobby"
+    ],
+    "slot43_local_dispatch_pid_count": 96,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 5202,
+      "slot": 48,
+      "byte_offset": 192,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 2,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00710640",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 6084,
+      "slot": 49,
+      "byte_offset": 196,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 2,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "006F66E0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 6420,
+      "slot": 44,
+      "byte_offset": 176,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 2,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00720D80",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 6421,
+      "slot": 45,
+      "byte_offset": 180,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 2,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00720DE0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 8281,
+      "slot": 56,
+      "byte_offset": 224,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 2,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "006F6950",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Lobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_Login",
+    "dispatcher": "0072AE20",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Login"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Login"
+    ],
+    "slot43_local_dispatch_pid_count": 7,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 5202,
+      "slot": 48,
+      "byte_offset": 192,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 0,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Login"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Login"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Login"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "0072C190",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Login"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_MatchRecord",
+    "dispatcher": "00605AF0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_MatchRecord"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_MatchRecord"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Mission",
+    "dispatcher": "00ADC410",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Mission"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Mission"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_MyClub",
+    "dispatcher": "0072F360",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_MyClub"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_MyClub"
+    ],
+    "slot43_local_dispatch_pid_count": 40,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 6420,
+      "slot": 44,
+      "byte_offset": 176,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 44,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_MyClub"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_MyClub"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_MyClub"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00730B20",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_MyClub"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_MyCoachCard",
+    "dispatcher": "008E8590",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_MyCoachCard"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_MyCoachCard"
+    ],
+    "slot43_local_dispatch_pid_count": 33,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_MyItemShop",
+    "dispatcher": "00740BF0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_MyItemShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_MyItemShop"
+    ],
+    "slot43_local_dispatch_pid_count": 47,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_MySkillShop",
+    "dispatcher": "0075C0F0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_MySkillShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_MySkillShop"
+    ],
+    "slot43_local_dispatch_pid_count": 39,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 6084,
+      "slot": 49,
+      "byte_offset": 196,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 27,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_MySkillShop"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_MySkillShop"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_MySkillShop"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00763AE0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_MySkillShop"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_MySpecialTeam",
+    "dispatcher": "00771450",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_MySpecialTeam"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_MySpecialTeam"
+    ],
+    "slot43_local_dispatch_pid_count": 26,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Notice",
+    "dispatcher": "007746E0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Notice"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Notice"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Option",
+    "dispatcher": "00778150",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Option"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Option"
+    ],
+    "slot43_local_dispatch_pid_count": 1,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopAbility",
+    "dispatcher": "00780150",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopAbility"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopAbility"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopCmpt",
+    "dispatcher": "00781450",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopCmpt"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopCmpt"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Popup",
+    "dispatcher": "00782570",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Popup",
+     "CInterfaceLayer_PopupAISelect"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Popup",
+     "CInterfaceLayer_PopupAISelect"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupAISelect",
+    "dispatcher": "00782570",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Popup",
+     "CInterfaceLayer_PopupAISelect"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Popup",
+     "CInterfaceLayer_PopupAISelect"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupAnim",
+    "dispatcher": "00897090",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupAnim"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupAnim"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupBuyMultiStatItem",
+    "dispatcher": "00AFDF60",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupBuyMultiStatItem"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupBuyMultiStatItem"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupCash",
+    "dispatcher": "0078DD70",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupCash"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupCash"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupClub",
+    "dispatcher": "00790700",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupClub"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupClub"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupClubJoinManage",
+    "dispatcher": "00792760",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupClubJoinManage"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupClubJoinManage"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupCoachCardBag",
+    "dispatcher": "008F1610",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupCoachCardBag"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupCoachCardBag"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupCompensation",
+    "dispatcher": "007936D0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupCompensation"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupCompensation"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupCreate",
+    "dispatcher": "007953E0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupCreate",
+     "CInterfaceLayer_PopupSpecialAvatarSupply"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupCreate",
+     "CInterfaceLayer_PopupSpecialAvatarSupply"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupCreateTournament",
+    "dispatcher": "0089D0A0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "returns_first_argument",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupCreateTournament"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupCreateTournament"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupFrameCheck",
+    "dispatcher": "00448D70",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupFrameCheck"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupFrameCheck"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupFriend",
+    "dispatcher": "007A01C0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupFriend"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupFriend"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupGroupBattleBuff",
+    "dispatcher": "0089E090",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupGroupBattleBuff"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupGroupBattleBuff"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupGroupbattleInfo",
+    "dispatcher": "00901D90",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupGroupbattleInfo"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupGroupbattleInfo"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupInviteTournament",
+    "dispatcher": "0089EA60",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupInviteTournament"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupInviteTournament"
+    ],
+    "slot43_local_dispatch_pid_count": 3,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupItemBag",
+    "dispatcher": "007A1070",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupItemBag"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupItemBag"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupItemSetup",
+    "dispatcher": "007A89D0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupItemSetup"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupItemSetup"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupJoinTournament",
+    "dispatcher": "008A1000",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "returns_first_argument",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupJoinTournament"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupJoinTournament"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupKurupon",
+    "dispatcher": "0044B720",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupKurupon"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupKurupon"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupLevelup",
+    "dispatcher": "007AA510",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupLevelup"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupLevelup"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupMailBox",
+    "dispatcher": "007AB010",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupMailBox"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupMailBox"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupMyMacro",
+    "dispatcher": "007B3D90",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupMyMacro"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupMyMacro"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupNoticeMaxLevel",
+    "dispatcher": "007B5A70",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupNoticeMaxLevel"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupNoticeMaxLevel"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupPaper",
+    "dispatcher": "007B6840",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupPaper"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupPaper"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupPresent",
+    "dispatcher": "007B7B30",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupPresent"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupPresent"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupPresentIDCheck",
+    "dispatcher": "007BEAC0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupPresentIDCheck"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupPresentIDCheck"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupPresentMultiStatItem",
+    "dispatcher": "00B04550",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupPresentMultiStatItem"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupPresentMultiStatItem"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupPromotion",
+    "dispatcher": "007BF470",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupPromotion"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupPromotion"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupQuickJoinTournament",
+    "dispatcher": "008A2640",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "returns_first_argument",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupQuickJoinTournament"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupQuickJoinTournament"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupRandomCard",
+    "dispatcher": "0044EE10",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupRandomCard"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupRandomCard"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupRelax",
+    "dispatcher": "007BF9B0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupRelax"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupRelax"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupRename",
+    "dispatcher": "007C33D0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupRename"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupRename"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupRenameConfirm",
+    "dispatcher": "007C4D80",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupRenameConfirm"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupRenameConfirm"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupSkillBag",
+    "dispatcher": "007C4E60",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupSkillBag"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupSkillBag"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupSpecialAvatarSupply",
+    "dispatcher": "007953E0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupCreate",
+     "CInterfaceLayer_PopupSpecialAvatarSupply"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupCreate",
+     "CInterfaceLayer_PopupSpecialAvatarSupply"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupSpecialTeam",
+    "dispatcher": "007CED10",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupSpecialTeam"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupSpecialTeam"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupTreasureBox",
+    "dispatcher": "00896CF0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupTreasureBox"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupTreasureBox"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_PopupWaitingQuickJoinTournament",
+    "dispatcher": "008A2CE0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "returns_first_argument",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_PopupWaitingQuickJoinTournament"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_PopupWaitingQuickJoinTournament"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Popup_Form",
+    "dispatcher": "00897100",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Popup_Form"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Popup_Form"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Position",
+    "dispatcher": "007D0240",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Position"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Position"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_RandomCardShop",
+    "dispatcher": "00452800",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_RandomCardShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_RandomCardShop"
+    ],
+    "slot43_local_dispatch_pid_count": 25,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Rank",
+    "dispatcher": "007D2BF0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Rank"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Rank"
+    ],
+    "slot43_local_dispatch_pid_count": 29,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ReplayRoom",
+    "dispatcher": "007EC0B0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ReplayRoom"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ReplayRoom"
+    ],
+    "slot43_local_dispatch_pid_count": 1,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Result",
+    "dispatcher": "007F1AB0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Result",
+     "CInterfaceLayer_ResultPractice"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Result",
+     "CInterfaceLayer_ResultPractice"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ResultPractice",
+    "dispatcher": "007F1AB0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Result",
+     "CInterfaceLayer_ResultPractice"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Result",
+     "CInterfaceLayer_ResultPractice"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Room",
+    "dispatcher": "0080D250",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Room"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Room"
+    ],
+    "slot43_local_dispatch_pid_count": 107,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 5202,
+      "slot": 48,
+      "byte_offset": 192,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 3,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "0081FD90",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 6084,
+      "slot": 49,
+      "byte_offset": 196,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 3,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "0080E9F0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Room"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_RoomJoin",
+    "dispatcher": "00845700",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_RoomJoin"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_RoomJoin"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Room_AI",
+    "dispatcher": "00951980",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Room_AI"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Room_AI"
+    ],
+    "slot43_local_dispatch_pid_count": 6,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_SkillPopup",
+    "dispatcher": "0084D260",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_SkillPopup"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_SkillPopup"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_SkillShop",
+    "dispatcher": "00856660",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_SkillShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_SkillShop"
+    ],
+    "slot43_local_dispatch_pid_count": 38,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 6084,
+      "slot": 49,
+      "byte_offset": 196,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 20,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_SkillShop"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_SkillShop"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_SkillShop"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "0085A4B0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_SkillShop"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_SpecialClothesShop",
+    "dispatcher": "00462070",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_SpecialClothesShop"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_SpecialClothesShop"
+    ],
+    "slot43_local_dispatch_pid_count": 21,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_SpecialShopPopup",
+    "dispatcher": "0046E2A0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_SpecialShopPopup"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_SpecialShopPopup"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_SpecialTeamList",
+    "dispatcher": "00867CB0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_SpecialTeamList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_SpecialTeamList"
+    ],
+    "slot43_local_dispatch_pid_count": 21,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_SwearChatban",
+    "dispatcher": "00470D90",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_SwearChatban"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_SwearChatban"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Swearuser",
+    "dispatcher": "00474180",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Swearuser"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Swearuser"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_TOTournamentWholeList",
+    "dispatcher": "008C8540",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_TOTournamentWholeList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_TOTournamentWholeList"
+    ],
+    "slot43_local_dispatch_pid_count": 25,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_Tournament",
+    "dispatcher": "008A9510",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "local_pid_dispatch_without_direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_Tournament"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_Tournament"
+    ],
+    "slot43_local_dispatch_pid_count": 30,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 8372,
+      "slot": 57,
+      "byte_offset": 228,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 76,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_Tournament"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_Tournament"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_Tournament"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "008AE5E0",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_Tournament"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_TournamentMatchList",
+    "dispatcher": "008B7850",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_TournamentMatchList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_TournamentMatchList"
+    ],
+    "slot43_local_dispatch_pid_count": 26,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_UserInfo",
+    "dispatcher": "0086B410",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_UserInfo"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_UserInfo"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_UserList",
+    "dispatcher": "00887ED0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_UserList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_UserList"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_UserListClub",
+    "dispatcher": "00607150",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_UserListClub"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_UserListClub"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_UserMenu",
+    "dispatcher": "0088F1F0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_UserMenu"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_UserMenu"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_VSLobby",
+    "dispatcher": "00A879E0",
+    "base_direct_xref_evidence": "confirmed",
+    "base_call_graph_min_direct_xref_edges": 1,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "direct_base_call",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_VSLobby"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_VSLobby"
+    ],
+    "slot43_local_dispatch_pid_count": 88,
+    "slot43_runtime_vtable_dispatches": [
+     {
+      "pid": 8281,
+      "slot": 56,
+      "byte_offset": 224,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 62,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00A8AA60",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     },
+     {
+      "pid": 8372,
+      "slot": 57,
+      "byte_offset": 228,
+      "owner_factory_method": "0059B7B0",
+      "owner_factory_vtable_slot": 7,
+      "owner_factory_case_selector": 62,
+      "owner_factory_case_selector_count": 1,
+      "primary_rtti_dispatcher_match_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_slot_target_match_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_route_pair_match_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_route_pair_match_count": 1,
+      "primary_rtti_candidate_receiver_argument": "this",
+      "primary_rtti_candidate_vptr_base": "this",
+      "primary_rtti_candidate_receiver_binding_status": "vptr lookup and explicit receiver argument both use this",
+      "primary_rtti_vtable_target": "00AAEA90",
+      "primary_rtti_vtable_target_body_status": "decompiled",
+      "primary_rtti_vtable_target_pyclassinformer_method_owners": [
+       "CInterfaceLayer_VSLobby"
+      ],
+      "primary_rtti_vtable_target_direct_call_graph_min_edges_to_base": null,
+      "target_resolution": "owner_primary_rtti_candidate_known; runtime class/override not proven"
+     }
+    ]
+   },
+   {
+    "owner": "CInterfaceLayer_VSLobbyFriendList",
+    "dispatcher": "00AB6160",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_VSLobbyFriendList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_VSLobbyFriendList"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_VSLobbyMiniGame",
+    "dispatcher": "00AE0D30",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_VSLobbyMiniGame"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_VSLobbyMiniGame"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_ViolationTime",
+    "dispatcher": "00890220",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_ViolationTime"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_ViolationTime"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfaceLayer_VisualLobbyList",
+    "dispatcher": "00A7B460",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfaceLayer_VisualLobbyList"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfaceLayer_VisualLobbyList"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   },
+   {
+    "owner": "CInterfacePopupSelect",
+    "dispatcher": "00890DC0",
+    "base_direct_xref_evidence": "not_found",
+    "base_call_graph_min_direct_xref_edges": null,
+    "slot43_target_body_status": "decompiled",
+    "slot43_body_classification": "empty_body",
+    "slot43_target_vtable_owners": [
+     "CInterfacePopupSelect"
+    ],
+    "slot43_target_pyclassinformer_method_owners": [
+     "CInterfacePopupSelect"
+    ],
+    "slot43_local_dispatch_pid_count": 0,
+    "slot43_runtime_vtable_dispatches": []
+   }
+  ]
+ },
+ "tcp_s2c_base_call_graph": {
+  "edge_scope": "transitive closure of xrefs.json direct-call edges only",
+  "target_dispatcher": "005EB290",
+  "slot43_entry_count": 112,
+  "reachable_slot43_entry_count": 25,
+  "immediate_direct_caller_entry_count": 25,
+  "transitive_only_entry_count": 0,
+  "max_shortest_path_edges": 1,
+  "indirect_or_vtable_edges_included": false
+ },
+ "tcp_s2c_base_forwarder_meta": {
+  "dispatcher": "005EB9C0",
+  "dispatch_gate": {
+   "function": "005F7F20",
+   "object_field_offset_bytes": 148,
+   "required_value": "nonzero"
+  },
+  "dynamic_vtable_dispatch": {
+   "slot": 43,
+   "byte_offset": 172,
+   "condition": "dispatch gate nonzero, or PID 8370 after special setup",
+   "special_case_pid": 8370
+  },
+  "fallback": {
+   "handler": "008A9360",
+   "condition": "dispatch gate zero and PID is not 8370",
+   "global_gate": {
+    "function": "00603770",
+    "object_field_offset_bytes": 4,
+    "required_value": "nonzero"
+   },
+   "pid_cases": [
+    8367,
+    8372,
+    8388,
+    8390,
+    8392,
+    8394,
+    8398,
+    8399,
+    8400,
+    8401,
+    8421
+   ],
+   "runtime_vtable_dispatches": [
+    {
+     "pid": 8372,
+     "slot": 57,
+     "byte_offset": 228
+    }
+   ]
+  },
+  "runtime_target_resolved": false
+ },
  "unresolved_tcp": [],
  "tcp_c2s_sites": [
   {

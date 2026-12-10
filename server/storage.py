@@ -12,10 +12,15 @@ ticket37 is stored per account. All character writes for one account run in a si
 transaction (WAL journal, foreign_keys ON). Account/char ID counters live in `meta` so UIDs
 and char_ids stay globally unique across restarts (fixes H-03 char_id=1 per account).
 
-Management CLI (no password on argv unless --password is explicitly passed):
+Management CLI never accepts passwords or custom ban reasons as arguments (which could leak
+through shell history/process listings). `passwd` uses hidden getpass prompts by default;
+`--password-stdin` and `--reason-stdin` read one line from non-terminal stdin for secret-managed
+automation. Ban reasons default to the shared generic message:
+  python3 -m server.storage --db server/data/fs_server.db audit-passwords
   python3 -m server.storage --db server/data/fs_server.db list
-  python3 -m server.storage --db server/data/fs_server.db passwd <account> [--create] [--password PW]
-  python3 -m server.storage --db server/data/fs_server.db ban <account> [--reason TEXT]
+  python3 -m server.storage --db server/data/fs_server.db passwd <account> [--create]
+  secret-manager-command | python3 -m server.storage --db server/data/fs_server.db passwd <account> --password-stdin
+  reason-source-command | python3 -m server.storage --db server/data/fs_server.db ban <account> --reason-stdin
   python3 -m server.storage --db server/data/fs_server.db unban <account>
   python3 -m server.storage --db server/data/fs_server.db gm <account> [--revoke]
 """
@@ -23,6 +28,8 @@ Management CLI (no password on argv unless --password is explicitly passed):
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from dataclasses import dataclass
 import getpass
 import hashlib
 import hmac
@@ -31,22 +38,28 @@ import logging
 import os
 import secrets
 import sqlite3
+import stat
+import sys
 import threading
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 from server.catalog import load_catalog
 from server.protocol import (
+    CLI_CREATE_CHAR_TEMPLATE,
+    DEFAULT_BAN_REASON,
+    DEFAULT_GENERIC_CHAR_NAME,
     DEFAULT_NEW_CHAR_BP,
     DEFAULT_NEW_CHAR_SP,
     ENCODING,
+    MAX_CHAR_LEVEL,
     CharSummary,
     OwnedItem,
     SPECIAL_EFFECT_ITEMS,
     default_items,
     filter_known_items,
-    truncate_cp950_bytes,
+    iter_unique_char_name_suffixes,
+    truncate_cp950_text,
     validate_account_name,
 )
 
@@ -62,7 +75,46 @@ INITIAL_ACCOUNT_UID = 1001  # H-23: single account-uid floor for meta seed, rese
 INITIAL_ITEM_UID = 100_000
 DEFAULT_PBKDF2_ITERS = 120_000
 MIN_PBKDF2_ITERS = 1_000
+MAX_PBKDF2_ITERS = 1_000_000  # Local CPU/resource ceiling; not a client wire constraint.
+PBKDF2_SALT_BYTES = 16
+PBKDF2_HASH_BYTES = 32
 MAX_PASSWORD_BYTES = 32  # C->S 1003 @85 char[33] password (mgr+1457, sub_7117B0 L386118)
+DB_FILE_MODE = 0o600  # POSIX: account hashes/tickets and SQLite sidecars are owner-only
+
+
+def _secure_sqlite_file(path: Path, *, create: bool = False) -> None:
+    """Restrict a regular SQLite file to its owner on POSIX; reject symlink sidecars."""
+    if os.name != "posix":
+        return
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    nonblock = getattr(os, "O_NONBLOCK", 0)
+    if create:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_RDWR | nofollow, DB_FILE_MODE)
+        except FileExistsError:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                raise RuntimeError(f"refusing non-regular SQLite file: {path}")
+            fd = os.open(path, os.O_RDONLY | nofollow | nonblock)
+    else:
+        try:
+            if not stat.S_ISREG(path.lstat().st_mode):
+                raise RuntimeError(f"refusing non-regular SQLite file: {path}")
+            fd = os.open(path, os.O_RDONLY | nofollow | nonblock)
+        except FileNotFoundError:
+            return
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise RuntimeError(f"refusing non-regular SQLite file: {path}")
+        os.fchmod(fd, DB_FILE_MODE)
+    finally:
+        os.close(fd)
+
+
+def _secure_sqlite_files(path: Path, *, create_main: bool = False) -> None:
+    _secure_sqlite_file(path, create=create_main)
+    _secure_sqlite_file(Path(f"{path}-wal"))
+    _secure_sqlite_file(Path(f"{path}-shm"))
+
 
 _CHAR_V2_COLUMNS: dict[str, str] = {
     "bp": "INTEGER NOT NULL DEFAULT -1",
@@ -142,9 +194,25 @@ CREATE TABLE IF NOT EXISTS characters (
 CREATE INDEX IF NOT EXISTS idx_characters_account ON characters(account, slot);
 """
 
+def normalize_pbkdf2_iterations(iterations: int) -> int:
+    """Clamp low requests and reject unbounded work before account creation or login."""
+    if not isinstance(iterations, int) or isinstance(iterations, bool):
+        raise ValueError("PBKDF2 iterations must be an integer")
+    if iterations > MAX_PBKDF2_ITERS:
+        raise ValueError(f"PBKDF2 iterations exceed the local maximum {MAX_PBKDF2_ITERS}")
+    return max(MIN_PBKDF2_ITERS, iterations)
+
+
 def password_bytes(password: str) -> bytes:
-    """Encode password as CP950 (matching the client's char[33] @85 buffer), max 32B."""
-    raw = password.encode(ENCODING, errors="replace")
+    """Encode password as CP950 (matching the client's NUL-terminated char[33] @85), max 32B."""
+    if not isinstance(password, str):
+        raise ValueError("password must be text")
+    if "\x00" in password:
+        raise ValueError("password must not contain NUL")
+    try:
+        raw = password.encode(ENCODING, errors="strict")
+    except UnicodeEncodeError as exc:
+        raise ValueError("password is not representable in CP950") from exc
     if len(raw) > MAX_PASSWORD_BYTES:
         raise ValueError(f"password exceeds {MAX_PASSWORD_BYTES} CP950 bytes")
     return raw
@@ -153,29 +221,180 @@ def password_bytes(password: str) -> bytes:
 def hash_password(
     password: str, *, salt: Optional[bytes] = None, iterations: int = DEFAULT_PBKDF2_ITERS
 ) -> tuple[bytes, bytes, int]:
-    iters = max(MIN_PBKDF2_ITERS, int(iterations))
+    iters = normalize_pbkdf2_iterations(iterations)
     raw = password_bytes(password)
     if not raw:
         raise ValueError("password must not be empty")
     if salt is None:
-        salt = secrets.token_bytes(16)
-    elif len(salt) < 16:
-        raise ValueError("salt must be >= 16 bytes")
-    digest = hashlib.pbkdf2_hmac("sha256", raw, salt, iters, dklen=32)
+        salt = secrets.token_bytes(PBKDF2_SALT_BYTES)
+    elif not isinstance(salt, bytes) or len(salt) != PBKDF2_SALT_BYTES:
+        raise ValueError(f"salt must be exactly {PBKDF2_SALT_BYTES} bytes")
+    digest = hashlib.pbkdf2_hmac("sha256", raw, salt, iters, dklen=PBKDF2_HASH_BYTES)
     return salt, digest, iters
 
 
 def verify_password(password: str, salt: bytes, expected: bytes, iterations: int) -> bool:
-    if not salt or not expected or iterations <= 0:
+    if (
+        not isinstance(salt, bytes) or len(salt) != PBKDF2_SALT_BYTES
+        or not isinstance(expected, bytes) or len(expected) != PBKDF2_HASH_BYTES
+        or not isinstance(iterations, int) or isinstance(iterations, bool)
+        or not MIN_PBKDF2_ITERS <= iterations <= MAX_PBKDF2_ITERS
+    ):
         return False
     try:
         # H-10: share password_bytes() strict >32B rejection with hash_password (never
         # silently truncate to 32B during verification).
         raw = password_bytes(password)
-    except Exception:
+    except (TypeError, ValueError, UnicodeError):
         return False
-    digest = hashlib.pbkdf2_hmac("sha256", raw, salt, int(iterations), dklen=len(expected))
+    try:
+        digest = hashlib.pbkdf2_hmac(
+            "sha256", raw, salt, iterations, dklen=PBKDF2_HASH_BYTES
+        )
+    except (TypeError, ValueError, OverflowError):
+        return False
     return hmac.compare_digest(digest, expected)
+
+
+@dataclass(frozen=True)
+class PasswordHashAudit:
+    """Aggregate-only preflight report; never stores account names or credential bytes."""
+
+    accounts: int
+    unbound_accounts: int
+    hashed_accounts: int
+    compatible_hashes: int
+    incompatible_hashes: int
+    low_iterations: int
+    high_iterations: int
+    unparseable_iterations: int
+    invalid_salts: int
+    invalid_digests: int
+    iterations_histogram: tuple[tuple[str, int], ...]
+
+
+def audit_password_hashes(db_path: str) -> PasswordHashAudit:
+    """Read an existing account DB without migration or writes and audit stored hash policy.
+
+    The query reads only SQLite value types/lengths and pw_iters; it never selects account
+    identifiers, salts, or digest bytes. Iteration values use the same int() conversion as
+    AccountStore.load_all(), then the accepted server range is checked. SQLite may create a
+    transient -shm index when reading a WAL database whose shared-memory index is absent; the
+    main DB, WAL contents, schema, and account rows remain read-only.
+    """
+    if not db_path or db_path == ":memory:":
+        raise ValueError("password audit requires an existing on-disk database")
+    db_file = Path(db_path).expanduser().resolve(strict=True)
+    if not stat.S_ISREG(db_file.stat().st_mode):
+        raise ValueError("password audit requires an existing regular database file")
+    conn = sqlite3.connect(f"{db_file.as_uri()}?mode=ro", uri=True, timeout=DB_TIMEOUT_SEC)
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        has_accounts = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='accounts' LIMIT 1"
+        ).fetchone()
+        if has_accounts is None:
+            raise ValueError("database has no accounts table")
+        columns = {str(row[1]) for row in conn.execute("PRAGMA table_info(accounts)")}
+        required = {"pw_salt", "pw_hash", "pw_iters"}
+        missing = sorted(required - columns)
+        if missing:
+            raise ValueError("accounts table lacks password columns: " + ", ".join(missing))
+
+        totals = Counter[str]()
+        iteration_counts = Counter[str]()
+        for salt_type, salt_len, hash_type, hash_len, raw_iterations in conn.execute(
+            "SELECT typeof(pw_salt), length(pw_salt), typeof(pw_hash), length(pw_hash), pw_iters "
+            "FROM accounts"
+        ):
+            totals["accounts"] += 1
+            if hash_type == "null" or hash_len == 0:
+                totals["unbound"] += 1
+                continue
+            totals["hashed"] += 1
+            row_incompatible = False
+
+            salt_ok = salt_type == "blob" and salt_len == PBKDF2_SALT_BYTES
+            if not salt_ok:
+                totals["invalid_salts"] += 1
+                row_incompatible = True
+            digest_ok = hash_type == "blob" and hash_len == PBKDF2_HASH_BYTES
+            if not digest_ok:
+                totals["invalid_digests"] += 1
+                row_incompatible = True
+
+            try:
+                iterations = int(raw_iterations)
+            except (TypeError, ValueError, OverflowError):
+                totals["unparseable_iterations"] += 1
+                iteration_counts["<unparseable>"] += 1
+                row_incompatible = True
+            else:
+                iteration_counts[str(iterations)] += 1
+                if iterations < MIN_PBKDF2_ITERS:
+                    totals["low_iterations"] += 1
+                    row_incompatible = True
+                elif iterations > MAX_PBKDF2_ITERS:
+                    totals["high_iterations"] += 1
+                    row_incompatible = True
+
+            if row_incompatible:
+                totals["incompatible"] += 1
+            else:
+                totals["compatible"] += 1
+    finally:
+        conn.close()
+
+    histogram = tuple(sorted(
+        iteration_counts.items(),
+        key=lambda item: (item[0] == "<unparseable>", int(item[0]) if item[0] != "<unparseable>" else 0),
+    ))
+    return PasswordHashAudit(
+        accounts=totals["accounts"],
+        unbound_accounts=totals["unbound"],
+        hashed_accounts=totals["hashed"],
+        compatible_hashes=totals["compatible"],
+        incompatible_hashes=totals["incompatible"],
+        low_iterations=totals["low_iterations"],
+        high_iterations=totals["high_iterations"],
+        unparseable_iterations=totals["unparseable_iterations"],
+        invalid_salts=totals["invalid_salts"],
+        invalid_digests=totals["invalid_digests"],
+        iterations_histogram=histogram,
+    )
+
+
+def format_password_hash_audit(report: PasswordHashAudit) -> str:
+    """Render a safe aggregate report without credential material or account identifiers."""
+    invalid_iterations = (
+        report.low_iterations + report.high_iterations + report.unparseable_iterations
+    )
+    lines = [
+        "Password hash audit (read-only metadata only; no account names, salts, or digest bytes are shown; "
+        "digest validity and CP950 provenance are not verified)",
+        f"Accounts: {report.accounts}",
+        f"Accounts without a stored password hash: {report.unbound_accounts}",
+        f"Stored password hashes: {report.hashed_accounts}",
+        f"Hashes compatible with local format/work-factor policy: {report.compatible_hashes}",
+        f"Incompatible hash rows: {report.incompatible_hashes}",
+        ("Iteration values outside 1,000..1,000,000 or unparseable: "
+         f"{invalid_iterations} (below={report.low_iterations}, above={report.high_iterations}, "
+         f"unparseable={report.unparseable_iterations})"),
+        f"Salt values not stored as exactly {PBKDF2_SALT_BYTES}B BLOB: {report.invalid_salts}",
+        f"Digest values not stored as exactly {PBKDF2_HASH_BYTES}B BLOB: {report.invalid_digests}",
+        "pw_iters distribution for stored hashes (after AccountStore int() conversion):",
+    ]
+    if report.iterations_histogram:
+        lines.extend(f"  {iterations}: {count}" for iterations, count in report.iterations_histogram)
+    else:
+        lines.append("  (none)")
+    if report.incompatible_hashes:
+        lines.append("STATUS: incompatible stored hashes require administrator password resets")
+    elif report.hashed_accounts:
+        lines.append("STATUS: all stored hashes pass the current local format/work-factor policy")
+    else:
+        lines.append("STATUS: no stored password hashes to validate")
+    return "\n".join(lines)
 
 
 class AccountStore:
@@ -198,8 +417,14 @@ class AccountStore:
         with self._lock:
             if not self.path or self._conn is not None:
                 return
+            db_path: Path | None = None
             if self.path != ":memory:":
-                Path(self.path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+                db_path = Path(self.path).expanduser().resolve()
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+                self.path = str(db_path)
+                # The DB stores password hashes and bearer tickets. Pre-create/restrict the
+                # main file before sqlite writes, and normalize existing WAL/SHM sidecars.
+                _secure_sqlite_files(db_path, create_main=True)
             # F-28: check_same_thread=False allows asyncio.to_thread offloading; EVERY
             # connection access in AccountStore is serialized by self._lock (RLock).
             conn = sqlite3.connect(
@@ -212,6 +437,8 @@ class AccountStore:
                 if self.path != ":memory:":
                     conn.execute("PRAGMA journal_mode = WAL")
                     conn.execute("PRAGMA synchronous = NORMAL")
+                    if db_path is not None:
+                        _secure_sqlite_files(db_path)
                 conn.executescript(_SCHEMA)
                 row = conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
                 ver = int(row[0]) if row is not None else SCHEMA_VERSION
@@ -235,6 +462,8 @@ class AccountStore:
                         "INSERT OR IGNORE INTO meta(key, value) VALUES ('next_item_uid', ?)",
                         (INITIAL_ITEM_UID,),
                     )
+                if db_path is not None:
+                    _secure_sqlite_files(db_path)
             except Exception:
                 conn.close()
                 raise
@@ -385,6 +614,15 @@ class AccountStore:
                 cur_iuid += 1
                 return uid
 
+            def _json_ints(row: sqlite3.Row, columns: set[str], col: str) -> list[int]:
+                if col not in columns:
+                    return []
+                try:
+                    val = json.loads(row[col] or "[]")
+                    return [int(x) for x in val] if isinstance(val, list) else []
+                except (ValueError, TypeError):
+                    return []
+
             normalized_owned: list[tuple[int, str]] = []
             chars_by_acct: dict[str, list[sqlite3.Row]] = {}
             for crow in conn.execute("SELECT * FROM characters ORDER BY account, slot"):
@@ -415,6 +653,7 @@ class AccountStore:
                                 code, iuid, eq = int(entry[0]), int(entry[1]), bool(entry[2])
                                 per = int(entry[3]) if len(entry) > 3 else 0
                                 cat_t = int(entry[4]) if len(entry) > 4 else 0
+                                locked = bool(int(entry[5])) if len(entry) > 5 else False
                                 if code not in cat.items and code not in SPECIAL_EFFECT_ITEMS:
                                     continue
                                 # Re-mint v1 synthetic (<100k) or cross-character duplicate UIDs;
@@ -425,7 +664,7 @@ class AccountStore:
                                 else:
                                     seen_global_uids.add(iuid)
                                     cur_iuid = max(cur_iuid, iuid + 1)
-                                tmp.append(OwnedItem(code, iuid, eq, max(0, per), cat_t))
+                                tmp.append(OwnedItem(code, iuid, eq, max(0, per), cat_t, locked))
                             owned = tuple(tmp)
                     if owned is None:
                         try:
@@ -443,20 +682,11 @@ class AccountStore:
                         normalized_owned.append((
                             int(crow["char_id"]),
                             json.dumps(
-                                [[o.item_code, o.item_uid, int(o.equipped), o.period_sec, o.created_at]
-                                 for o in owned],
+                                [[o.item_code, o.item_uid, int(o.equipped), o.period_sec, o.created_at,
+                                  int(o.locked)] for o in owned],
                                 separators=(",", ":"),
                             ),
                         ))
-
-                    def _json_ints(col: str) -> list[int]:
-                        if col not in ckeys:
-                            return []
-                        try:
-                            val = json.loads(crow[col] or "[]")
-                            return [int(x) for x in val] if isinstance(val, list) else []
-                        except (ValueError, TypeError):
-                            return []
 
                     learned_pairs: list[tuple[int, int]] = []
                     if "learned_skills_json" in ckeys:
@@ -487,7 +717,7 @@ class AccountStore:
                     chars.append(CharSummary(
                         char_id=int(crow["char_id"]),
                         name=str(crow["name"]),
-                        level=max(1, min(45, int(crow["level"]))),
+                        level=max(1, min(MAX_CHAR_LEVEL, int(crow["level"]))),
                         char_type=ctype,
                         face=max(0, int(crow["face"])),
                         height=int(crow["height"]),
@@ -507,8 +737,8 @@ class AccountStore:
                         extra_slots=max(0, int(crow["extra_slots"])) if "extra_slots" in ckeys else 0,
                         learned_skills=tuple(learned_pairs),
                         equipped_skills=tuple(equip_pairs),
-                        stat_totals=tuple(_json_ints("stat_totals_json")[:14]),
-                        stats22=tuple(_json_ints("stats22_json")[:22]),
+                        stat_totals=tuple(_json_ints(crow, ckeys, "stat_totals_json")[:14]),
+                        stats22=tuple(_json_ints(crow, ckeys, "stats22_json")[:22]),
                     ))
                 ticket = str(arow["ticket"] or "").encode("ascii", errors="ignore")[:36]
                 sel = max(0, int(arow["selected_char"]))
@@ -639,7 +869,8 @@ class AccountStore:
                     conn.execute("DELETE FROM characters WHERE account=?", (acct.account,))
                 for slot, ch in enumerate(acct.chars):
                     owned_rows = [
-                        [o.item_code, o.item_uid, 1 if o.equipped else 0, o.period_sec, o.created_at]
+                        [o.item_code, o.item_uid, 1 if o.equipped else 0, o.period_sec,
+                         o.created_at, 1 if o.locked else 0]
                         for o in (ch.owned_items or ())
                     ]
                     conn.execute(
@@ -752,16 +983,13 @@ class AccountStore:
                 str(r[0]).casefold()
                 for r in self._require().execute("SELECT name FROM characters").fetchall()
             }
+        base = truncate_cp950_text(base) or DEFAULT_GENERIC_CHAR_NAME
         base_cf = base.casefold()
         if base_cf not in taken:
             return base
-        base_raw = base.encode(ENCODING, errors="replace")
-        for i in range(2, 1000):
-            suffix = str(i)
-            prefix = truncate_cp950_bytes(base_raw, 14 - len(suffix)).decode(ENCODING)
-            cand = f"{prefix}{suffix}"
-            if cand.casefold() not in taken:
-                return cand
+        for candidate in iter_unique_char_name_suffixes(base):
+            if candidate.casefold() not in taken:
+                return candidate
         raise RuntimeError(f"could not allocate a unique character name for {base!r}")
 
 
@@ -770,15 +998,29 @@ def _build_cli() -> argparse.ArgumentParser:
     ap.add_argument("--db", default=os.path.join("server", "data", "fs_server.db"),
                     help="SQLite DB path (default: server/data/fs_server.db)")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser(
+        "audit-passwords",
+        help="read-only report of stored password hashes; SQLite may create a WAL -shm index",
+    )
     sub.add_parser("list", help="list accounts")
     p_pw = sub.add_parser("passwd", help="set or reset an account password (PBKDF2-HMAC-SHA256)")
     p_pw.add_argument("account")
     p_pw.add_argument("--create", action="store_true", help="create the account if it does not exist")
-    p_pw.add_argument("--password", help="password (omit to prompt securely via getpass)")
-    p_pw.add_argument("--iterations", type=int, default=DEFAULT_PBKDF2_ITERS)
+    p_pw.add_argument(
+        "--password-stdin", action="store_true",
+        help="read one password line from non-terminal stdin (never put it in argv)",
+    )
+    p_pw.add_argument(
+        "--iterations", type=int, default=DEFAULT_PBKDF2_ITERS, metavar="N",
+        help=f"PBKDF2-HMAC-SHA256 iterations for the new hash (default: {DEFAULT_PBKDF2_ITERS}; "
+             f"clamped to min {MIN_PBKDF2_ITERS}; max {MAX_PBKDF2_ITERS})",
+    )
     p_ban = sub.add_parser("ban", help="suspend an account")
     p_ban.add_argument("account")
-    p_ban.add_argument("--reason", default="帳號已停權，請聯繫管理員。")
+    p_ban.add_argument(
+        "--reason-stdin", action="store_true",
+        help="read one ban-reason line from non-terminal stdin (never put it in argv)",
+    )
     p_unban = sub.add_parser("unban", help="lift suspension")
     p_unban.add_argument("account")
     p_gm = sub.add_parser("gm", help="grant or revoke persistent GM flag")
@@ -789,6 +1031,20 @@ def _build_cli() -> argparse.ArgumentParser:
 
 def main(argv: Optional[list[str]] = None) -> int:
     args = _build_cli().parse_args(argv)
+    if args.cmd == "audit-passwords":
+        try:
+            report = audit_password_hashes(args.db)
+        except (OSError, RuntimeError, sqlite3.Error, ValueError) as exc:
+            print(f"error: password hash audit failed: {exc}", file=sys.stderr)
+            return 2
+        print(format_password_hash_audit(report))
+        return 1 if report.incompatible_hashes else 0
+    if args.cmd == "passwd":
+        try:
+            args.iterations = normalize_pbkdf2_iterations(args.iterations)
+        except ValueError as exc:
+            print(f"error: {exc}")
+            return 2
     store = AccountStore(args.db)
     store.open()
     try:
@@ -806,26 +1062,48 @@ def main(argv: Optional[list[str]] = None) -> int:
                       f"[{','.join(flags)}] {names}")
             return 0
         elif args.cmd == "passwd":
-            pw = args.password
-            if pw is None:
-                pw = getpass.getpass(f"New password for {args.account}: ")
-                if getpass.getpass("Confirm password: ") != pw:
-                    print("error: passwords do not match")
-                    return 2
-            if not store.account_exists(args.account):
+            exists = store.account_exists(args.account)
+            if not exists:
                 if not args.create:
                     print(f"error: account {args.account!r} not found (pass --create to create)")
                     return 1
-                from server.fs_server import AccountSession
-
                 prob = validate_account_name(args.account)
                 if prob is not None:
                     print(f"error: cannot create account {args.account!r}: {prob}")
                     return 2
+
+            if args.password_stdin:
+                if sys.stdin.isatty():
+                    print("error: --password-stdin requires a pipe or redirected input")
+                    return 2
+                line = sys.stdin.readline()
+                if line == "":
+                    print("error: no password was provided on stdin")
+                    return 2
+                pw = line[:-1] if line.endswith("\n") else line
+                if pw.endswith("\r"):
+                    pw = pw[:-1]
+            else:
+                pw = getpass.getpass(f"New password for {args.account}: ")
+                if getpass.getpass("Confirm password: ") != pw:
+                    print("error: passwords do not match")
+                    return 2
+            if not pw:
+                print("error: password must not be empty")
+                return 2
+            try:
+                password_bytes(pw)
+            except ValueError as exc:
+                print(f"error: {exc}")
+                return 2
+
+            if not exists:
+                from server.fs_server import AccountSession
+
                 uid = store.reserve_uid()
                 cid = store.reserve_char_id()
                 salt, digest, iters = hash_password(pw, iterations=args.iterations)
-                cname = store.unique_char_name(f"Player_{uid}")
+                cname = store.unique_char_name(CLI_CREATE_CHAR_TEMPLATE.format(uid=uid))
                 acct = AccountSession(
                     account=args.account, uid=uid,
                     ticket=secrets.token_hex(18).upper().encode("ascii"),
@@ -842,7 +1120,22 @@ def main(argv: Optional[list[str]] = None) -> int:
                 print(f"password updated for {args.account!r}")
                 return 0
         elif args.cmd == "ban":
-            ok = store.set_ban(args.account, True, args.reason)
+            reason = DEFAULT_BAN_REASON
+            if args.reason_stdin:
+                if sys.stdin.isatty():
+                    print("error: --reason-stdin requires a pipe or redirected input")
+                    return 2
+                line = sys.stdin.readline()
+                if line == "":
+                    print("error: no ban reason was provided on stdin")
+                    return 2
+                reason = line[:-1] if line.endswith("\n") else line
+                if reason.endswith("\r"):
+                    reason = reason[:-1]
+                if not reason or "\x00" in reason:
+                    print("error: ban reason must be non-empty and contain no NUL")
+                    return 2
+            ok = store.set_ban(args.account, True, reason)
             print(f"banned {args.account!r}" if ok else f"error: {args.account!r} not found")
             return 0 if ok else 1
         elif args.cmd == "unban":

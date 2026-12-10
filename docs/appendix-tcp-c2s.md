@@ -1,20 +1,22 @@
 # 附錄 A：TCP C->S 封包總表（由 `tools/re/gen_docs_tables.py` 自動產生）
 
-> 來源：`tools/re/tcp_layouts.json`（掃描 `sub_C6E600` 主通道與 `sub_C6E8E0` 觀察者通道共 954 個發送點）。
+> 來源：`tools/re/tcp_layouts.json`（`sub_C6E600` 主通道 950 筆發送紀錄／684 個發送函式，`sub_C6E8E0` 觀察者通道 4 筆發送紀錄／4 個發送函式；合計 954 筆發送紀錄）。
 > 長度為 payload 位元組數（**不含** 8-byte `CTCPPacketCoder` 標頭；線上不會出現額外 5-byte composer 標頭）。
 > 多個長度代表不同發送點或不同條件分支；`動態` 代表含 `strlen`/迴圈計數之可變長封包。所有靜態長度皆通過 `0 <= len <= 65535` 檢查。
 
-- 常數 PID 數：**414**（另有 4 個變數 PID 轉發點：`9898B0`/`A28000` 等）
-- 靜態長度發送紀錄：**928 / 954**（其餘 26 筆為字串/陣列可變長或觀察者轉發）
+- 數字常數 PID key：**414**；numeric-key 發送紀錄：**950**；另有 **4 個 `var:` key／4 筆變數 PID 發送紀錄**；合計 **954** 筆。
+- `32118` 是 `sub_C6E650` 的 TCP 發送失敗回報，**不在 `tcp_layouts.json["c2s"]` 的 4 個 `var:` key 或本附錄 954 筆中**。
+- 靜態長度發送紀錄：**825 / 954**（其餘含動態游標差分或可變長來源；loop write 的重複次數／stride 在欄位摘要中標示）
+- 非靜態／symbolic 長度發送紀錄：**129 / 954**；其中 PID `6330/6343/6345` 共 **54** 筆（各 18/18/18 筆、共用 18 個 sender functions）已逐 source 對帳：`6330` 的 `v13==1` 為 **16/17B**，`6343` 的 `v13==2` 與 `6345` 的 `v13==4` 均為 **15/16B**（`v5==1` 時加尾端 u8）。其餘 **75** 筆均逐一核對 sender source 的分支、cursor formula 與 caller 索引（無 direct caller 的 virtual callback 仍不據此推定不可達），涵蓋 **33 個數字 PID key 與 2 個 `var:` key**；其中既有 PID `6035/6038/6310/6382` 的 **23** 筆與本輪新增 **52** 筆。所有 **129** 筆 symbolic/non-static records 均有 source-review coverage；未覆核 **0** 筆。保留每筆原有 symbolic expression；已核分支大小仍不等於單一固定封包長度、runtime reachability 或 server contract。
 
 ## 其他 / 變數 PID 轉發
 
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
-| `var:00647D60` | 4 | `0x00647D60` (L299140) | +0[4]=Src |  | 變數 PID 轉發（P2P/replay/observer relay） | 已驗證 |
-| `var:00836BF0` | 4 | `0x00836BF0` (L511955) | +0[4]=Src |  | 變數 PID 轉發（P2P/replay/observer relay） | 已驗證 |
-| `var:009898B0` | 動態 (`&v5[v15 - 2] - v5`) | `0x009898B0` (L668149) | +0[dyn(v15 - 2)]=Src |  | 變數 PID 轉發（P2P/replay/observer relay） | 已驗證 |
-| `var:00A28000` | 動態 (`&v5[v15 - 2] - v5`) | `0x00A28000` (L743399) | +0[dyn(v15 - 2)]=Src |  | 變數 PID 轉發（P2P/replay/observer relay） | 已驗證 |
+| `var:00647D60` | 4 | `0x00647D60` (L299140) | +0[4]=Src |  | 變數 PID 轉發（P2P/replay/observer relay） | 部分 |
+| `var:00836BF0` | 4 | `0x00836BF0` (L511955) | +0[4]=Src |  | 變數 PID 轉發（P2P/replay/observer relay） | 部分 |
+| `var:009898B0` | 動態 (`&v5[v15 - 2] - v5`) | `0x009898B0` (L668149) | +0[dyn(v15 - 2)]=Src |  | `009898B0` client-source sender has dynamic PID local `v8`; only `v12==7 && v15>=2` copies `v15-2` bytes and sends under the `v8` PID expression. The caller index is empty; this does not prove unreachability or a server relay contract. | 部分 |
+| `var:00A28000` | 動態 (`&v5[v15 - 2] - v5`) | `0x00A28000` (L743399) | +0[dyn(v15 - 2)]=Src |  | `00A28000` is a separate virtual Game client-source callback with dynamic PID local `v8`; only `v12==7 && v15>=2` copies `v15-2` bytes and sends under the `v8` PID expression. No runtime reachability or server relay semantics are inferred. | 部分 |
 
 ## 0 段
 
@@ -28,19 +30,19 @@
 |---:|---|---|---|---|---|---|
 | `1003` | 176, 226, 246 | `0x005F5330` (L261502)<br>`0x00623490` (L282583)<br>（共 9 處） | +0[41]=Src<br>+45[21]=(char *)Src + 2448<br>+70[15]=(const void *)(v10 + 1<br>+85[33]=(char *)Src + 41<br>+118[33]=(char *)Src + 2197<br>+151[37]=(char *)Src + 111<br>+188[17]=v11<br>+205[16]=v5<br>…共10欄 |  | C->S 登入（sub_7117B0/5F5330：246B；@0 acct[41], @70 char_name[15], @85 pw[33], @151 ticket37[37], @188 ver[16], @205 local_ip[16], @225 session_token[21]；M-14 `register` 模式首次登入以 PBKDF2-HMAC-SHA256 綁定 @85 密碼，之後密碼錯誤回 1004(-3)；P1-A 起每次密碼登入輪替 ticket37+session_token 並清除舊 redirect，僅攜帶 ticket/token 才走 Slot B/C interlock，純密碼不搶 redirect F-17/F-29） | 已驗證 |
 | `1023` | 160, 230, 232 | `0x005F5330` (L261502)<br>`0x00623490` (L282583)<br>（共 9 處） | +0[41]=Src<br>+45[21]=(char *)Src + 2448<br>+70[15]=(const void *)(v10 + 1<br>+85[33]=(char *)Src + 41<br>+118[33]=(char *)Src + 2197<br>+151[37]=(char *)Src + 111<br>+188[17]=v11<br>+205[4]=v8<br>…共9欄 |  | C->S 回 Slot A 重連（sub_7117B0 a2=0：230B；@209 session_token[21]，其餘同 1003 前 205B；P1-A 起 redirect 過期後僅認當次 session_token 不認舊 ticket37，且入口即 refresh_acl 查停權 F-17/F-25） | 已驗證 |
-| `1031` | 172 | `0x005FC500` (L265156)<br>`0x00620B10` (L281396)<br>（共 3 處） | +4[41]=v3 |  | C->S 創造角色請求（172B，@70 char[15] name；620B10 → S->C 1032；M-14 起檢查全服線上+離線角色撞名並分配全服唯一 char_id；未綁帳號時亦為 Slot C 換服認證→1024；P1-A 起角色名限 4..14 CP950 bytes、禁保留字 System/Unknown 與控制/斜線符號（違者 1032(-2) F-29），無 redirect 之 Slot C 須附當前 ticket37 F-17） | 已驗證 |
+| `1031` | 172 | `0x005FC500` (L265156)<br>`0x00620B10` (L281396)<br>（共 3 處） | +4[41]=v3 |  | C->S Slot C 換服重認證（172B；已核可達 sender `005FC500`/`00620B10`/`00A71F70` 均在 `m_Hsserverinterlock` 路徑組包；Channel/VSLobby 的 `6082` handler 分別經 `620760→6208C0→620B10`、`A60CD0→A72F90→A71F70`。`A8DCE0` 也呼叫 `A71F70`，但 `show.py` direct callers=0；以 `pe.SECTIONS` 正確映射的全部 raw-backed PE sections 未找到其 VA `00A8DCE0`／RVA `0068DCE0` 指標，`.text` 無 E8/E9 rel32 CALL/JMP 指向該入口；`vtable.py` 抽出的 569 張 RTTI vtable 也無此 entry。這只排除上述靜態引用型態，計算／runtime dispatch 未排除，執行可達性未證。Server 僅對 fresh connection 上通過 redirect/current-ticket 驗證的 Slot C re-auth 回 `1024`；已綁定 session 的 `1031` 忽略，不建角、不送 `1032`。真實創角只走 M-16 `8716/8051/8043/8036/6201`。 | 部分 |
 | `1504` | 0 | `0x00602FC0` (L268407) | （無 stack 寫入／直接轉發） |  | C->S 入場/認證相關請求（len=0） | 部分 |
 
 ## 大廳 / 房間列表 / 邀請 / 錦標賽邀請（30xx..35xx）
 
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
-| `3001` | 13 | `0x00713560` (L386659)<br>`0x00713B10` (L386825) | +12[4]=a4 | button_Filter_new | C->S 新版大廳房間／球隊列表請求（sub_713B10/713560：16B `<4i {kind@0, filter_index@4, cursor_or_page@8, dir@12}>` 或 12B `<3i {kind,filter_index,dir}>`；wire filter index 0..3 分別映射 wholeroom/waitroom/Filter_new-all/Filter_new-wait；kind=1 為社團列表；R14 → S->C 3002，D-19 禁送 8002 begin） | 已驗證 |
+| `3001` | 動態 (`(char *)(v9 + 1) - (char *)v11`) | `0x00713560` (L386659)<br>`0x00713B10` (L386825) | +8[4]=a3<br>+8[4]=v8<br>+8[4]=v7<br>+8[4]=a3<br>+8[4]=v6 | button_Filter_new | Client source only: `sub_713560` / `sub_713B10` branch on list selectors and `button_Filter_new`; the two cursor paths keep separate symbolic expressions, with source-local branch-dependent stack endpoints. No runtime reachability or server response/contract is inferred. | 部分 |
 | `3003` | 0, 4, 8 | `0x0060A9C0` (L271859)<br>`0x0060AD60` (L271957)<br>（共 6 處） | +0[4]=2 | ui_popup_invite.bml<br>button_userview_radio<br>button_dropdown_groupbattleoption | C->S 邀請球局回覆（ui_pop_invite） | 部分 |
-| `3005` | 72, 74 | `0x00655180` (L305092)<br>`0x007121C0` (L386281)<br>（共 3 處） | +0[4]=0<br>+8[33]=a1<br>+41[17]=a2<br>+67[4]=-1<br>+71[4]=-1 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `3005` | 74 + 動態 (`(char *)(v7 + 1) - v8`) | `0x00655180` (L305092)<br>`0x007121C0` (L386281)<br>（共 3 處） | +0[4]=0<br>+8[33]=a1<br>+41[17]=a2<br>+66[1]=a5 |  | Three client templates: `00655180` and `007125E0` copy the 33B/17B name fields plus dword fields; `007121C0` keeps an optional trailing byte gated by `byte_11B6A99`. Keep its cursor formula symbolic; these source writes do not establish runtime reachability or a server contract. | 部分 |
 | `3007` | 14, 20 | `0x00648920` (L299344)<br>`0x0069F880` (L336127)<br>（共 4 處） | +12[1]=-1<br>+13[1]=-1 |  | C->S 新版列表建立／雙擊進房（sub_7127C0 ← 706C00：20B `<5i {club_tab, is_create, room_no, -1, -1}>`；a2=-1 為 create（flag=1, room_no=-1），雙擊以 is_create=0/room_no 傳房號；R14 → 3008，成功不經 8006） | 已驗證 |
 | `3015` | 8 | `0x0089E960` (L558443) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `3407` | 4 | `0x00727FB0` (L395202)<br>`0x0072BBB0` (L396750) | +0[4]=*((_DWORD *)v44 + 113) | T_MSG_HS_011="執行情報錯誤, 結束遊戲."<br>T_MSG_NET_031="版本確認正確"<br>ui_pop_login.bml | C->S 版本檔案 MD5 檢查通過筆數（{u32 cnt} 4B，72BBB0） | 已驗證 |
+| `3407` | 4 | `0x00727FB0` (L395202)<br>`0x0072BBB0` (L396750) | +0[4]=*((_DWORD *)v44 + 113) | T_MSG_HS_011="執行情報錯誤, 結束遊戲."<br>T_MSG_NET_031="版本確認正確"<br>ui_pop_login.bml | C->S 版本檔案 MD5 client value（4B：startup `sub_727FB0` sends `Login+452`，post-3408 `sub_72BBB0` sends locally matched count）；server 僅記錄、不獨立驗證 | 已驗證 |
 | `3450` | 1 | `0x00709BA0` (L382669) | +0[1]=Src + 1 |  | C->S 新版大廳 3002 frame acknowledgement（**1B `{u8 kind+1}`**，sub_709BA0；每收到一個 S->C 3002 begin/upsert/remove/end 後送出；**fire-and-forget，無 S2C 回包**；R14 僅記錄不回覆） | 已驗證 |
 | `3460` | 1 | `0x00648260` (L299251)<br>`0x00709D20` (L382696)<br>（共 3 處） | +0[1]=1 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `3501` | 4 | `0x00901440` (L603294)<br>`0x009031D0` (L604089) | +0[4]=Src | button_groupbattleinfo_close<br>button_groupbattle_list<br>button_groupbattle_result | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -66,7 +68,7 @@
 
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
-| `5001` | 8 + 動態 (`(_BYTE *)v5 + v7 + 1 - (_BYTE *)`) | `0x005E8D70` (L255233)<br>`0x0069C790` (L334648)<br>（共 8 處） | +0[4]=Src<br>+19[4]=v7<br>+23[dyn(v7 + 1)]=Destination |  | C->S 聊天發送（5E8D70 L255234：{i32 type, [char[15] target 僅 type==3（全檔 30 呼叫點核實）], u32 len, char[len+1] text}；type：0 大廳、2 社團、3 密語、4 隊伍、9 房間、**12 大廳第 3 分頁**（P1-A 起因一般對戰 sub_70D370() 為假，正規化為 type=0 對同頻道大廳廣播 F-35；`--chat-min-interval` 預設 0.35s 伺服器端限流，斜線指令改 parts[0] 精確比對且 /ban 含自己斷線 F-21）、7 VSLobby） | 已驗證 |
+| `5001` | 8 + 動態 (`(_BYTE *)v5 + v7 + 1 - (_BYTE *)`) | `0x005E8D70` (L255233)<br>`0x0069C790` (L334648)<br>（共 8 處） | +0[4]=Src<br>+4[15]=a3 |  | C->S client chat sender family: `5E8D70` uses a type field, optional 15B recipient for type 3, string length, and NUL-terminated text; other senders use distinct wrappers. Static caller/type observations are not runtime reachability or a server contract; server-side chat policy is documented separately. | 部分 |
 | `5031` | 120 | `0x005E8BC0` (L255203) | +0[15]=(const void *)(v5 + 40 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `5033` | 0, 4 | `0x005E9060` (L255297)<br>`0x00693B40` (L330185) | +0[4]=Src | sprite_observer_camera_guide<br>button_replay_start<br>button_replay_stop | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `5041` | 0 | `0x0068E700` (L327923)<br>`0x00721C60` (L392226) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -79,7 +81,7 @@
 | `5503` | 15 | `0x00702D30` (L379161)<br>`0x00825E40` (L504648)<br>（共 3 處） | +0[15]=v477 | button_chat_tab_lobby<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>button_chat_all | C->S /kick（15B char[15] target）：**Room** 825E40 L506192 限房長 → 廣播 S->C 4006；**Lobby** 702D30 L380982 限 GM/PCBang（本地查 sub_445880()[63]）→ 伺服器驗 GM 後系統提示＋斷線（**Lobby 無 4006 handler**，F-38 前曾被 STAGE_ALLOW 誤丟） | 已驗證 |
 | `5505` | 17 | `0x00702D30` (L379161) | +0[17]=v499 | button_chat_tab_lobby<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>button_chat_all | C->S 聊天 /changeentrancepw 修改入場／房間密碼（**17B char[17]**，702D30 L380468；R13 F-27 已實作：房長限定且未開局，成功改密碼並播 6054＋大廳 8002(2) 後回 5506{1}，非房長／比賽中回 5506{0}）→ S->C 5506 | 已驗證 |
 | `5507` | 0 | `0x00702D30` (L379161) | （無 stack 寫入／直接轉發） | button_chat_tab_lobby<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>button_chat_all | C->S GM 聊天 /kickall（**0B**，702D30 L380184–380191，需 dword_11B68EC!=0；P1-A 起 fs_server `_is_gm()` 驗權，GM 踢同頻道所有非 GM 連線並回 5508{1}，非 GM 回 5508{0}+系統提示 F-27）→ S->C 5508 | 已驗證 |
-| `5509` | 動態 (`&v34[Src + 1] - v33`) | `0x006111E0` (L274713) | +0[21]=Destination<br>+23[dyn(Src + 1)]=Str | button_ok<br>T_MSG_FRIEND_014="請輸入您要傳送的簡訊內容！"<br>T_MSG_FRIEND_015="請輸入簡訊的標題！" | （未個別命名，請參照欄位與字串） | 部分 |
+| `5509` | 動態 (`&v34[Src + 1] - v33`) | `0x006111E0` (L274713) | +0[21]=Destination<br>+23[dyn(Src + 1)]=Str | button_ok<br>T_MSG_FRIEND_014="請輸入您要傳送的簡訊內容！"<br>T_MSG_FRIEND_015="請輸入簡訊的標題！" | `006111E0` sends from the `button_ok` path only after title/message checks; source truncates title to 20 bytes and message to 256 bytes, then appends the message length and NUL-terminated text. The layout remains `24+Src`; no reply semantics or fixed contract is inferred from this client sender. | 部分 |
 
 ## 角色、頻道、房間、聊天、道具/技能/球團同步（60xx..69xx，數量最多）
 
@@ -87,7 +89,7 @@
 |---:|---|---|---|---|---|---|
 | `6006` | 4 | `0x007120E0` (L386261) | +0[4]=0 |  | C->S 4B {i32 0}（7120E0；非角色列表，角色槽走 6134/6099） | 已驗證 |
 | `6008` | 4 | `0x006233C0` (L282563)<br>`0x00631400` (L289641) | +0[4]=Src |  | C->S 請求頻道列表（4B {i32 tab}，631400；由 ChannelList OnShow 631060 / 分頁 632B60 發送 → S->C 6007） | 已驗證 |
-| `6010` | 21 | `0x00623930` (L282650)<br>`0x00623A30` (L282673)<br>（共 4 處） | +4[17]=v6 |  | C->S 進入頻道請求（21B {i32 channel_id, char[17] zeros}，6320D0/623930/623A30 → S->C 6009；P1-A 起須已登入、有角色且 refresh_acl 未停權，否則拒絕/回 -2；未知頻道 -2、關閉 -30、等級不符 -23、人滿 -1 F-17/F-25/F-32） | 已驗證 |
+| `6010` | 21 | `0x00623930` (L282650)<br>`0x00623A30` (L282673)<br>（共 4 處） | +4[17]=v6 |  | C->S 進入頻道請求（21B {i32 channel_id, char[17] zeros}；四個 client sender `00623930/00623A30/00631E60/006320D0` 均直接組 21B，Channel enter path 回 S2C 6009；P1-A 起須已登入、有角色且 refresh_acl 未停權，否則拒絕/回 -2；未知頻道 -2、關閉 -30、等級不符 -23、人滿 -1 F-17/F-25/F-32） | 已驗證 |
 | `6012` | 4 | `0x006DB7A0` (L362009)<br>`0x00714EF0` (L387388)<br>（共 5 處） | +0[4]=Src | T_MSG_MATCH_007="位置變更為%s " | C->S 請求本人完整角色同步（4B {i32 0}；Lobby OnInit 6EE640 L370558 → S->C 6011(@0==1)；ItemShop 6DB7A0 購買/職業變更後亦重送刷新） | 已驗證 |
 | `6016` | 4 | `0x00711D60` (L386182) | +0[4]=0 |  | C->S 請求大廳玩家列表（{u32 0} 4B，711D60） | 已驗證 |
 | `6018` | 4 | `0x00811900` (L496083)<br>`0x00AAE060` (L803341) | +0[4]=0 |  | C->S Room OnInit 請求房間名單（4B {i32 0}，806050→811900 → S->C 8024/6041/6033/6017） | 已驗證 |
@@ -99,30 +101,30 @@
 | `6031` | 4 | `0x006E9BA0` (L368410)<br>`0x008125D0` (L496411)<br>（共 3 處） | +0[4]=1 | st_cv_gamestart<br>cv_gamestart<br>T_MSG_LOAD_001="正在下載遊戲地圖..." | C->S 房間模式切換請求（4B {i32 1}，82DBC0 case 1；與 6032 搭配變更 1v1/2v2/3v3，僅房長） | 部分 |
 | `6032` | 8, 16 | `0x008126A0` (L496431)<br>`0x008127A0` (L496452)<br>（共 3 處） | （無 stack 寫入／直接轉發） |  | C->S 房間人數/模式變更（16B {1, game_type(mgr+4740), sub_mode, max_players@12∈2/4/6}，82D530/8127A0；僅房長 → S->C 6033 + 8024 + 6017 op=2 + 8002(2)；R13 F-20 起持久保存 game_type(16→0)/sub_mode/max_players 並依序播 6033→8024） | 已驗證 |
 | `6034` | 4 | `0x00811E20` (L496228)<br>`0x00AACCD0` (L802820) | +0[4]=0 |  | C->S Room OnInit 附帶請求（4B {i32 0}，811E20；客戶端無 6035 handler） | 已驗證 |
-| `6035` | 4 | `0x00935240` (L628653) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6038` | 17, 21, 25 | `0x0045A560` (L66209)<br>`0x00469980` (L72956)<br>（共 27 處） | +0[2]=Src<br>+6[15]=Destination | button_chat_tab_lobby<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>T_MSG_CLUB_033="<公告> 沒有加入俱樂部" | C->S 查詢角色資訊 / 聊天 /find / button_myinfo（sub_711E40 L386203：**@0 為 u16 sub**；sub=0 為 **17B** {u16 0, char[15] name@2}（L506042 `_WORD v418[8]`）；sub=5 為 21B、sub=1/10 為 25B（@2 i32, name@6）） | 已驗證 |
+| `6035` | 動態 (`(char *)v5 - (char *)&v7`) | `0x00935240` (L628653) | +0[4]=Src<br>+4[4]×Src@8=*(_DWORD *)(a2 + 4 * i<br>+8[4]×Src@8=*(_DWORD *)(a3 + 4 * i |  | `button_teamchange_ok` sender `sub_935240`: cursor formula `4+8*count`; caller scans at most six combo slots, counts non-empty entries, but writes using each original slot index. This is client-source evidence only; sparse-slot semantics and server contract are not inferred. | 部分 |
+| `6038` | 17 + 動態 (`v6 - (char *)&v7`) | `0x0045A560` (L66209)<br>`0x00469980` (L72956)<br>（共 27 處） | +0[2]=Src<br>+2[4]=a3 | button_chat_tab_lobby<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>T_MSG_CLUB_033="<公告> 沒有加入俱樂部" | Client source has 27 sender templates with distinct subtype-dependent writes: 10 fixed-source templates, 13 standard wrappers, 3 narrow wrappers, plus `sub_AFBBF0`; caller case-8 branches may send subtype 10 then subtype 8. Keep each record separate and symbolic; no runtime reachability or reply contract is inferred. | 部分 |
 | `6040` | 4 | `0x0082DAF0` (L508280) | +0[4]=Src |  | C->S 房長切換地圖**方向**（4B `{i32 dir}`，sub_82DAF0；button_map_left=-1/right=+1 L500701 → 循環地圖並廣播 S->C 6041{map_id}；0 不在客戶端 ±1 發送契約內，R14 嚴格忽略（不改圖、不回 6041／不廣播），F-20） | 已驗證 |
 | `6044` | 8 | `0x00646280` (L298497)<br>`0x00713470` (L386638) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6046` | 4 | `0x00812240` (L496326)<br>`0x00AADED0` (L803299) | +0[4]=Src |  | C->S 練習暫停 button_gamepause（L504234）或彈窗取消（event 32, L508755）：sub_812240(0) 送 4B；**非開始遊戲**（開局為 sub_812240(1)→6022）；F-41 起若房長於 P2P 交握中送 6046 則中止交握並回 5002＋6025{-8} 解鎖） | 已驗證 |
-| `6053` | 17, 21 | `0x0081BD40` (L500383)<br>`0x00A95C90` (L792775) | +0[17]=Destination | button_icon_goback<br>button_icon_gomain<br>T_MSG_CLUB_040="只有加入球隊才可以進入球隊頻道。請加入球隊。" | C->S 房長 button_change_pass 修改房間密碼（**17B char[17]**，room+1228 in {0,5} 時 **21B** 多 i32；81BD40 L500864–500896；R13 F-26 已實作：房長限定，更新 GameRoom.password）→ S->C 6054＋大廳 8002(2) 同步 @45 明文密碼（D-18①） | 已驗證 |
+| `6053` | 17 + 動態 (`(_BYTE *)v175 - v177`) | `0x0081BD40` (L500383)<br>`0x00A95C90` (L792775) | +8200[4]=sub_C3B7F0((_DWORD **)<br>+8208[strz]=v10<br>+8228[4]=-1<br>+8228[4]=1<br>+8228[4]=0<br>+8192[4]=0<br>+8196[4]=0<br>+0[17]=Destination<br>…共9欄 | button_icon_goback<br>button_icon_gomain<br>T_MSG_CLUB_040="只有加入球隊才可以進入球隊頻道。請加入球隊。" | `0081BD40` is a Room virtual callback for `button_change_pass`: it compares the edited text with the stored text, copies the 17B local text array, and appends one dword only when `v75[307]` is 0 or 5. This describes the client cursor branch only; retain the symbolic formula and do not infer runtime reachability or server reply semantics. | 部分 |
 | `6058` | 0 | `0x007F7BF0` (L485780) | （無 stack 寫入／直接轉發） | button_quickstart | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6061` | 4 | `0x00457080` (L64749)<br>`0x00463520` (L70307)<br>（共 10 處） | +0[4]=1 | button_skill<br>button_myitem<br>T_MSG_MENTOR_001="MENTOR_001" | C->S 切換道具商城層（4B {i32 target}：0=ItemShop(15)、1=MyItemShop(16)，Lobby 6FCCB0）→ S->C 6062{0}＋6011（ItemShop 再推 6096）；R13 F-19/M-11：先撤大廳 3D 頭像，允許 Lobby↔ItemShop↔MyItemShop 直切（_LOBBY_OR_SHOP） | 已驗證 |
 | `6063` | 4 | `0x006DB870` (L362029)<br>`0x0074C250` (L411337)<br>（共 3 處） | +0[4]=0 |  | C->S 離開商城／技能層返回大廳（4B {i32 0}）→ S->C 6064{0}＋6011，R13 F-19/F-37 起重掛大廳頭像（op=3＋完整 op=1） | 已驗證 |
 | `6065` | 8, 12 | `0x006BCD20` (L349152)<br>`0x00725140` (L393744)<br>（共 5 處） | +0[12]=memset(0) | button_ok<br>button_cancel<br>button_exit | C->S 我的道具分頁請求（12B {i32 kind, i32 page, i32 0}；每頁 15 筆）→ S->C 6066 | 已驗證 |
 | `6067` | 12 | `0x00643C50` (L297536)<br>`0x006DB690` (L361987)<br>（共 4 處） | （無 stack 寫入／直接轉發） |  | C->S 請求商城商品清單（12B {i32 gender(0男/1女), i32 kind(預設12), i32 0}；Lobby OnInit 6EE640 亦送）→ S->C 6068 三段流 | 已驗證 |
-| `6069` | 8, 12, 16, 20, 24, 55 + 動態 (`(char *)&v9[i] - (char *)v6`) | `0x0045AF10` (L66575)<br>`0x004658E0` (L71225)<br>（共 22 處） | +0[4]=*(_QWORD *)(v25 + 285)<br>+12[1]=*((_BYTE *)v25 + 1468)<br>+17[dyn(4 * (_DW]=v25 + 343<br>+17[15]=(char *)v25 + 999<br>+32[21]=(char *)v25 + 1014<br>+53[2]=*((_WORD *)v25 + 478)<br>+55[dyn(*((__int]=(char *)v25 + 1055 | button_itemselet_radio<br>button_buy<br>button_formation | C->S 商城下單：官方自購 **17B+ `{op(2\|8)@0, -1\|coin@4, item_code@8, u8 color@12, i32 opt_cnt@13, opt_cnt×i32@17}`**（`@4=-1` 用預設幣別；coin `0=BP,1=SP,2=獎盃` 與 `6068 @49` **相反**；真實 code 為 ≥6 位整數，R13 亦無歧義相容 `{op,code@4,coin@8}`）；MyItem 穿 `{0,uid,-1,-1}`(16B)/脫 `{1,uid}`(8B)/賣 `{4,uid}`(8B)/預覽脫 `{11,code,slot}`(12B) → S->C 6070＋交易後補推 6077＋6011（R13 M-11 已實作） | 已驗證 |
-| `6073` | 4 | `0x00456890` (L64575)<br>`0x00462BE0` (L70080)<br>（共 6 處） | +0[4]=0 | button_vslobby<br>button_view_male_item<br>button_view_female_item | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6069` | 8, 12, 16, 20, 24 + 動態 (`(char *)&v9[i] - (char *)v6`) | `0x0045AF10` (L66575)<br>`0x004658E0` (L71225)<br>（共 22 處） | +0[4]=*(_QWORD *)(v25 + 285)<br>+12[1]=*((_BYTE *)v25 + 1468)<br>+17[dyn(4 * (_DW]=v25 + 343<br>+17 + 4*v25[341][15]=(char *)v25 + 999<br>+32 + 4*v25[341][21]=(char *)v25 + 1014<br>+53 + 4*v25[341][2]=*((_WORD *)v25 + 478)<br>+55 + 4*v25[341][dyn(*((__int]=(char *)v25 + 1055 | button_itemselet_radio<br>button_buy<br>button_formation | Three symbolic client templates are not one schema: `006CC280` writes a three-dword prefix, byte, count, and up to 12 scanned dwords (`17+4*i`); virtual PopupPresent `button_ok` senders `007BAC50`/`00B07BA0` copy count×4B, 15B, 21B, a 16-bit length, and that many bytes (`55+4*N+L`). `callers_1=[]` for the virtual callbacks is not proof of unreachability; no server reply/contract is inferred. | 部分 |
+| `6073` | 4 | `0x00456890` (L64575)<br>`0x00462BE0` (L70080)<br>（共 6 處） | +0[4]=0 | button_vslobby<br>button_view_male_item<br>button_view_female_item | C->S 非送禮請求：7 筆靜態 sender records 均送 **4B `{i32 0}`**；可見於 `button_lobby_characterinfo_original`、`button_item_restore`、`button_original` 等 item UI 分支。不可與 `6093→6094→6079{3}` 的送禮對象／PopupPresent 路由混為一談 | 結構已抽出 |
 | `6078` | 4 | `0x005F5210` (L261482) | +0[4]=0 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6079` | 8, 12 | `0x006CA430` (L354586)<br>`0x006DCC60` (L362548)<br>（共 3 處） | （無 stack 寫入／直接轉發） | T_MSG_WEBITEM_001="WEBITEM_001"<br>T_MSG_ITEM_046="球隊物品必須要有加入球隊才可購買"<br>T_MSG_ITEM_006="性別不符，無法試穿。 " | C->S 購買第一段：請求開啟購買彈窗（8B {i32 op(2\|8), i32 item_code}，6D0820→6CA430；送禮 op=3 為 12B）→ S->C 6080 | 已驗證 |
+| `6079` | 8, 12 | `0x006CA430` (L354586)<br>`0x006DCC60` (L362548)<br>（共 3 處） | （無 stack 寫入／直接轉發） | T_MSG_WEBITEM_001="WEBITEM_001"<br>T_MSG_ITEM_046="球隊物品必須要有加入球隊才可購買"<br>T_MSG_ITEM_006="性別不符，無法試穿。 " | C->S 多用途 popup query：ItemShop 自購 `op=2\|8` 為 8B `{op, item_code}`（`sub_6CA430`；`CInterfaceLayer_Item` 另有 8B 呼叫點）；**送禮分支是另一筆 12B `{3, dword, dword}`**，只由 ItemShop `sub_6DCC60` 的 `6094` status=0 分支發送。ItemShop `6080` reader `sub_6D5020` 將 op=3 路由至 PopupPresent UI；這是 client UI flow，不代表 server 已支援交易。server `on_6079` 僅處理 op=2/8 | 已驗證 |
 | `6081` | 4 | `0x005E9510` (L255443) | +0[4]=0 | T_MSG_ERROR_001="ERROR_001" | C->S 確認換服（{u32 0} 4B，由 S->C 6122{u32 1} 觸發 5E9510） | 已驗證 |
 | `6085` | 4 | `0x00A48800` (L757421) | +0[4]=Src |  | C->S Host 每節開球亂數種子（**4B {u32 seed}**，A48800 L757422：srand(seed)、寫 dword_11B6078 並隨 P2P 6602 @8 廣播；伺服器記錄即可） | 已驗證 |
 | `6089` | 4 | `0x0083B7C0` (L513894) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6093` | 15 | `0x007BF320` (L459983) | +0[15]=Destination |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6093` | 15 | `0x007BF320` (L459983) | +0[15]=Destination |  | C->S ItemShop 送禮對象查詢：`sub_7BF320` 從 `textinput_charid` 複製固定 **15B char[15]** 到 payload；→ S2C 6094。Server 無 `on_6093` handler | 結構已抽出 |
 | `6095` | 0 | `0x0045F6D0` (L68829)<br>`0x006C7E90` (L353746) | （無 stack 寫入／直接轉發） | ui_specialclothesshop.bml<br>ui_userinfo_item.bml<br>ui_icon_button.bml | C->S ItemShop OnInit 請求已購標記（0B）→ S->C 6096 | 已驗證 |
 | `6099` | 4 | `0x0061E7A0` (L280418) | +0[4]=Src |  | C->S 請求角色槽資料（4B {i32 req_slot}，首次 -1，之後 next_slot-1；61E7A0 → S->C 6100，鏈式取滿 char_cnt 或 3 槽） | 已驗證 |
 | `6101` | 4 | `0x00457080` (L64749)<br>`0x00463520` (L70307)<br>（共 10 處） | +0[4]=0 | button_skill<br>button_myitem<br>T_MSG_MENTOR_001="MENTOR_001" | C->S 切換技能商城層（4B {i32 0}；依 this+9480(1/2)→SkillShop(20)/MySkillShop(27)）→ S->C 6102 | 已驗證 |
 | `6103` | 4 | `0x00763C20` (L420722)<br>`0x0085A560` (L527724) | +0[4]=0 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6105` | 8 | `0x0085A640` (L527744) | （無 stack 寫入／直接轉發） |  | C->S 技能商店分頁（8B {i32 kind(1訓練/2技能/3 freestyle/5特殊slot), i32 page}；每頁 6 筆）→ S->C 6106（R13 M-11 已接 catalog.skills） | 已驗證 |
+| `6105` | 8 | `0x0085A640` (L527744) | （無 stack 寫入／直接轉發） |  | C->S 技能商店分頁（8B {i32 kind, i32 page}；RE `sub_85CDE0` 的五個 radio 分支：前四項送 6105{kind=1..4}，第 5 個 ActionSlot 頁送 6880、不送 6105{5}；kind=5 僅保留伺服器空清單相容回覆，與 `6116.extra_slots` 購買無已證實關聯） | 已驗證 |
 | `6107` | 12 | `0x0085A730` (L527765) | （無 stack 寫入／直接轉發） |  | C->S 購買技能（12B {i32 type, i32 id, i32 coin(0=BP,1=SP,2=獎盃)}）→ S->C 6108 | 已驗證 |
 | `6113` | 0, 4 | `0x00763D00` (L420742)<br>`0x0085A840` (L527787) | +0[4]=Src |  | C->S 請求我的技能清單（4B {i32 kind}）→ S->C 6114 | 已驗證 |
 | `6115` | 0, 4 | `0x00763DD0` (L420762)<br>`0x007AE380` (L452887)<br>（共 3 處） | +0[4]=Src | button_whole_choose<br>button_left<br>button_right | C->S 請求已裝技能槽（4B {i32 kind}）→ S->C 6116 | 已驗證 |
@@ -137,9 +139,9 @@
 | `6133` | 15 | `0x0082DBC0` (L508300)<br>`0x00A91D30` (L790959) | +0[15]=(char *)v23 + 1703 | start.log<br>T_MSG_MENTOR_001="MENTOR_001"<br>T_MSG_MATCH_067="比賽失敗正重新進行。取消設定為迴避隊，才有辦法更快進行對戰。" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6134` | 0 | `0x0061E480` (L280345) | （無 stack 寫入／直接轉發） |  | C->S Channel OnShow 請求角色槽摘要（0B，6125F0→61E480 → S->C 6135） | 已驗證 |
 | `6141` | 4 | `0x00823C60` (L503856)<br>`0x008B8760` (L570371)<br>（共 4 處） | +0[4]=0 | button_teamchange<br>button_gamestart<br>button_Ready | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6143` | 2 | `0x0082DBC0` (L508300)<br>`0x008B66C0` (L569556)<br>（共 4 處） | +0[1]=v78<br>+1[1]=v81 | start.log<br>T_MSG_MENTOR_001="MENTOR_001" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6143` | 動態 (`(_BYTE *)v77 - &v83`) | `0x0082DBC0` (L508300)<br>`0x008B66C0` (L569556)<br>（共 4 處） | +8200[36]=memset(-1)<br>+8248[4]=0<br>+0[1]=v78<br>+1[2]×v78@10=*((_WORD *)&v85[1] + j<br>+3[4]×v78@10=v82[j]<br>+7[4]×v78@10=v79[j]<br>+1 + 10*v78[1]=v81<br>+2 + 10*v78[4]×v81@4=v85[m + 10] | start.log<br>T_MSG_MENTOR_001="MENTOR_001" | Four client sender paths retain their distinct count variables: three case-24 writers use a 2-byte prefix plus nested count-driven 4B/10B rows; `00AAC7D0` is reached through `00A91D30` case 24 and its 10B row writes 2B, 4B, then 4B. Preserve the formulas and loop values; no common fixed length, count bound, reachability, or server contract is inferred. | 部分 |
 | `6145` | 0, 4 | `0x008B8760` (L570371)<br>`0x008C9120` (L578273)<br>（共 3 處） | +0[4]=0 | button_back<br>button_skillbag<br>button_quickinventory | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6147` | 0 | `0x0082DBC0` (L508300)<br>`0x008B66C0` (L569556)<br>（共 3 處） | （無 stack 寫入／直接轉發） | start.log<br>T_MSG_MENTOR_001="MENTOR_001" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6147` | 動態 (`(_BYTE *)v62 - v69`) | `0x0082DBC0` (L508300)<br>`0x008B66C0` (L569556)<br>（共 3 處） | +0[1]×2@None=v63[n]<br>+1[2]×2@None=v64[n]<br>+3[1]×(__int16)v64[n]@1×2@None=*((_BYTE *)&v72[13 * n | start.log<br>T_MSG_MENTOR_001="MENTOR_001" | Three case-25 client templates iterate signed 16-bit counts and skip zero/negative-one entries; `0082DBC0` additionally gates its branch on `a2>900`, while the other two inspect two entries and may append a byte. Keep each cursor symbolic; source does not prove a count bound, runtime reachability, or server contract. | 部分 |
 | `6149` | 4 | `0x00745EF0` (L408708) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6151` | 4 | `0x00457080` (L64749)<br>`0x00463520` (L70307)<br>（共 14 處） | +0[4]=0 | button_skill<br>button_myitem<br>T_MSG_MENTOR_001="MENTOR_001" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6153` | 16 | `0x007DEBA0` (L474305)<br>`0x007E0390` (L475094)<br>（共 4 處） | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -156,18 +158,18 @@
 | `6200` | 0 | `0x005EC450` (L257214)<br>`0x00A2B4C0` (L744789)<br>（共 3 處） | （無 stack 寫入／直接轉發） |  | C->S 結算完成／請求回房（**0B**，Host state 13→14 A47E60 L757130；Result `button_goroom`／逾時 sub_5EC450 L257215；客戶端無 S2C 6201 handler，全員送達後伺服器以 8107 帶回房） | 已驗證 |
 | `6201` | 8 | `0x00663280` (L311252)<br>`0x00671560` (L317156)<br>（共 3 處） | （無 stack 寫入／直接轉發） | button_character_top_charactertype_left<br>button_character_top_charactertype_right<br>button_character_top_skincolor_left | C->S 特殊隊伍／ChangeAvatar 創角提交（**8B {mgr+6684 team, this+452 mode}**，663280 L311575 / 671560 / 672A00；**無 S2C 6202 handler**，改由 **S->C 8037{2,rc}** 回覆；R13 M-16 已實作） | 已驗證 |
 | `6205` | 2, 4 | `0x00623E10` (L282760)<br>`0x0079DD80` (L445880) | +0[2]=Src | button_option_tab | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6211` | 動態 (`&v91[v4 + 1] - v94`) | `0x00618C30` (L278289) | +8211[1]=*(_BYTE *)a3<br>+8196[4]=0<br>+8200[4]=0<br>+0[strz]=Destination | T_MSG_CHAR_011="會員帳號僅能輸入7個字"<br>T_MSG_CHAR_031="發生不可知的錯誤."<br>T_MSG_DEL_CONFIRM_01="DEL_CONFIRM_01" | C->S 角色鎖定請求（動態長 `char[] name[+mode]`，618C30 L278819，button_charlock）→ S->C 6212（R13 M-18 未開放鎖角，回 `6212{-1}` 解鎖 UI） | 已驗證 |
-| `6213` | 8 | `0x0073F650` (L405056) | +0[4]=v33 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6211` | 動態 (`&v91[v4 + 1] - v94`) | `0x00618C30` (L278289) | +8211[1]=*(_BYTE *)a3<br>+8196[4]=0<br>+8200[4]=0<br>+0[strz]=Destination | T_MSG_CHAR_011="會員帳號僅能輸入7個字"<br>T_MSG_CHAR_031="發生不可知的錯誤."<br>T_MSG_DEL_CONFIRM_01="DEL_CONFIRM_01" | `00618C30` Channel virtual handler case 28 is gated by `dword_11B68BC` and a nonzero input byte; it selects a local row using a 396-byte source stride, copies a string, and sends via `&v91[v4+1]-v94`. No direct caller was found in the indexed source; do not infer runtime reachability, reply semantics, or a fixed contract. | 部分 |
+| `6213` | 8 | `0x0073F650` (L405056) | +0[4]=v33 |  | C->S MyItemShop item-lock（**8B `<2i {uid,item_code}>`**；MyItemShop/Room quick-bag command 28 確認後送出；server 驗證目前角色持有相符道具後 one-way lock 並持久化，回 S->C 6214{0}；重複有效請求亦成功，uid/code 不符或不存在則拒絕） | 已驗證 |
 | `6221` | 0 | `0x005E9460` (L255425) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6305` | 1 | `0x007B0350` (L453623) | +0[1]=v69 | button_view_radio<br>T_MSG_ITEM_039="禮物箱已滿。請先清空裡物箱後才可在接受禮物"<br>button_receive_gift | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6307` | 1 | `0x007AB0D0` (L451805)<br>`0x007AE380` (L452887)<br>（共 3 處） | +0[1]=v167 | button_receive_gift<br>button_message_reply<br>button_stinvite_ok | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6309` | 1 | `0x007AE380` (L452887) | +0[1]=v114 | button_whole_choose<br>button_left<br>button_right | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6310` | 39 + 動態 (`&v53[v55 + 1] - v52`) | `0x0065C2F0` (L308384)<br>`0x00732EC0` (L399938)<br>（共 3 處） | +1[15]=v50<br>+16[21]=Destination<br>+39[dyn(v45 + 1)]=Str | T_MSG_CLUB_024="加入確認失敗"<br>T_MSG_CLUB_011="若刪除球隊，剩餘的球隊物品會隨球隊一起消滅。您仍要刪除球隊嗎?"<br>T_INFO_DATA_133="公告" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6316` | 2 | `0x007AB0D0` (L451805)<br>`0x007AE380` (L452887) | +0[1]=2 | button_receive_gift<br>button_message_reply<br>button_stinvite_ok | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6330` | 17 | `0x0045B170` (L66634)<br>`0x0063EEA0` (L295389)<br>（共 18 處） | +1[15]=this + 288 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6310` | 動態 (`(_BYTE *)v37 - v42`) | `0x0065C2F0` (L308384)<br>`0x00732EC0` (L399938)<br>（共 3 處） | +1[15]=v50<br>+16[21]=Destination<br>+39[dyn(v45 + 1)]=Str | T_MSG_CLUB_024="加入確認失敗"<br>T_MSG_CLUB_011="若刪除球隊，剩餘的球隊物品會隨球隊一起消滅。您仍要刪除球隊嗎?"<br>T_INFO_DATA_133="公告" | Three client sender templates: two use switch cases 2/7 and a flag gate; `sub_7B6E10` uses `button_ok` with recipient/title/message checks. The source cursor is `40+message_len`; this is not a single fixed size, runtime reachability, or a server contract. | 部分 |
+| `6316` | 動態 (`(_BYTE *)v154 - v156`) | `0x007AB0D0` (L451805)<br>`0x007AE380` (L452887) | +8207[1]=*(_BYTE *)a3<br>+8206[1]=*(_BYTE *)v165<br>+8219[1]=*(_BYTE *)v165<br>+8192[4]=0<br>+8200[4]=0<br>+2[1]×6@None=v163[n] | button_receive_gift<br>button_message_reply<br>button_stinvite_ok | Four symbolic client writes across `007AB0D0`/`007AE380`: case 4 filters up to six input bytes equal to 255; `button_del_choice` has separate state 2/1/0 paths that append selected-slot values. Keep all four cursor expressions distinct; `callers_1=[]` does not establish unreachability or server semantics. | 部分 |
+| `6330` | 16B / 17B（v13==1 條件式） | `0x0045B170` (L66634)<br>`0x0063EEA0` (L295389)<br>（共 18 處） | +0[1]=v12（v13==1）<br>+1[15]=memcpy(this+offset)<br>+16[1]=u8(v8!=0)（v5==1） |  | C->S 未命名的條件式 client payload（18 個同構 sender）：外層 guard `v5!=0 \|\| v8!=0`；`v13==1` 時送前置 `v12`＋15B local buffer，長度 16B（`v5!=1`）或 17B（`v5==1`）；此分支另於 `v5==1` 時尾加 `u8(v8!=0)`。這是條件長度，不可壓成單一固定值；sender 欄位業務語義及 server contract 未證 | 部分 |
 | `6335` | 15 | `0x00657690` (L305961)<br>`0x006F34B0` (L371880)<br>（共 6 處） | +0[15]=this + 640 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6343` | 17 | `0x0045B170` (L66634)<br>`0x0063EEA0` (L295389)<br>（共 18 處） | +1[15]=this + 288 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6345` | 17 | `0x0045B170` (L66634)<br>`0x0063EEA0` (L295389)<br>（共 18 處） | +1[15]=this + 288 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6343` | 15B / 16B（v13==2 條件式） | `0x0045B170` (L66634)<br>`0x0063EEA0` (L295389)<br>（共 18 處） | +0[15]=memcpy(this+offset)<br>+15[1]=u8(v8!=0)（v5==1） |  | C->S 未命名的條件式 client payload（同 6330 的 18 個 sender template）：`v13==2` 時送 15B local buffer，若 `v5==1` 再尾加 `u8(v8!=0)`，故長度 15B／16B；不替欄位命名、不推 server reply | 部分 |
+| `6345` | 15B / 16B（v13==4 條件式） | `0x0045B170` (L66634)<br>`0x0063EEA0` (L295389)<br>（共 18 處） | +0[15]=memcpy(this+offset)<br>+15[1]=u8(v8!=0)（v5==1） |  | C->S 未命名的條件式 client payload（同 6330 的 18 個 sender template）：`v13==4` 時送 15B local buffer，若 `v5==1` 再尾加 `u8(v8!=0)`，故長度 15B／16B；不替欄位命名、不推 server reply | 部分 |
 | `6347` | 15 | `0x00657690` (L305961)<br>`0x006F34B0` (L371880)<br>（共 6 處） | +0[15]=this + 640 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6349` | 15 | `0x00657690` (L305961)<br>`0x006F34B0` (L371880)<br>（共 6 處） | +0[15]=this + 640 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6351` | 20 | `0x006BCD20` (L349152) | （無 stack 寫入／直接轉發） | button_ok<br>button_cancel<br>button_exit | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -176,7 +178,7 @@
 | `6357` | 4 | `0x0044C5E0` (L60738)<br>`0x0044F1D0` (L61287) | +0[4]=*(_DWORD *)(this + 192 | button_cardselect_radio | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6359` | 0 | `0x00459490` (L65731) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6361` | 4 | `0x006BCD20` (L349152) | （無 stack 寫入／直接轉發） | button_ok<br>button_cancel<br>button_exit | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6382` | 動態 (`&v9[v6] - (_BYTE *)&v8`) | `0x008D04B0` (L582115)<br>`0x00A67EC0` (L771611) | +0[2]=v6<br>+2[dyn(v6)]=v5 | T_MSG_HS_030="因外掛程序,結束遊戲.請與紅心辣椒客服中心聯繫." | （未個別命名，請參照欄位與字串） | 部分 |
+| `6382` | 動態 (`&v9[v6] - (_BYTE *)&v8`) | `0x008D04B0` (L582115)<br>`0x00A67EC0` (L771611) | +0[2]=v6<br>+2[dyn(v6)]=v5 | T_MSG_HS_030="因外掛程序,結束遊戲.請與紅心辣椒客服中心聯繫." | Two client sender templates copy a u16 count followed by that many bytes (`2+count`) under a `dword_11B6844` gate. They invoke `sub_C6C387` (which calls callback operation 13); a nonzero result takes the `6387` send branch, while the zero-result branch calls `sub_C6E600(6382, ...)`. The count local source/bound is not visible in these senders. This does not establish runtime reachability, a server reply contract, or success/acceptance semantics. | 部分 |
 | `6384` | 8 | `0x00A2F2D0` (L746433) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6385` | 0 | `0x00624070` (L282835)<br>`0x006AE6E0` (L343272)<br>（共 5 處） | （無 stack 寫入／直接轉發） |  | C->S 新連線入場通知（0B，624070；P1-A 起必須有 armed redirect（移除 guest{port} 後門 F-17），入口 refresh_acl 查停權回 1024(-3) F-25，非 loopback 同 IP 多帳號 pending 時 fail-closed 回 1024(-1) D-18②；成功回 1024{0} 進 Lobby） | 已驗證 |
 | `6387` | 4 | `0x008D04B0` (L582115)<br>`0x00A67EC0` (L771611) | +0[4]=v14 | T_MSG_HS_030="因外掛程序,結束遊戲.請與紅心辣椒客服中心聯繫." | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -185,15 +187,15 @@
 | `6413` | 0 | `0x00636530` (L291785)<br>`0x0063AEC0` (L293744)<br>（共 8 處） | （無 stack 寫入／直接轉發） | button_myclub<br>button_clubrank<br>button_back | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6426` | 1 | `0x0065E460` (L309267)<br>`0x00791BE0` (L440477) | +0[1]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6428` | 16 | `0x0065E250` (L309221)<br>`0x0067B7C0` (L320847)<br>（共 6 處） | +0[1]=v24<br>+1[15]=v11 + 62 | button_all<br>button_c<br>button_f | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6440` | 動態 (`v5 - (_BYTE *)&v7`) | `0x00639970` (L293232) | +0[4]=Src<br>+4[1]=a2<br>+5[1]=v12 |  | （未個別命名，請參照欄位與字串） | 部分 |
-| `6444` | 動態 (`&v33[v5 + 1] - &v32`) | `0x00634CD0` (L291178) | +8511[1]=strlen(Destination)<br>+8512[4]=0<br>+0[1]=v36<br>+1[strz]=Destination |  | （未個別命名，請參照欄位與字串） | 部分 |
+| `6440` | 動態 (`v5 - (_BYTE *)&v7`) | `0x00639970` (L293232) | +0[4]=Src<br>+4[1]=a2<br>+5[1]=v12<br>+6[dyn(v12 + 1)]=Str |  | `00639970` writes a2 and a presence byte, then `strlen(Str)+1` bytes when non-empty; five direct caller addresses match the extracted list. Keep the cursor expression symbolic; no runtime reachability or server contract is inferred. | 部分 |
+| `6444` | 動態 (`&v33[v5 + 1] - &v32`) | `0x00634CD0` (L291178) | +8511[1]=strlen(Destination)<br>+8512[4]=0<br>+0[1]=v36<br>+1[strz]=Destination |  | `00634CD0` case 3 copies `Destination` as a NUL-terminated string and sends from the cursor after `v5+1`; no direct lexical caller appears in the index. Preserve `2+v5` as the extracted expression and do not infer runtime reachability or a server contract. | 部分 |
 | `6445` | 5 | `0x00639B90` (L293285)<br>`0x0065E340` (L309244)<br>（共 3 處） | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6450` | 20 | `0x00790960` (L439967) | +0[17]=Destination<br>+19[dyn(v97)]=Str<br>+19[1]=v109<br>+20[dyn(v109)]=v98 | button_ok<br>button_close<br>button_next | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6450` | 動態 (`(_BYTE *)v99 - v106`) | `0x00790960` (L439967) | +0[17]=Destination<br>+19[dyn(v97)]=Str<br>+19 + v97[1]=v109<br>+20 + v97[dyn(v109)]=v98 | button_ok<br>button_close<br>button_next | `00790960` `button_ok` path reads club-name, URL, introduction, and join-type controls; it builds two separately length-prefixed strings, each including its NUL. Keep the cursor formula symbolic; this is client-source evidence only, and the virtual callback has no indexed direct caller, which does not prove unreachability or a server contract. | 部分 |
 | `6452` | 0 | `0x00634CD0` (L291178)<br>`0x007387B0` (L402306) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6456` | 0 | `0x006368A0` (L291859)<br>`0x00639C80` (L293308)<br>（共 3 處） | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6460` | 1 | `0x007337C0` (L400209) | +0[1]=a1 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6462` | 1 + 動態 (`&v67[v4 + 1] - v66`) | `0x00735DE0` (L401268)<br>`0x007387B0` (L402306) | +8202[1]=1<br>+8203[1]=strlen(Destination) +<br>+8196[4]=0<br>+8204[4]=0<br>+2[strz]=Destination | button_chat_whisper<br>button_vslobby<br>button_chat_all | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6472` | 3 + 動態 (`&v58[v5 + 1] - v57`) | `0x00735DE0` (L401268)<br>`0x007387B0` (L402306) | +2[strz]=Str | button_chat_whisper<br>button_vslobby<br>button_chat_all | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6462` | 1 + 動態 (`&v67[v4 + 1] - v66`) | `0x00735DE0` (L401268)<br>`0x007387B0` (L402306) | +8202[1]=1<br>+8203[1]=strlen(Destination) +<br>+8196[4]=0<br>+8204[4]=0<br>+2[strz]=Destination | button_chat_whisper<br>button_vslobby<br>button_chat_all | `007387B0` switch case writes a flag and a NUL-terminated `Destination` with a length field; the same function also emits PID 6472 from a separate buffer. Preserve the distinct PID cursor expressions and do not infer runtime reachability or server semantics. | 部分 |
+| `6472` | 3 + 動態 (`&v58[v5 + 1] - v57`) | `0x00735DE0` (L401268)<br>`0x007387B0` (L402306) | +2[strz]=Str | button_chat_whisper<br>button_vslobby<br>button_chat_all | `007387B0` switch case writes its own flag and NUL-terminated `Str` with a length field, distinct from the PID 6462 `Destination` branch. Preserve the symbolic cursor and do not infer runtime reachability or server semantics. | 部分 |
 | `6486` | 8 | `0x0060AD60` (L271957)<br>`0x0076D4E0` (L425129)<br>（共 3 處） | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6487` | 4 | `0x006367C0` (L291837) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6492` | 1 | `0x0078EA10` (L439074) | +0[1]=1 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -205,7 +207,7 @@
 | `6510` | 0 | `0x0063AE10` (L293726) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6512` | 99 | `0x00790960` (L439967) | +0[98]=v49 + 314 | button_ok<br>button_close<br>button_next | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6514` | 82 | `0x00790960` (L439967) | +0[81]=v18 | button_ok<br>button_close<br>button_next | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6701` | 動態 (`v3 - v4`) | `0x00865950` (L532722) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 部分 |
+| `6701` | 動態 (`v3 - v4`) | `0x00865950` (L532722) | +2[1]=v8<br>+3[dyn(v8 + 1)]=Str |  | `00865950` writes `Src`, a `strlen(Str)!=0` flag, and includes the NUL-terminated string only when non-empty; direct caller addresses match the extracted list. Keep `dyn(v3-v4)` symbolic; no server contract or runtime reachability is inferred. | 部分 |
 | `6703` | 4 | `0x00865AD0` (L532754) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6705` | 20 | `0x00868BF0` (L534279) | +0[20]=Str | T_MSG_SPECIALTEAM_006="SPECIALTEAM_006"<br>T_MSG_SPECIALTEAM_005="SPECIALTEAM_005" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6707` | 0 | `0x0076D6C0` (L425174) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -248,18 +250,18 @@
 | `6822` | 8 | `0x008ED390` (L594512)<br>`0x008F39F0` (L597281) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6824` | 8 | `0x008ED480` (L594533) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6826` | 8 | `0x008E5F70` (L591446) | （無 stack 寫入／直接轉發） | button_vslobby<br>button_myitem_<br>button_mycoachcardslot_image | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6829` | 4 | `0x00794A70` (L441854) | +0[4]=0 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6829` | 4 | `0x00794A70` (L441854) | +0[4]=0 |  | C->S `sub_794A70` 發送4B `{i32 0}`；靜態 xref 0 個 caller，PE 全映像未命中該函式 VA 指標、亦不在已抽取 vtable；該函式只有定義、無已知靜態觸發路徑。client S2C layout／共用 dispatcher 亦無 PID 6829 reader。錯誤回報分支的旗標預設 0；server 回覆與業務語義仍未證實，不與 `6116.extra_slots`／付費擴槽交易建立關聯 | 部分 |
 | `6830` | 0 | `0x008DDB30` (L587901)<br>`0x008EB5D0` (L593840) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `6876` | 0 | `0x005EDB80` (L257793) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6880` | 0 | `0x00861140` (L530551) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6882` | 44 | `0x008628E0` (L531223) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6884` | 8 | `0x00862FC0` (L531392) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6886` | 0 | `0x00767860` (L422349) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6888` | 0 | `0x00767AA0` (L422405) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6890` | 0 | `0x00767D60` (L422483) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6892` | 7 | `0x00769B10` (L423346) | +2[4]=v8 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6895` | 0 | `0x007252D0` (L393773)<br>`0x00843190` (L517605)<br>（共 4 處） | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `6897` | 0 | `0x0076A2A0` (L423582) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `6880` | 0 | `0x00861140` (L530551) | （無 stack 寫入／直接轉發） |  | C->S SkillShop ActionSlot 目錄查詢（0B，sub_861140；原版第五個 skill tab → ActionSlot panel）→ S->C 6881；伺服器目前無經證實的 ActionSlot 商品／定價目錄，實作回 `6881{ i32 cnt=0 }`，不連動 `6116.extra_slots` | 已驗證 |
+| `6882` | 動態 (`v4 - v5`) | `0x008628E0` (L531223) | +0[44]=(const void *)(*(this<br>+0[44]=(const void *)(*(this |  | `008628E0` starts with an empty cursor and copies a 44B internal row only for selectors 1 or 2 from two separate tables; its sole indexed direct caller is `0085A9A0`. `dyn(v4-v5)` remains symbolic and is not a fixed server contract. | 部分 |
+| `6884` | 8 | `0x00862FC0` (L531392) | （無 stack 寫入／直接轉發） |  | C->S ActionSlot 購買確認（8B {i32, i32}，sub_862FC0，由 SkillShop event 18 送出）→ S->C 6885；伺服器尚無可信商品／價格／付款資料，交易未實作 | 已驗證 |
+| `6886` | 0 | `0x00767860` (L422349) | （無 stack 寫入／直接轉發） |  | C->S MySkillShop ActionSlot 持有清單查詢（0B，sub_767860）→ S->C 6887；伺服器目前無逐角色 ActionSlot 持有資料，實作回 `u16 cnt=0` | 已驗證 |
+| `6888` | 0 | `0x00767AA0` (L422405) | （無 stack 寫入／直接轉發） |  | C->S MySkillShop ActionSlot 清單查詢（0B，sub_767AA0）→ S->C 6889；對應 S2C handler sub_767B50 讀完列表後呼 sub_769080(a2=1)，從 `ActionSlot/as<id>.png` 建立顯示列，radio index 5 為起始（XML 位置 5–9 在 Key_Panel 下方）；button_skill_remove 從該組選取 id 後送 6892 a4=0，此為 client sender 關聯而非服務端狀態判定 | 已驗證 |
+| `6890` | 0 | `0x00767D60` (L422483) | （無 stack 寫入／直接轉發） |  | C->S MySkillShop ActionSlot 清單查詢（0B，sub_767D60）→ S->C 6891；對應 S2C handler sub_767E10 讀完列表後呼 sub_769080(a2=2)，從 `ActionSlot/as<id>.png` 建立顯示列，radio index 15 為起始（XML 位置 15–19 在 Ceremoy_Panel 下方）；button_skill_remove 從該組選取 id 後送 6892 a4=0，此為 client sender 關聯而非服務端狀態判定 | 已驗證 |
+| `6892` | 動態 (`v7 - v9`) | `0x00769B10` (L423346) | +2[4]=v8<br>+6[1]=++v14 |  | `00769B10` client sender fields: selector a3/u8@0, button flag a4/u8@1, action id i32@2=v8; selector==1 conditionally appends one byte. Source stack endpoints are 6B/7B (`v14=a2-5`); preserve `dyn(v7-v9)`, caller branches, and do not infer runtime reachability or a server rule. | 部分 |
+| `6895` | 0 | `0x007252D0` (L393773)<br>`0x00843190` (L517605)<br>（共 4 處） | （無 stack 寫入／直接轉發） |  | C->S 多層 roster 玩家資料補充查詢（0B；Lobby roster handler sub_70FC30 後送，Room/VSLobby 亦有 sender）→ S->C 6896；非 ActionSlot | 部分 |
+| `6897` | 0 | `0x0076A2A0` (L423582) | （無 stack 寫入／直接轉發） |  | C->S MySkillShop ActionSlot 刷新查詢（0B，sub_76A2A0）→ S->C 6898；實作回 `i16 status=0`，原版 client 隨後自行送出 6886/6888/6890 清單請求 | 已驗證 |
 
 ## 比賽流程、商城/背包/通知（70xx..79xx）
 
@@ -278,13 +280,13 @@
 | `7032` | 0 | `0x009A7C40` (L679119)<br>`0x00A2C6F0` (L745228) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7034` | 0, 2 | `0x009A7B40` (L679095)<br>`0x00A2C4B0` (L745172) | +0[2]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7036` | 0 | `0x00A2C5F0` (L745202) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `7051` | 2, 4 | `0x00A2B660` (L744828)<br>`0x00A48BD0` (L757515) | +0[4]=0 |  | C->S Host 正規時間結束（**4B {i32 1}**，A48BD0 L757515，state 2→13 進 19s 慶祝並送 P2P 6640/6608）→ S->C 7052 | 已驗證 |
-| `7064` | 4 | `0x00A31370` (L747310) | +0[4]=0 |  | C->S GamePlayGround 階段通知（**4B {i32 0}**，OnUpdate 979240 L661823 → A31370；無 S2C 回覆；fs_server 未實作 D-15） | 結構已驗證 |
-| `7065` | 8 | `0x00A31450` (L747330) | （無 stack 寫入／直接轉發） |  | C->S GamePlayGround 30s 等待逾時回報（**8B {i32 reason(1), i32 elapsed_ms}**，OnUpdate 979240 L661617–661624 → A31450；無 S2C 回覆；fs_server 未實作 D-15） | 已驗證 |
+| `7051` | 2, 4 | `0x00A2B660` (L744828)<br>`0x00A48BD0` (L757515) | +0[4]=0 |  | C->S Host 正規時間結束（**4B {i32 1}**，A48BD0 L757515，state 2→13 進 19s 慶祝並送 P2P 6640/6608）→ S->C 7052；目前 server 回 0B placeholder；client slot68→UI selector8→getter index13 selector1/2 dispatch 已確認，但 getter index13→factory/runtime vptr 未證（factory case13=Result，case55=ResultPractice，其 slot40 `sub_950710` 空本文）；若 receiver 為 Result，`sub_7FF510` 零名單分支最短讀 60/126B，official reply 尚未實作 | 部分 |
+| `7064` | 4 | `0x00A31370` (L747310) | +0[4]=0 |  | C->S Game/Practice update marker（**4B {i32 0}**，client update/lifecycle paths → A31370；具體觸發語義未完全命名；無 S2C 回覆；server 僅驗長度並 debug 記錄、不改房間狀態） | 結構已驗證 |
+| `7065` | 8 | `0x00A31450` (L747330) | （無 stack 寫入／直接轉發） |  | C->S Game/P2P client status（**8B {i32 reason, u32 elapsed_ms}**；reason=1 來自四個本地等待 timer callsites（GamePlayGround/GamePractice >30s；base Game 為條件式 >30s/>60s），reason=0 來自兩個 client P2P event type 4 callsites；A31450 以 timeGetTime() 差值寫 elapsed；無 S2C 回覆；server 僅驗長度並 debug 記錄，不作權威狀態判定） | 結構已驗證 |
 | `7067` | 4 | `0x00A48CA0` (L757535) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7069` | 0 | `0x00A2BDE0` (L745006)<br>`0x00A6BE80` (L773526) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7070` | 12 | `0x00A2C000` (L745059) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `7072` | 24 | `0x00A2A940` (L744518) | +0[4]=Src<br>+4[4]=v18<br>+8[4]=v12<br>+12[4]=v24<br>+16[4]=v14<br>+20[4]=v19 |  | C->S 個人比賽統計回報（**實為 80B `<14i f 5i>`**：14×i32 數據(+52..+104)＋1×f32 出場秒數(+1224)＋5×i32(sub_5BA950 索引 3,4,0,1,2)，A2A940 L744551–744583；**靜態游標差分因 14 次迴圈誤估為 24B**；R13 M-17 `parse_7072` 嚴格驗 80B、拒 NaN/inf、sec∉[-1,86400]、counter<-100 或 >100000，每局每人收一次，D-17 夾取後由 `_settle_match_now` 依 `settled_seq` 冪等入帳 EXP/BP/勝敗並推 6077＋6017/6011） | 已驗證 |
+| `7072` | 80 | `0x00A2A940` (L744518) | +0[4]×14@4=*(_DWORD *)(v16 + 4 *<br>+56[4]=Src<br>+60[4]=v18<br>+64[4]=v12<br>+68[4]=v24<br>+72[4]=v14<br>+76[4]=v19 |  | C->S 個人比賽統計回報（**80B `<14i f 5i>`**：14×i32 數據(+0..+52)＋1×f32 出場秒數(+56)＋5×i32 counters(+60..+76)，A2A940 L744551–744583；analyzer 現以 `14×4B + 6×4B` regression 證明總長 80B；R13 M-17 `parse_7072` 嚴格驗 80B、拒 NaN/inf、sec∉[-1,86400]、counter<-100 或 >100000，每局每人收一次，D-17 夾取後由 `_settle_match_now` 依 `settled_seq` 冪等入帳 EXP/BP/勝敗並推 6077＋6017/6011） | 已驗證 |
 | `7074` | 0 | `0x0069FDA0` (L336271) | （無 stack 寫入／直接轉發） | button_option<br>button_back<br>button_macrochat_on | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7076` | 15 | `0x00712000` (L386239) | +0[15]=Destination |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7083` | 16 | `0x00754550` (L414558) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -303,21 +305,21 @@
 | `7202` | 4 | `0x007D0730` (L467534) | +0[4]=Src | button_skip<br>T_MSG_CHAR_008="選擇新的位置前不能獲得經驗值與遊戲貨幣，要保留選擇位置嗎？"<br>button_pos_p | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `7302` | 4 | `0x00811FE0` (L496268)<br>`0x00AACBF0` (L802800) | +0[4]=0 |  | C->S Room OnInit 附帶請求（4B {i32 0}，811FE0；客戶端無 7303 handler） | 已驗證 |
 | `7303` | 4 | `0x006EB7A0` (L369003) | +0[4]=v46 | T_MSG_LOAD_003="正在下載遊戲角色..."<br>T_MSG_LOAD_002="正在下載遊戲介面..." | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `7415` | 4 | `0x006EE640` (L370084) | +0[4]=-1 | button_club<br>button_gacha<br>button_singleplay | C->S Lobby OnInit 固定查詢（**4B {i32 -1}**，6EE640 L370676–370683 每次進大廳必送；全檔無 S2C 7415/7416 handler；P1-A 起 fs_server `on_7415` debug ack 降噪 F-27） | 已驗證 |
-| `7900` | 4 | `0x00A2B7F0` (L744866) | +0[4]=Src[j] |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `7415` | 4 | `0x006EE640` (L370084) | +0[4]=-1 | button_club<br>button_gacha<br>button_singleplay | C->S Lobby OnInit 固定查詢（**4B {i32 -1}**，6EE640 L370676–370683 每次進大廳必送；全檔無 S2C 7415/7416 handler；P1-A 起 `on_7415` 僅記錄 query，不發 wire reply F-27） | 已驗證 |
+| `7900` | 動態 (`(char *)v5 - (char *)&v7`) | `0x00A2B7F0` (L744866) | +0[4]=Src[j]<br>+4[1]×Src[j]@4=*(_BYTE *)(v17 + 4 * k<br>+5[1]×Src[j]@4=*(_BYTE *)(v17 + 4 * k<br>+6[1]×Src[j]@4=*(_BYTE *)(v17 + 4 * k<br>+7[1]×Src[j]@4=*(_BYTE *)(v17 + 4 * k |  | `00A2B7F0` splits a source count into 200-entry chunks, then each send uses its own `Src[j]` count and copies four bytes per row; direct callers are `00A2D2A0` and `00A37120` with different source gates. Preserve `4+4*Src[j]`; count bounds, runtime reachability, and server semantics are not inferred. | 部分 |
 
 ## 球團、錦標賽、比賽結束、排行榜、特殊服裝（80xx..88xx）
 
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
-| `8001` | 9, 12 | `0x00714170` (L387022)<br>`0x00A99430` (L794304) | +0[4]=Src<br>+8[4]=a4 | button_Filter_new | C->S 大廳房間列表請求（8B/12B {filter 0..3, [cursor/page], dir}，714170；Lobby OnInit 自動發送 → S->C 8002） | 已驗證 |
-| `8003` | 9 | `0x00830360` (L509266) | +0[4]=Src<br>+8[4]=a4 |  | C->S 房間子列表分頁（12B {kind, cursor, dir}，830360） | 已驗證 |
-| `8005` | 8, 12, 14, 21 | `0x00645C50` (L298349)<br>`0x0069F880` (L336127)<br>（共 4 處） | +0[4]=1 |  | C->S 開房/加入房間（712AE0/69F880：加入 8B {0, room_no}；開房 4B {1}（dword_11B6A84!=0 時 14B）→ S->C 8006；P1-A 起房滿回 -1、比賽中/房不存在回 wire -1 並補大廳 5002 type=0 說明真實原因（-2 保留給強退再進 MATCH_028）F-32，空角色開房回 5002+8006(1,-31) F-24） | 已驗證 |
+| `8001` | 動態 (`(_BYTE *)v10 - (_BYTE *)&v13`) | `0x00714170` (L387022)<br>`0x00A99430` (L794304) | +0[4]=Src<br>+4[4]=a3<br>+4[4]=v9<br>+4[4]=v8<br>+4[4]=a3<br>+4[4]=v7 | button_Filter_new | Two client senders use different selector/cursor branches; `00714170` includes `button_Filter_new` and a mode gate, while `00A99430` selects between two forms and an optional dword. Source stack endpoints permit different branch sizes, but both layout formulas remain symbolic; no fixed contract or server reply is inferred. | 部分 |
+| `8003` | 動態 (`(char *)(v6 + 1) - (char *)&v7`) | `0x00830360` (L509266) | +0[4]=Src<br>+4[4]=v5<br>+4[4]=a3 |  | `00830360` has a selector byte and a cursor branch that may include an additional caller-supplied dword; its caller set is preserved from the source index. Keep the extracted cursor formula symbolic; no fixed length or server contract is inferred. | 部分 |
+| `8005` | 8, 12 + 動態 (`v7 - (char *)&v8`) | `0x00645C50` (L298349)<br>`0x0069F880` (L336127)<br>（共 4 處） | +8192[4]=0<br>+8196[4]=0<br>+0[4]=1<br>+4[4]=7<br>+4[1]=v25<br>+5[8]=&v25[3]<br>+13[8]=&v25[5]<br>+21[4]=*(_QWORD *)&v25[1]<br>…共10欄 |  | Two dynamic client templates remain distinct: `00712AE0` uses `a2==-1` and a legacy flag to select a tail; `00AAD920` additionally gates on `a3/a2` and `this+2240`, with two legacy-format branches. Other PID 8005 senders use separate static buffers. Preserve each layout record; do not infer runtime reachability or server reply semantics. | 部分 |
 | `8007` | 4 | `0x005E10A0` (L250680)<br>`0x008043B0` (L490711)<br>（共 4 處） | +0[4]=0 |  | C->S 離開房間回大廳請求（4B {i32 0}，Room 8124F0 / Result button_golobby 8043B0 L490734；**Result 先送 7012{1} 再送 8007/4001**，L485772..485774）→ 統一回 **S->C 4002{0}**（F-36） | 已驗證 |
 | `8009` | 4 | `0x00823C60` (L503856) | +0[4]=3 | button_teamchange<br>button_gamestart<br>button_Ready | C->S button_cancelfind 取消尋找配對（4B，823C60 L504229） | 已驗證 |
 | `8011` | 4 | `0x00823C60` (L503856)<br>`0x0082DBC0` (L508300)<br>（共 3 處） | +0[4]=0 | button_teamchange<br>button_gamestart<br>button_Ready | C->S button_cancelregister 取消隊伍戰報名（4B，823C60） | 已驗證 |
 | `8013` | 4 | `0x008119E0` (L496103) | +0[4]=Src |  | C->S button_teamregister 隊伍戰報名（4B {i32 1}，8119E0 ← 823C60 L504285） | 已驗證 |
-| `8019` | 動態 (`(char *)(v11 + 1) - v12`) | `0x00645A70` (L298318)<br>`0x00712400` (L386323)<br>（共 3 處） | +0[33]=Src<br>+33[17]=a3<br>+54[dyn(2 * a4)]=a5 |  | （未個別命名，請參照欄位與字串） | 部分 |
+| `8019` | 動態 (`(char *)(v11 + 1) - v12`) | `0x00645A70` (L298318)<br>`0x00712400` (L386323)<br>（共 3 處） | +0[33]=Src<br>+33[17]=a3<br>+54[dyn(2 * a4)]=a5<br>+54 + 2*a4[4]=a6 |  | Three client templates share `58+2*a4`; they copy fixed name/title fields, `2*a4` bytes from a5, and conditionally write a dword at the cursor. The symbolic count expression is retained; it does not establish a single fixed packet size, runtime reachability, or server contract. | 部分 |
 | `8023` | 4 | `0x00811F00` (L496248)<br>`0x00AAE140` (L803361) | +0[4]=0 |  | C->S 請求完整房間資訊（4B {i32 0}，811F00 → S->C 8024） | 已驗證 |
 | `8027` | 4, 8, 12 | `0x00781AF0` (L434015)<br>`0x00781EA0` (L434111)<br>（共 6 處） | +0[4]=3 | button_cancel<br>button_close<br>button_icon_goback | C->S PopCmpt 補償／獎勵彈窗回報（**12B {i32 2, i32 flag(0\|-1\|…), i32 this+192}**，781AF0 L434043 3s 逾時 / 781EA0 L434134 button_cancel；**非密碼進房封包**；另有 4B/8B 分支；fs_server 未實作 M-13） | 已驗證 |
 | `8029` | 16 | `0x00647F20` (L299181)<br>`0x007146F0` (L387187) | （無 stack 寫入／直接轉發） |  | C->S 社團頻道/新版篩選房間列表（12/16B，7146F0 L387187）：僅 ClubLobby OnInit（641790 L296760 設 mgr+5708=1）使用；一般 Lobby OnInit 於 L370261 先將 mgr+5708 歸 0；客戶端無 8030/8031 handler，仍由 7178C0 吃同一組 8002 串流 | 已驗證 |
@@ -334,11 +336,11 @@
 | `8074` | 0 | `0x008305F0` (L509340) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `8076` | 4 | `0x0082DBC0` (L508300) | +0[4]=v44 | start.log<br>T_MSG_MENTOR_001="MENTOR_001" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `8078` | 101 | `0x005E8F20` (L255271) | +0[101]=Destination |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `8080` | 4 | `0x00712E00` (L386506) | +0[4]=Src |  | C->S 房間列表排序鍵（4B {i32 key}，712E00 L386521，來自錦標賽計時器 721EE0；S->C 8081 僅寫 Lobby+728，客戶端不本地排序） | 已驗證 |
-| `8082` | 4 | `0x00712E00` (L386506) | +0[4]=Src |  | C->S 房間列表篩選（wire 為 4B {i32}，712E00 L386527，需 this+644==0 且 byte_11B6A99!=0；S->C 8083 回聲 3×i32 寫 Lobby+736..744，客戶端無本地過濾讀取者） | 已驗證 |
+| `8080` | 4 | `0x00712E00` (L386506) | +0[4]=Src |  | C->S Lobby 房卡詳情 query key（4B {i32}，唯一 direct caller `sub_721EE0`；S->C 8081 寫 Lobby+728 並由同 overlay 格式化為 T_TOUR_REMAIN_TIME；非清單排序鍵） | 已驗證 |
+| `8082` | 4 | `0x00712E00` (L386506) | +0[4]=Src |  | C->S gated Lobby 房卡詳情 query key（4B {i32}，712E00 L386527，需 this+644==0 且 byte_11B6A99!=0；S->C 8083 三欄由 sub_721EE0 格式化為 T_FORM_TARGET_SCORE/T_FORM_REMAIN_SCORE；非清單篩選） | 已驗證 |
 | `8100` | 0 | `0x006AD420` (L342789)<br>`0x006AD7E0` (L342894)<br>（共 3 處） | （無 stack 寫入／直接轉發） | button_submit<br>button_cancel<br>button_ok | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `8102` | 19 | `0x007C2B00` (L461527) | +4[15]=v27 + 221 | button_ok<br>T_MSG_RENAME_005="名字要中文2個字. 英文4個字."<br>button_cancel | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `8104` | 19 | `0x007C4670` (L462343) | +4[15]=(const void *)(this + | button_submit<br>button_cancel<br>button_ok | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `8102` | 19 | `0x007C2B00` (L461527) | +4[15]=v27 + 221 | button_ok<br>T_MSG_RENAME_005="名字要中文2個字. 英文4個字."<br>button_cancel | C->S 角色改名 UI 初始提交（19B：i32 context key@0 + char[15] 新名稱@4，PopupRename） | 結構已抽出 |
+| `8104` | 19 | `0x007C4670` (L462343) | +4[15]=(const void *)(this + | button_submit<br>button_cancel<br>button_ok | C->S 角色改名 UI 確認提交（19B：i32 context key@0 + char[15] 新名稱@4，PopupRenameConfirm） | 結構已抽出 |
 | `8201` | 2, 5 | `0x0095CF00` (L648858)<br>`0x009A7590` (L678963) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `8203` | 5 | `0x0094E010` (L641616) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `8213` | 0 | `0x00998DE0` (L673716) | （無 stack 寫入／直接轉發） | dreamAI/Script/tutorial/through.lub<br>call_start | C->S 新手教學通關（**0B**，998DE0 L673716，through.lub）→ S->C 8214 | 已驗證 |
@@ -407,7 +409,7 @@
 |---:|---|---|---|---|---|---|
 | `9000` | 0 | `0x00B0AEE0` (L847545) | （無 stack 寫入／直接轉發） |  | C->S Observer 連線初始化（0B） | 已驗證 |
 | `9002` | 8 | `0x00B0B0A0` (L847584) | （無 stack 寫入／直接轉發） |  | C->S Observer 請求（8B） | 部分 |
-| `9004` | 動態 (`v5 + 5`) | `0x00B0BD80` (L847900) | +0[1]=a2<br>+1[4]=GetTickCount()<br>+5[dyn(v6)]=v4 |  | C->S Observer 轉發 P2P 封包（u8 + u32 tick + composer bytes） | 已驗證 |
+| `9004` | 動態 (`v5 + 5`) | `0x00B0BD80` (L847900) | +0[1]=a2<br>+1[4]=GetTickCount()<br>+5[dyn(v6)]=v4 |  | Observer-channel client sender `00B0BD80` requires its object fields and non-null a3, then uses `sub_C6F920` to copy composer bytes and calls `sub_C6E8E0` with `v5+5`. This is a source cursor formula, not server reply semantics or runtime reachability. | 部分 |
 | `9009` | 0 | `0x00B0BE50` (L847930) | （無 stack 寫入／直接轉發） |  | C->S Observer 離開（0B） | 部分 |
 | `9100` | 0 | `0x00A69440` (L772252)<br>`0x00A71E80` (L776477) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9102` | 0 | `0x00A694F0` (L772270) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -416,7 +418,7 @@
 | `9134` | 4 | `0x00A6D5F0` (L774177) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9140` | 16 | `0x00A6E610` (L774726) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9146` | 4 | `0x00A6E860` (L774785) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `9156` | 動態 (`&v4[v8 + 1] - v3`) | `0x00A690C0` (L772174) | +0[15]=Src<br>+19[dyn(v8 + 1)]=Destination |  | （未個別命名，請參照欄位與字串） | 部分 |
+| `9156` | 動態 (`&v4[v8 + 1] - v3`) | `0x00A690C0` (L772174) | +0[15]=Src<br>+19[dyn(v8 + 1)]=Destination |  | `00A690C0` client source copies a 15B prefix, stores `strlen(Destination)` as a dword, and includes the NUL-terminated string only when the length is positive; one indexed direct caller is preserved. Keep `20+v8` symbolic and do not infer a server reply contract. | 部分 |
 | `9160` | 4 | `0x00A71480` (L776147) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9170` | 0 | `0x00AAD870` (L803166) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9176` | 0 | `0x00AAD7C0` (L803148) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -436,7 +438,7 @@
 | `9257` | 0 | `0x00A5E4E0` (L766553) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9270` | 4 | `0x00A634E0` (L768851) | +0[4]=Src |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9300` | 15 | `0x005FCAE0` (L265269) | +0[15]=Buffer |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `9302` | 19 | `0x005FD010` (L265425) | +0[15]=Buffer<br>+19[dyn(Src + 1)]=v21 |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
+| `9302` | 動態 (`(_BYTE *)v16 - v22`) | `0x005FD010` (L265425) | +0[15]=Buffer<br>+19[dyn(Src + 1)]=v21 |  | `005FD010` copies a 15B prefix, stores `Src` as a dword, and copies `Src+1` bytes from the source buffer; indexed direct callers are retained. The `20+Src` expression is client-source evidence only, not a fixed contract or proof of reachability. | 部分 |
 | `9315` | 0 | `0x00AE59F0` (L832175) | （無 stack 寫入／直接轉發） | button_minigame_join<br>button_minigame_waitlist_exit<br>T_MSG_VL_MINIGAME_008="請問要從等待隊伍當中退出嗎？" | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9319` | 8 | `0x00ADE6E0` (L828579) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `9320` | 0 | `0x00A6D880` (L774251) | （無 stack 寫入／直接轉發） |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
@@ -449,10 +451,10 @@
 
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
-| `10010` | 0, 17 | `0x006AD7E0` (L342894)<br>`0x007C4670` (L462343) | +0[17]=(const void *)(this + | button_submit<br>button_cancel<br>button_ok | C->S 球團/名稱檢查（IDCheck） | 部分 |
-| `10012` | 17 | `0x007C2B00` (L461527) | +0[17]=v27 + 221 | button_ok<br>T_MSG_RENAME_005="名字要中文2個字. 英文4個字."<br>button_cancel | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `10014` | 17 | `0x007C4670` (L462343) | +0[17]=(const void *)(this + | button_submit<br>button_cancel<br>button_ok | （未個別命名，請參照欄位與字串） | 結構已抽出 |
-| `10021` | 動態 (`&v18[Src + 1] - (_BYTE *)&v17`) | `0x005F6290` (L261910) | +0[4]=Src<br>+4[dyn(Src + 1)]=Destination | T_MSG_SHOUT_003="已經使用廣播道具了. 若要再使用請等 %d秒."<br>T_MSG_SHOUT_006="廣播使用失敗"<br>T_MSG_SHOUT_005="因不良訊息 使用廣播失敗" | C->S 廣播道具使用（T_MSG_SHOUT_*） | 已驗證 |
+| `10010` | 0, 17 | `0x006AD7E0` (L342894)<br>`0x007C4670` (L462343) | +0[17]=(const void *)(this + | button_submit<br>button_cancel<br>button_ok | C->S IDCheck／PopupRenameConfirm client sender branches（不命名 server 語義）：IDCheck `sub_6AD7E0 case 3` 送 0B；PopupRenameConfirm `sub_7C4670` mode 2/3 的 button_cancel/button_ok 送 char[17]（17B）。mode 2 是球團改名 UI 分支，但 mode 3 未證為球團改名；整個 PID 保留 M-18，兩種 wire 長度不可合併 | 部分 |
+| `10012` | 17 | `0x007C2B00` (L461527) | +0[17]=v27 + 221 | button_ok<br>T_MSG_RENAME_005="名字要中文2個字. 英文4個字."<br>button_cancel | C->S PopupRename 球團改名輸入（17B 固定名稱欄；textinput_clubid_after） | 結構已抽出 |
+| `10014` | 17 | `0x007C4670` (L462343) | +0[17]=(const void *)(this + | button_submit<br>button_cancel<br>button_ok | C->S PopupRenameConfirm 球團改名確認（17B 固定名稱欄；T_MSG_CLUB_063） | 結構已抽出 |
+| `10021` | 動態 (`&v18[Src + 1] - (_BYTE *)&v17`) | `0x005F6290` (L261910) | +0[4]=Src<br>+4[dyn(Src + 1)]=Destination | T_MSG_SHOUT_003="已經使用廣播道具了. 若要再使用請等 %d秒."<br>T_MSG_SHOUT_006="廣播使用失敗"<br>T_MSG_SHOUT_005="因不良訊息 使用廣播失敗" | `005F6290` requires non-null Source and retains the `v21`/`Src` guards before copying `Src+1` bytes after the cursor header; title text references `T_MSG_SHOUT_*`. Preserve `5+Src`; this does not prove runtime reachability or server semantics. | 部分 |
 
 ## 活動（1200x）
 
@@ -492,8 +494,8 @@
 |---:|---|---|---|---|---|---|
 | `32101` | 12 | `0x00722AF0` (L392701)<br>`0x0083D060` (L514649)<br>（共 4 處） | （無 stack 寫入／直接轉發） | T_MSG_NET_002="網路設置中..." | C->S P2P 後端設定回覆（**12B {u32 seq, i32 code, i32 mgr+556}**；83D060 L514721 所有玩家含 Host 皆立即回覆） | 已驗證 |
 | `32103` | 5, 53 | `0x0083D320` (L514738)<br>`0x00AA5970` (L799679)<br>（共 3 處） | +0[4]=Src<br>+4[1]=a2<br>+5[4]=Destination<br>+21[2]=v11<br>+23[4]=v18<br>+39[2]=v13<br>+41[4]=v17 |  | C->S STUN/RTT 位址回報（**53B** {u32 seq@0, i8 status@4, char[16] pub_ip@5, u16 pub_port@21, char[16] loc_ip@23, u16 loc_port@39, i32 avg_rtt@41, i32 +548@45, i32 a3@49}；seq 不符或早期中止為 **5B** {seq,status}；AEF220 L836285；原版收滿 5 次 STUN 回包直接抄伺服器觀測 IP:port（L835183..835203），僅逾時 fallback 抄 loc（L835144）；**F-40** 起伺服器將 pub_ip 綁定 TCP peer_ip，並丟棄非公網直連的偽造公網 loc_ip 防 32106 打洞反射） | 已驗證 |
-| `32107` | 4, 12 | `0x0083D520` (L514803)<br>`0x00AA5B70` (L799744)<br>（共 3 處） | +0[4]=0 |  | C->S Peer 打洞結果 **12+41*k B** {u32 seq@0, i32 +556@4, i32 k@8, k×{char[15] name@0, char[16] obs_ip@15, u16 obs_port@31, i32 recv_cnt@33, i32 rtt_sum@37}}（AEF630 L836365；`obs_ip:obs_port` 為收到 `0x0A 「1」` 的來源位址、`recv_cnt` 為收到 `「2」` 次數；seq 不符 12B 全 0） | 已驗證 |
-| `32109` | 4, 8 | `0x0083DB10` (L514955)<br>`0x00AA5F20` (L799846)<br>（共 3 處） | +0[4]=0 |  | C->S Peer 上傳測速結果 **8+19*k B** {u32 seq@0, i32 k@4, k×{char[15] name@0, i32 speed@15}}（speed=1600*recv_cnt/0.8 **bits/s**，統計對端首包後 500..1300ms 窗口；AEFA40 L836420；seq 不符 4B {0}） | 已驗證 |
+| `32107` | 4 + 動態 (`(_BYTE *)v10 - (_BYTE *)v14`) | `0x0083D520` (L514803)<br>`0x00AA5B70` (L799744)<br>（共 3 處） | +12[15]×v17@41=Destination<br>+27[16]×v17@41=v4<br>+43[2]×v17@41=v8<br>+45[4]×v17@41=v5<br>+49[4]×v17@41=v7 |  | `00AEF630` derives a row count from a local table span divided by 148 and advances the output cursor through 41B entries; layout formula `12+41*v17` stays symbolic. Source evidence does not prove a count bound, runtime reachability, or a server contract. | 部分 |
+| `32109` | 4 + 動態 (`(_BYTE *)v6 - (_BYTE *)v10`) | `0x0083DB10` (L514955)<br>`0x00AA5F20` (L799846)<br>（共 3 處） | +8[15]×v13@19=Destination<br>+23[4]×v13@19=v4 |  | `00AEFA40` derives a row count from a local table span divided by 148 and advances the cursor through 19B entries; layout formula `8+19*v13` stays symbolic. Source evidence does not prove a count bound, runtime reachability, or a server contract. | 部分 |
 | `32113` | 10 | `0x0083E120` (L515173)<br>`0x00AA61B0` (L799927)<br>（共 3 處） | +0[4]=0 |  | C->S Host／HSServer-Client 就緒回報 **10B {u32 seq@0, i32 res@4, u16 port@8}**（AEFD10：玩家 Host state 5 送 {seq,0,0}；HSServer 模式 Client state 8 送 {seq,0,port}；錯誤 -1 Host 綁定逾時 / -2 state 7 `0xD1 「5」` 逾時 / -3 state 8 逾時） | 已驗證 |
 | `32115` | 8 | `0x0083E6C0` (L515359)<br>`0x00AA6690` (L800090)<br>（共 3 處） | （無 stack 寫入／直接轉發） |  | C->S state 6 連線結果 **8B {u32 seq@0, i32 res@4}**（AEFE90：0=已 ENet 連上玩家 Host，6025 後於此 peer 送 Composer `1101`；-1=5s 逾時） | 已驗證 |
 | `32117` | 12 | `0x00A2B040` (L744688) | （無 stack 寫入／直接轉發） |  | C->S Game 初始化遙測（12B {1000, op, val}，A2B040 L744688；Game OnInit A0B870 L731211 發送，無需回覆） | 已驗證 |
@@ -502,5 +504,5 @@
 
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
-| `40001` | 12 | `0x00AE7560` (L833083)<br>`0x00AE7680` (L833108)<br>（共 11 處） | （無 stack 寫入／直接轉發） |  | C->S GM/除錯指令（12B `{i32 op,arg,arg2}`，AE7560..AE80A0 → 40000；R13 逐角色更新 BP/SP/等級；R14 四個 shop stage 為 op=1/4/5 在 40000 後補 `5002 type=3`＋`6077`＋`6011`，Room op=1 以 `6017 op=1` 更新本人/名單；40000 本身只在 Lobby 註冊，Room 無 6011/6077） | 已驗證 |
+| `40001` | 12 | `0x00AE7560` (L833083)<br>`0x00AE7680` (L833108)<br>（共 11 處） | （無 stack 寫入／直接轉發） |  | C->S GM/除錯指令（12B `{i32 op,arg,arg2}`，AE7560..AE80A0 → 40000；R13 逐角色更新 BP/SP/等級；R14 四個 shop stage 為 op=1/4/5 在 40000 後補 `5002 type=3`＋`6077`＋`6011`，Room op=1 以 `6017 op=1` 更新本人/名單；第十七輪 Room op=4/5 另推 `6077{0,sp,bp}`，由所有 `CInterfaceLayer` 共用 pre-dispatch 更新本地 CharManager。`40000` 本身只在 Lobby 註冊，Room 無可見 `40000` 回執或 layer-local `6011`。原版 Lobby 聊天 `$buyskillslot` 僅在 `C:\WINDOWS\system32\CheatSetting.txt` 首次檢查可開啟時解析（只測試 fopen，不讀檔案內容），發 `{9,-1,-1}`；目前 server 僅實作 op=1..5，op=9 即使 GM 也回 `40000{9,0}`，不改 `6116.extra_slots`，不構成公開付費流程） | 已驗證 |
 | `40002` | 15 | `0x00702D30` (L379161)<br>`0x00825E40` (L504648) | +0[15]=v468 | button_chat_tab_lobby<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>button_chat_all | C->S 聊天 /rt（15B char[15] name，Lobby 702D30 L381034 / Room 825E40 L506226；**無 S2C 40003 handler**；R13 F-27 已實作：房長於等待中房間刷新 6174＋8002(2)；GM `/rt <name>` 將目標自商城以 6064＋重掛頭像、自房間／比賽以 4002{0} 拉回大廳，並以分層正確的 5002 回覆） | 已驗證 |

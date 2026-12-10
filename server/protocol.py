@@ -10,10 +10,10 @@ from __future__ import annotations
 import os
 import struct
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Sequence
+from typing import Iterator, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 _RE_DIR = str(ROOT / "tools" / "re")
@@ -27,7 +27,6 @@ from tcp_codec import (  # noqa: E402
     encode_plain,
     parse_handshake_11,
 )
-from unpack_pgfn import iter_entries_bytes  # noqa: E402
 
 __all__ = [
     "TCPPacketCoder",
@@ -37,7 +36,33 @@ __all__ = [
     "parse_handshake_11",
     "CLIENT_VERSION",
     "ENCODING",
+    "DEFAULT_CHAR_NAME",
+    "DEFAULT_GENERIC_CHAR_NAME",
+    "CHAR_TYPE_IDS",
+    "CHAR_POSITION_IDS",
+    "MIN_CHAR_HEIGHT_CM",
+    "MAX_CHAR_HEIGHT_CM",
+    "DEFAULT_CHAR_TYPE",
+    "DEFAULT_CHAR_POSITION",
+    "DEFAULT_CHAR_HEIGHT_CM",
+    "DEFAULT_ROOM_TITLE",
+    "SYSTEM_SPEAKER_NAME",
+    "DEFAULT_BAN_REASON",
+    "ROOM_TITLE_TEMPLATE",
+    "CLI_CREATE_CHAR_TEMPLATE",
+    "AUTO_NAME_FALLBACK_TEMPLATE",
+    "MAX_CHAR_NAME_BYTES",
+    "MAX_CHARACTER_SLOTS",
+    "MAX_ROOM_NO",
+    "CHAR_NAME_SUFFIX_START",
+    "CHAR_NAME_SUFFIX_STOP",
+    "ROOM_MAP_PREVIEW_COUNT",
+    "ROOM_MAP_NONE_U16",
+    "validate_room_preview_map_id",
+    "pack_room_map_thumbnails",
+    "iter_unique_char_name_suffixes",
     "truncate_cp950_bytes",
+    "truncate_cp950_text",
     "validate_account_name",
     "validate_char_name",
     "cstr",
@@ -83,6 +108,7 @@ __all__ = [
     "build_6176",
     "build_6122",
     "build_6135",
+    "build_6214",
     "build_6168_no_mentor",
     "build_8002_begin",
     "build_8002_upsert",
@@ -104,6 +130,9 @@ __all__ = [
     "parse_32118",
     "parse_5001",
     "NET_TYPE_ENET",
+    "DEFAULT_P2P_BW_KBPS",
+    "MAX_P2P_BW_KBPS",
+    "MAX_P2P_PEERS",
     "P2PPeerEndpoint",
     "StunReport",
     "PeerProbeResult",
@@ -122,10 +151,36 @@ __all__ = [
 CLIENT_VERSION = b"A187FC0631150D53"
 ENCODING = "cp950"
 
+# H-25: shared defaults/templates for wire-visible names and generated character names.
+DEFAULT_CHAR_NAME = "TestPlayer"
+DEFAULT_GENERIC_CHAR_NAME = "Player"
+# H-03: client-compatible character fields; the auto-created starter defaults are private
+# server policy, not proven official values. Bounds follow the normal Win8/Win9 create path.
+CHAR_TYPE_IDS: tuple[int, ...] = (1, 2, 3, 4, 5)
+CHAR_POSITION_IDS: tuple[int, ...] = (0, 1, 2)
+MIN_CHAR_HEIGHT_CM = 160
+MAX_CHAR_HEIGHT_CM = 200
+DEFAULT_CHAR_TYPE = 1
+DEFAULT_CHAR_POSITION = 0
+DEFAULT_CHAR_HEIGHT_CM = 180
+DEFAULT_ROOM_TITLE = "Room"
+SYSTEM_SPEAKER_NAME = "System"
+DEFAULT_BAN_REASON = "帳號已停權，請聯繫管理員。"
+ROOM_TITLE_TEMPLATE = "{name}'s Room"
+CLI_CREATE_CHAR_TEMPLATE = "Player_{uid}"
+AUTO_NAME_FALLBACK_TEMPLATE = "Plr{uid}"
+MAX_CHAR_NAME_BYTES = 14  # char[15] includes its NUL terminator
+MAX_CHARACTER_SLOTS = 3  # Channel client exposes at most three character slots
+MAX_ROOM_NO = 0x7FFFFFFF  # room IDs are serialized as signed little-endian i32
+CHAR_NAME_SUFFIX_START = 2
+CHAR_NAME_SUFFIX_STOP = 1000  # exclusive: generated suffixes 2..999
+ROOM_MAP_PREVIEW_COUNT = 5
+ROOM_MAP_NONE_U16 = 0xFFFF
+
 # Reserved names (case-insensitive): block spoofing system messages ("System" sender in
 # 5002) and colliding with internal account naming conventions (guest*).
 RESERVED_ACCOUNT_PREFIXES: tuple[str, ...] = ("guest",)
-RESERVED_CHAR_NAMES: frozenset[str] = frozenset({"system", "unknown"})
+RESERVED_CHAR_NAMES: frozenset[str] = frozenset({SYSTEM_SPEAKER_NAME.casefold(), "unknown"})
 # Characters that break slash-command parsing (/kick, /find, whisper) or are control chars.
 _FORBIDDEN_NAME_CHARS: frozenset[str] = frozenset('/\\:*?"<>|')
 
@@ -151,6 +206,41 @@ def truncate_cp950_bytes(raw: bytes, max_bytes: int) -> bytes:
                 # sanitizing foreign bytes); never loop indefinitely.
                 break
     return out
+
+
+def truncate_cp950_text(text: str, max_bytes: int = MAX_CHAR_NAME_BYTES) -> str:
+    """Truncate text at a complete CP950 boundary for fixed-width character-name fields (H-25)."""
+    raw = text.encode(ENCODING, errors="replace")
+    return truncate_cp950_bytes(raw, max_bytes).decode(ENCODING)
+
+
+def iter_unique_char_name_suffixes(base: str) -> Iterator[str]:
+    """Yield collision candidates using the shared CP950-safe 2..999 suffix policy (H-25)."""
+    base_raw = base.encode(ENCODING, errors="replace")
+    for number in range(CHAR_NAME_SUFFIX_START, CHAR_NAME_SUFFIX_STOP):
+        suffix = str(number)
+        prefix = truncate_cp950_bytes(
+            base_raw, MAX_CHAR_NAME_BYTES - len(suffix)
+        ).decode(ENCODING)
+        yield f"{prefix}{suffix}"
+
+
+def validate_room_preview_map_id(map_id: int) -> int:
+    """Require a non-negative signed-i16 preview ID so the client does not hide the room row (H-27)."""
+    value = int(map_id)
+    if not 0 <= value <= 0x7FFF:
+        raise ValueError(
+            f"room map_id must fit a non-negative i16 preview (0..0x7FFF); "
+            f"negative IDs, including the 0x{ROOM_MAP_NONE_U16:04X} unset sentinel, hide the row"
+        )
+    return value
+
+
+def pack_room_map_thumbnails(map_id: int) -> bytes:
+    """Pack the known active map into five legacy preview slots; do not fabricate a map pool."""
+    value = validate_room_preview_map_id(map_id)
+    pair = struct.pack("<hH", value, 0)
+    return pair * ROOM_MAP_PREVIEW_COUNT
 
 
 def cstr(value: bytes | str, size: int) -> bytes:
@@ -200,7 +290,7 @@ def validate_char_name(name: str) -> str | None:
     Real client create-char button_character_top_create (sub_663280 L311537) requires
     4..14 CP950 bytes (wire char[15]); 'System'/'Unknown' are reserved against chat spoofing.
     """
-    prob = _name_problem(name, max_bytes=14)
+    prob = _name_problem(name, max_bytes=MAX_CHAR_NAME_BYTES)
     if prob is not None:
         return prob
     if len(name.encode(ENCODING)) < 4:
@@ -224,7 +314,7 @@ def char_name_error_code(name: str) -> int:
         return -5
     if name != name.strip() or any(c.isspace() for c in name):
         return -7
-    if len(raw) < 4 or len(raw) > 14:
+    if len(raw) < 4 or len(raw) > MAX_CHAR_NAME_BYTES:
         return -3
     if name.casefold() in RESERVED_CHAR_NAMES:
         return -4
@@ -378,6 +468,7 @@ class OwnedItem:
     equipped: bool = False
     period_sec: int = 0  # 0 = permanent; >0 = remaining seconds / rental period
     created_at: int = 0
+    locked: bool = False  # one-way MyItemShop lock; old v2 JSON rows default to unlocked
 
 
 @dataclass(frozen=True)
@@ -394,12 +485,12 @@ class CharSummary:
     """
 
     char_id: int = 1
-    name: str = "Player"
+    name: str = DEFAULT_GENERIC_CHAR_NAME
     level: int = 1
-    char_type: int = 1
+    char_type: int = DEFAULT_CHAR_TYPE
     face: int = 0
-    height: int = 180  # cm; scaled by /100.0 in sub_813C60 (L497458)
-    position: int = 0  # 0=C, 1=F, 2=G (m[172])
+    height: int = DEFAULT_CHAR_HEIGHT_CM  # cm; scaled by /100.0 in sub_813C60 (L497458)
+    position: int = DEFAULT_CHAR_POSITION  # 0=C, 1=F, 2=G (m[172])
     items: tuple[int, ...] | None = None
     bp: int = DEFAULT_NEW_CHAR_BP
     sp: int = 0
@@ -423,8 +514,9 @@ class CharSummary:
         # Normalize so 6100/6009/6017 (all char[15]) carry the exact same name;
         # client looks up the local avatar via strcmp(entry_name, mgr+4057).
         object.__setattr__(self, "name", read_cstr(cstr(self.name, 15)))
-        if not (1 <= self.char_type <= 5):
-            raise ValueError("char_type must be 1..5 (sub_57B400 NULL-deref otherwise)")
+        if (isinstance(self.char_type, bool) or not isinstance(self.char_type, int)
+                or self.char_type not in CHAR_TYPE_IDS):
+            raise ValueError("char_type must be one of 1..5 (sub_57B400 NULL-deref otherwise)")
         object.__setattr__(self, "level", max(1, min(MAX_CHAR_LEVEL, int(self.level))))
         object.__setattr__(self, "bp", max(0, int(self.bp)))
         object.__setattr__(self, "sp", max(0, int(self.sp)))
@@ -482,7 +574,9 @@ class RoomSummary:
       @12 char[33] title               -> Value[2..] (text column this+252)
       @45 char[17] password            -> Value[10]+1 (non-empty -> lock icon, sub_7178C0 L388417)
       @62 i32                          -> Value[22] (not read by sub_7178C0 normal list)
-      @66 5 x (u16 map_id, u16) = 20B  -> map thumbnails (0..8, 10..17, 20/21, 30/31)
+      @66 5 x (i16 map_id, u16 second field) = 20B -> map thumbnails; the client checks the
+                                          first fields as signed i16 for list-row visibility.
+                                          Known sprite IDs: 0..8, 10..17, 20/21, 30/31.
       @86 i32 state                    -> Value[21]: -1 unjoinable, 0 waiting (0/1 lock icon),
                                           1 playing (icon 2), 2 starting/full (icon 3) (L388402)
       @90 i32 show_map_thumbnails      -> Value[20]: != 0 shows the 5 map sprites (L388381).
@@ -496,7 +590,7 @@ class RoomSummary:
     """
 
     room_no: int = 1
-    title: str = "Room"
+    title: str = DEFAULT_ROOM_TITLE
     mode: int = 0
     password: str = ""
     max_players: int = 6
@@ -507,7 +601,7 @@ class RoomSummary:
 
     def pack_body(self) -> bytes:
         state = 1 if self.playing else 0
-        maps = b"".join(struct.pack("<HH", self.map_id & 0xFFFF, 0) for _ in range(5))
+        maps = pack_room_map_thumbnails(self.map_id)
         return (
             struct.pack("<ii", self.room_no, self.mode)
             + cstr(self.title, 33)
@@ -745,8 +839,10 @@ def build_6009(
 
     Common header (39B): i32 res @0, char[15] @4, char[16] slotB_ip @19, u32 slotB_port @35.
       - res == 0        -> 39B (writes Slot B and sends C->S 6121)
-      - res in (-41,-42)-> 39B + char[201] custom popup message = 240B
-      - res in (-4,-5)  -> 39B + u32 printf arg @39 = 43B (sprintf varargs)
+      - res in (-4,-5)  -> 39B + 32-bit `%d` argument @39 = 43B; Channel/VSLobby client
+                          maps -4 to T_TOUR_ENTER_ERROR_01 and -5 to _02.
+      - res in (-41,-42)-> 39B + char[201] custom popup message = 240B (Channel reader;
+                          VSLobby reader has the -41 custom-message branch).
       - other errors    -> 39B
     """
     hdr = struct.pack("<i", res) + cstr(tag, 15) + cstr(ip, 16) + struct.pack("<I", port & 0xFFFFFFFF)
@@ -788,11 +884,11 @@ def build_6017_add_user(
     name: str,
     uid_or_team: int = 0,
     items: Sequence[int] = (),
-    char_type: int = 1,
+    char_type: int = DEFAULT_CHAR_TYPE,
     face: int = 0,
-    height: int = 180,
+    height: int = DEFAULT_CHAR_HEIGHT_CM,
     level: int = 1,
-    position: int = 0,
+    position: int = DEFAULT_CHAR_POSITION,
     chief: int = 0,
     ready: int = 0,
     slot: int = 0,
@@ -821,14 +917,18 @@ def build_6017_add_user(
       @134+4n i32 m[230], @138+4n i32 m[231] (lobby x/z)
       @142+4n i32 m[248] (<= 0 skips sub_8F5E60 bonus-item lookup), @146+4n i32 m[249]
     """
-    if not (1 <= char_type <= 5):
-        raise ValueError("char_type must be 1..5")
+    if (isinstance(char_type, bool) or not isinstance(char_type, int)
+            or char_type not in CHAR_TYPE_IDS):
+        raise ValueError("char_type must be one of 1..5")
     items = filter_known_items(items, char_type)
     p = bytearray(150 + 4 * len(items))
     struct.pack_into("<ii", p, 0, 1, uid_or_team)
     p[8:23] = cstr(name, 15)
     struct.pack_into("<iiHHBB", p, 23, chief, 1 if ready else 0, 0, 0, 0, 0)
-    struct.pack_into("<iiiiiii", p, 37, 0, 0, level, position, char_type, face, height or 180)
+    struct.pack_into(
+        "<iiiiiii", p, 37, 0, 0, level, position, char_type, face,
+        height or DEFAULT_CHAR_HEIGHT_CM,
+    )
     struct.pack_into("<i", p, 65, len(items))
     off = 69
     for item_id in items:
@@ -1061,7 +1161,9 @@ def build_8024(
       @8   char[33] title    -> textinput_roomtitle / room+1718
       @41  char[17] password -> room+1269 (non-empty sets room+232 = 1)
       @58  i32 flag          -> room+212 (mentor/limit gate -> mgr+7240)
-      @62  5 x (u16 map_id, u16) = 20B map-option thumbnails (0..8, 10..17, 20/21, 30/31)
+      @62  5 x (i16 map_id, u16 second field) = 20B thumbnail inputs; sub_8132F0 maps the first
+                                          fields to five widgets and reads the second fields
+                                          without using them in this function.
       @82  4B skipped        (Src += 4 at L496751)
       @86  i32 max_players   -> mgr+4752 (2=1v1, 4=2v2, 6=3v3; sub_82BA60 L507531)
       @90  u16 room_kind     -> LOBYTE written to mgr+4828 (0 = normal match)
@@ -1075,8 +1177,7 @@ def build_8024(
     p[8:41] = cstr(title, 33)
     p[41:58] = cstr(password, 17)
     struct.pack_into("<i", p, 58, flag58)
-    for i in range(5):
-        struct.pack_into("<HH", p, 62 + 4 * i, map_id & 0xFFFF, 0)
+    p[62:82] = pack_room_map_thumbnails(map_id)
     struct.pack_into("<iHBi", p, 86, max_players, room_kind & 0xFFFF, flag92 & 0xFF, 0)
     return bytes(p)
 
@@ -1136,8 +1237,9 @@ def build_6011(
       @79+4n i32 emblem[0]            -> mgr+4240 (+184)
       @83+4n i32 emblem[1]            -> mgr+4244 (+188): title icon ID (0 = hidden, sub_5FDE70)
     """
-    if not (1 <= char.char_type <= 5):
-        raise ValueError("char_type must be 1..5")
+    if (isinstance(char.char_type, bool) or not isinstance(char.char_type, int)
+            or char.char_type not in CHAR_TYPE_IDS):
+        raise ValueError("char_type must be one of 1..5")
     if points is None:
         points = char.bp
     if cash is None:
@@ -1358,12 +1460,17 @@ def build_6039_not_found() -> bytes:
 def parse_6038_query(p: bytes) -> tuple[int, str, int, int]:
     """Parse C->S 6038 user-info / friend query (sub_711E40, 0x00711E40, L386203; /find at L506042).
 
-    @0 is a **u16** sub-type (NOT u8 + pad):
-      - sub in (1, 10): 25B {u16 sub @0, i32 a3 @2, char[15] name @6, i32 a4 @21}
-      - sub == 5:       21B {u16 sub @0, i32 a3 @2, char[15] name @6}
-      - else (0, ...):  17B {u16 sub @0, char[15] name @2}
-    `/find <name>` (Lobby sub_702D30 L380886 / Room sub_825E40 L506042, `_WORD v418[8]`)
-    and `button_myinfo` (L376567) both send sub=0 -> 17B (`v419 - v418 = 0x6A51 - 0x6A40`).
+    @0 is a **u16** sub-type (NOT u8 + pad). Source-audited client senders are
+    template-dependent, not one uniform subtype schema:
+      - 17B {u16 sub @0, char[15] name @2}: sub=0, and some narrow sub=10 wrappers.
+      - 21B {u16 sub @0, i32 a3 @2, char[15] name @6}: common sub=5, plus the
+        special three-argument wrapper's sub=1/5/10.
+      - 25B {u16 sub @0, i32 a3 @2, char[15] name @6, i32 a4 @21}: common
+        wrapper sub=1/10 and narrow-wrapper sub=1.
+    These sizes vary by sender/call site; do not treat subtype alone as a unique
+    wire schema. This parser's nonzero-subtype extraction is best-effort only;
+    `on_6038` accepts only sub=0 and leaves all nonzero subtype semantics/replies
+    unsupported. `/find <name>` and `button_myinfo` send sub=0 -> 17B.
     """
     sub = struct.unpack_from("<H", p, 0)[0] if len(p) >= 2 else 0
     if sub in (1, 5, 10) and len(p) >= 21:
@@ -1484,24 +1591,29 @@ def build_6066(
     page: int,
     entries: Sequence[OwnedItem],
     *,
+    sell_bp_by_code: Mapping[int, int] | None = None,
     b188: int = 0,
     period_type: int = 0,
     period_extra: Sequence[int] = (),
 ) -> bytes:
     """MyItemShop paged inventory (sub_749330 L410132..410232): 16B hdr + n*39B + 1B b188.
 
-    Permanent entry (period_type=0) is **39B** `<iiiHi6iB`:
-      @0 uid, @4 item_code (sub_5E9BF0 itemshop.txt lookup), @8 d8=0, @12 u16 d12=0,
+    Permanent entry (period_type=0) is **39B** `<iiiH6iB`:
+      @0 uid, @4 item_code (sub_5E9BF0 itemshop.txt lookup), @8 d8 is the local BP refund quote
+      shown in T_MSG_ITEM_016 (supplied from the same catalog policy used by 6069 op=4),
+      @12 u16 d12 (0=unlocked; 1=locked; item-lock UI reads nonzero as locked),
       @14 i32 equipped (Destination[13] -> v53[17] equip flag), @18 i32 period_type=0,
       @22 v17=0, @26 v18=0, @30 v21[36]=0, @34 v22=0 (MUST be 0 else 12B*v22 follows),
-      @38 u8 v23=0.
-    Trailing 1B @end -> this+188.
+      @38 u8 v23=0 (row marker at node+260, also updated by 6070 eq).
+    Trailing 1B @end -> class this+188; value 2 affects the accessory-check button state in its renderer path.
     """
     p = bytearray(struct.pack("<4i", kind, total, page, len(entries)))
+    sell_bp_by_code = sell_bp_by_code or {}
     for o in entries:
         p += struct.pack(
-            "<iiiH5i", o.item_uid, o.item_code, 0, 0, 1 if o.equipped else 0,
-            period_type, 0, 0, 0,
+            "<iiiH5i", o.item_uid, o.item_code,
+            max(0, int(sell_bp_by_code.get(o.item_code, 0))), 1 if o.locked else 0,
+            1 if o.equipped else 0, period_type, 0, 0, 0,
         )
         if period_type in (1, -2):
             vals = (tuple(period_extra) + (0, 0, 0))[:3]
@@ -1603,7 +1715,9 @@ def build_6070_buy(op: int, code: int, err: int = 0) -> bytes:
 
     Verified cursor: @0 op (v322), @4 rc (v314, 0=success), @8 item_code (v320 -> sub_5E9BF0!),
     [+8B when rc in (11,12)], @12 next_op (-1). Sending 12B `{op, code, -1}` would feed `code`
-    into `rc` and `-1` into sub_5E9BF0!
+    into `rc` and `-1` into sub_5E9BF0! This builder is used only for the server's modeled
+    self-purchase path; the client also has a separate ItemShop op=3 gift-result UI
+    branch, but that does not establish this builder as the PopupPresent gift reply.
     """
     return struct.pack("<4i", op, err, code, -1)
 
@@ -1743,16 +1857,19 @@ def build_8044(base_stats: Sequence[int] | None = None) -> bytes:
     """
     vals = list(base_stats) if base_stats is not None else [10] * 12
     vals = (vals + [10] * 12)[:12]
-    return struct.pack("<26i", 0, 180, 160, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, *(int(v) for v in vals))
+    return struct.pack(
+        "<26i", 0, DEFAULT_CHAR_HEIGHT_CM, MIN_CHAR_HEIGHT_CM, MAX_CHAR_HEIGHT_CM,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, *(int(v) for v in vals),
+    )
 
 
 def build_8037_sub0(
-    position: int = 0,
-    char_type: int = 1,
+    position: int = DEFAULT_CHAR_POSITION,
+    char_type: int = DEFAULT_CHAR_TYPE,
     face: int = 0,
-    height: int = 180,
-    min_height: int = 160,
-    max_height: int = 200,
+    height: int = DEFAULT_CHAR_HEIGHT_CM,
+    min_height: int = MIN_CHAR_HEIGHT_CM,
+    max_height: int = MAX_CHAR_HEIGHT_CM,
     team: int = 300,
     abilities: Sequence[int] | None = None,
 ) -> bytes:
@@ -1832,6 +1949,11 @@ def build_6212(rc: int, name: str = "") -> bytes:
     """Character-lock result for 6211 (sub_6242B0): `<i rc>` + char[] name (error = 4B only)."""
     raw = name.encode(ENCODING, errors="replace").split(b"\x00", 1)[0] if rc == 0 and name else b""
     return struct.pack("<i", rc) + (raw + b"\x00" if raw else b"")
+
+
+def build_6214(rc: int = 0) -> bytes:
+    """MyItemShop item-lock result for 6213; client sub_741F50 reads a 4B rc."""
+    return struct.pack("<i", int(rc))
 
 
 def build_8308(pcbang: int = 0, cmd: int = 120) -> bytes:
@@ -1969,13 +2091,13 @@ def build_5002(chat_type: int, sender: str, text: bytes | str, is_gm: int = 0, e
     return hdr + cstr(sender, 15) + struct.pack("<I", len(raw)) + raw + b"\x00"
 
 
-def build_8081(sort_key: int = 0) -> bytes:
-    """sub_7075E0 (0x007075E0, L381482): room list sort mode (4B)."""
-    return struct.pack("<i", sort_key)
+def build_8081(value: int = 0) -> bytes:
+    """S->C Lobby detail-query compatibility value (4B; sub_7075E0 / sub_721EE0)."""
+    return struct.pack("<i", value)
 
 
 def build_8083(a: int = 0, b: int = 0, c: int = 0) -> bytes:
-    """sub_707630 (0x00707630, L381490): room list custom filter (12B)."""
+    """S->C Lobby detail-query compatibility values (12B; sub_707630 / sub_721EE0)."""
     return struct.pack("<iii", a, b, c)
 
 
@@ -2011,6 +2133,12 @@ def parse_5001(payload: bytes) -> tuple[int, str, str]:
 
 NET_TYPE_RAKNET = 0
 NET_TYPE_ENET = 2  # role 5 (client) / 6 (server); raw UDP 0x0A prefix for punch/speed probes
+# Server policy for Stage 4 upload probing. This is not a client wire-format maximum.
+DEFAULT_P2P_BW_KBPS = 128
+MAX_P2P_BW_KBPS = 4096
+# Defensive parser/builder ceiling; production rooms contain at most six participants (so each
+# 32106 list has at most five peers), but untrusted client counts must stay bounded consistently.
+MAX_P2P_PEERS = 64
 
 
 @dataclass(frozen=True)
@@ -2089,8 +2217,12 @@ def build_32106(seq: int, peers: Sequence[P2PPeerEndpoint]) -> bytes:
     """S->C 32106 (sub_83D520 L514803 -> sub_AEE4F0/sub_AEE7D0): 8 + 51*k B.
 
     Entry (51B): {char[15] name, char[16] pub_ip, u16 pub_port, char[16] loc_ip, u16 loc_port}.
-    Exclude the recipient itself (k == 0 finishes state 2 immediately with 32107).
+    Exclude the recipient itself (k == 0 finishes state 2 immediately with 32107). Production
+    rooms have at most six participants (k <= 5); also enforce the shared parser ceiling so an
+    accidental oversized call cannot emit a packet our 32107/32109 handlers reject.
     """
+    if len(peers) > MAX_P2P_PEERS:
+        raise ValueError(f"32106 peer count {len(peers)} exceeds limit {MAX_P2P_PEERS}")
     out = bytearray(struct.pack("<II", seq & 0xFFFFFFFF, len(peers)))
     for pr in peers:
         out += cstr(pr.name, 15) + cstr(pr.pub_ip, 16) + struct.pack("<H", pr.pub_port & 0xFFFF)
@@ -2098,14 +2230,16 @@ def build_32106(seq: int, peers: Sequence[P2PPeerEndpoint]) -> bytes:
     return bytes(out)
 
 
-def build_32108(seq: int, bw_kbps: int = 128) -> bytes:
+def build_32108(seq: int, bw_kbps: int = DEFAULT_P2P_BW_KBPS) -> bytes:
     """S->C 32108 (sub_83DB10 L514955 -> sub_AEE8E0 L835972): 8B {u32 seq, u32 bw_arg}.
 
+    The server policy defaults to DEFAULT_P2P_BW_KBPS and clamps to 0..MAX_P2P_BW_KBPS;
+    these are operational bounds, not limits established by the client packet layout.
     mgr+532 = bw_arg (kbps): state 4 (sub_AED470 L835531) sends 200B 'a' probes to peers'
     punched endpoints for 1500ms at bw_arg*1024/8 bytes/s split across peers, then reports
     32109 with per-peer speed = 1600*recv_cnt/0.8 bits/s (sub_AEFA40 L836462).
     """
-    return struct.pack("<II", seq & 0xFFFFFFFF, max(0, min(bw_kbps, 4096)))
+    return struct.pack("<II", seq & 0xFFFFFFFF, max(0, min(int(bw_kbps), MAX_P2P_BW_KBPS)))
 
 
 def build_32110(
@@ -2195,7 +2329,7 @@ def parse_32107(p: bytes) -> tuple[int, int, list[PeerProbeResult]]:
     if len(p) < 12:
         raise ValueError(f"short 32107 payload: {len(p)}B")
     seq, dt, k = struct.unpack_from("<Iii", p, 0)
-    if k < 0 or k > 64 or len(p) != 12 + 41 * k:
+    if k < 0 or k > MAX_P2P_PEERS or len(p) != 12 + 41 * k:
         raise ValueError(f"bad 32107 count {k} for {len(p)}B")
     out: list[PeerProbeResult] = []
     for i in range(k):
@@ -2216,7 +2350,7 @@ def parse_32109(p: bytes) -> tuple[int, list[tuple[str, int]]]:
     if len(p) < 8:
         raise ValueError(f"short 32109 payload: {len(p)}B")
     seq, k = struct.unpack_from("<Ii", p, 0)
-    if k < 0 or k > 64 or len(p) != 8 + 19 * k:
+    if k < 0 or k > MAX_P2P_PEERS or len(p) != 8 + 19 * k:
         raise ValueError(f"bad 32109 count {k} for {len(p)}B")
     out = []
     for i in range(k):

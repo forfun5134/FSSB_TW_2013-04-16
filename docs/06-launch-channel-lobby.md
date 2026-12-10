@@ -21,7 +21,7 @@
 - `case 4`（L395907–395917）：`sprintf("%s:%s:%d", mgr+1416, mgr+1457, mgr+3860)`，每 byte `^= 0x64; ^= 0x7A`（等效 **`^= 0x1E`**），再以大寫 `%02X` 存入 `mgr+6081`。
 - 結尾（L395943–395945）：`sub_A752D0(sub_A74ED0(), mgr+3812)`。
 - `sub_727FB0`（`0x00727FB0`, L395202，DNS 與連線於 L395465–395476）：`gethostbyname(Login+394)` → `inet_ntoa` 覆寫 `Login+394` → **`sub_5A7D20(mgr, ip, port)` 寫入 Slot A** → `sub_C6E450()` → `sub_C6E590(ip, u16(Login+412))`。
-- 若 `Login+190 != 0` 且 `dword_11B6918 != 0`（L395481–395493），連線後立即發送 **`3407`**（4B，`u32 0`）。
+- 若 `Login+190 != 0` 且 `dword_11B6918 != 0`（L395481–395493），連線後立即發送 **`3407`** startup value（4B，`u32 0`）；Login 的另一個 `3407` sender／`3408` MD5-list 路徑見 §6。
 
 ## 2. 四組伺服器位址快取（Getter / Setter 對照，信心度：已驗證）
 
@@ -63,13 +63,13 @@ Client (目前層)                                  Server
   |      觸發 sub_C6E5C0/540/450 → sub_C6E590(目標IP, port)（重新 10/11/12 握手）
   | ==== 新 TCP 連線 ============================== |
   |      目標 Slot A（sub_5F2D40, 需 *a2==1）：送 1023 (230B) → 等 1004
-  |      目標 Slot B（sub_620760）：送 6385 (0B)  [sub_624070 L282845]
-  |      目標 Slot C（sub_6208C0）：送 6385 (0B)  [sub_624070 L282845]
-  |      目標 Slot C（sub_5FC230, VSLobby 路徑）：不主動送（dword_11B6844==0），等伺服器先送 1024
+  |      目標 Slot B（sub_620760, mgr+5708!=2）：預設送 6385 (0B)；interlock!=0 時送 1003 (246B)
+  |      目標 Slot C（sub_6208C0, mgr+5708==2）：預設送 6385 (0B)；interlock!=0 時經 sub_620B10 送 1031 (172B)
+  |      Slot C base/VSLobby（sub_5FC230）：interlock==0 時不主動送，等伺服器先送 1024；非零時經 sub_5FC500 送 1031
 ```
 
 \* `sub_620760` / `sub_6208C0` / `sub_5FC230` **完全不讀 `6082` 的 payload**；只有 Slot A 路徑 `sub_5F2D40`（L260367–260371）要求 `*a2 == 1`。因此統一回 **`6082 {u32 1}`（4B）** 可同時相容三條路徑。
-若 `dword_11B6844`（`m_Hsserverinterlock`，預設 0）**不為 0**：**Slot B（`sub_620760` L281338）改送 `1003`（246B，`sub_623490(this,1)`）**；**Slot C（`sub_6208C0` L281366）改送 `1031`（172B，`sub_620B10`）**，此時新連線尚未綁帳號，伺服器應驗證其中的帳號/ticket 並回 **`1024{0}`**（而非創角用的 `1032`）。預設 `=0` 時兩者皆送 `6385`（0B）。
+若 `dword_11B6844`（`m_Hsserverinterlock`，預設 0）**不為 0**：Slot B（`sub_620760`，`mgr+5708!=2`）改送 `1003`（246B，`sub_623490(this,1)`）；Channel Slot C（`sub_6208C0`，`mgr+5708==2`）改送 `1031`（172B，`sub_620B10`）；VSLobby/base Slot C（`sub_5FC230`）則經 `sub_5FC500` 送 `1031`。這些都是換服重認證，不是創角；新連線以 `acct/ticket` 驗證並回 `1024`（不是 `1032`）。預設 `=0` 時 Channel 的 Slot B/C 走 `6385`（0B），base/VSLobby Slot C 等伺服器先送 `1024`。
 
 ## 5. 三條進大廳路徑的封包格式
 
@@ -80,7 +80,7 @@ Client (目前層)                                  Server
 > - 角色選擇畫面走的是 **`6134→6135→(6099⇄6100)`**。
 > - `15401` **不是**創造特殊角色，而是點擊頻道時送出的 **41B 帳號預檢**（`mgr+1416`）。
 > - `6010` **不是**創角入口，而是 **21B 進入頻道請求**，成功回應為 `6009`。
-> - 創造角色走 **`1031`（172B）→ `1032`（4B）**。`sub_6233C0` 在本版本無任何呼叫者（死碼）。
+> - 真實創角走 **M-16 Win 8／Win 9 主鏈**（`8716→8717`、`8051→8052`、`8043→8044`、`8036→8037`、`6201→8037{2,rc}`），不是 `1031→1032`；`1031` 是 Slot C 換服重認證，已綁定連線送 `1031` 會被忽略，不另建角或回覆 `1032`。`sub_6233C0` 在本版本無任何呼叫者（死碼）。
 
 完整時序如下：
 
@@ -137,13 +137,11 @@ Client (Channel layer 14)                         Server
       | `75+4n` | `2×i32` | `v17[3..4]` | 尾端 8B |
   - **每收一筆 `6100`，客戶端以「封包 `@4` 的值 + 1」作為 0-based 槽位 key 插入 map**（`sub_61E880` L280482–280488 `v19 = wire_slot + 1` → `sub_6279D0`/`sub_627740`）；當 map 數量 `>= char_cnt` 或 `>= 3` 時呼叫 `sub_61E400` 結束鏈，否則送 `next_slot - 1`（L280556）自動拉下一個 `6099`。**因此 `6100 @4` 必須原樣回聲 `6099` 的 `req_slot`（首包 `-1` → `chars[0]`、`0` → `chars[1]`、`1` → `chars[2]`），不可正規化成 0**，否則第 0 槽空白且角色互相覆蓋（見 08 章 F-12）。`6099` 亦不得改變伺服器端 `selected_char`（選角由 `1023 @70` 角色名同步）。
 
-#### 5.2 創造角色（`button_create_character` → `1031→1032`）
+#### 5.2 真實創造角色（Win 8 → Win 9，M-16）
 
-- 點擊 `button_create_character`（L279367）僅設定 win 8/9 並開啟 win 8（選擇體型／輸入名字）。
-- 確認後由 **`sub_620B10`（`0x00620B10`, L281396）** 送出 **C->S `1031`（172B）**，角色名稱位於 **`@70 char[15]`**。
-- **S->C `1032`（4B，`sub_6209D0`, `0x006209D0`, L281370）**：`{i32 res}`。
-  - `res != 0`：呼叫 `sub_C6E5C0()` 錯誤處理。
-  - `res == 0`：設 `mgr+4740 = 64`、`sub_A7E9B0(win62, mgr, 0, 64)`、關閉彈窗並開啟 **win 4**。
+- 點擊 `button_create_character`（`sub_61B360`，L279367–279420）只以本地 `CInterfaceLayerCommand` 開啟 Win 8（`CreateChar_Special1`）；這個按鈕**不會送出 `1031`**。
+- 真實創角主鏈：Win 8 依序查詢 `8716→8717`（隊伍清單）、`8051→8052`（體型清單）、`8043→8044`（基礎能力並開 Win 9）；Win 9 以 `8036` 的 sub 0/1/2/5 與 `8037` 交換初始參數、預覽、名稱檢查及特殊角色資格，最後 C->S `6201` 建立角色並等 S->C `8037{2,rc}`。成功回 Channel；錯誤碼由 `char_name_error_code` 等依 M-16 契約回覆，完整 layout 見上游 M-16／[08 章](08-audit-gaps-and-hardcoding.md)。
+- **`1031/1032` 與上述主鏈分開**：目前核可達的 `1031` sender 是 Slot C 換服重認證，回 `1024`；S->C `1032` 另有 Channel handler `sub_6209D0` 和 VSLobby handler `sub_A71E80`（dispatch 與行為見 [02 章 §5](02-login-and-topology.md)）。伺服器只接受新連線上的 Slot C 重認證；已綁定連線送 `1031` 只記錄並忽略，不建角、不回 `1032`。
 - 若伺服器在 `6135` 預先提供 1 名合法角色，玩家可直接點「多人連線」跳過創角流程。
 
 #### 5.3 頻道列表（`6008→6007`）與進頻道預檢（`15401→15402→6010`）
@@ -230,9 +228,9 @@ Handler：Lobby `sub_6F4690`（`0x006F4690`, L372421，case `0x1781` L372566）�
 
 `sub_72BBB0`（`0x0072BBB0`, L396750，Login 層）：
 - S->C `3408`：`{u32 @0, u32 cnt @4, cnt × (char[51] text + char[33] md5_hex)}`（總長 `8 + 84*cnt` B）。
-- 客戶端對每筆 `text` 計算 MD5 hex，與 `md5_hex` 比對：不一致則彈 `T_MSG_NET_005`（版本不符）並中斷；一致則累加 `Login+452` 並回傳 **`3407 {u32 通過筆數}`（4B）**。
+- C->S `3407` 有兩個已抽出的 sender：連線初始化 `sub_727FB0` 送目前的 `Login+452`（此處觀察值為 `0`）；收到 `3408` 後，`sub_72BBB0` 對每筆 `text` 計算 MD5 hex 並與 `md5_hex` 比對，不一致則彈 `T_MSG_NET_005` 並中斷，一致才累加 `Login+452`，再送出本地比對通過數。故不同 `3407` send site 不應一概稱為最終 pass report。已認證連線進入 `on_3407` 時，server 只記錄收到的 client value，不具可信 checksum manifest、不獨立驗證檔案，也不回覆；`3408` checksum-list response 目前未實作。未認證 PID `3407` 不在 `PRE_AUTH_PIDS`，會先被 auth gate 拒絕。靜態 RE 雖見 startup sender，尚未證明它在真實 flow 中相對於登入／account binding 的時序；M-15 capture 前不擴充 pre-auth allowlist。
 - **`cnt == 0`**（8B：`{u32 任意, u32 0}`）：直接開啟 `ui_login` 並聚焦 `textinput_login_id`（L396874–396896）。
-- 若不需要檔案雜湊檢查，**不主動發送 `3408`** 即可（信心度：已驗證）。
+- **省略 `3408` 是否安全仍未證實**：client-side reader 只證明收到 `cnt==0` 的 `3408` 會直接開啟 `ui_login`，`cnt>0` 時才逐項比對檔案並在成功後送出本地 pass count；這些靜態分支不能證明完全不送 `3408` 時 stock client 也會顯示登入 UI／繼續認證。Server 目前沒有 `3408` response builder，且尚無 Windows/Wine runtime capture；此處只記錄目前 server 不送 `3408`，不宣稱省略回覆安全或等價。待 M-15 capture 比較省略回覆與 `cnt==0` manifest 的實際流程前，不改 wire behavior（見 09 章）。
 
 ### `5001`（C->S 聊天）→ `5002`（S->C 聊天轉發，信心度：已驗證）
 
@@ -264,9 +262,10 @@ Handler：Lobby `sub_6F4690`（`0x006F4690`, L372421，case `0x1781` L372566）�
 | `10` | **無 `break`，直接落入 `case 11`** → 需 **16B** `{i32 10, i32 res, i32 r11, i32 oneman}` | 先印 `Tournament Setting Complete`，再讀 8B 處理 OneManTeam | L833697–833733 |
 | `11` | `{i32 11, i32 res, i32 oneman}`（12B；`oneman==1/0` 印 `OneManTeam On/Off`） | 聊天欄提示 | L833710–833733 |
 
-### 房間清單排序與進房入口（詳見 [07 — 房間生命週期](07-room.md)）
+### 房間清單與房卡詳情（詳見 [07 — 房間生命週期](07-room.md)）
 
-- **C->S `8080` / `8082`**（wire 各 **4B** `{i32 key}`，`sub_712E00`, `0x00712E00`, L386521/386527；`8082` 需 `this+644==0 && byte_11B6A99!=0`）→ **S->C `8081`**（`sub_7075E0`, L381482，**4B** `{i32 sort_key}`，寫 `this+728`）／**S->C `8083`**（`sub_707630`, L381490，**12B** `{i32×3}`，寫 `this+736..744`）：房間列表排序／篩選條件。D-07 已確認客戶端 `sub_7178C0` **不讀** `this+728..744` 做本地過濾；`fs_server.py` 儲存 `room_sort_key` 並在 `on_8001` 依 `1`=可進房優先、`2`=人數降冪、`3`=地圖 ID 排序後再做游標分頁，`8082` 補零後完整回聲 3×i32（信心度：已驗證）。
+- **`8080→8081`／`8082→8083` 不是房間列表排序／篩選。**交叉 RE（`sub_712E00` 唯一直接 caller 為 `sub_721EE0`；該 Lobby 卡片 hover/detail overlay 由 `sub_6F7F50` 呼叫）顯示：C->S `8080`、`8082` 均為 **4B `{i32 key}`**；`8082` 僅在 `this+644==0 && byte_11B6A99!=0` 時送出。S->C `8081`（`sub_7075E0`）寫 `this+728`，`sub_721EE0` 將其格式化為 `T_TOUR_REMAIN_TIME` 分／秒；`8083`（`sub_707630`）寫 `this+736..744`，同一 overlay 用於 `T_FORM_TARGET_SCORE`／`T_FORM_REMAIN_SCORE`。這些結果欄位**確有 UI 讀取**，但 key 與伺服器資料來源尚未定義；目前伺服器保留 `8081` 單值 echo、`8083` 三個 i32（短 C2S 請求缺少的字以 0 補齊）的相容回覆，不把它們套用到房間清單。
+- **實際房間清單**由 `8001→8002`（page/cursor）及新版 `3001→3002`（房間頁籤／wait-room filter）處理；大廳排序固定為 `room_no` 升冪。`button_wholeroom`／`button_waitroom`／`button_Filter_new` 的清單分支詳 `on_8001`／`on_3001` 與 M-19/D-19。`8080/8082` 的房卡詳情資料仍是相容 placeholder，需有可靠 server-side 賽事／活動資料後再補；不得依封包相鄰或變數舊名推成一般 room filter。
 - **Lobby OnInit（`sub_6EE640`, `0x006EE640`, L370084）自動初始同步**：
   - L370558 送 **`6012 {i32 0}`（4B）** → 伺服器回完整 S->C **`6011 (@0==1)`（`87 + 4*n` B）**（M-03 已完成，`protocol.build_6011`；`@0!=1` 為 4B 安全 no-op）。詳見下方專節；
   - L370564 送 **`6167`（0B）** → 期望 S->C **`6168`**（`sub_7209B0` L391697；`4B {i32 -1}` 表示無師徒）；
@@ -319,31 +318,31 @@ Lobby `sub_70D5E0`（L384529–384621）、Item `sub_AF68F0`（L839138–839181�
 
 ## 8. M-14 帳號、角色與數值持久化（`server/storage.py`，已實作）
 
-### 8.1 SQLite Schema v1 與寫入時機
-- CLI 預設 `--db-path server/data/fs_server.db`（WAL journal、`foreign_keys=ON`、`busy_timeout=5000`；`--no-db` 或 `db_path=""` 回到純記憶體模式，`:memory:` 供測試使用）；`server/data/`、`*.db*` 已加入 `.gitignore`。
-- 三張表：
-  - `meta`：`schema_version=1`、`next_uid`（自 1001 起）、`next_char_id`（自 1 起，於單一交易內遞增，**修復 H-03 每帳號 `char_id=1` 重複問題**，重啟後接續編號）。
-  - `accounts`：`name`（PK）、`uid`（UNIQUE）、`ticket`（36 hex）、`pw_salt`(16B)、`pw_hash`(32B)、`pw_iters`、`selected_char`、`points`(BP)、`cash`(SP)、`trophies`、`champion_count`、`is_gm`、`banned`、`ban_reason`、`created_at`、`last_login`。
-  - `characters`：`char_id`（全域 PK）、`account`（FK `ON DELETE CASCADE`）、`slot`(0..2)、`name`（全域 UNIQUE）、`level`、`char_type`、`face`、`height`、`position`、`items_json`（已穿裝備 ItemCode 陣列；載入時經 `filter_known_items` 過濾未知 ID、`char_type` 限 1..5 防手改 DB 崩潰客戶端）。
-- `session_token` 每次全新登入重新隨機產生，**永不落盤**。
-- **即時寫入**：創帳號、創角 `1031`（同時檢查**線上＋離線**全服角色撞名 → `1032(-3)`）、GM `40001` 改等級/BP/SP/獎盃/冠軍、`/passwd`、`/setgm`、`/ban`、`/unban`、帳號最後一條連線斷線、`server.stop()`。
+### 8.1 SQLite Schema v2 與寫入時機
+- CLI 預設 `--db-path server/data/fs_server.db`（WAL journal、`foreign_keys=ON`、`busy_timeout=10000`；`--no-db` 或 `db_path=""` 回到純記憶體模式，`:memory:` 供測試使用）；`server/data/`、`*.db*` 已加入 `.gitignore`。
+- 目前 schema v2 使用三張表：
+  - `meta`：`schema_version=2`、`next_uid`（自 1001 起）、`next_char_id`（自 1 起，全服唯一且交易式遞增，**修復 H-03 每帳號 `char_id=1` 重複問題**）、`next_item_uid`（自 100000 起）。
+  - `accounts`：`name`（`COLLATE NOCASE` 主鍵）、`uid`（UNIQUE）、`ticket`、`pw_salt`(16B)、`pw_hash`(32B)、`pw_iters`、`selected_char`、帳號層 `points`(BP)/`cash`(SP)、`trophies`、`champion_count`、`is_gm`、`banned`、`ban_reason`、`created_at`、`last_login`、`extra_json`。
+  - `characters`：`char_id`（全域 PK）、`account`（FK `ON DELETE CASCADE`）、`slot`(0..2；`UNIQUE(account,slot)`)、`name`（全域 `COLLATE NOCASE` UNIQUE）、`level`、`char_type`、`face`、`skin`、`height`、`position`、`items_json`（已穿裝備 ItemCode 陣列）、逐角色 `bp/sp/exp`、`wins/losses`、`season_wins/season_losses/season/season_points`、`play_time_sec`、`extra_slots`、`owned_items_json`（持有道具及 `item_uid`）、`learned_skills_json`、`equipped_skills_json`、`stat_totals_json`（14 項）、`stats22_json`（22 項）與 `extra_json`。載入時會以 catalog 過濾未知裝備 ID、驗證 `char_type` 1..5，避免手改 DB 令客戶端崩潰。
+- 舊 schema v1 會原地遷移至 v2：帳號／角色名稱索引改為 `COLLATE NOCASE`，並補上角色 BP/SP、外觀、道具、技能、賽季、比賽統計等欄位；遷移前檢查既有大小寫碰撞。`session_token` 每次全新登入重新隨機產生，**永不落盤**。
+- **即時寫入**：創帳號、M-16 真實創角 `8036 sub=2`／`6201→8037{2,rc}`（檢查線上＋離線全服角色撞名）；GM `40001` 改等級/BP/SP/獎盃/冠軍、`/passwd`、`/setgm`、`/ban`、`/unban`、帳號最後一條連線斷線、`server.stop()`。
 - **防抖寫入**：選角變更等標記 dirty，由 `--save-interval`（預設 5s）週期批次寫入。
 - **並發管理安全**：例行遊戲存檔（`touch_auth=False`）**不覆寫**既有列的 `pw_*`/`is_gm`/`banned`，避免外部 `server.storage` CLI 在伺服器運行中改密碼／停權／授權後被舊記憶體狀態蓋回；每次 `1003` 登入與 GM 權限檢查會以 PK 查詢 `load_acl` 同步最新 ACL，外部 CLI 修改**免重啟即生效**。
 - **P1-A 安全強化（F-17 / F-25 / F-29 / F-22 / H-10）**：
   - **票證輪替與後門封死**：每次 `_do_login` 成功皆重新隨機產生 `ticket37`（落盤）＋`session_token`（不落盤），並呼叫 `clear_redirects_for_account` 作廢該帳號所有未消費的舊 redirect；`1003` 僅在攜帶 ticket/token 時才走 Slot B/C interlock，純密碼登入不會搶走 pending redirect；`1023` 於 redirect 過期後僅認當次 `session_token`，`1031` Slot C 無 redirect 時須附當前 `ticket37`；`6134/6099/6010/9184/6385` 的 `guest_*` 自動建帳後門全數移除，未認證連線送非白名單 PID（白名單：`1003/1023/1031/15001/6385/20000/20002/32118`）直接斷線，`6385` 無 redirect 回 `1024(-1)`。
-  - **全入口即時停權檢查**：`1003/1023/1031/6010/9184/6385/_enter_lobby` 皆先 `refresh_acl` 再查 `banned`（`1003/1023` 回 `1004(-50)`＋128B 原因；`6385/1031/_enter_lobby` 回 `1024(-3)`；`6010` 回 `6009(-2)`；`9184` 回 `9185(-1)`）；僅憑帳號名匹配 redirect 的 fallback 僅限 loopback 或 `--allow-insecure-reauth`；非 loopback 同 IP 有多帳號 pending 時 0B `6385` 回 `1024(-1)` 避免錯配（D-18②）。
-  - **命名校驗（F-29）**：新帳號 1..40 CP950 bytes，禁止 `guest*` 前綴與 `System`/`Unknown`；`1031` 創角名稱須 **4..14 CP950 bytes**，禁控制字元、`/\:*?"<>|` 與保留字（違者回 `1032(-2)`；既有帳號登入不重驗以免鎖死舊列）。
+  - **全入口即時停權檢查**：`1003/1023/1031/6010/9184/6385/_enter_lobby` 皆先 `refresh_acl` 再查 `banned`（`1003/1023` 回 `1004(-50)`＋128B 原因；`6385/1031/_enter_lobby` 回 `1024(-3)`；`6010` 回 `6009(-2)`；`9184` 回 `9185(-1)`）；僅憑帳號名匹配 redirect 的 fallback 僅限 loopback 或 `--allow-insecure-reauth`；非 loopback 同 IP 有多個不同帳號 pending 時，0B `6385` 回 `1024(-1)` 且不消耗 redirect，避免靜默錯配（D-18②）。若只剩一帳號 pending，`6385` 仍無法由封包驗證連線歸屬。
+  - **命名校驗（F-29）**：新帳號 1..40 CP950 bytes，禁止 `guest*` 前綴與 `System`/`Unknown`；M-16 真實創角於 `8036 sub=2`／`6201` 路徑驗證名稱，並以 `8037{2,rc}` 回覆錯誤碼；已綁定連線的非標準 `1031` 建角相容分支已移除，防止出現未經 client 協定證實的第二條建角入口。既有帳號登入不重驗名稱以免鎖死舊列。
   - **資源邊界（F-22 / H-28）**：明交握 `10`/`12` 嚴格要求 `len==0` 且整段共用單一 `handshake_timeout` deadline；加密後單包上限 `--max-c2s-payload`（預設 `16384`B），body 讀取上限 `min(idle_timeout, 10s)`；`STAGE_ALLOW` 按連線階段過濾層專屬封包；`15001` 無密碼欄位，`register/strict` 模式下除非 loopback＋`--allow-insecure-reauth` 否則一律回 `1004(-3)`。
   - **聊天限流與編碼一致（F-21 / F-35 / H-10）**：`--chat-min-interval`（預設 `0.35` 秒，`0` 關閉）限制每連線 `5001` 發言頻率（GM 指令不受限）；大廳 `chat_type=12` 正規化為 `0` 廣播；斜線指令以 `parts[0]` 精確比對（`/banana` 不誤觸發），`/ban` 對自己亦會斷線；正式碼統一使用 `protocol.ENCODING`，`build_5002`/`cstr` 以 `truncate_cp950_bytes` 避免截斷出懸置 Big5 首碼，`verify_password` 對 >32B 密碼嚴格回 `False`（不再 `[:32]` 截斷）。
 
 ### 8.2 密碼雜湊與三種認證模式
-- **PBKDF2-HMAC-SHA256**（16B `secrets.token_bytes` salt、32B digest、`hmac.compare_digest` 常數時間比對；預設 `--pbkdf2-iters 120000`）。KDF 經 `asyncio.to_thread` 卸載至工作執行緒，避免多人同時登入阻塞事件迴圈。
+- **PBKDF2-HMAC-SHA256**（16B `secrets.token_bytes` salt、32B digest、`hmac.compare_digest` 常數時間比對；新 hash 預設 `--pbkdf2-iters 120000`、最低 1,000、最高 1,000,000；超上限拒絕，verify 對既存 iteration／salt／digest 格式 fail-closed；舊 DB 若 `pw_iters` 超出 1,000..1,000,000 或 salt/hash 非 16B/32B，須由管理者重設密碼，不會自動降級）。密碼只接受可嚴格以 CP950 編碼且不含 NUL 的字串，最多 32 bytes；管理 CLI 不再把不可編碼 Unicode 靜默替換。最大迭代數是本機 CPU／資源政策，非 client wire 限制；部署者可依硬體另行選擇較低值。KDF 經 `asyncio.to_thread` 卸載至工作執行緒，避免多人同時登入阻塞事件迴圈；這不取代網路層登入速率限制或連線數限制。
 - `--auth-mode register`（預設）：首次 `1003` 綁定非空密碼（CP950 1..32B，對應 `@85 char[33]`）；後續密碼錯誤回 `1004(-3)`（`T_MSG_NET_008`）。
 - `--auth-mode strict`：拒絕未預建的帳號（須先用 `server.storage passwd <acct> --create` 建立）。**H-13 補強**：CLI `--create` 現套用與登入相同的帳號名規則（`validate_account_name`，拒絕 `guest*`/`System` 保留前綴與非法字元，失敗回 exit code 2），且預建角色名若與既有角色撞名，會經 `unique_char_name` 自動改為 `<名稱>2..99`（15B 上限內）而非回傳錯誤。
 - `--auth-mode open`：不檢查密碼（僅供本機開發帶入測試）。
 
 ### 8.3 管理工具與線上指令
-- 離線／外部 CLI：`python3 -m server.storage --db <PATH> {list | passwd <acct> [--create] [--password PW] | ban <acct> [--reason TXT] | unban <acct> | gm <acct> [--revoke]}`（省略 `--password` 時以 `getpass` 隱藏輸入並二次確認）。
+- 離線／外部 CLI：`python3 -m server.storage --db <PATH> {audit-passwords | list | passwd <acct> [--create] [--password-stdin] | ban <acct> [--reason-stdin] | unban <acct> | gm <acct> [--revoke]}`。`audit-passwords` 以既存資料庫的 SQLite read-only URI＋`query_only` 執行，不建立缺失的主 DB、不遷移、不改主 DB/WAL/account rows；若讀取含 WAL、但 `-shm` index 缺失的 DB，SQLite 可能建立輔助 `-shm` sidecar；只輸出帳號總數、未綁密碼數、`pw_iters` 聚合分布及 salt/hash 欄位型別／長度統計，不輸出帳號名、salt 或 digest bytes；此為格式／work-factor 預檢，不驗證 digest 內容、密碼正確性或既有密碼的 CP950 來源；有不相容 hash 時 exit code 1，無法讀取資料庫／schema 時 exit code 2。建議升級 KDF policy 前先對部署 DB 執行此檢查。密碼預設使用 `getpass` 隱藏輸入並二次確認；不再接受 `--password` argv 參數。自訂停權理由也不再接受 `--reason` argv，省略時使用共用預設訊息。自動化分別可用 `--password-stdin`／`--reason-stdin` 從非 TTY stdin 讀取一行，請由 secret manager／安全 pipe 提供，勿把敏感字面值寫進 shell command。
 - 遊戲內聊天指令：
   - `/passwd <新密碼>`：任何已登入玩家改自己的密碼；**在 whisper/房間/大廳廣播與明文日誌之前攔截**，密碼不會外洩。
   - GM 專用：`/setgm <帳號> <0|1>`、`/ban <帳號> [原因]`（線上目標收到系統訊息後立即斷線，**含自己**，P1-A F-21）、`/unban <帳號>`；客戶端 `dword_11B68EC!=0` 時另可送 `5507`（`/kickall`，0B，P1-A F-27）→ GM 踢出同頻道所有非 GM 連線並回 `5508{i32 1}`，非 GM 回 `5508{0}`＋系統提示。

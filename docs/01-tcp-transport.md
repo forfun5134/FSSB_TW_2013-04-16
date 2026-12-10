@@ -22,7 +22,7 @@
 
 **重要差異**：
 - TCP 線上格式**沒有** P2P 的 5-byte `CPacketComposer` 標頭（`checksum/id/len`）。TCP 每個封包就是 **8-byte `CTCPPacketCoder` 標頭 + 原始 payload**。
-- `sub_C6E600` 是客戶端唯一主通道發送入口（688 個呼叫函式、954 個發送點）。
+- `sub_C6E600` 是主通道發送入口：`tcp_layouts.json["c2s"]` 記錄主通道 950 筆發送紀錄（684 個發送函式，含 946 筆 numeric-key 紀錄與 4 筆 `var:` 紀錄），觀察者通道 `sub_C6E8E0` 另有 4 筆 numeric-key 紀錄（4 個函式）；合計 954 筆（950 筆 numeric-key 紀錄＋4 筆 `var:` 紀錄），涵蓋 414 個不同數字常數 PID key。`32118` 是 `sub_C6E650` 的發送失敗回報，另計，不屬於這 954 筆或 4 個 `var:` key。
 
 ## 2. 連線握手（明文 ID `10` / `11` / `12`）
 

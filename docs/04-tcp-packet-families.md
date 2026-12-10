@@ -1,14 +1,14 @@
 # 04 — TCP 封包家族、分派架構與無讀取封包分類
 
-> 本章說明 TCP 封包在客戶端的分派架構、各 ID 區段的功能歸屬，以及 **72 個 handler 不直接讀取 payload 的 S->C ID** 如何正確處理。
-> 完整逐封包清單請見：[附錄 A（C->S 414 個常數 ID）](appendix-tcp-c2s.md)、[附錄 B（S->C 501 個 ID）](appendix-tcp-s2c.md)。
+> 本章說明 TCP 封包在客戶端的分派架構、各 ID 區段的功能歸屬，以及 **layer/global 範圍內 72 個不直接讀取 payload 的 S->C ID** 如何正確處理。
+> 完整逐封包清單請見：[附錄 A（C->S 414 個常數 ID）](appendix-tcp-c2s.md)、[附錄 B（layer/global S->C 501 個 ID，另有獨立 base routine 區段）](appendix-tcp-s2c.md)。
 
 ## 1. 分派架構與綁定統計
 
 - `tools/re/inventory.json`（由 `switchwalk.py` + `build_inventory.py` 自動靜態走訪 116 個 TCP switch dispatcher 產生）：
-  - **0** 個未解析 switch 區間；**501** 個 S->C ID；**1,242** 個 `(owner layer, PID)` handler 綁定；**0** 個空 handler。
-  - C->S：`sub_C6E600`（主）+ `sub_C6E8E0`（觀戰）共 **954** 個發送點，涵蓋 **414** 個常數 PID（**928** 筆為靜態長度）。
-  - 成對規律：`414` 個 C->S PID 中有 **323** 個存在對應的 `PID+1` S->C 回應（例如 `6008→6007`、`6134→6135`、`8005→8006`、`8082→8083`）；其餘為單向通知、無直接回覆（如 `15301` Ready 改由 `6017 op=2` 廣播）、非相鄰回應（如 `15401→15402`、`6010→6009`、`40001→40000`、`10021→10022`）或錯誤共用回應（如 `4001/8007→8008/4002`）。
+  - **0** 個未解析 switch 區間；layer/global 範圍有 **501** 個 S->C PID；**1,242** 個 `(owner layer, PID)` handler 綁定；**0** 個空 handler。
+  - C->S：`sub_C6E600` 主通道 **950** 筆發送紀錄（946 筆 numeric-key＋4 筆 `var:`；684 個發送函式），`sub_C6E8E0` 觀戰通道另有 **4** 筆 numeric-key 發送紀錄（4 個函式）；合計 **954** 筆（**950 筆 numeric-key 紀錄＋4 筆 `var:` 紀錄**），涵蓋 **414 個不同數字常數 PID key**。`32118` 是 `sub_C6E650` 發送失敗回報，不在該 C2S layout 表或 954 筆內。loop-aware `analyze_tcp.py` 已把可證明的迴圈寫入納入長度，**825 / 954** 筆有靜態長度、813 筆與 inventory 原始長度一致，0 不一致／越界。另有 PID `6330/6343/6345` 共 **54** 筆 symbolic cursor records（各 18 筆、共用 18 個 sender functions），已逐一對照 sender source template：`6330` `v13==1` 為 **16/17B**，`6343` `v13==2` 與 `6345` `v13==4` 均為 **15/16B**（`v5==1` 時尾加 1B）。`tcp_layouts.json` 仍保留動態 expression，這些不是單一固定長度或已確認的 server contract。全體 954 筆中有 129 筆 symbolic/non-static 長度：54 筆 `6330/6343/6345` conditional records 與其餘 **75** 筆 non-conditional records 均已逐 sender source 核對分支、cursor formula 及 caller 索引（33 個數字 PID key＋2 個變數 PID key）；報告保留每筆 symbolic expression，source review 不代表單一固定長度、runtime reachability 或 server contract。
+  - **PID 相鄰僅是機械線索，不等於 request/reply 配對**：在 501 個 layer/global S->C PID 表中，414 個數字 C->S PID 有 323 個可找到 `S2C = C2S + 1` 的鄰居、238 個可找到 `S2C = C2S - 1` 的鄰居（兩集合可重疊）；納入獨立 base routine 的數字聯集後分別為 330／245，但 base 是否由某層呼叫仍須逐案確認。已確認的鄰接例子同時有 `6008→6007`（-1）及 `6134→6135`、`8005→8006`、`8082→8083`（+1）；其他回覆也可能非相鄰，如 `15401→15402`、`6010→6009`、`40001→40000`、`10021→10022`，或由廣播／其他狀態更新完成，如 `15301` Ready 改由 `6017 op=2` 廣播。
 
 ### 分派鏈（信心度：已驗證）
 
@@ -16,7 +16,7 @@
 sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上限 8192B]
   └─ sub_C6E5E0 / sub_C6E6D0 / sub_C6E6A0  [取出已解碼封包；pid==20000 僅更新計時器]
        ├─ Stage 1（所有層皆先執行）: sub_5ECE70 (0x005ECE70, L257488)
-       │   （共通用前處理：6122→sub_5E9510 送 6081、10023/10024 全服廣播等）
+       │   （共通用前處理：6122→sub_5E9510 送 6081、10023/10024 全服廣播、6077→sub_5F5110 更新當前 CharManager SP/BP；故 Room 雖無 layer-local 6077 binding，仍會在此步處理）
        └─ Stage 2: 目前 layer->vslot[43] (+0xAC)  [各 Layer 的 TCP switch dispatcher]
             ├─ 基底預設實作: CInterfaceLayer::sub_5EB290 (0x005EB290, L256678)
             │   （處理 1024、6082、9185 等跨層通用封包；Lobby(6F4690) 等子類別亦主動呼叫）
@@ -25,7 +25,7 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
                  └─ 許多 UI handler 僅呼叫 window->vslot[40] (+0xA0)(subcmd, buf, len)
 ```
 
-> **第十輪工具盲區勘誤（[08 章 H-29](08-audit-gaps-and-hardcoding.md)）**：上表 `inventory.json` 的 **1,242 筆綁定／501 個 S2C ID** 僅來自各層 switch dispatcher 的自動走訪，**未計入基底預設分派器 `sub_5EB290`（L256679–256820）自身直接處理的 60 個 S2C PID**：`1024, 1032, 1501, 6194..6196, 6220, 6222, 6420..6423, 6827, 6828, 6894, 8066, 8214(0x20EA→sub_5ECAA0), 8281, 8362/8363/8365/8367/8370/8372/8373/8375/8377/8378/8381/8385..10022, 8760, 9181, 9185, 40003` 等。因此判斷「某層是否支援某 S->C PID」時，必須取 **`sub_5EB290`（全層共通）∪ `CInterfaceLayer_Global::sub_5ECE70`（Stage 1，如 `6122→sub_5E9510` 代送 `6081`）∪ 各層自身 dispatcher** 的聯集；單看附錄 B 的 `owner` 欄會誤以為 `8214` 無綁定、`1024` 僅 Game/VSLobby 支援。此外 C->S 靜態長度推導不展開 `for` 迴圈寫入指標（如 `7072` 誤估 24B，實為 `sub_A2A940` 的 **80B**）。
+> **H-29 工具範圍校正（見 [08 章 H-29](08-audit-gaps-and-hardcoding.md)）**：`inventory.json` 的 **1,242 筆 layer/global 綁定、501 個 S2C PID** 仍只描述 116 個 layer/global dispatcher；`sub_5EB290` 現另以獨立 `tcp_s2c_base` 記錄，附錄 B 也有獨立 base 區段，不把 base route 複製成每個 layer 的 handler。該 routine 有 **69 個 PID／70 個 actions**（66 個十六進位 `case` 標籤，加上十進位比較 `5002`、`6171`、`8214`）；舊 `switchwalk.py` 曾因連續空 `case` fallthrough 僅列 42 個，現已修正並與來源集合對帳。Base 與 layer/global 範圍重疊 **47**、base-only **22**（`6057, 6171, 6194, 6195, 6196, 6422, 6423, 6828, 6894, 8214, 8365, 8373, 8377, 8378, 8381, 8387, 8403, 8413, 8419, 8430, 8760, 40003`），聯集 **523 個不同 PID**；不代表每個 layer 都會執行 base dispatcher。Base 有 **31** 個 PID 轉交 `sub_5EB9C0`，其餘 **38** 個走具名函式／vtable；`vtable[n]` 會依執行期物件而異，inventory 的 base-slot 實作僅作 fallback 註記，不是衍生 layer 的已確認 handler；`sub_5EB9C0` 的 handoff 有條件：`sub_5F7F20` 讀取 runtime 物件 `v8+148`（非零）時呼叫其 slot[43]（`+172`）；PID `8370` 在 gate 為 0 時也會經特殊 setup 後呼叫該 slot；其餘 gate=0 路徑轉到 `sub_8A9360`；該 fallback 還需 `sub_603770()+4` 的 gate 非零才進入 11 個 PID cases，`8372` 會再轉 vtable slot 57（`+228`），目標仍動態。runtime class／slot target／最終 reader 仍未解析。另掃描 **112 個 primary RTTI slot[43] entries**（111 個 `CInterfaceLayer_*` prefix class，另依 PyClassInformer base 關係納入 `CInterfacePopupSelect`）：xref 確認其中 **25 個 slot[43] target functions** 在第一個分支前直接呼叫 `sub_5EB290`，另 **87 個未由 direct xref 證實**（不代表沒有間接呼叫／runtime 派送路徑）；沿 `xrefs.json` direct-call edges 做 transitive closure 仍只到達 **25/112** 個 slot[43] entry，transitive-only 為 **0**（vtable／function-pointer edges 不在此圖內）。25 個已確認 caller 的函式 VA／本地 PID case 數見附錄 B；完整 class／VA／本文分類與 runtime vtable routes 見 `tcp_layouts.json` 的 `s2c_base_slot43_scope`。逐一檢查 112 個 entry 對應 **107 個 unique target**（107 個本文皆可見）；其中 4 個 target addresses 被多個 RTTI vtable 共用（5 個額外 class entries，非獨立 target functions）。分類為 25 個 direct base call、71 個本文僅 `;`（66 個 unique target）、12 個有本地 PID cases 但無 direct base call、4 個只回傳第一參數。另有 **11 個 target functions、20 個 PID-specific runtime vtable routes**（slots 44、45、48、49、56、57）：20 筆反編譯 call expression 均從 handler `this` 取 vptr 並把 `this` 傳作 receiver；逐 owner 對照 primary RTTI vtable 得到 **20 個 unique class-specific 靜態候選**，其本文均有反編譯且 signature owner 與 route owner 相符。另 `CGameFactoryImp::sub_59B7B0` vtable slot[7] 的 switch cases 對應 11 個 route owner constructor selectors；20/20 個 `(slot[43] dispatcher, inner slot target)` pairs 在目前解析到的 offset=0 primary RTTI tables 中各只匹配一張 owner table（各 selector 見附錄 B）。這只是靜態 constructor/RTTI 對照，未連結 selector 的呼叫值或 factory 建立物件與 runtime receiver。此對照不證明執行時 receiver 的動態型別就是該 owner、沒有 subclass override，亦不解析候選函式內後續 indirect calls；direct-call closure 不跨越這些 vtable/function-pointer edges。判斷特定 layer 支援 PID，仍須確認其實際入口／覆寫，再考慮 `sub_5ECE70` 共通前處理（如 `6122`→`sub_5E9510` 代送 `6081`）及 layer 自身 dispatcher。C->S 方面，loop-aware analyzer 現把可證明的迴圈寫入納入長度：**825 / 954** 筆靜態長度、813 筆與 inventory 原始長度一致、0 不一致／越界；例如 `7072` 已由 `sub_A2A940` 的 **14×4B + 6×4B = 80B** 證實。無法化約的動態／條件寫入仍保留動態，不能將其視為已完整驗證的固定長度。
 
 ## 2. 各 PID 區段歸屬總表
 
@@ -36,7 +36,7 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 | `1003..1032` | `Channel` / `Game_TCP` / `VSLobby_TCP` | 登入、二階段認證、登出 | `1003/1023/1031` C->S；`1004` (`72AF20` L396415)、`1024` (`A2A170` L744298, `A71AC0` L776363) | 已驗證 |
 | `1302` | `Global` | 全域通知（空實作） | `sub_5F5080` (`0x005F5080`, L261442) | 已驗證 |
 | `1500..1504` | `Channel` / `Global` | 頻道清單／頻道資訊 | `1501` 見 `Channel` handler；`1504` C->S | 部分 |
-| `3001..3515` | `Global` / `Lobby` / `PopupInviteTournament` / `Room` | 邀請、好友邀請、快速配對、賽事邀請 | `Global::5ECE70` 含 `6770/6776/8296` 等；`3407/3408` 為版本 MD5 檢查（見 06 章） | 部分 |
+| `3001..3515` | `Global` / `Lobby` / `PopupInviteTournament` / `Room` | 邀請、好友邀請、快速配對、賽事邀請 | `Global::5ECE70` 含 `6770/6776/8296` 等；`3407` 有 startup `sub_727FB0` 的 `Login+452` sender 與收到 `3408` 後 `sub_72BBB0` 的本地 MD5 pass-count sender；server 僅記錄已認證的 `3407`，不獨立驗證。`3408` 是 client-side manifest reader，server response builder 未實作；startup/account-binding 次序及省略 `3408` 對 stock client 的影響仍待 M-15 capture（見 06／09 章） | 部分 |
 | `4001..4132` | `Room` / `VSLobby` / `Game_TCP` | 房間配對與球局準備控制 | `4100..4132` 全綁定於 `Game_TCP` | 部分 |
 | `5001..5562` | `Game_TCP` / `Global` / `MyItemShop` / `Lobby` | **聊天（`5001/5002`）**、商店/道具操作、好友名單（`52xx`） | `5001` (`5E8D70` L255234)→`5002` (`70C350` L383686)；`5500..5562` 跨 `Lobby/Game/VSLobby` | 已驗證（聊天）／部分（商店好友） |
 | `6006..6099` | `Room` / `Lobby` / `ItemShop` / `VSLobby` / `Game_TCP` | 頻道列表、進出頻道、房間控制／名單、轉服 | `6008→6007` 頻道列表；`15401→15402→6010→6009` 進頻道（Slot B）；`6017` 玩家名單（Lobby/Room）；`6020→6021` 換隊；`6022→6025` 開始遊戲；`6033` 模式、`6039/6041` 地圖；`6081→6082` 轉服；`6099⇄6100` 角色槽 | 已驗證（見 06/07 章） |
@@ -46,7 +46,7 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 | `6700..6799` | `MySpecialTeam` / `SpecialTeamList` | **特殊角色隊伍（Special Team）** | `SpecialTeam` 類別字串 | 部分 |
 | `6800..6899` | `MyCoachCard` / `CoachCardShop` / `MySkillShop` | **教練卡（Coach Card）**系統 | `CoachCard` 類別字串 | 部分 |
 | `7003..7499` | `Game_TCP` / `Room` / `VSLobby` / `MyItemShop` | 球局內 TCP 事件、道具使用、結算前置 | `7063` (`A2D2A0`)；`7064` C->S；`7013` (`A2C910` 切 PID) | 部分 |
-| `8001..8299` | `Room` / `VSLobby` / `Lobby` / `Game_TCP` / `IDCheck` | **房間管理核心**（房間清單/建房/加入/設定/離房） | `8001→8002` (`719430` L388883：20/101/8/4B 房間清單)；`8005→8006` (`708AE0` L382170，13B 開/進房)；`6018/8023→8024` (`8132F0` L496632，**105B**)；`8007→8008` (`81AE40` L500003，4B 離房)；`8080→8081`/`8082→8083` 排序篩選；`8061` (`B0B290` 觀戰) | 已驗證（見 07 章；8061 部分） |
+| `8001..8299` | `Room` / `VSLobby` / `Lobby` / `Game_TCP` / `IDCheck` | **房間管理核心**（房間清單/建房/加入/設定/離房） | `8001→8002` (`719430` L388883：20/101/8/4B 房間清單)；`8005→8006` (`708AE0` L382170，13B 開/進房)；`6018/8023→8024` (`8132F0` L496632，**105B**)；`8007→8008` (`81AE40` L500003，4B 離房)；`8080→8081`/`8082→8083` Lobby 房卡詳情查詢（相容 placeholder，非排序／篩選）；`8061` (`B0B290` 觀戰) | 已驗證（見 06/07 章；808x 詳情值未完整實作、8061 部分） |
 | `8300..8499` | `Tournament` / `Global` / `Channel` / `Game_TCP` | **官方錦標賽（Tournament）**與比賽結束 | `8405` (`A2C910`)；`Tournament`/`TournamentMatchList` 類別 | 部分 |
 | `8500..8599` | `CreateChar_PCBang` / `Global` / `Channel` | **網咖（PCBang）專屬角色創建**與獎勵 | `CreateChar_PCBang` 類別字串 | 部分 |
 | `8600..8699` | `VSLobby` / `TournamentMatchList` / `TOTournamentWholeList` | 賽事對戰表與 VSLobby 列表 | 大量 UI 同步 | 部分 |
@@ -54,7 +54,7 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 | `9000..9009` | `CObserverSystem_TCP` | **觀戰系統（第二 TCP 通道）** | `9001/9005/9006/9007/9008` S->C；`9000/9002/9004/9009` C->S | 已驗證 |
 | `9100..9399` | `VSLobby_TCP` / `VSLobby` | **VSLobby（對戰大廳／模擬聯賽大廳）** | `9111` (`A6A040`), `9136` (`A6D750`), `9191` (`A72240`), `9338` (`A6DD90`) | 已驗證 |
 | `9400..9502` | `Global` / `Game_TCP` | 全域／球局附加通知 | — | 部分 |
-| `10010..10024` | `IDCheck` / `Game_TCP` / `Global` / `Lobby` | 暱稱重複檢查（`10010→10011`）與**全頻／全服廣播** | `10011` (`6AF440`)；`10022` (`721150`), `10023` (`5F1830`, `A2EFA0`), `10024` (`5F1BF0`) | 已驗證 |
+| `10010..10024` | `IDCheck` / `Game_TCP` / `Global` / `Lobby` | IDCheck／PopupRename client route：C2S `10010` 保留 0B／17B 兩種 sender（17B mode 2 是球團改名 UI 分支，mode 3 未證）；S2C `10011` status=1 handoff 至 PopupRename mode-2 球團改名頁、status=0 依 `+5715!=0 && +5764>1` 選 MyClub selector 44 否則 ClubList selector 43，並建 Background selector 14 command（type 1/5 效果未知；server request/reply/status semantics 未證，對應 BML 不在提供的 pak）；球團改名 UI（`10012/10014`；`10015` 有改名失敗提示）與**全頻／全服喇叭**（`10021→10022..10024`） | `10011` (`6AF440`)；`10015` (`6AFBF0`)；`10022` (`721150`), `10023` (`5F1830`, `A2EFA0`), `10024` (`5F1BF0`) | 部分 |
 | `12001..12002` | `VSLobby` | VSLobby 專用查詢 | — | 部分 |
 | `15001..15402` | `VSLobby_TCP` / `Global` / `Channel` | 網頁登入票證、任務／成就獎勵 | `15001` C->S 197B (`728EC0` L395637)；對照 `achievereward.txt` | 部分 |
 | `20000..20002` | `Login`（實際在 `5E77E0` 攔截） | **心跳與錯誤日誌上報** | `20000` C->S (20s)；`20001` S->C (`72C230` L396930)；`20002` C->S 2049B | 已驗證 |
@@ -92,9 +92,9 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 
 > 實作提醒：這四個家族合計佔了 S->C ID 的約三分之一。在尚未逆向各 UI 視窗 vslot[40] 之前，**伺服器不能只因 `min_len == 0` 就發空封包**——收到非空預期資料而長度不足時，客戶端通常**不會崩潰**（多數 handler 缺少 `len` 上限檢查，但 ring buffer 後方仍有已配置記憶體），卻會讀到殘留資料導致 UI 顯示亂碼或狀態錯亂（信心度：已驗證機制）。
 
-## 5. 「不直接讀取 payload」的 72 個 S->C ID 分類（重要）
+## 5. 「不直接讀取 payload」的 72 個 layer/global S->C PID 分類（重要）
 
-靜態分析顯示 501 個 S->C ID 中有 **72 個**其直接 handler 未解引用 `buf`（`reads` 為空）。依反組譯追蹤，可分為三種截然不同的處置方式（逐項清單見附錄 B 的「無直接讀取」欄）：
+靜態分析顯示 501 個 layer/global S->C PID 中有 **72 個**其直接 handler 未解引用 `buf`（`reads` 為空）。依反組譯追蹤，可分為三種截然不同的處置方式（逐項清單見附錄 B 的「無直接讀取」欄）：
 
 ### 類別 A：真正的 0-byte 通知 / no-op（可安全發 `len=0`）
 

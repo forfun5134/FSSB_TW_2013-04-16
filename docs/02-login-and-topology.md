@@ -20,7 +20,7 @@
 |---|---:|---:|---|---|
 | Slot A | `mgr+336` | `mgr+592` | `sub_5A7CF0` (`0x005A7CF0`, L219847) | `sub_5F2D40` (`0x005F2D40`, L260352，`Process_EnterChannel` 重連) |
 | Slot B | `mgr+596` | `mgr+852` | `sub_5A7D50` (`0x005A7D50`, L219863) | `sub_620760` (`0x00620760`, L281314，S->C `6082` 觸發) |
-| Slot C | `mgr+1116` | `mgr+1372` | `sub_5A7E10` (`0x005A7E10`, L219895) | `sub_5FC230` (`0x005FC230`, L265083，重連後送 `1031`) |
+| Slot C | `mgr+1116` | `mgr+1372` | `sub_5A7E10` (`0x005A7E10`, L219895) | `sub_5FC230` (`0x005FC230`, L265083；VSLobby/base 路徑，`m_Hsserverinterlock!=0` 時送 `1031` 重認證) |
 
 > **寫入端已確認（更新）**：Slot A 由啟動連線 `sub_727FB0`（L395474，呼叫 setter `sub_5A7D20` L219855）寫入；Slot B 由 **S->C `6009` 成功分支（39B）** 經 `sub_5A7D80`（L219871）寫入；Slot C 由 **S->C `9185` 成功分支（24B）** 經 `sub_5A7E40`（L219903）寫入。完整 getter/setter 與換服流程見 [`06-launch-channel-lobby.md`](06-launch-channel-lobby.md)。
 
@@ -45,7 +45,7 @@ C->S 6121 (0B) → S->C 6122 {u32 1} → C->S 6081 {u32 0} → S->C 6082 {u32 1}
    ▼
 [斷線重連至 Slot A/B/C，重新 10/11/12 握手]
    │ Slot A：送 1023 → 等 1004（Channel 20B 格式）
-   │ Slot B/C：送 6385 (0B)（若 dword_11B6844!=0 改送 1031 172B）
+   │ Slot B：預設送 6385 (0B)，若 dword_11B6844!=0 改送 1003 (246B)；Slot C：預設送 6385 (0B)，若 dword_11B6844!=0 改送 1031 (172B)
    ▼
 S->C 1024 {i32 0}（UserCertResult2）→ 進入 Lobby / Room / VSLobby（詳見 06 章）
    ▼
@@ -125,16 +125,20 @@ Handler：`sub_72AF20`（`0x0072AF20`, L396415）；Channel 層另有 `sub_620DF
 
 最小可用成功封包（`cnt=0`）：**77 bytes**（`i32 0` + `21B session_token` + `uid` + `0` + 兩個 `u8` + `u32 0` + `37B ticket` + `u8 0`）；`fs_server.py` 回傳 3 個頻道即時負載（`cnt=3` → **101B**）。
 
-## 5. 二階段認證與創造角色（`1023/1031` → `1024/1032`）
+## 5. Slot C 重認證與真實創角分流（`1031/1032` ≠ M-16）
 
-- **C->S `1031`**（172B）有**兩個不同語境**（同 PID 不同 sender）：
-  - **重連二階段認證**：`sub_5FC500`（`0x005FC500`, L265156）、`sub_A71F70`。於 `sub_5FC230` 重連且 `dword_11B6844 != 0` 時發送（本版本預設 `0`，走 `6385`）；payload `+4..44` 為 41B 字串（信心度：部分）。
-  - **Channel 層創造角色**：`sub_620B10`（`0x00620B10`, L281396），由創角視窗送出，`@70 char[15]` 為新角色名稱（信心度：已驗證，見 [06 章 §5.2](06-launch-channel-lobby.md)）。
+- **C->S `1031`（172B）目前核可達的 sender 均是 Slot C 換服重認證，不是真實創角**：
+  - Channel 的 `6082` 路徑由 `00617160` 派送至 `00620760`；`mgr+5708==2` 時轉 `006208C0`，只有 `m_Hsserverinterlock!=0` 才經 `00620B10` 組包送出 `1031`，否則走 `6385`。
+  - VSLobby/Logic 的 `6082` 路徑由 `00A60CD0` 經 `00A72F90` 的 `v40==2` Slot C 分支呼叫 `00A71F70`；base-layer 路徑亦有 `005FC230→005FC500` 的 Slot C/interlock sender。
+  - `00A8DCE0` 也呼叫 `00A71F70`，但 `show.py` direct callers=0；以 `pe.SECTIONS` 正確映射掃描全部 raw-backed PE sections，未找到其 VA `00A8DCE0`／RVA `0068DCE0` 指標，`.text` 無 E8/E9 rel32 CALL/JMP 指向該入口；`vtable.py` 抽出的 569 張 RTTI vtable 亦無此 entry。這只排除上述靜態引用型態，計算／runtime dispatch 未排除，執行期可達性仍未證，不作絕對排除。
+  - 封包包含 `@4 acct[41]`、`@70 char[15]`、`@118 ticket[37]`、`@155 ver[17]`（16B 版本＋終止字元）。Slot C 新連線以此重認證，伺服器回 `1024`，不是 `1032`。
+- **真實創角走 M-16 Win 8／Win 9 主鏈**：`8716→8717`、`8051→8052`、`8043→8044`，再由 Win 9 `8036` 各 subcommand 接 `8037`；最終 C->S `6201` 取得 S->C `8037{2,rc}`。`button_create_character` 只開啟本地 Win 8，不送 `1031`；完整流程見 [06 章 §5.2](06-launch-channel-lobby.md)。
+- **Server 行為**：只接受新連線上的 Slot C 重認證；已綁定連線送來的 `1031` 只記錄並忽略，不會建角或回 `1032`。先前未由客戶端 sender 證實的 `1031→1032` 建角相容分支已移除；真實創角僅走 M-16。
 - **S->C `1024`**（`Process_UserCertResult2`，字串位於 `0x010B05C8`）：
   - `CLogicLayer_Game_TCP`：`sub_A2A170`（`0x00A2A170`, L744298）
   - `CLogicLayer_VSLobby_TCP`：`sub_A71AC0`（`0x00A71AC0`, L776363）
   - 讀取 `i32 res @0`；失敗時記錄 `"%s : LogicLayer Process_UserCertResult2 TCPClientDisconnected!"` 並斷線，另會彈出 `T_MSG_NET_003`（重覆登入）。
-- **S->C `1032`**：`sub_6209D0`（`0x006209D0`, L281370，Channel 層），4B `{i32 res}`：創角結果，`0` 開啟 win 4，`!= 0` 呼叫 `sub_C6E5C0()` 錯誤處理（信心度：已驗證）。
+- **S->C `1032` 是 layer-scoped dispatch，不是單一創角回覆**：Channel dispatcher `00617160` 的 case `0x408`→`006209D0`（4B `{i32 res}`），`res==0` 開啟 Win 4，非 0 呼叫 `sub_C6E5C0()` 錯誤處理；VSLobby dispatcher `00A60CD0`→`00A71E80`，`res!=0` 直接返回，`res==0` 才呼叫 `00A69BF0` 並進入 `9220`／C->S `9100`／UI command 路徑（`9100` 發送失敗可回報 `32118`）。兩個 handler 行為不同，均不改寫 M-16 真實創角主鏈；伺服器不主動送出 `1032`，真實創角回覆為 `8037{2,rc}`。
 
 ## 6. 角色槽位、頻道列表與進入頻道（已於 06 章修正）
 
@@ -145,7 +149,7 @@ Handler：`sub_72AF20`（`0x0072AF20`, L396415）；Channel 層另有 `sub_620DF
 - **進入頻道**：**`15401`（41B 帳號）→ `15402`（4B 預檢）→ `6010`（21B `{i32 channel_id, char[17] zeros}`）→ `6009`**（`sub_61FB00`, `0x0061FB00`, L280924）。
   - `6009` **成功分支（`res == 0`）總長為 39B**：`{i32 0 @0, char[15] @4, char[16] slotB_ip @19, u32 slotB_port @35}`。僅寫入 Slot B（`sub_5A7D80`）並呼叫 `sub_5E9130` 發送 `6121 (0B)`，**不讀取角色屬性**（信心度：已驗證，L281303–281309）。
   - 附錄 B 中的 `min_len=240` 來自錯誤分支 **`res == -41` / `-42`**：會在 `@39` 額外讀取 `char[201]` 自訂彈窗訊息（`39 + 201 = 240B`）；`-4/-5` 附帶 `u32 @39`（43B）。
-- **`6006`（4B `{i32 0}`，`sub_7120E0`, `0x007120E0`, L386261）** 與 **`6013`（4B，`sub_6215D0`, `0x006215D0`, L281642；僅 `*a2 == 1` 彈 `T_MSG_CHAR_002`）** 均不負責角色列表載入；創造角色走 `1031→1032`。
+- **`6006`（4B `{i32 0}`，`sub_7120E0`, `0x007120E0`, L386261）** 與 **`6013`（4B，`sub_6215D0`, `0x006215D0`, L281642；僅 `*a2 == 1` 彈 `T_MSG_CHAR_002`）** 均不負責角色列表載入；真實創角走 M-16 的 `8716/8051/8043/8036/6201` 主鏈，不是 `1031→1032`。
 
 ## 7. 外部／網頁登入（`15001`）
 

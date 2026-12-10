@@ -4,7 +4,7 @@ import os as _os
 HERE = _os.path.dirname(_os.path.abspath(__file__))
 
 sys.path.insert(0, HERE)
-from pe import DATA, u32, cstr
+from pe import DATA, u32
 
 with open(_os.path.join(HERE, 'index.json')) as f:
     funcs = json.load(f)['funcs']
