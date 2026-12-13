@@ -264,7 +264,8 @@ Room dispatcher `sub_80D250` 將 `0x1797`（`6039`）與 `0x1799`（`6041`）都
   `1`（按開始時設為忙碌鎖），導致「開始／離開」鈕永久灰掉；`sub_818590`（L499024–499041）對**任意 `res != 0`**
   都會將房長 `room+1853` 歸零並重啟按鈕，僅
   `-1..-7/-10` 有彈窗字串，因此現改為
-  `5002 type=9`（原因）＋**`6025{-8}`（無彈窗解鎖）**；交握失敗／逾時（`_abort_room_start`／`_on_handshake_failed`）亦同步改為
+  `5002 type=9`（原因）＋**`6025{-8}`（無彈窗解鎖）**；
+  交握失敗／逾時（`_abort_room_start`／`_on_handshake_failed`）亦同步改為
   `5002` ＋
   `6025{-1}`（STUN/ENET 失敗）或 `6025{-2}`（逾時／連線失敗），交握中房長送 `6046` 或有人離房則以 `6025{-8}`
   中止解鎖。且 **F-18**：比賽中被選出的 P2P Host（`room.host_account`）離房／斷線時立即 `end_room_game`→其餘成員收
@@ -339,8 +340,8 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
     switch 沒有 `case 4`，但 `type=4` 會落入一般訊息路徑：找到發話者後，`sub_5815A0` 相等分支把非 `type=9` 訊息格式化為
     `T_INFO_CHAT_020` 並呼叫
     `sub_C3CE70`（L334214–334275；`text_data.txt.utf8` 該 key 為 `隊>%s> %s`）；不相等分支會丟棄非
-    `type=9`（L334328–334337）。該比較欄位名稱在反編譯中未標記，將其解讀為同隊／同側依 key 與 player-list 脈絡推定；伺服器仍獨立按 room
-    member 的 `team`
+    `type=9`（L334328–334337）。該比較欄位名稱在反編譯中未標記，將其解讀為同隊／同側依 key 與 player-list 脈絡推定；
+    伺服器仍獨立按 room member 的 `team`
     過濾，Room 與 Game 都保留 **wire `type=4`**。`type=9` 則走一般訊息格式，Game 隊伍聊天無須改型別。靜態路徑及 server
     wire 有 smoke regression；真實 Windows/Wine UI 呈現仍待 M-15。
   - `5002 @4 u8 v105` 為 GM／聊天顏色代碼（僅在 `clientoption.opt` 的 `11B6ADC != 0` 時生效，見 [08
@@ -354,7 +355,11 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
   | `/kick <name>`   |   `5503` |                                       15B `char[15] name` | L506192 |
   | `/rt <name>`     |  `40002` |                                       15B `char[15] name` | L506226 |
 
-  表中 `4003` 僅記錄 `sub_825E40` 的 Room slash-command sender；同 PID 的 15B／其他 19B sender records 未推定為相同邀請交易（見 M-06）。此為靜態反編譯 sender 證據；本地 loopback regression 不等同 stock-client/runtime capture（M-15）。伺服器對應回覆（已實作）：`/find` 在 Room 回 `5002 type=9`（**不可回 `6039`**，見 5.2）；`/invite` 對同頻道大廳目標送
+  表中 `4003` 僅記錄 `sub_825E40` 的 Room slash-command sender；同 PID 的 15B／其他 19B sender records
+  未推定為相同邀請交易（見 M-06）。此為靜態反編譯 sender 證據；
+  本地 loopback regression 不等同 stock-client/runtime capture（M-15）。
+  伺服器對應回覆（已實作）：`/find` 在 Room 回 `5002 type=9`
+  （**不可回 `6039`**，見 5.2）；`/invite` 對同頻道大廳目標送
   `5002 type=3`
   悄悄話附房號；`/kick` 由房長觸發廣播 **`4006`（30B
   `{char[15] kicker, char[15] target}`，`sub_8306A0`）**，被踢客戶端收到後會**自行送
@@ -391,12 +396,16 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
 - **本機旗標與可達性界線**：按鈕處理（L504045–504097）與 `sub_829260`（L507268–507320）只在
   **`dword_11B690C != 0`** 時才顯示 Ready 按鈕。Raw PE 的 profile-read block 確實以 `GetPrivateProfileIntA` 讀取
   `CLIENTOPTION/m_Readybutton`，並在 `0x005C97A6` store 回 `dword_11B690C`；但 `sub_5C8FB0` entry 的
-  `0x005C8FB4` unconditional jump 直接到 `0x005C9E78`，略過該 block。全部 119 個 profile API calls 均在被略過的 body；全檔 direct
-  call／branch scan 沒找到進入 body 的 direct transfer。這是靜態控制流，沒有 runtime trace；本 repo 未附 `clientoption.opt`
-  或 `.bss` 初值都不能單獨證明 client 有讀取它或 `m_Readybutton` 的最終值（詳見 [08 章 §3.2](08-audit-gaps-and-hardcoding.md)）。
+  `0x005C8FB4` unconditional jump 直接到 `0x005C9E78`，略過該 block。全部 119 個 profile API calls 均在被略過的 body；
+  全檔 direct
+  call／branch scan 沒找到進入 body 的 direct transfer。這是靜態控制流，沒有 runtime trace；本 repo 未附
+  `clientoption.opt`
+  或 `.bss` 初值都不能單獨證明 client 有讀取它或 `m_Readybutton` 的最終值（詳見
+  [08 章 §3.2](08-audit-gaps-and-hardcoding.md)）。
   - 當**實際旗標值**為 `0` 時：**非房主沒有 Ready 按鈕、不會由該 UI 送 `15301`**，且房主「開始遊戲」按鈕僅在兩隊人數相等
     （`team0 == team1`）時啟用（L507301）。若伺服器強制要求非房主 Ready，這類客戶端將無法開局。
-  - 因此 `fs_server.py` 新增 `ServerConfig.require_ready`（CLI `--require-ready`）**預設為 `False`**；只有在全房／全服測試矩陣
+  - 因此 `fs_server.py` 新增 `ServerConfig.require_ready`（CLI `--require-ready`）**預設為 `False`**；
+    只有在全房／全服測試矩陣
     **確認每個 client 的 effective `m_Readybutton` 都非零**後才應開啟，不能只以本地 `.opt` 內容推定。
 - **客戶端沒有任何 `15300` / `15302` / `15303` 的 S->C handler**（全 `inventory.json`
   116 個 dispatcher 均無綁定），因此**絕對不要回覆
@@ -468,7 +477,8 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
   **`button_gamepause`（練習房暫停，L504234）** 與
   **彈窗 event 32 取消（L508755）**。`30a1215` 誤將 `6046`
   當作開局確認，會讓任何人（含非房主）觸發開局；已改為忽略並記錄。
-- **實際** `m_Readybutton == 0` 分支下 UI 要求兩隊人數相等（`team0 == team1`，L507301）；其 runtime 預設值未由靜態 evidence 證明。`fs_server.py`
+- **實際** `m_Readybutton == 0` 分支下 UI 要求兩隊人數相等（`team0 == team1`，L507301）；其 runtime 預設值未由靜態
+  evidence 證明。`fs_server.py`
   **預設允許單人開局**（方便單人 raw-packet
   實測進入 Game 層），加 **`--no-solo-start`** 恢復兩隊非空且相等檢查，加 **`--require-ready`**
   額外要求非房主 Ready（僅限 runtime-confirmed `m_Readybutton!=0`
@@ -496,8 +506,8 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
      送 5B 零值預打洞）→ 各 Client 收
      **`32114`（22B）** 進 state 6 直接 ENet `CONNECT` 連上玩家 Host 並回 **`32115{seq,0}`**（8B）→ 全員就緒後伺服器才送
      `6025{0}`。**注意**：`32112 @4!=0` 的 state 7/8（45B `0xD1 '5'`
-     handoff）僅供官方專用 HSServer（`32110 host_missing>0`），玩家客戶端 Host（`CLogicLayer_Host::sub_A4BE60`）只吃 Composer，不認得 raw
-     `'5'`。
+     handoff）僅供官方專用 HSServer
+     （`32110 host_missing>0`），玩家客戶端 Host（`CLogicLayer_Host::sub_A4BE60`）只吃 Composer，不認得 raw `'5'`。
 
 ### Stage 4 實作現況與剩餘待辦
 
@@ -509,7 +519,8 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
 `CInterfaceLayer_Room`，後續通訊分為：
 
 1. ~~**P2P 控制通道（走主 TCP `32100..32115`，在 `6025` 前完成）**~~（**已實作，ENet
-   `net_type=2`**）：`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→Host 32112/32113→Client 32114/32115`；**已補齊**：對稱 NAT／雙向打洞皆 0 時由
+   `net_type=2`**）：`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→Host 32112/32113→Client 32114/32115`；
+   **已補齊**：對稱 NAT／雙向打洞皆 0 時由
    `server/p2p_relay.py` 自動建立透明 UDP relay 並重送 `32106→32107`（見 [03 章
    §1.2](03-p2p-transport.md)，`--no-p2p-relay` 可關閉）；**待辦**：可選的 RakNet（`net_type=0`）STUN 支援。
 2. **Game 層 TCP 封包**：進場後 `CLogicLayer_Game::sub_A0B870`（L731211/L731407）會發送 `32117`（12B `{1000,op,val}`）與
@@ -527,7 +538,8 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
    [05 章
    §9](05-p2p-game-protocol.md)）。
 3. **P2P 球局訊息（modified ENet / RakNet，Reliable ch0）**：`1101`（UserLogin
-   完整角色與能力同步）、`1102`（UserLogout）、`1103`（UserRequest）、`6602`（開球）、`1000/6501`（移動）、`1007`（投籃）、`6601`（結算），見
+   完整角色與能力同步）、`1102`（UserLogout）、`1103`（UserRequest）、`6602`（開球）、`1000/6501`（移動）、
+   `1007`（投籃）、`6601`（結算），見
    [05 — P2P 球局訊息協定](05-p2p-game-protocol.md)。
 
 ### 9.1 比賽結束回房／比賽中離房（回房 `8107` ／ 回大廳 `4002`，信心度：已驗證＋已實作）

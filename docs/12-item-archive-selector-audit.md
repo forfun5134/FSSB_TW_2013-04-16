@@ -42,7 +42,8 @@ suite 計數。完整執行命令與當前 suite 範圍見 [`tools/re/README.md`
    `item`／`icon`，其他非零數字形成 `itemN`／`iconN`。
 
 相關 helper 的可見結構：`sub_9B5080`（L685320–685344）逐項比對 runtime table key，命中時即呼叫 `sub_9B5230`
-並返回；`sub_9B3DB0`（L684755–684845）處理欄位查詢。這些函式足以支持上述**名稱選擇分支模型**，但尚未完整還原 table 建構、重複 key 的實際儲存／順序，亦未由此證明 archive
+並返回；`sub_9B3DB0`（L684755–684845）處理欄位查詢。這些函式足以支持上述**名稱選擇分支模型**，但尚未完整還原 table
+建構、重複 key 的實際儲存／順序，亦未由此證明 archive
 是如何掛載或搜尋。
 
 `item2`／`icon2` 是「原始 key 與最後位改 1 的 retry key 都未命中」時的直接 fallback，不是所有 `code >= 2,000,000`

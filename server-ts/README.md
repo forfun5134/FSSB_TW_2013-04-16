@@ -10,7 +10,10 @@ The first vertical slice now has executable code for:
 
 - The plaintext `10 → 11 → 12` TCP handshake and the stateful encrypted TCP frame codec, including the
   direction-specific header layouts, rolling keys, sequence/check-tag validation, and payload XOR schedule.
-- CP950 fixed-width fields and strict password input checks. A compatibility overlay aligns the 249 decode and 260 encode mapping differences between Python's CP950 codec and `iconv-lite` 0.6.3. The local differential check covered all 65,792 one-/two-byte inputs, 13,879 Unicode scalar values Python's codec encodes, and 126,990 three-byte contexts around discrepant pairs. This is local Python-reference parity, not stock-client or official-server wire evidence.
+- CP950 fixed-width fields and strict password input checks. A compatibility overlay aligns the 249 decode and 260
+  encode mapping differences between Python's CP950 codec and `iconv-lite` 0.6.3. The local differential check covered
+  all 65,792 one-/two-byte inputs, 13,879 Unicode scalar values Python's codec encodes, and 126,990 three-byte contexts
+  around discrepant pairs. This is local Python-reference parity, not stock-client or official-server wire evidence.
 - A schema-v3 SQLite store, startup migration/casefold-key reconciliation, owner-only POSIX database-file permissions,
   monotonic account/character/item counters, and `BEGIN IMMEDIATE` writes.
 - Register/open/strict authentication policy, PBKDF2-HMAC-SHA256 (16-byte salt, 32-byte digest, 120,000 default
@@ -25,7 +28,8 @@ The first vertical slice now has executable code for:
   treating it as Room team chat. The per-connection rate limit is shared across Lobby and Room and configurable through
   `--chat-min-interval-ms` (default 350 ms; `0` disables it). Python's `5001` handler recognizes exact first tokens
   `/passwd`, `/setgm`, `/ban`, `/unban`, and non-whisper `/announce`; this TS slice suppresses those exact tokens on its
-  supported text routes before limiting/broadcast, but does not execute commands, reply with GM status, or mutate account
+  supported text routes before limiting/broadcast, but does not execute commands, reply with GM status, or mutate
+  account
   state. In particular, `/passwd` arguments are never echoed; lookalikes such as `/passwd2` remain ordinary chat.
   Whispers and separate command-PID behavior are not ported. This is a narrow local feature slice, not evidence of
   stock-client runtime or Tournament semantics.
@@ -75,7 +79,8 @@ exhaustive port task count. A loopback room test is not proof of stock-client co
 
 The modules have direct tests as well as composed TCP integration coverage. This separation makes the current slice
 easier to verify; it does not expand the port's protocol or compatibility claims. The
-[port ledger](../docs/typescript-port-ledger.md) tracks Python-to-TypeScript gaps and the gate for eventual Python-server
+[port ledger](../docs/typescript-port-ledger.md) tracks Python-to-TypeScript gaps and the gate for eventual
+Python-server
 removal.
 
 ## Install and run
@@ -109,7 +114,8 @@ development only. A reachable TCP listener or a loopback test does not establish
 listener. The checks cover NUL-free host/database paths, a usable IPv4 redirect address (the client field is
 `char[16]`), optional redirect-port bounds, exact booleans, finite integer-millisecond timers, signed-i32 starting
 BP/SP, CP950 starter/channel names, channel count and unique IDs while preserving configured order, every serialized
-channel field, room size choices, signed-i16 preview map IDs, and a non-empty unique private map cycle. Negative starting
+channel field, room size choices, signed-i16 preview map IDs, and a non-empty unique private map cycle. Negative
+starting
 balances retain the Python reference's local normalize-to-zero behavior;
 values above signed-i32 are rejected.
 
@@ -123,8 +129,10 @@ guarantees. The CLI exposes every field in the current TypeScript `ServerConfig`
 `--default-char-position`, `--default-char-height`, `--initial-bp`, `--initial-sp`, `--room-size`, `--map-id`, and
 `--room-maps`, in addition to the listener/auth/version/character/channel options. `chatMinIntervalMs` defaults to
 350 ms (the Python reference's 0.35-second default), accepts integer milliseconds from 0 to one day, and is disabled
-at 0; millisecond granularity is a TypeScript CLI/config representation, not a protocol rule. This is a local abuse-mitigation
-policy. All values are checked against the same constructor bounds. PBKDF2 uses the shared `DEFAULT_PBKDF2_ITERATIONS` value (120,000);
+at 0; millisecond granularity is a TypeScript CLI/config representation, not a protocol rule. This is a local
+abuse-mitigation
+policy. All values are checked against the same constructor bounds. PBKDF2 uses the shared `DEFAULT_PBKDF2_ITERATIONS`
+value (120,000);
 requests in 0..1,000,000 below the 1,000-iteration minimum are normalized to 1,000, while larger values are rejected.
 The signed-i32 balance ceiling `MAX_CURRENCY_I32` (`0x7fffffff`) is shared by configuration, CLI, and storage; starting
 BP/SP still normalize negative values to zero. `--allow-remote-open-login` is an explicit opt-in for password-ignoring

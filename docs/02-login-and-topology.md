@@ -6,7 +6,8 @@
 ## 1. 設定檔與伺服器位址快取
 
 - `Option.ini`（專案根目錄）：
-  - `[PATCH]`：`FTPIP=patch2k8.fsonline.com.tw`、`HTTPIP=http://patch2k8.fsonline.com.tw`、`HTTPPATH=/TWN`（更新設定）。同一區段的
+  - `[PATCH]`：`FTPIP=patch2k8.fsonline.com.tw`、`HTTPIP=http://patch2k8.fsonline.com.tw`、`HTTPPATH=/TWN`（更新設定）。
+    同一區段的
     `FTPID`／`FTPPW` 欄位在檢出的
     `Option.ini` 內有明文值；
     本文不複製其值。這證明設定檔中的靜態值。另對 `FSLauncher.exe`（PE i386，SHA-256
@@ -26,7 +27,10 @@
   `FreeStyleU_DEVM.exe`**。`sub_7292D0`（`0x007292D0`, L395692）解析 `GetCommandLineA()`；
   直接用 `FreeStyleU_DEVM.exe 127.0.0.1:10001` 啟動即可進入手動帳密登入模式（完整參數格式見
   [`06-launch-channel-lobby.md`](06-launch-channel-lobby.md)，信心度：已驗證）。
-- 本 checkout 中沒有 `clientoption.opt`。相關全域旗標的 PE/BSS image 初值為 0，但 `sub_5C8FB0` 的 ordinary entry 於 `0x005C8FB4` 跳到 `0x005C9E78`，略過該 function body 內全部 119 個 `GetPrivateProfileIntA` calls；因此缺檔與 BSS 初值都不能證明 runtime 有讀取設定或每個旗標的最終值。靜態路徑與限制見 [08 章 §3.2](08-audit-gaps-and-hardcoding.md) 及 [13 章 §4](13-protocol-asset-coverage-map.md)。
+- 本 checkout 中沒有 `clientoption.opt`。相關全域旗標的 PE/BSS image 初值為 0，但 `sub_5C8FB0` 的 ordinary entry 於
+  `0x005C8FB4` 跳到 `0x005C9E78`，略過該 function body 內全部 119 個 `GetPrivateProfileIntA` calls；因此缺檔與 BSS
+  初值都不能證明 runtime 有讀取設定或每個旗標的最終值。靜態路徑與限制見 [08 章 §3.2](08-audit-gaps-and-hardcoding.md) 及
+  [13 章 §4](13-protocol-asset-coverage-map.md)。
 
 ### 全域資料管理器（`mgr`）中的三組 `(IP[256], u32 port)` 快取
 
@@ -212,9 +216,10 @@ Handler：`sub_72AF20`（`0x0072AF20`, L396415）；Channel 層另有 `sub_620DF
   `mgr+4056`，不發送封包。
 - **頻道列表**：開啟 win 51（ChannelList）送 **`6008`（4B `{i32 tab}`，`sub_631400`, `0x00631400`, L289641）** →
   **`6007`（`sub_6321D0`, `0x006321D0`, L289977）**：
-  `{i32 tab @0, u32 count @4, count × 78B @8}`。每筆 78B 為**頻道**條目：`@0 channel_id`、`@4 char[41] name`、`@45 cur_load`、`@49 max_load(>0)`、`@53 min_level`、
+  `{i32 tab @0, u32 count @4, count × 78B @8}`。每筆 78B 為**頻道**條目：`@0 channel_id`、`@4 char[41] name`、
+  `@45 cur_load`、`@49 max_load(>0)`、`@53 min_level`、
   `@57 max_level`、`@63 is_open(!=0 才可點)`。
-- **進入頻道**：**`15401`（41B 帳號）→ `15402`（4B 預檢）→ `6010`（21B `{i32 channel_id, char[17] zeros}`）→
+- **進入頻道**：**`15401`（41B 帳號）→ `15402`（4B 預檢）→ `6010`（21B `{i32 channel_id, 17B tail}`）→
   `6009`**（`sub_61FB00`, `0x0061FB00`, L280924）。
   - `6009`
     **成功分支（`res == 0`）總長為 39B**：`{i32 0 @0, char[15] @4, char[16] slotB_ip @19, u32 slotB_port @35}`。僅寫入

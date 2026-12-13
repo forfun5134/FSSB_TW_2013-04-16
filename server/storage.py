@@ -47,7 +47,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, Optional
 
-from server.catalog import Catalog, MAX_OWNED_ITEMS, MAX_SKILL_SLOTS, load_catalog
+from server.catalog import MAX_OWNED_ITEMS, MAX_SKILL_SLOTS, Catalog, load_catalog
 from server.protocol import (
     CHAR_POSITION_IDS,
     CHAR_TYPE_IDS,
@@ -1292,9 +1292,19 @@ class AccountStore:
             if self._conn is not None:
                 if self.path != ":memory:":
                     try:
-                        self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                        checkpoint = self._conn.execute(
+                            "PRAGMA wal_checkpoint(TRUNCATE)"
+                        ).fetchone()
+                        if checkpoint is None:
+                            LOG.warning(
+                                "SQLite WAL checkpoint returned no status during close; continuing"
+                            )
+                        elif checkpoint[0]:
+                            LOG.warning(
+                                "SQLite WAL checkpoint remained busy during close; continuing"
+                            )
                     except sqlite3.Error:
-                        pass
+                        LOG.warning("SQLite WAL checkpoint failed during close; continuing")
                 self._conn.close()
                 self._conn = None
 
@@ -1375,10 +1385,7 @@ class AccountStore:
             _casefold_identity_rows(conn, "characters")
             for arow in account_rows:
                 account_name = arow["name"]
-                if (
-                    not isinstance(account_name, str)
-                    or arow["name_key"] != account_name.casefold()
-                ):
+                if not isinstance(account_name, str) or arow["name_key"] != account_name.casefold():
                     raise RuntimeError(
                         "stored account name_key does not match Unicode casefold(name)"
                     )
@@ -1431,8 +1438,7 @@ class AccountStore:
                     {
                         "account": str(arow["name"]),
                         "uid": int(arow["uid"]),
-                        "ticket": ticket
-                        or secrets.token_hex(18).upper().encode("ascii"),
+                        "ticket": ticket or secrets.token_hex(18).upper().encode("ascii"),
                         "chars": characters,
                         "selected_char": selected,
                         "points": account_points,

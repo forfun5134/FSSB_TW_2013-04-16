@@ -1,7 +1,9 @@
 # TypeScript server port ledger
 
-> **Current status: incremental port; Python remains the reference runtime.** The TypeScript tests below establish only the
-> paths they exercise. They are not evidence of complete parity, stock-client compatibility, external-network behavior, or
+> **Current status: incremental port; Python remains the reference runtime.** The TypeScript tests below establish only
+> the
+> paths they exercise. They are not evidence of complete parity, stock-client compatibility, external-network behavior,
+> or
 > official server policy. Do not remove `server/` until every deletion gate at the end of this ledger is satisfied.
 
 This ledger is the working comparison for the Python runtime, the TypeScript implementation, persistence, policy, and
@@ -18,7 +20,8 @@ filled in by guesswork.
 - Cross-audit revalidation on 2026-12-05: warnings-as-errors registered Python suite **172/172** (44 smoke + 128 RE)
   and supplemental item-archive join tests **7/7** passed; `server/*.py` and `tools/re/*.py` also passed `py_compile`.
   This is local regression evidence, not stock-client or official-server parity.
-- Current TypeScript verification after the Room chat/command-boundary follow-up: `npm run typecheck` passed; Bun 1.4.5 ran
+- Current TypeScript verification after the Room chat/command-boundary follow-up: `npm run typecheck` passed; Bun 1.4.5
+  ran
   **46/46** tests with **842 expectations** across 6 files. Storage tests exercise starter template types 1–5, all three
   local fields, the static item-vector snapshot against the current Python `default_items()` reference, owned-item
   persistence, invalid direct-store settings failing before account creation, and startup recovery/opt-out/idempotency
@@ -53,7 +56,8 @@ filled in by guesswork.
 
 ## TypeScript packet-route snapshot
 
-This is a snapshot of explicit TypeScript routes, not a complete C2S protocol census. Unknown or unimplemented PIDs are not
+This is a snapshot of explicit TypeScript routes, not a complete C2S protocol census. Unknown or unimplemented PIDs are
+not
 implicitly supported.
 
 | Area | Explicit TypeScript requests |
@@ -73,16 +77,24 @@ reachability, or prove that every C2S sender requires a server reply.
 
 - Python `on_<PID>` method IDs: **113 unique**.
 - Explicit TypeScript numeric route IDs: **32**; all 32 also occur in the Python method set.
-- Python-only explicit method IDs (**81**): `3001`, `3007`, `3450`, `4003`, `4015`, `4131`, `5060`, `5503`, `5505`, `5507`, `6006`, `6012`, `6022`, `6024`, `6028`, `6029`, `6034`, `6038`, `6046`, `6053`, `6061`, `6063`, `6065`, `6067`, `6069`, `6079`, `6085`, `6095`, `6101`, `6105`, `6107`, `6113`, `6115`, `6117`, `6119`, `6167`, `6197`, `6200`, `6201`, `6211`, `6213`, `6385`, `6393`, `6880`, `6886`, `6888`, `6890`, `6897`, `7012`, `7051`, `7064`, `7065`, `7072`, `7302`, `7415`, `8003`, `8036`, `8038`, `8043`, `8051`, `8063`, `8080`, `8082`, `8213`, `8263`, `8307`, `8310`, `8710`, `8716`, `8750`, `8802`, `32101`, `32103`, `32107`, `32109`, `32113`, `32115`, `32117`, `32118`, `40001`, `40002`.
+- Python-only explicit method IDs (**81**): `3001`, `3007`, `3450`, `4003`, `4015`, `4131`, `5060`, `5503`, `5505`,
+  `5507`, `6006`, `6012`, `6022`, `6024`, `6028`, `6029`, `6034`, `6038`, `6046`, `6053`, `6061`, `6063`, `6065`,
+  `6067`, `6069`, `6079`, `6085`, `6095`, `6101`, `6105`, `6107`, `6113`, `6115`, `6117`, `6119`, `6167`, `6197`,
+  `6200`, `6201`, `6211`, `6213`, `6385`, `6393`, `6880`, `6886`, `6888`, `6890`, `6897`, `7012`, `7051`, `7064`,
+  `7065`, `7072`, `7302`, `7415`, `8003`, `8036`, `8038`, `8043`, `8051`, `8063`, `8080`, `8082`, `8213`, `8263`,
+  `8307`, `8310`, `8710`, `8716`, `8750`, `8802`, `32101`, `32103`, `32107`, `32109`, `32113`, `32115`, `32117`,
+  `32118`, `40001`, `40002`.
 
 This **81-ID set difference is not a count of 81 proven missing client features**: some Python handlers are one-way,
 logging-only, policy fallbacks, or belong to subsystems intentionally absent from this incremental port. Each item needs
 its own request/reply, state, authorization, persistence, and evidence classification before adding TypeScript behavior.
-The count/list are mechanically checked by `tools/re/audit_coverage.py` and must be refreshed when either route surface changes.
+The count/list are mechanically checked by `tools/re/audit_coverage.py` and must be refreshed when either route surface
+changes.
 
 ## Persistence and policy invariants
 
-- Keep the existing SQLite schema-v3 contract and migration behavior; a matching table definition alone is not proof that
+- Keep the existing SQLite schema-v3 contract and migration behavior; a matching table definition alone is not proof
+  that
   every field or transaction has been ported.
 - Preserve wire byte layouts, result codes, defaults, authentication checks, authorization checks, and transaction
   semantics. Refactors do not authorize behavior changes. A behavior correction needs separate evidence and regression.
@@ -101,7 +113,8 @@ The following must all be complete before deleting the Python server runtime or 
 - [ ] Enumerate every Python runtime packet handler, state transition, background task, socket endpoint, CLI option,
   config field, persistence operation, and external side effect. Each row must link its TypeScript implementation and
   named regression test, or explain with evidence why the route is intentionally absent.
-- [ ] Compare request lengths/fields, wire builders, response ordering, error codes, stage/auth/role gates, state changes,
+- [ ] Compare request lengths/fields, wire builders, response ordering, error codes, stage/auth/role gates, state
+  changes,
   defaults and cleanup behavior. Add byte-level or differential tests where the behavior can be compared locally.
 - [ ] Compare all persistence columns and migrations, including malformed/legacy rows, owner and slot identity,
   monotonic IDs, transaction rollback, concurrent writes, and filesystem permissions.

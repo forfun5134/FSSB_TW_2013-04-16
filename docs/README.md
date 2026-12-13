@@ -8,18 +8,22 @@
 > server contract；尚未取得的 runtime／外部證據一律保留為未結案。
 
 > **狀態**（截至 2026-12-05）：協定文件與 Python server 的已實作路徑有本地回歸；warnings-as-errors Python suite
-> **175/175**（`server.test_smoke` **45/45**、RE 回歸 **130/130**、audit tests **50/50**；合併 **175/175**）、TypeScript
+> **180/180**（`server.test_smoke` **48/48**、RE 回歸 **132/132**、audit tests **52/52**；合併 **180/180**）、TypeScript
 > `npm run typecheck` 通過且 Bun 1.4.5 **46 pass／0 fail／842 expect calls**。正式 F/M/D/H 清冊共 **112
 > IDs／30 未結案**（30 個非 ✅ blockers）；`ServerConfig` **67/67 欄接 CLI**。沒有 Windows/Wine stock-client
 > run、官方 server capture 或真實外網／NAT
 > 驗證；本文件不把靜態差異或 loopback 結果說成完整線上相容。
 
-> **TypeScript Room chat／command-boundary follow-up**：`npm run typecheck` 通過；Bun 1.4.5 **46 pass／0 fail／842 expect calls**（6 files）。本輪驗證有限 Room normal/team chat、Tournament-layout drop、共用可設定的 per-connection rate limit 及 composed TCP regression；新增 Python-known `5001` admin-token suppression，明確不執行、不回 GM／帳號結果，避免 `/passwd` 參數被廣播，並確認 `/passwd2` 仍是一般聊天。原有五種 starter type／asset snapshot 與空帳號 startup backfill／opt-out／idempotency 測試仍通過。這不代表完整 TypeScript parity 或 stock-client 相容。
+> **TypeScript Room chat／command-boundary follow-up**：`npm run typecheck` 通過；Bun 1.4.5 **46 pass／0 fail／842
+> expect calls**（6 files）。本輪驗證有限 Room normal/team chat、Tournament-layout drop、共用可設定的 per-connection
+> rate limit 及 composed TCP regression；新增 Python-known `5001` admin-token suppression，明確不執行、不回
+> GM／帳號結果，避免 `/passwd` 參數被廣播，並確認 `/passwd2` 仍是一般聊天。原有五種 starter type／asset snapshot
+> 與空帳號 startup backfill／opt-out／idempotency 測試仍通過。這不代表完整 TypeScript parity 或 stock-client 相容。
 > Python `cp950` 與 `iconv-lite` 差異已以 65,792 個單／雙 byte inputs、13,879 個 Python-encodable scalars、及
 > 126,990 個差異 pair 周邊 3-byte contexts 作 exhaustive local differential compare。只證明本地 TS 對 Python reference
 > codec 的映射；不證明 stock-client codec、外部相容性或官方 server contract。
 
-> **全量對帳（截至 2026-12-05）**：`server/` 7 個正式模組共 **15,110 行**；`ServerConfig` **67/67 欄接 CLI**。
+> **全量對帳（截至 2026-12-05）**：`server/` 7 個正式模組共 **15,255 行**；`ServerConfig` **67/67 欄接 CLI**。
 > F-01..F-43（42 ✅／1 🔶）、M-01..M-19（5 ✅／11 🔶／3 ⚠️）、D-01..D-19（12 ✅／1 🔶／6 🔍）、H-01..H-31（23 ✅／5
 > 🔶／1 ⚠️／2 🔍），共 112 IDs／30 個非 ✅ issue。
 > Table B 有 **41 個列入有限行為／降級分類**，其餘 71 個不列入該分類。
@@ -37,7 +41,8 @@
 - 想查缺口、狀態及可封存條件：以 **08 章（完整盤點）**、**09 章（未結案索引）**為準，不要從舊歷史快照推斷目前狀態。
 - 想查逐 PID／資產覆蓋：讀 **10–13 章**及附錄。
 - 實作與啟動 Python server：見 [`server/README.md`](../server/README.md)；TypeScript 伺服器仍是增量移植，使用方式見
-  [`server-ts/README.md`](../server-ts/README.md)，逐項移植狀態與 Python 刪除門檻見[TypeScript 移植清冊](typescript-port-ledger.md)。
+  [`server-ts/README.md`](../server-ts/README.md)，逐項移植狀態與 Python
+  刪除門檻見[TypeScript 移植清冊](typescript-port-ledger.md)。
 - 舊版長篇輪次紀錄已移至[歷史檢視備忘](review-history.md)，其中的測試數與行數都是當時快照，非目前數值。
 
 ## 協定章節：01–07
@@ -85,8 +90,10 @@ checks。其他章節是人工整理的證據文件；不得為了讓文件看�
 
 ## 最近的程式整理與本地 parser／policy 回歸
 
-> **2026-12-05 SQLite 載入流程整理**：`AccountStore.load_all()` 將 persisted JSON／技能驗證、角色摘要組裝、owned-item UID
-> 配置及序列化拆成小型 helper；新回歸涵蓋損壞資料 fail-closed、跨角色 UID 衝突與 legacy 低號重鑄、counter 落盤及再次載入穩定性。
+> **2026-12-05 SQLite 載入流程整理**：`AccountStore.load_all()` 將 persisted JSON／技能驗證、角色摘要組裝、owned-item
+> UID
+> 配置及序列化拆成小型 helper；新回歸涵蓋損壞資料 fail-closed、跨角色 UID 衝突與 legacy 低號重鑄、counter
+> 落盤及再次載入穩定性。
 > schema、wire format 與 server policy 未變；這仍是本地 SQLite／loopback 證據，不代表 stock-client 或官方 server 驗證。
 
 > **2026-12-05 PID `8740` parser follow-up**：目標版本 client
@@ -98,7 +105,15 @@ checks。其他章節是人工整理的證據文件；不得為了讓文件看�
 > 4B zero；本地 server 僅接受精確 4B zero，malformed／非零 payload 記 warning 後忽略，6006 不回覆、malformed 6016 不發
 > `6017`。官服 request semantics 與 stock-client runtime 仍待外部證據。
 
-> **2026-12-05 PID `20000` heartbeat parser follow-up**：目標版本 sender 靜態為 0B；本地 server 僅對空 body 回 `20001{0B}`，非空 body 記 debug 後忽略、不回覆、不改狀態。Loopback 覆蓋 pre-auth 的 1B／4B malformed shape、Lobby 的 no-ACK／state-stable 與 valid empty ACK；這是依 static sender 設定的 local boundary，不證官服 acceptance 或 stock-client malformed runtime behavior。
+> **2026-12-05 PID `6008/6010` parser follow-up**：依 target-version static sender lengths（6008=4B、6010=21B），本地
+> server 對其他長度記 warning 並 drop、無回覆／無狀態變更；合法 shape 的既有 `6008→6007` 與 `6010→6009` 路徑保留，
+> 6010 的 17B tail 不驗值。這是 local parser policy，不證官服 contract、stock-client malformed behavior 或 runtime
+> reachability。
+
+> **2026-12-05 PID `20000` heartbeat parser follow-up**：目標版本 sender 靜態為 0B；本地 server 僅對空 body 回
+> `20001{0B}`，非空 body 記 debug 後忽略、不回覆、不改狀態。Loopback 覆蓋 pre-auth 的 1B／4B malformed shape、Lobby 的
+> no-ACK／state-stable 與 valid empty ACK；這是依 static sender 設定的 local boundary，不證官服 acceptance 或
+> stock-client malformed runtime behavior。
 
 > **2026-12-05 PID `6200/7012` parser-boundary follow-up**：依 target-client static sender
 > shapes（6200=0B、7012=4B）檢查長度；malformed payload warning/drop，不計入 `finish_votes`。`8263` 的 13B
@@ -129,7 +144,8 @@ contract；缺少直接 reader 也不等於 no-op。結論的「範圍」與「�
 
 1. **PE 對映**：目標為 i386，ImageBase `0x400000`；`.text` 自 `0x401000`、`.rdata` 自 `0x106D000`、`.data` 自
    `0x1181000`。本體主要區段可用 `file_offset = VA - 0x400000` 交叉查核。
-2. **Hex-Rays 反編譯偏差**：自動命名、signed/unsigned 位移、區域變數配置失敗及 pseudo-function 引號都可能誤導；重要欄位以機器碼與可追蹤 callsite
+2. **Hex-Rays 反編譯偏差**：自動命名、signed/unsigned 位移、區域變數配置失敗及 pseudo-function 引號都可能誤導；
+   重要欄位以機器碼與可追蹤 callsite
    核對，不只依反編譯文字。
 3. **指標差分與元素縮放**：`analyze_tcp.py` 推長度時需保留 cast、pointer
    scale、loop 次數與提前退出條件；未知元素寬度或迴圈終止條件時保留
@@ -163,7 +179,7 @@ python3 -m py_compile server/*.py tools/re/*.py
 python3 tools/re/asset_inventory.py --check
 python3 tools/re/audit_coverage.py
 
-# 5. 執行伺服器的 TCP/UDP loopback 回歸（目前 45 個測試案例）
+# 5. 執行伺服器的 TCP/UDP loopback 回歸（目前 48 個測試案例）
 python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 
 # 6. 啟動本機私服（預設 0.0.0.0:10001；loopback redirect IP）

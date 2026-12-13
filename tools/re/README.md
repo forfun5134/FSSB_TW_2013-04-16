@@ -32,7 +32,7 @@ python3 tools/re/tcp_codec.py          # <0.1s -> TCP codec 自我測試
 # Compile the registered Python modules.
 python3 -m py_compile server/*.py tools/re/*.py
 
-# current combined suite: 175 tests (45 server smoke + 130 RE, including 50 audit tests)
+# current combined suite: 180 tests (48 server smoke + 132 RE, including 52 audit tests)
 python3 -W error::ResourceWarning -m unittest \
   server.test_smoke \
   tools.re.test_analyze_tcp tools.re.test_switchwalk tools.re.test_text_sidecars \
@@ -51,8 +51,10 @@ git diff --check HEAD -- docs server tools/re/*.py tools/re/*.json
 ```
 
 `asset_inventory.py` is scoped to supplied client/IDA inputs: it excludes `.git/`, `docs/`, both implementations
-(`server/` and `server-ts/`), `tools/`, `__pycache__/`, symlinks, and the root `.gitignore`; project source files must
-not inflate client-asset counts. `audit_coverage.py` scans all current-worktree `.py`, `.md`, and `.json` files under
+(`server/` and `server-ts/`), `tools/`, standard tooling/cache/virtualenv directories (including `__pycache__/` and
+`.ruff_cache/`), symlinks, and root project metadata files (`.gitignore`, `ruff.toml`);
+project source files must not inflate client-asset counts.
+`audit_coverage.py` scans all current-worktree `.py`, `.md`, and `.json` files under
 `docs/`, `server/`, and `tools/re/` (including untracked files) for trailing spaces/tabs. Source-exact client assets and
 extracted text tables are excluded because their whitespace/line endings are input data, not formatting to normalize.
 Its unfinished-code scans separately walk repository-wide Python sources (not only `server/` and `tools/re/`) and
@@ -92,7 +94,9 @@ python3 tools/re/convert_text_sidecars.py
   semantics 仍待證。inventory 範圍內
   S->C 429 個有直接讀取、72 個無直接讀取（分類見 `docs/04-tcp-packet-families.md`）。
 - `p2p_layouts.json`：**111** 個
-  ID（`exact=81, mismatch=1 (6501 unresolved sender discrepancy), no_counterpart=29, relay_verified=49, relay_mismatch=0`）。PID
+  ID（`exact=81, mismatch=1 (6501 unresolved sender discrepancy), no_counterpart=29,
+  relay_verified=49, relay_mismatch=0`）。
+  PID
   `1300`
   的 relay write 與 H2C read 在識別 Hex-Rays `` `name' `` pseudo-function 後可正確抽出迴圈並對齊；PID `6501` 的 25B
   sender 對 22B reader mismatch 保留，且 sender direction/role
@@ -129,7 +133,8 @@ CP950；`managername.txt`、`managerscript.txt`
   `python3 tools/re/item_archive_join.py` 執行，或跑獨立的 7 個
   focused tests。
 - `cparse.py`：核心解析器。載入 `FUNCS` / `BODIES` / `ADDR2IDX`（**8 碼大寫 hex key**，例如 `'00C6F080'`），提供
-  `parse_int`、`parse_locals`、`split_args`、`find_calls`、`eval_stack_expr(expr, locs, ptr_only=False)`、`eval_len_expr`。
+  `parse_int`、`parse_locals`、`split_args`、`find_calls`、`eval_stack_expr(expr, locs, ptr_only=False)`、
+  `eval_len_expr`。
 - `switchwalk.py`：switch/jump-table 模擬走訪（處理 `goto`、連續空 case 的 fallthrough 與明確 `break` 邊界、`&&`
   條件），並正規化 Hex-Rays `` `pseudo-function' ``
   引號，避免單引號令後續控制流程被吞成一個 statement；避免對全檔做 O(N²) 搜尋。`test_switchwalk.py` 鎖定 `sub_5EB290`

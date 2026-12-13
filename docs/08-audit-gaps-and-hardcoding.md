@@ -1,7 +1,8 @@
 # 08 — 審計盤點：缺失、有疑慮與硬編碼
 
 > 範圍：將 Stage 1–3 完成後（`30a1215`）的
-> `server/protocol.py`、`server/catalog.py`、`server/fs_server.py`、`server/storage.py`、`server/test_smoke.py`、`tools/re/pe.py`
+> `server/protocol.py`、`server/catalog.py`、`server/fs_server.py`、`server/storage.py`、`server/test_smoke.py`、
+> `tools/re/pe.py`
 > 與 `docs/01..07`／附錄，逐項對照 `FreeStyleU_DEVM.exe.c`（Hex-Rays 9.5）、`objdump -d -M intel`、PE section headers 與
 > `tools/re/inventory.json` 進行多輪交叉確認。
 >
@@ -18,7 +19,8 @@
 > - **P2**：子功能未實作或降級為 stub，不阻斷「進大廳 → 開房 → 收 `6025`」，但實機可見。
 > - **P3**：維護性、工具或文件層面的硬編碼與假設。
 >
-> 狀態標記：✅ 已修復／RE 結案並有回歸測試 ｜ 🔶 部分完成（殘餘子項另立編號） ｜ ⚠️ 尚未修復（盤點在案） ｜ 🔍 二進位證據不足／待實機驗證。
+> 狀態標記：✅ 已修復／RE 結案並有回歸測試 ｜ 🔶 部分完成（殘餘子項另立編號） ｜ ⚠️ 尚未修復（盤點在案） ｜ 🔍
+> 二進位證據不足／待實機驗證。
 
 ---
 
@@ -90,6 +92,7 @@ AST mutation regression＋
 第六十七輪清冊交叉覆核＋
 第六十八輪 H-30 私服 shop-policy JSON overlay（官服價格／需求門檻仍待證）＋
 第六十九輪全量缺口／硬編碼／未實作交叉覆核與外部證據 blocker 封存界線＋
+第七十輪 F-28 disconnect 存檔失敗／取消下的 presence、online registry 與 socket cleanup 回歸＋
 2026-12-05 D-18② `6385` 政策／完整生成鏈再對帳＋
 2026-12-05 Stage4 IPv4 endpoint／direct P2P config consistency＋
 2026-12-05 PID 6038 subtype-size matrix strict parsing、malformed-query drop 與回歸驗證
@@ -98,14 +101,16 @@ AST mutation regression＋
 `CInterfaceLayer_*` 精確
 `.text` 方法區間，將 `tcp_layouts.json` 全量 C2S
 PID 逐條對帳；第十～十二輪依序完成反向 S2C 對帳（F-31..F-35、D-19、H-27..H-29）、P1-A
-核心協定正確性與安全批次（F-17/18/21/22/24/25/29..35、H-08/10/28）與再三交叉確認（F-36..F-41、H-13）。第十三輪 R13 完成 P1-B/P1-C 主鏈、M-17
+核心協定正確性與安全批次（F-17/18/21/22/24/25/29..35、H-08/10/28）與再三交叉確認（F-36..F-41、H-13）。第十三輪 R13 完成
+P1-B/P1-C 主鏈、M-17
 結算與 schema v2；**第十四輪 R14**收口 P2 與 M-19 精選主鏈：共用房間排序／頁碼與游標切片，接上新版
 `3001→3002`、`3007→3008`、逐 frame `3450` ack 與
 `8029` 新頁籤刷新；Room quick-bag `5060→5061` 裝卸、房長觀戰 `8750→8751` 並以 `8024 @92` 同步；修正 `6040{0}`
 為靜默 no-op、商城 GM op=1/4/5 即時回執與 `6077`＋`6011` 刷新；新增
 `--channels-json`、`--initial-bp/--initial-sp`、全路徑 `MAX_CHAR_LEVEL=45` 與統一
 account UID
-floor。**第十六輪 M-19 續作**已為 ActionSlot 的 5 個無副作用目錄／清單／刷新查詢（`6880/6886/6888/6890/6897`）加入嚴格 0B
+floor。**第十六輪 M-19 續作**已為 ActionSlot 的 5 個無副作用目錄／清單／刷新查詢（`6880/6886/6888/6890/6897`）加入嚴格
+0B
 請求與空狀態回覆；`6882/6884/6892` 商品選取／購買／裝卸交易仍未實作。另修正 `analyze_tcp.py`
 cast-before-pointer-add 的 S2C 位移誤算並重建
 `tcp_layouts.json`：55 個 handler 綁定（19 個 PID）的 offset/min-length 對帳更新，M-19 的 `6883` count 從假 `@16` 校正為
@@ -199,7 +204,8 @@ request/reply 或新增 handler。
 handlers、回歸測試及三份生成附錄互相對帳；分類與數字維持不變，沒有把近鄰
 PID 或未驗證 client-only route 升格成 server reply。已修復的高風險／主流程項目保留對應 loopback regression；Table
 B 的 no-op／政策 handler
-不代表相應子系統已完成。其餘仍需真實 Windows/Wine、官服資料或尚未閉合的 wire/runtime 證據，故不猜造交易、結果動畫、賽事詳情、社交、活動或 HackShield
+不代表相應子系統已完成。其餘仍需真實 Windows/Wine、官服資料或尚未閉合的 wire/runtime 證據，故不猜造交易、結果動畫、
+賽事詳情、社交、活動或 HackShield
 行為。`audit_coverage.py` 新增 current README／合併測試數檢查，並對 `docs/`、`server/`、`tools/re/` 下 49 個 authored
 `.py/.md/.json` 檔做尾端空白檢查（0 行）；全 workspace 的原始 client assets、byte-exact
 RE 輸入與歷史資料不做格式正規化，workspace-wide scan
@@ -257,7 +263,8 @@ README 的 28/62 是 tokenizer regression 前的歷史數；更新 current total
 
 第四十三輪再次重跑 `build_index.py` → `build_inventory.py` → `build_tcp_report.py` → `analyze_p2p.py` →
 `gen_docs_tables.py` → TCP codec self-test；10 個索引、layout 與附錄產物 SHA-256 全數維持不變。另將 `audit_coverage.py`
-的未結案清冊檢查擴至 08/09 章 ID／狀態、F/M/D/H 摘要總數、每列現況與證據欄非空，以及 README 第 09 章索引；新增 3 個 mutation
+的未結案清冊檢查擴至 08/09 章 ID／狀態、F/M/D/H 摘要總數、每列現況與證據欄非空，以及 README 第 09 章索引；新增 3 個
+mutation
 regression
 驗證缺列、重複列、狀態錯置、摘要錯誤與缺證據時必須 fail。README 導覽排序修為 07→08→09。最終 `py_compile`、coverage
 audit、server smoke **34/34**、RE **33/33**、合併 **67/67** 通過；51 個 authored `.py/.md/.json`
@@ -353,7 +360,8 @@ layouts、生成產物與文件連結；不新增 handler、不把靜態／loopb
 > \* M-04 為「RE 翻案結案」（`1031` 不含外觀，且不是真實創角 sender），其真實創角實作缺口轉入 **M-16**。目前已核可達
 > `1031` sender 均為 Slot C
 > 重認證；`00A8DCE0`
-> 間接可達性未證，不據此作絕對排除。M-01..M-19 於 §1.1–§1.3、§1.5 全數明列、無缺號（M-16 緊接 M-04 翻案之後）（M-01..M-16
+> 間接可達性未證，不據此作絕對排除。M-01..M-19 於 §1.1–§1.3、§1.5 全數明列、無缺號（M-16 緊接 M-04
+> 翻案之後）（M-01..M-16
 > 為既有編號，**M-17..M-19 為第九輪新增**）。
 >
 > **客戶端全量 C2S PID 對帳（唯一真實分母）**：
@@ -417,7 +425,9 @@ state（`AEC030/AEC6B0/AED470/AEDDB0/AEDBA0`），修正一般對戰 Room 長度
 **44B** 的讀取下界，完整 VSLobby 長度仍待 server builder／協定路徑佐證。新增 `server/p2p_enet.py`（ENet 1.1 變體 UDP
 STUN／RTT 端點，預設
 `TCP port + 1`）與
-`server/start_handshake.py`（`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→Host 32112(@4=0)/32113→Client 32114(state 6)/32115→6025{0}`，含最終
+`server/start_handshake.py`（`32100→32101→32102→32103→32110/32106→32107→[32108→32109]→
+Host 32112(@4=0)/32113→Client 32114(state 6)/32115→6025{0}`，
+含最終
 Host 評選、hairpin 位址挑選、逾時／錯誤／中途離房原子回房），並新增第 13 個煙霧測試（3 人 2v1、含真實 UDP ENet STUN
 client＋`0x0A '1'/'2'` 打洞＋`'a'`
 測速＋Host 5B 預打洞＋Client state 6 真實 ENet `CONNECT`→`VERIFY_CONNECT` 連上玩家 Host bot）。
@@ -479,9 +489,11 @@ F-17/F-18/M-16」的結論**，新發現與勘誤如下：
      handler，`GameRoom.password` 恆為 `""`，`join_room` 完全不驗密碼；**M-07 由 ✅ 下修為 🔶**。（附帶勘誤：`8027`
      經查為 `PopCmpt`
      補償彈窗 `{2,flag,this+192}` 12B，**不是**密碼進房封包。）
-2. **主流程核心子系統缺口補登**：**M-17（第九輪當時發現的比賽結算／經驗值／BP／勝敗／個人統計缺口；R13 已完成伺服器端入帳主鏈，含 S2C
+2. **主流程核心子系統缺口補登**：**M-17（第九輪當時發現的比賽結算／經驗值／BP／勝敗／個人統計缺口；R13
+   已完成伺服器端入帳主鏈，含 S2C
    `7071`→C2S `7072` 80B
-   查詢鏈）**、**M-18（當時初列刪角／鎖角／改名／PCBang／VIP 角色管理 18 個 PID；後續完成核心並依最新 RE 將球團改名與喇叭分流，現餘 10 個角色管理
+   查詢鏈）**、**M-18（當時初列刪角／鎖角／改名／PCBang／VIP 角色管理 18 個 PID；後續完成核心並依最新 RE
+   將球團改名與喇叭分流，現餘 10 個角色管理
    PID）**、**M-19（房間內快速背包／技能包、ActionSlot 商店／裝配 C2S
    `6880/6882/6884/6886/6888/6890/6892/6897`、自動配隊／自動匹配、觀戰開關
    `8750`；RE 已證明 ActionSlot 並非 `6116.extra_slots`
@@ -651,7 +663,8 @@ handler，並對 Room click／Result「回大廳」／Game
    `5002 type=9`＋**`6025{-8}`**（無彈窗解鎖）；`_abort_room_start` 統一於交握失敗回 `5002`＋**`6025{-1}`（STUN/ENET）或
    `6025{-2}`（無回應／逾時）**，於房長 `6046` 取消或房員中途離房回 `5002`＋**`6025{-8}`**。
 5. **H-13 ✅ ＋ H-18 CLI 補齊**：新增
-   `--handshake-timeout`、`--idle-timeout`、`--p2p-init-timeout`、`--p2p-stun-timeout`、`--p2p-punch-timeout`、`--p2p-speed-timeout`、`--p2p-host-timeout`、`--p2p-client-timeout`
+   `--handshake-timeout`、`--idle-timeout`、`--p2p-init-timeout`、`--p2p-stun-timeout`、`--p2p-punch-timeout`、
+   `--p2p-speed-timeout`、`--p2p-host-timeout`、`--p2p-client-timeout`
    與 `--p2p-net-type`（限 `2`）；**40/40 `ServerConfig` 欄位全數於 `main()` 接線**（42 個 CLI dest＝40
    config＋`--no-db`/`--verbose`）。另 `server.storage passwd --create` 補上 `validate_account_name`（保留字／非法字元回
    exit code 2）與 `unique_char_name` 自動改名防撞。
@@ -661,7 +674,8 @@ handler，並對 Room click／Result「回大廳」／Game
    `max_packet`
    其實已於 `p2p_relay.py:82` 接線等 17 項均查證排除，不誤改。
 
-**第十三輪（P1-B／P1-C 主鏈＋M-17 比賽結算＋F-23/27/28/D-05）**：針對第十二輪路線圖的 P1-B、P1-C 與 M-17 主鏈完成實作與 RE 複核，並修正兩處舊文件／舊碼張冠李戴：
+**第十三輪（P1-B／P1-C 主鏈＋M-17 比賽結算＋F-23/27/28/D-05）**：針對第十二輪路線圖的 P1-B、P1-C 與 M-17 主鏈完成實作與
+RE 複核，並修正兩處舊文件／舊碼張冠李戴：
 
 1. **`server/catalog.py`（H-22 ✅）＋`curse.txt`（F-29 補強）**：直接掃描全 **811 個 `.pak`**（`itemshop.txt` ∩
    `i<code>.bml` XOR 0xFF ∩ `<character type>` `<mesh>/<texture>` 0-missing），載入 **2,133**
@@ -735,8 +749,9 @@ handler，並對 Room click／Result「回大廳」／Game
    超出 `[-100,100000]`；每局每人只收一次，`end_room_game` 以 `roster_snapshot`＋`settled_seq` 保證**每 `game_seq`
    最多入帳一次**（`abort=True` 如 Host 中離不發獎）。`_settle_match_now` 依實際牆鐘與
    `--max-match-play-sec`（預設 900s）夾上場秒數、按
-   `--max-stat-per-min`（預設 8.0）夾各項數據、`--max-match-team-score`（預設 200）夾隊分、Host 自貢獻超 `2×cap`
-   時削頂，需至少一人上場 ≥20s
+   `--max-stat-per-min`（預設 8.0）夾各項數據、`--max-match-team-score`（預設 200）夾隊分，並對實際 P2P Host 自己的逐人
+   `7072` 得分套 `2×cap` 上限；這是本地防濫用政策，不是 ±6 Host/Client 分數交叉核對或非 Host 共識 fallback。
+   需至少一人上場 ≥20s
    且雙方得分非平手才判勝負；入帳 EXP（`EXP_BASE_TO_LEVEL=600`＋`180×(L-1)`，封頂
    **`MAX_CHAR_LEVEL=45`**）、BP、W/L、season、points、`play_time_sec`、`stat_totals(14)` 與資訊卡
    `stats22(22)`（`6039 @137` `<HHiHii>` 帶入 level/pt），非空入帳才 `save_async` 並推
@@ -754,12 +769,14 @@ handler，並對 Room click／Result「回大廳」／Game
    echo placeholder，詳 D-07／F-20／M-08／H-09）；v1→v2 原地遷移 `accounts`/`characters` 為
    **`COLLATE NOCASE`**＋查名／GM／斜線指令 `casefold`（F-23）；`on_6053`（房長 17/21B）→**`6054` 僅 17B
    `char[17]`（`836CC0`，無 rc）**＋`8002(2)` `@45`
-   明文同步（F-26）；`on_5505`（`/changeentrancepw`，房長限定未開局）→**`5506{1|0}`（`722670`）**＋`6054`＋`8002(2)`，`on_40002`（15B
+   明文同步（F-26）；`on_5505`（`/changeentrancepw`，房長限定未開局）→**`5506{1|0}`（`722670`）**＋`6054`＋`8002(2)`，
+   `on_40002`（15B
    `/rt`，無 `40003`）於等待中由房長重播
    `6174`＋`8002(2)`，GM 則將同頻道房內目標拉回大廳（F-27）；runtime 帳號／角色／道具 ID reserve、ACL／撞名查詢與
    `save_async`／`flush_dirty_async` 均卸至 worker thread；寫入以原子快照、不覆寫既有
    `ticket`，`DB_BUSY_TIMEOUT_MS=int(DB_TIMEOUT_SEC*1000)`（F-28）；`ServerConfig` 增至 **46 欄全數接 CLI**（新增
-   `--no-auto-create-char`、`--stat-collect-timeout`、`--request-stat-report`、`--max-match-play-sec`、`--max-match-team-score`、`--max-stat-per-min`），`on_40001`
+   `--no-auto-create-char`、`--stat-collect-timeout`、`--request-stat-report`、`--max-match-play-sec`、
+   `--max-match-team-score`、`--max-stat-per-min`），`on_40001`
    等級變更改用 `dataclasses.replace` 避免遺失 R13 新欄位。
 
 第二十二輪歷史基線：`python3 -m py_compile server/*.py tools/re/*.py`、RE tests **17/17**、smoke **33/33**（無
@@ -797,26 +814,29 @@ logic）。缺商品／價格／付款及逐角持有裝備資料，`6882/6884/6
 R13 歷史基線（已由 R14 取代）：`python3 -m py_compile server/*.py`
 全綠；`python3 -W error::ResourceWarning -m unittest server.test_smoke -v` **28/28 通過（43.930s，零
 ResourceWarning）**（新增 **4 個 R13
-專項測試**：`test_r13_create_and_delete_char_chain`、`test_r13_itemshop_and_myitemshop`、`test_r13_skillshop_and_myskillshop`、`test_r13_room_modes_passwords_and_match_settlement`）；`gen_docs_tables.py`
+專項測試**：`test_r13_create_and_delete_char_chain`、`test_r13_itemshop_and_myitemshop`、
+`test_r13_skillshop_and_myskillshop`、`test_r13_room_modes_passwords_and_match_settlement`）；`gen_docs_tables.py`
 `TCP_SEM` **更新 24 筆＋新增 17 筆（共 41 筆，總計 237 鍵）** 並重新生成附錄 A/B（附錄 C 無變動）。
 
 ~~舊基線（第十二輪）~~：`python3 -W error::ResourceWarning -m unittest server.test_smoke -v`
 ~~24/24 通過~~（已由上方第十三輪
 28/28 取代；R12 新增
-`test_r12_result_golobby_race_and_avatar_sync`、`test_r12_handshake_unlock_and_lobby_gm_kick`、`test_r12_p2p_guards_cli_and_storage`）。
+`test_r12_result_golobby_race_and_avatar_sync`、`test_r12_handshake_unlock_and_lobby_gm_kick`、
+`test_r12_p2p_guards_cli_and_storage`）。
 
 ~~舊基線（第十一輪）~~：~~21/21 通過~~（已由 R12／R13 取代）。
 
 > **行號解讀**：`FreeStyleU_DEVM.exe.c` 的 `L...` 是隨倉庫反編譯輸入固定的來源行號；歷史 issue 內 `server/*.py` 的
 > `L...`
-> 可能指撰寫該筆時的舊快照，後續擴充會漂移。定位現行程式請以模組／函式名稱及目前 workspace 原始碼為準，不要把舊行號當作當前位置。
+> 可能指撰寫該筆時的舊快照，後續擴充會漂移。定位現行程式請以模組／函式名稱及目前 workspace 原始碼為準，
+> 不要把舊行號當作當前位置。
 
 | ID | 嚴重度 | 問題 | 客戶端證據 | 真實客戶端影響（修復前） | 狀態 |
 |---|---|---|---|---|---|
 | F-01 | **P0** | `build_8024` 只送 **101B**，漏掉 `@4` 的 `i32`（應為 **105B**） | `sub_8132F0`（`0x008132F0`, L496632, L496669）；`objdump 0x813351..0x81339d` | 房名左移被吃掉前 4B、後續欄位全部位移 −4B；`mgr+4752`（最大人數）讀到 `@86` 的 `room_kind=0` 變成 **0**，`sub_82BA60`/`sub_829260` 槽位重排錯亂 | ✅ |
 | F-02 | **P0** | `GameRoom.can_start()` 強制要求非房主 `ready`；但 client 僅在 effective `m_Readybutton != 0` 時顯示 Ready 並可送 `15301`；`=0` 分支會被 server 的強制 Ready 阻塞 | `sub_829260`（`0x00829260`, L506408, L507268–507320）；`sub_81BD40`（L504045–504097）；profile block 對 `0x11B690C` 的 store 在 `0x005C97A6`，但 ordinary `sub_5C8FB0` entry 會跳過該 block（見 §3.2／13 章 §4） | effective flag 為 0 的 client 1v1 以上可能無法開局；本地 `.opt` 缺席與 BSS 初值均不證明 runtime effective value | ✅ 新增 `require_ready=False`（`--require-ready`）；只在各 client 的 effective flag 經驗證非零時才可要求 Ready |
 | F-03 | **P0** | `on_6046` 把 `6046` 當成「開始遊戲」 | `sub_812240`（`0x00812240`, L496327）：`a1==1` 送 `6022`，`a1==0` 送 `6046`；`sub_812240(0)` 僅由 `button_gamepause`（L504234）與彈窗 event 32 取消（L508755）呼叫 | 任何人（含非房主）送 `6046` 或按暫停／取消彈窗都會誤觸發開局 | ✅ 改為只記錄，不開局 |
-| F-04 | **P1** | `on_6099` 在背景鏈式預載每個角色槽時覆寫 `acct.selected_char = slot` | `sub_61E880`（`0x0061E880`, L280439）自動鏈式送 `6099`；Channel UI `button_multiplay`（L279433）送 `8740`（0B）；`sub_6320D0`（L289954）送 `6010` 後 17B 全為 0 | 協定**沒有任何「選角」封包**；多角色帳號永遠被鎖定在最後一個拉取的槽位，`6009 @4` 與客戶端 `mgr+4057` 名字不一致，進大廳後找不到自己 | ✅ 移除副作用 |
+| F-04 | **P1** | `on_6099` 在背景鏈式預載每個角色槽時覆寫 `acct.selected_char = slot` | `sub_61E880`（`0x0061E880`, L280439）自動鏈式送 `6099`；Channel UI `button_multiplay`（L279433）送 `8740`（0B）；`sub_6320D0`（L289954）送 21B `6010`（`i32 channel_id`＋17B tail） | 協定**沒有任何「選角」封包**；多角色帳號永遠被鎖定在最後一個拉取的槽位，`6009 @4` 與客戶端 `mgr+4057` 名字不一致，進大廳後找不到自己 | ✅ 移除副作用 |
 | F-05 | **P1** | 房間聊天誤標為 `chat_type=2`（實為社團），未實作隊伍聊天 `4` 隔離 | `sub_825E40`（`0x00825E40`, L504648）：分頁 0→`9`（L506268）、分頁 1→`2`（L506258，需 `sub_654B40(mgr)+200 != 0`）、分頁 2→`4`（L506263）；Room handler `sub_819DD0`（`0x00819DD0`, L499377, L499800–499885） | 客戶端實際送 `type=9`；若對 `type=2` 廣播，客戶端會在 `mgr+4819==0` 時寫入 `textscroll_chat_club`（社團欄）而非房間主聊天欄；隊伍聊天會洩漏給敵隊 | ✅ `9` 全房、`4` 同隊、`2` 回未支援提示 |
 | F-06 | **P1** | `RoomSummary` 把 `max_players` 塞 `@62`、`cur_players` 塞 `@90` | `sub_7178C0`（`0x007178C0`, L388270, L388381）：`@90 → Value[20]` 是**地圖縮圖 sprite 顯示開關**；一般大廳列表不渲染人數 | `@62/@90` 語義錯誤；當 `cur_players==0` 時地圖縮圖反而消失 | ✅ `@62=0`、`@90=show_map_thumbnails(1)` |
 | F-07 | **P1** | `on_8001` 只在 `filter==0` 時翻頁；但 `list_mode=1` 讓客戶端翻頁改送 `filter=1`（房號游標） | `sub_714170`（`0x00714170`, L387022, L387150–387180）：`this+648==6` 時送 `filter=1, @4=最後房號±1, @8=dir` | 房間超過 10 間後，客戶端按「下一頁／上一頁」永遠只看到前 10 間 | ✅ 實作房號游標上下頁（**惟第十輪發現 `8002 begin @12=0` 使真實客戶端未進入 `648=6`，見 F-31**） |
@@ -840,7 +860,7 @@ ResourceWarning）**（新增 **4 個 R13
 | **F-25** | **P1（安全）** | **外部 CLI 停權可被換服重連繞過；`on_6385` 完全未查 `banned`；非 loopback 可僅憑帳號名領走同 IP redirect** | ① `refresh_acl()`（L451）僅在 `authenticate_login`（L527）與 `_is_gm`（L1261）呼叫；`on_1003` redirect／過期 token 分支（L1296, L1313）、`on_1023`（L1362）、`on_1031`（L1419）只讀記憶體 `acct.banned`；② **`on_6385`（L1620–1637）連記憶體 `acct.banned` 都沒檢查**；③ `_match_redirect_index` 步驟 3（L970–975）對任何 IP（不限 loopback）在無 token/ticket 時僅憑 `@0 account` 字串即配對同 IP 的 armed redirect | 管理員用 `python3 -m server.storage ban <acct>` 停權在線帳號後，該玩家只要不重打密碼、改走 `6010`→`6009`→`6385` 或 `6121`→`6081`→`1023` 換服即可無視停權繼續進大廳；同 NAT 的攻擊者得知受害者帳號名且受害者剛好在 60s 換服視窗內，可送無憑證 `1023`（`token/ticket` 留空）接管其 redirect | ✅ **P1-A 已修復**：所有換服／進頻道入口皆先 `refresh_acl` 查 `banned`（`6385`/`1031`/`_enter_lobby` 回 `1024(-3)`，`1003/1023` 回 `1004(-50)`，`6010/9184` 拒絕）；帳號名 redirect fallback 限 loopback／`--allow-insecure-reauth`；非 loopback 0B `6385` 預設對任何 pending redirect fail-closed，明確 opt-in 僅允許單一 pending 帳號，多帳號始終拒絕（外部 CLI `set_ban` 即時生效與 6385 身份政策回歸測試通過） |
 | **F-26** | **P2（功能）＋架構取捨** | **密碼房：房長改密碼 `6053` 無 handler、`room.password` 恆空；第十輪翻案：客戶端根本沒有「密碼驗證封包」，密碼由 `8002 @45` 明文廣播並在客戶端本地 `strcmp`** | 房長 `button_change_pass`（`sub_81BD40` L500864–500896）送 **`6053`**（17B `char[17]`，或 21B）→ S2C `6054`（`sub_836CC0`）。**進房密碼鏈（第十輪閉合）**：① 舊版列表（`this+644!=0`）`sub_706E70`（L381273–381285）／新版列表（`this+644==0`）`sub_706C00`（L381223–381244，機器碼 `0x706d9d`）檢查房間節點中的 **`8002 @45 char[17]` 明文密碼**：非空則開 `RoomJoin` mode 5（舊）／mode 2（新）並以 `sub_848030(win, room_no, plaintext_pw)` 傳入明文密碼（存 `this+200`）；② 玩家按 OK → **`sub_84A350`（L520774–520795）／`sub_84A0C0`（L520721–520730）直接 `strcmp(input, this+200)`**：不符僅清空 `textinput_roompass`、**不發任何封包**；相符才送 UI event → `sub_712AE0`（`8005`）或 `sub_7127C0`（`3007`） | 房長在房內改密碼完全無效（`on_6053` 不存在、`room.password` 恆空）。**重要架構取捨（取代第九輪「待錄包找密碼封包」）**：**原版協定把明文密碼隨 `8002` 廣播給全大廳、由客戶端自行比對**，伺服器無從驗證；同大廳任何人抓包即可看到所有密碼房的明文密碼。若在 `8002 @45` 改填佔位字元隱藏真密碼，**原版客戶端本地 `strcmp` 將永遠失敗而無人能進密碼房** | ✅ **R13 已修復（沿用 D-18① 明文架構）**：新增 `on_6053`（房長限定、未開局，17B `char[17]`／21B 忽略尾 i32）更新 `room.password` → 房內廣播 **`6054`（僅 17B `char[17]`，無 rc，`sub_836CC0` L511976）**＋大廳 `8002(2)` 同步 `@45` 明文密碼供客戶端 `RoomJoin` 本地 `strcmp`（回歸測試 `test_r13_room_modes_passwords_and_match_settlement`）。**安全限制不變**：相容原版即須接受同大廳可自 `8002 @45` 讀到明文密碼 |
 | **F-27** | **P2** | **Lobby OnInit 必送 `7415{-1}` 無 handler；聊天斜線指令 `5505`／`5507`／`40002` 全部落入 UNHANDLED** | ① `sub_6EE640`（L370676–370683）每次進 Lobby 無條件送 **`7415{-1}`（4B）**（全檔無 S2C `7415/7416` handler）；② `sub_702D30`：`/changeentrancepw` → **`5505`（17B）** → S2C `5506`（`722670`，`T_MSG_CHANGEENTRANCEPW`）；GM `/kickall`（需 `dword_11B68EC!=0`，L380184–380191）→ **`5507`（0B）** → S2C `5508`（`722530`，`T_MSG_KICKALL`）；`/rt`（Lobby L381034／Room `sub_825E40` L506212–506226，需 `sub_445880()[63]!=0`）→ **`40002`（15B char name）**，無 S2C `40003` handler | 每次進大廳都刷一條 `UNHANDLED pid=7415`；玩家輸入 `/changeentrancepw`、GM 輸入 `/kickall`、房長／玩家輸入 `/rt`（重新比賽）完全無反應 | ✅ **P1-A＋R13 全數修復**：P1-A 已完成 `on_7415` query metadata logging（無 wire reply）與 `on_5507` GM `/kickall`→`5508{1 \| 0}`；**R13** 補齊 `on_5505`（`/changeentrancepw`，房長限定且未開局：非房長／開局回 `5506{0}`，成功更新 `room.password` → 房內 `6054`＋大廳 `8002(2)`＋`5506{1}`）與 `on_40002`（15B `/rt`，全檔無 S2C `40003`：房長於等待中重播 `6174(v20=-1)`＋`8002(2)` 刷新卡住房態；其餘須 `_is_gm()`，可將同頻道商城四層〔送 `6064{0}`〕或 Room／Game 目標拉回大廳）（回歸測試 `test_r13_room_modes_passwords_and_match_settlement`、`test_p1a_empty_char_external_ban_and_gm_kickall`） |
-| **F-28** | **P2/P3** | **SQLite 同步等待曾阻塞 asyncio；autocommit 下多語句存檔可部分提交；新帳號與 ID 預約曾漏出 async 路徑；例行存檔覆寫 `ticket`；timeout 不一致** | `isolation_level=None` 時 `with conn` 不會替多語句操作自動開交易；舊 `save_account()` 的帳號更新、角色刪除／upsert、meta counter 更新可逐句 autocommit。外部 writer 亦可讓兩個連線在 `reserve_uid/char_id` 的 SELECT→UPDATE 間取到同值。另有 `save_now()`／`flush_dirty()` event-loop 寫入、`touch_auth=False` 曾更新 ticket 與不一致 busy timeout | 中途 SQL 失敗可能留下帳號／角色／meta 的混合狀態；兩個程序同時 reserve 可能重複發 ID；漏網同步 I/O／RLock 等候可停住遊戲計時器 | ✅ **R13＋第三十七輪＋本輪補完**：DB timeout 統一 10s；runtime I/O 透過 `asyncio.to_thread`，`AccountSession.snapshot()` 固定快照且一般 flush 不覆寫 ACL／ticket。本輪新增 `_immediate_transaction()` 的 `BEGIN IMMEDIATE`／`COMMIT`／`ROLLBACK`：`save_account()` 把帳號、角色刪除／upsert 及三組 meta counter 放入單一交易，`create_only` 防止新帳號競態覆寫；UID／char-ID reserve、啟動 counter seed、migration 與 `load_all()` 正規化多語句修復亦明確交易化。Trigger 注入於第二角色寫入失敗時，回歸確認舊帳號／角色完整保留、新帳號無殘列；兩個 store 並行 reserve 測試無重複 ID。本輪再補 async storage-write lock，令 snapshot 與提交次序一致，避免舊週期快照覆蓋較新的即時存檔；failed sync/async saves remain retryable：batch 失敗會恢復 dirty 名單，並保留 `touch_auth=True` 供 ACL／密碼重試。取消 waiter 即使收到重複取消也會持續 drain 已啟動的 `to_thread` worker，避免提早釋放 write-lock 或讓 worker 使用中的 DB 被關閉；`stop()` waits for the in-flight SQLite worker 後才關閉 store。回歸涵蓋 `save_now()` 與普通 immediate save 失敗重試、同步／非同步多帳號部分提交後整批 dirty 恢復、ACL retry mode、新舊寫入排序、重複取消下的 worker drain 與 shutdown drain |
+| **F-28** | **P2/P3** | **SQLite 同步等待曾阻塞 asyncio；autocommit 下多語句存檔可部分提交；新帳號與 ID 預約曾漏出 async 路徑；例行存檔覆寫 `ticket`；timeout 不一致** | `isolation_level=None` 時 `with conn` 不會替多語句操作自動開交易；舊 `save_account()` 的帳號更新、角色刪除／upsert、meta counter 更新可逐句 autocommit。外部 writer 亦可讓兩個連線在 `reserve_uid/char_id` 的 SELECT→UPDATE 間取到同值。另有 `save_now()`／`flush_dirty()` event-loop 寫入、`touch_auth=False` 曾更新 ticket 與不一致 busy timeout | 中途 SQL 失敗可能留下帳號／角色／meta 的混合狀態；兩個程序同時 reserve 可能重複發 ID；漏網同步 I/O／RLock 等候可停住遊戲計時器 | ✅ **R13＋第三十七輪＋本輪補完**：DB timeout 統一 10s；runtime I/O 透過 `asyncio.to_thread`，`AccountSession.snapshot()` 固定快照且一般 flush 不覆寫 ACL／ticket。本輪新增 `_immediate_transaction()` 的 `BEGIN IMMEDIATE`／`COMMIT`／`ROLLBACK`：`save_account()` 把帳號、角色刪除／upsert 及三組 meta counter 放入單一交易，`create_only` 防止新帳號競態覆寫；UID／char-ID reserve、啟動 counter seed、migration 與 `load_all()` 正規化多語句修復亦明確交易化。Trigger 注入於第二角色寫入失敗時，回歸確認舊帳號／角色完整保留、新帳號無殘列；兩個 store 並行 reserve 測試無重複 ID。本輪再補 async storage-write lock，令 snapshot 與提交次序一致，避免舊週期快照覆蓋較新的即時存檔；failed sync/async saves remain retryable：batch 失敗會恢復 dirty 名單，並保留 `touch_auth=True` 供 ACL／密碼重試。client disconnect 的存檔錯誤只記 exception class，dirty retry 保留；即使存檔失敗或 cancellation，presence／online registry／socket cleanup 仍執行。回歸以 EOF fake writer 驗證 exception-text privacy、retry 與 cancellation cleanup；match settlement task failures are retrieved and class-only logged，保留 task name 但不輸出 exception text，取消則不當成失敗。Loopback regression 確認不觸發 asyncio unhandled-task handler。取消 waiter 即使收到重複取消也會持續 drain 已啟動的 `to_thread` worker，避免提早釋放 write-lock 或讓 worker 使用中的 DB 被關閉；`stop()` waits for the in-flight SQLite worker 後才關閉 store。回歸涵蓋 `save_now()` 與普通 immediate save 失敗重試、同步／非同步多帳號部分提交後整批 dirty 恢復、ACL retry mode、新舊寫入排序、重複取消下的 worker drain 與 shutdown drain |
 | **F-29** | **P2（安全／一致性）** | **命名缺乏 4..14B 長度、禁詞、特殊符號與保留字（`guest*`/`System`）校驗** | 客戶端真實創角 `sub_663280`（L311537–311588）要求名稱 **4..14B**；`6201→8037{2,rc}` 定義 `-4` 禁詞（`T_MSG_CHAR_044`）、`-5/-7` 特殊符號（`045`）；但初期 `fs_server.py:on_1031` 建角分支（後已移除）只查非空／撞名／`<3`，並非真實 client sender；`authenticate_login` 對帳號名亦無保留字檢查；系統內部使用固定字串 `"guest_char"`、`"guest_ch"`、`"guest{uid}"`（L564）、`"System"`（L857）、`"Player_{uid}"`（`storage.py:487`） | 玩家可註冊帳號 `guest_char`（與 F-17 後門撞名）或把角色命名為 **`System`**，在聊天／密語／系統公告中偽裝官方系統訊息詐騙；也可能透過曾保留的 `1031` 相容分支建出 1..3B 或含控制字元的角色名（該未證實入口現已移除） | ✅ **P1-A 已修復**：`protocol.py` 集中 `validate_account_name`（1..40B，禁 `guest*`/`System`/`Unknown`）／`validate_char_name`（4..14 CP950 bytes，禁控制字元與 `/\:*?"<>\|` 及保留字），套用於新帳號、自動建角，以及真實 M-16 `8036 sub=2`／`6201` 創角；已綁定連線送 `1031` 現只記錄並忽略；既有帳號登入不重驗以免鎖死舊資料（回歸測試 `test_p1a_wire_layout_and_name_validation`）；**R13 補強**：`char_name_error_code` 對齊 `8037{2,rc}`（`-3` 非 4..14B、`-4` 保留字＋`.pak` `curse.txt` 584 詞、`-5` `?`/控制字元/禁標點、`-7` 空白；伺服器另回 `-1` NOCASE 撞名、`-6` 特殊角未滿 Lv16、`-10` 滿 3 槽），接於 M-16 `8036 sub=2`／`6201`（`test_r13_create_and_delete_char_chain`） |
 | **F-30** | **P2/P3** | **`on_6081` 先把 `stage` 改為 `"switching"`，導致斷線清理不發 `6017 op=3`，大廳殘留幽靈 3D 角色** | `on_6081`（`fs_server.py:1614`）在回 `6082(1)` 後設 `self.stage = "switching"; self._close_after_flush = True`；`run()` 的 `finally`（L1181–1186）以 `was_in_lobby = self.stage == "lobby"` 決定是否對同頻道大廳廣播 `build_6017_remove(name)` | 玩家在大廳按「返回選角／切換頻道」走 `6121→6081→6082` 正常關閉時，`was_in_lobby` 必為 `False`，**其他大廳玩家永遠收不到 `6017 op=3` 移除通知**，場邊留下該玩家的幽靈 3D 角色（直到下次有人觸發 `op=0/4` 全量重刷）；此外 `channel_population`（L599）把 `"switching"` 計入負載，在等待 FIN 的 2s 內多算人頭 | ✅ **P1-A 已修復**：冪等 `_leave_lobby_presence()` 以 `_in_lobby_presence` 旗標追蹤，`on_6081` 在切 `switching` 前先發 `6017 op=3`，且避免舊連線誤刪新登入頭像；被踢回大廳 `_leave_current_room` 恢復旗標（既有 kick 測試已補斷言） |
 
@@ -965,7 +985,7 @@ reader，L360615）、`sub_74B5C0`／`sub_6CC280`／`sub_7B8550`（下單幣別�
 
 | ID | 嚴重度 | 子系統 | 代表封包／客戶端證據 | 實際影響 | 狀態 |
 |---|---|---|---|---|---|
-| **M-17** | **P1** | **比賽結算：伺服器 EXP／BP／勝敗／統計入帳主鏈已實作，官方 Result EXP 動畫仍待閉合** | ① R13 起 `parse_7072` 嚴格驗證 80B 統計回報，`on_7072` 每局每人只收一次；`end_room_game` 對非 abort 比賽以 `roster_snapshot` 與 grace window 收集資料，`_settle_match_now` 依 `settled_seq` 冪等更新 schema v2。② 客戶端官方鏈為 S2C `7071`（0B，可由 `--request-stat-report` 選擇推送）→ C2S `7072`；Game sender `sub_A2A940` 寫入 14×i32、1×f32、5×i32 共 80B，靜態 analyzer 因迴圈仍誤估為 24B。③ `sub_A28430` 已知分派中，`7073→A29DC0→Game UI selector 69→sub_686EE0`（u16 UI 狀態）、`7075→A29FD0→Game UI selector 70→sub_687040`（`/3` UI 數值）、`8306→A2A6F0→Game UI selector 53→sub_5EF0F0`；這些不是 Result EXP table 事件。**R26 靜態下游 dispatch**：`7052`→logic slot68（Game／GamePlayGround `sub_A2E090`；GamePractice override `sub_9A0800`）→getter index5 selector8→`sub_69F1C0`→getter index13 selector1/2（`mgr+4760==2` 選2，否則選1）。factory cases 5/13/52 分別建構 Game／Result／GamePractice，且 Game UI slot40 (`sub_685F30`) 與 GamePractice slot40 (`sub_937D00`) 的 selector8 均到 `sub_69F1C0`；這些數字吻合是靜態佐證，manager getter 回傳物件的 runtime vptr 尚未直接證明。若 index13 receiver 確為 Result，其 slot40=`sub_7FE1C0`→`sub_7FF510`；該 parser 不檢查 `a4`，payload 首個 u16@0=0 且兩個名單 count=0 時仍分別讀 60/126B。server 的 `on_7051` 目前仍回 `7052` 0B placeholder，與此讀取下界不符，官方 payload layout／欄位來源仍待還原。Result selector 3 的 dispatch 是 Game UI `sub_6974D0`→getter index13 selector3；只有 receiver vptr 為 Result 時才到 `sub_7F4C40` chat render path，非 EXP table；`sub_A2EAD0`／`sub_A2EB60` 只把 selector 1/2/3 送往 Game UI index 5，不是 Result UI handler。**R25 靜態 RE receiver 對帳**曾排除 mapping-record `+0x28` character 的 slot65 呼叫作為 `A2EAD0` 直接 caller：`sub_579380` 的映射記錄 `+0x28`／`v24[10]` 是 `CLogicCharacter*`（mode 0/16/128/64 分支分別建立 Base／PlayGround／Practice／VSLobby character）；`sub_97C4D0`／`sub_98C220`／`sub_A19E20`／`sub_A60BC0` 從該登錄取 character，實際 slot65 目標為 `sub_4D6F50` 或 `sub_AB8F50`。`sub_967900`／`sub_96A950` 也在 character receiver 上；`sub_A60C70` 是 slot66（`+0x108`）。`CLogicLayer_Game` 的 slot64/65 為 `sub_A2EB60`／`sub_A2EAD0`；GamePlayGround 繼承，GamePractice 覆寫為 `sub_9A0C10`／`sub_99FAD0`。這些 direct xref 仍為 0，但現在已知它們不是 Result event1/2 的必要上游。 | 第九輪發現時確實沒有結算入帳；R13 後符合入帳條件的比賽已按伺服器自訂 EXP 曲線更新角色等級、BP、勝敗與個人統計，並推送必要的餘額／角色資料刷新，故「打完球永遠 Lv1、BP=10000、戰績全零」已不是現況。仍待官方 EXP 表、`7052` Result payload／Result EXP 條／`PopupLevelup` 與 Windows 實機驗證；統計及比分仍來自玩家 Host，須保留 D-17 的信任邊界。 | 🔶 **R13 伺服器端結算已實作**：`parse_7072` 嚴格驗 80B `<14i f 5i>`（拒 NaN/inf、`sec∉[-1,86400]`、counter `<-100` 或 `>100000`），`on_7072` 每 `game_seq` 每人只收一次；`end_room_game` 於非 `abort` 時以 `roster_snapshot`＋`_settle_after_grace`（`--stat-collect-timeout` 預設 2.0s）蒐集，預設不推 `7071`（`--request-stat-report` 才在 `8107{0}` 前先推 `7071`）；`_settle_match_now` 依 **`settled_seq` 冪等**，按牆鐘／`--max-match-play-sec` 夾秒數、`--max-stat-per-min` 夾數據、`--max-match-team-score` 夾隊分、Host 自貢獻超 `2×cap` 削頂（D-17），需上場 ≥20s 且非平手才判 W/L；入帳 EXP（600＋180×(L−1)，封頂 `MAX_CHAR_LEVEL=45`）、BP、W/L、season、points、`play_time_sec`、`stat_totals(14)`、`stats22(22)` 入 schema v2，非空才 `save_async`＋推 `6077`＋`6017 op=1`／`6011`；無入帳不推多餘封包（回歸測試 `test_r13_room_modes_passwords_and_match_settlement`）。**殘餘**：官方 EXP 表在官服 DB（現為伺服器自訂曲線）、`7052` 官方 Result payload／動畫／`PopupLevelup`（D-15）與 Host 自報信任邊界（D-17）待實機 |
+| **M-17** | **P1** | **比賽結算：伺服器 EXP／BP／勝敗／統計入帳主鏈已實作，官方 Result EXP 動畫仍待閉合** | ① R13 起 `parse_7072` 嚴格驗證 80B 統計回報，`on_7072` 每局每人只收一次；`end_room_game` 對非 abort 比賽以 `roster_snapshot` 與 grace window 收集資料，`_settle_match_now` 依 `settled_seq` 冪等更新 schema v2。② 客戶端官方鏈為 S2C `7071`（0B，可由 `--request-stat-report` 選擇推送）→ C2S `7072`；Game sender `sub_A2A940` 寫入 14×i32、1×f32、5×i32 共 80B，靜態 analyzer 因迴圈仍誤估為 24B。③ `sub_A28430` 已知分派中，`7073→A29DC0→Game UI selector 69→sub_686EE0`（u16 UI 狀態）、`7075→A29FD0→Game UI selector 70→sub_687040`（`/3` UI 數值）、`8306→A2A6F0→Game UI selector 53→sub_5EF0F0`；這些不是 Result EXP table 事件。**R26 靜態下游 dispatch**：`7052`→logic slot68（Game／GamePlayGround `sub_A2E090`；GamePractice override `sub_9A0800`）→getter index5 selector8→`sub_69F1C0`→getter index13 selector1/2（`mgr+4760==2` 選2，否則選1）。factory cases 5/13/52 分別建構 Game／Result／GamePractice，且 Game UI slot40 (`sub_685F30`) 與 GamePractice slot40 (`sub_937D00`) 的 selector8 均到 `sub_69F1C0`；這些數字吻合是靜態佐證，manager getter 回傳物件的 runtime vptr 尚未直接證明。若 index13 receiver 確為 Result，其 slot40=`sub_7FE1C0`→`sub_7FF510`；該 parser 不檢查 `a4`，payload 首個 u16@0=0 且兩個名單 count=0 時仍分別讀 60/126B。server 的 `on_7051` 目前仍回 `7052` 0B placeholder，與此讀取下界不符，官方 payload layout／欄位來源仍待還原。Result selector 3 的 dispatch 是 Game UI `sub_6974D0`→getter index13 selector3；只有 receiver vptr 為 Result 時才到 `sub_7F4C40` chat render path，非 EXP table；`sub_A2EAD0`／`sub_A2EB60` 只把 selector 1/2/3 送往 Game UI index 5，不是 Result UI handler。**R25 靜態 RE receiver 對帳**曾排除 mapping-record `+0x28` character 的 slot65 呼叫作為 `A2EAD0` 直接 caller：`sub_579380` 的映射記錄 `+0x28`／`v24[10]` 是 `CLogicCharacter*`（mode 0/16/128/64 分支分別建立 Base／PlayGround／Practice／VSLobby character）；`sub_97C4D0`／`sub_98C220`／`sub_A19E20`／`sub_A60BC0` 從該登錄取 character，實際 slot65 目標為 `sub_4D6F50` 或 `sub_AB8F50`。`sub_967900`／`sub_96A950` 也在 character receiver 上；`sub_A60C70` 是 slot66（`+0x108`）。`CLogicLayer_Game` 的 slot64/65 為 `sub_A2EB60`／`sub_A2EAD0`；GamePlayGround 繼承，GamePractice 覆寫為 `sub_9A0C10`／`sub_99FAD0`。這些 direct xref 仍為 0，但現在已知它們不是 Result event1/2 的必要上游。 | 第九輪發現時確實沒有結算入帳；R13 後符合入帳條件的比賽已按伺服器自訂 EXP 曲線更新角色等級、BP、勝敗與個人統計，並推送必要的餘額／角色資料刷新，故「打完球永遠 Lv1、BP=10000、戰績全零」已不是現況。仍待官方 EXP 表、`7052` Result payload／Result EXP 條／`PopupLevelup` 與 Windows 實機驗證；比分及統計仍依玩家客戶端自報與 Host 事件，本地夾取不是權威驗真，須保留 D-17 的信任邊界。 | 🔶 **R13 伺服器端結算已實作**：`parse_7072` 嚴格驗 80B `<14i f 5i>`（拒 NaN/inf、`sec∉[-1,86400]`、counter `<-100` 或 `>100000`），`on_7072` 每 `game_seq` 每人只收一次；`end_room_game` 於非 `abort` 時以 `roster_snapshot`＋`_settle_after_grace`（`--stat-collect-timeout` 預設 2.0s）蒐集，預設不推 `7071`（`--request-stat-report` 才在 `8107{0}` 前先推 `7071`）；`_settle_match_now` 依 **`settled_seq` 冪等**，按牆鐘／`--max-match-play-sec` 夾秒數、`--max-stat-per-min` 夾數據、`--max-match-team-score` 夾隊分，並對實際 P2P Host 自己的逐人 `7072` 得分套 `2×cap` 本地上限（不做 ±6 Host/Client 交叉核對或非 Host 共識 fallback；D-17），需上場 ≥20s 且非平手才判 W/L；入帳 EXP（600＋180×(L−1)，封頂 `MAX_CHAR_LEVEL=45`）、BP、W/L、season、points、`play_time_sec`、`stat_totals(14)`、`stats22(22)` 入 schema v2，非空才 `save_async`＋推 `6077`＋`6017 op=1`／`6011`；無入帳不推多餘封包（回歸測試 `test_r13_room_modes_passwords_and_match_settlement`）。**殘餘**：官方 EXP 表在官服 DB（現為伺服器自訂曲線）、`7052` 官方 Result payload／動畫／`PopupLevelup`（D-15）與 Host 自報信任邊界（D-17）待實機 |
 | **M-18** | **P2**（刪角卡死） | **角色管理：刪除角色、角色鎖、角色改名卡、PCBang／VIP／休眠帳號補給** | **R13 靜態勘誤**：① **`6393`（19B，`sub_615380` L277176）是 `button_character_left/right`（L279747–279750 → `61E2E0(1/2)` → `61E400`）輪播聚焦通知**（`{flag@0, name@4}`，全檔無 S2C `6393/6394` handler），**非刪角**；② 真正刪角為 **`8038`（15B name，`623B20`）→ `8039`（12B `<3i {rc,a1,slot0}>`，`622260` L282018）**，需先收 **`8498`（24B `<6i {0,0,0,1,0,0}>`，`5EEDF0`）** 開放刪角鈕；③ **`8307{120}`（4B）是 PCBang 查詢**（`622260` 刪角成功尾段＋`PopupCash` mode4 `78EA10`）→ **`8308`（`623090` L282445）實讀 8B `<2i {120, pcbang@4}>`** 設 `mgr+6596`（`min_len=26393` 為分析器把 `result=mgr` 誤當 payload）；④ `6211`（動態長，`618C30`）→ `6212`（`6242B0` ≥4B rc）；⑤ `8310`（0B，`623CA0`）→ `6222`（`5EC360` ≥32B）＋`6220`（`5EC410` 4B）。**第二十三輪改名／歸屬複核**：`8102/8104` 各 19B（DWORD＋15B 名稱資料）；`10010` 是 IDCheck／PopupRename client sender，兩條 wire 格式分別為 `sub_6AD7E0 case 3` 的 0B 與 `sub_7C4670` mode 2/3 `button_cancel/button_ok` 的 17B，不可合併；S2C `10011` 的 reader 已註冊於 IDCheck，但回覆語義待證；`10012/10014` 雖由 `PopupRename*` 發出，但模式 2 綁 `text_clubid_before`／`textinput_clubid_after` 並使用 `T_MSG_CLUB_063`，屬球團改名，改列 M-10；`10021` 是 `5+Src` 的喇叭／廣播道具 C2S，配套 `10022..10024`，不是角色改名，改列 Global 廣播。**第三十四輪 sender-flow 複核**：Channel `sub_6125F0`（L275309–276083）初始化尾端送 `5201{}`；`button_notifyplaycount` 經 `sub_61B360→sub_61E1F0(50)` 送 `8305{i32 50}` 後隱藏該按鈕／sprite；`button_newmode→sub_625FE0` 送 `8353{}`；`button_pcbang_character` 僅在 `v138[83]<1` 時送 `8504{}`，否則走本地 `T_PCBANG_ERROR_04`；Channel selector 40 在 callback byte 非零時送 `8314{i32 mgr+6872}`，再依 `mgr+6868` 分支清除對應活動／補給控制；selector 45 是 `button_specialavatarsupply` 彈窗確認路徑，送 `8317{}`。`8040` 的 `sub_623BF0` 目前 direct xref caller=0（不據此宣稱不可達）。以上僅閉合 client sender/UI 觸發資料流，不證明 server request/reply、status code、獎勵／消耗品處理或官方改名規則；`5202/8306/8318/8354/8505` 等 reader 未憑 PID 鄰接配對，本輪不新增 handler。**第三十五輪 S2C `10011` reader/callback 複核**：`tcp_layouts.json["s2c"]["10011"]` 註冊在 `CInterfaceLayer_IDCheck` dispatcher `sub_6AD9F0→sub_6AF440`，讀取下界 19B；`@0` 為 byte，僅值 1 再讀 flag `@1` 與 `char[17] @2`。此分支以 factory selector 40 取得 `CInterfaceLayer_PopupRename`（selector 41 才是 Confirm），呼叫其 vtable[40] `sub_7C2830`，內部 event code 0、39B payload `{i32 mode=2,u8 flag,char[17],char[17]}`；`sub_7C2830 case 2` 正好消費 flag 與兩欄，第二欄由 `&Comp` 設為空 C-string。若 `@0==0`，reader 則依 manager state 建立 selectors 14 與 43/44 的 layer commands。這閉合 client reader→factory layer→callback 的靜態路徑，只證 UI route，不證 `10010` 的 server request/reply 關係或 status 語義；未新增 handler。**第三十六輪 mode-2 UI／status-0 路由複核**：`sub_7C2430` 的 mode 2 明確載入程式碼所命名的 `ui_popup_rename_club.bml`；`sub_7C33E0 case 2` 取 `text_clubid_before`、`textinput_clubid_after`、`text_camp` 控制項，顯示 `T_MSG_CLUB_061/062` 及依 `T_INFO_DATA_388/389` 選出的文字（`text_data.pak` 對應「白虎／青龍」）；Confirm `sub_7C3E10` mode 2 使用 `T_MSG_CLUB_063`。這直接支持 **`10011` status=1 的 callback 子分支**是球團改名 UI；但提供的所有 `.pak` 中未找到 `ui_popup_rename_club.bml`，本次只能以載入字串、程式碼控制項和文字鍵判讀，未見該頁實際 XML。status=0 在 manager `+5715!=0 && +5764>1` 時建 type 1→selector 44 `CInterfaceLayer_MyClub`，否則 type 1→selector 43 `CInterfaceLayer_ClubList`；另建 type 5→selector 14 `CInterfaceLayer_BackGround`。selector 身分可由 factory 確認；ClubList 的 `sub_633CF0` 依 `+5764` 顯示 join/joincancel/myclub/quit（state 9 隱藏 quit），但不命名其業務狀態；command type 1/5 的實際執行效果仍未知。`10010` 仍含 IDCheck 0B 與 PopupRenameConfirm mode 2/3 17B 兩種 sender；只 mode 2 有球團改名 UI 證據、mode 3 未能如此歸類，故整個 PID 不由 M-18 移至 M-10，十 PID 清單不變。這些仍是 client-only 證據，不推 status／flag 業務語義或 server request/reply，未新增 handler。 | R13 前刪角鈕無閘門封包且舊 `on_6393` 誤轉刪角；角色改名卡、社團團長交接檢查（`CHAR_019`）、VIP／休眠補給與真 PCBang 加成仍未實作 | 🔶 **R13 核心已實作**：`6134→6135` 後與刪角成功推 `8498{0,0,0,1,0,0}`；`on_6393` **僅同步 `selected_char` 不刪角**（測試以 `8716→8717` barrier 驗證）；`on_8038` 驗名稱與存在性 → `8039{0,0,slot0}`＋`save_async` 刪列＋修正 `selected_char`＋重推 `8498`；`on_8307` cmd=120 回 **`8308{120,0}`**；`on_6211` 回 **`6212{-1}`** 解鎖 UI；`on_8310` 回 `6222`（points/trophies 空徽章）＋`6220{0}`（回歸測試 `test_r13_create_and_delete_char_chain`）。**殘餘 10 個角色管理 PID**：`5201/8040/8102/8104/8305/8314/8317/8353/8504/10010`；球團改名 `10012/10014` 已歸入 M-10，喇叭 `10021` 已歸入 Global 廣播（`6211` 為政策回 `-1`、PCBang 固定非網咖 `0`） |
 | **M-19** | **P2** | **房間內快捷面板（快速背包／技能包）、ActionSlot 商店／裝配與付費技能槽來源、自動配隊／自動匹配、房間觀戰開關與合作按鈕** | ① Room `button_quickinventory`/`button_skillbag`（`sub_823C60` L504509/504541）開啟房內 MyItemShop/MySkillShop 面板，送出 MyItemShop 11 個 PID（`5043/5060/6123/6125/6127/6129/6149/6213/7083/7085/7087`，含房內換裝 `5060` 8B、`T_INFO_CHANGE_CHARACTER_06` 特殊角色專用裝）與 ActionSlot 商店／我的動作 8 個 C2S PID（`6880/6882/6884`：目錄查詢(0B)／選取 44B 商品列／購買確認(8B)，分別配對 S2C `6881/6883/6885`；`6886/6888/6890` MySkillShop 動作清單查詢(0B)、`6892` 裝卸(6/7B)、`6897` 刷新(0B)，配對 `6887/6889/6891/6893/6898`）。RE `ui_skillshop`／`ui_myskillshop` 的 `button_ActionSlot_radio`（含 `sub_85CDE0`）證實它是第五個 SkillShop tab；`ActionSlot.txt` 只有 `Code/Name/Description` 三欄與 87 筆非空資料列，屬舞蹈／示威等動作名稱表，沒有價格或持有狀態。MySkillShop 的 `6887` reader `sub_767910` 消費 `u16 count + N×9B {i32 id,u8 type,i32 value}`，依 `type==1`／其他分入兩組；UI 以本地表查 `Name/Description`，持有列由 `sub_768000` 組出資源名 `ActionSlot/a<id>.png`；`6889/6891` 的裝配清單 helper `sub_769080` 則組出 `ActionSlot/as<id>.png`。抽取 `ActionSlot.pak` 可見兩種命名各 150 個 PNG，且數字 id 集合相同（只確認兩條資源路徑均存在，不推論圖像語義）。再將 `value` 交 `sub_769FE0` 以 86400／3600／60 的除數及 `T_INFO_DATA_616/617/618` 格式化為天／小時／分鐘文字。這只證明顯示 formatter 將 value 作為秒數格式化，不確定它是到期戳、剩餘時長或其他計時語義，也未補足價格與逐角持有／裝備真實資料。`tcp_layouts.json` 的 `2+9N` 是 client reader 下界（零筆讀取下界 2B），不可當作完整 wire 長度。`6889`／`6891` 亦各讀 `u16 count + N×8B {i32 id,i32 value}`；兩個 handler 經 `sub_769080(a2=1/2)` 分別以 `button_gameskill_radio` index 5／15 為顯示起點；UI XML 對應各有五個控制位置 5–9／15–19，分別位於 Key_Panel／Ceremoy_Panel 下方。`button_skill_remove` 從這兩組選取 id 後送 `6892 a4=0`；`button_skill_equip` 則從 `6887` 依 type 分出的清單取 id 後送 `6892 a4=1`。這些只證明 client 顯示與 sender 路徑，不足以建立服務端清單／裝備狀態語義，也不能將五個 UI 控制位置當作協定或伺服器 count 上限。`ui_myskillshop.xml` 有 `text_ActionSlot_Inventory_period0..19` 共 20 個顯示控制，MySkillShop UI 初始化將頁面顯示計數設為 20；這是 UI 分頁／顯示數，不是服務端持有上限或 `6116.extra_slots` 上限。C2S `6882` 複製目前選取的 44B 商品列；`6884` 為 8B 兩個未命名 i32，client `case 18` 在確認旗標非零時送出，故只記作確認步驟、不替欄位杜撰語義；完整 `sub_769B10` 本體確認 `6892` 以 `sub_C6E600(6892,v7-v9,v9)` 送 `{u8 selector=a3@0, u8 button flag=a4@1, i32 action id=v8@2}`；`button_skill_equip` 傳 flag 1 與當前 selector，`button_skill_remove` 對 radio index 5–9／15–19 分別傳 selector 1／2、flag 0。selector 1 時 `@6=u8(++v14)` 且 sender 長 7B：remove 設 `v14=a2-5`（可見 index 對應 wire 值 1–5）；equip 走 `this+7423` stride-3 清單，找首個 `*i==-1` 的 index 再加 1（未找到時 wire 值 0）。selector 非 1 時 sender 長 6B。此為 client sender 欄位／分支，不能據此推 server rule 或成功交易。`6885` reader 字串含動作購買及點數／BP／獎盃不足；`6893` reader 的 `T_INFO_DATA_628/629` 對應動作槽位不足／示威動作裝備條件。修正 S2C reader 的 cast 位移後，`6885` 實讀下界為 10B（`i16@0, i32@2, u8@6/@7, i16@8`），`6893` 為 9B（`i16@0, u8@2/@3, i32@4, u8@8`）。因此它是動作商品與裝配流，並非 `6116.extra_slots` 購買鏈。`6895/6896` 是 Lobby／Room roster 後的跨層玩家資料查詢／回覆，不屬 ActionSlot。伺服器 `extra_slots` 目前只決定 `6116` 的 5→20 槽數，付費增加該欄位的商品／封包來源仍未定位；`$buyskillslot` 只出現在 CheatSetting 閘控的開發指令路徑（`sub_AE7E60`→`40001` type 9 `{9,-1,-1}`），不是一般付費購買證據）；② `button_autoteamselect`（L504101）／`button_automatch`（L504114，`7093` 2B）／`button_cancleautomatch`（L504176）／`button_cancelfind`（L504221，`8009` 4B）；③ `button_observer_left/right`（`sub_81BD40` L500770–500772）→ **`8750`（1B u8 bool）**；④ `button_cooperation`（L504279）→ **`8700`（2B i16）**；⑤ Lobby `button_Filter_new`（`3001` 靜態表 13B；R14 handler 接受 12/16B wire）、大廳組隊／尋隊（`8065` 8B、`7076`/`7099` 15B、`3005/3007`、`3450` 1B、`8618` 0B） | R14 已接 Room quick-bag 一般裝／卸；第十六輪為 5 個只讀查詢 `6880/6886/6888/6890/6897` 加入空狀態 handler；`6116` 雖依 `extra_slots` 顯示 5..20 格，實際付費商品與購買封包尚未定位；ActionSlot 商品選取／購買／裝卸 `6882/6884/6892` 仍無 server handler，缺可信 catalog／price 與逐角持有裝備狀態；房長按「自動配隊／自動匹配」及合作按鈕仍無反應；第二十九輪另補 MyItemShop／Room quick-bag `6213→6214` item-lock 與成功後 `6065` 刷新。| 🔶 **R14 精選主鏈已完成（53→48 PID）；第十六輪 ActionSlot 空狀態查詢後主流程剩餘 43 PID；第二十九輪 D-12 `6213` 再移出 1 個，現為 42 PID**：Room `5060→5061` 支援比賽外裝／卸、以 `6017 op=1` 刷新；房長 `8750→8751` 觀戰狀態由 `8024 @92` 同步；第五十六輪依 generated C2S layout 將 `8750` 收緊為恰 1B 且值為 0/1 的 bool，並以 malformed-length／non-bool loopback cases 鎖定；新版 `3001` 四 filter index（0=全部頁碼、1=候房游標、2=篩選全部游標、3=篩選候房游標；1/3 wait-only）以共用排序與游標／頁碼切片輸出安全 `3002`，每個 frame 後收 `3450{kind+1}` ack；`3007→3008` 建／進房；`8029` 新 tab 改走 `3002`。kind=1 球隊／社團列表與一般房分流，普通 room increment 不推入 team tab；嚴守 D-19（新版 tab 絕不送 `8002 subcmd=0`）。**殘餘 42 個 C2S PID**（詳 §1.5）：ActionSlot 8 個請求中 `6880/6886/6888/6890/6897` 已回合法空狀態，商品選取／購買／裝卸 `6882/6884/6892` 仍待 server-side 資料；8 個請求對應 S2C `6881/6883/6885/6887/6889/6891/6893/6898`；`6895→6896` 是 roster 後的跨層玩家資料流，不屬 ActionSlot。真正增加 `extra_slots` 的付費交易鏈尚待定位；其餘仍有自動配隊／匹配／合作等按鈕。**第十輪補證（大廳雙軌制）**：`sub_6F6950`（L373458–373482）證實預設 `button_roomview_radio=0`（`this+644=1`）走舊版 `8001→8002`＋`sub_706E70→8005→8006`；玩家切到 **`radio=1`（`button_Filter_new` 新版篩選，`this+644=0`）** 才改走 **`3001`（13B，`sub_713B10`/`713560`）→ S2C `3002`（`sub_709E00`，填 `this+368`）**，且該頁籤雙擊／`button_join` 改走 **`sub_706C00` → C2S `3007`（20B `{u8 tab2, i32 flag, i32 room_no, i32 -1, i32 -1}`）→ S2C `3008`（16B `{v48, v49, is_create, res}`，`sub_7083E0`：`res==0` 直接 `sub_805F10` 推入 Room，不經 `8006`；`res==-1` 且 join 時彈 `T_MSG_MATCH_038`「球局已滿，無法進入。」）**。實作時務必注意 **D-19**（不可對新版頁籤客戶端發送 `8002 subcmd=0`，否則雙擊會觸發 `sub_706C00` NULL deref 閃退） |
 
@@ -1034,7 +1054,9 @@ reader，L360615）、`sub_74B5C0`／`sub_6CC280`／`sub_7B8550`（下單幣別�
 > ownership，不表示這五項的 server 功能已完成；九項的
 > server request/reply/error semantics 均不得只靠 PID 鄰接推定。未新增任何 server handler。
 
-#### 表 B：常數表內已有 `on_<pid>`（112 個）中列入「純記錄／no-op ack／固定政策回覆／降級替代」盤點的 41 個（34 列；14 個靜態 log-only handlers 均有 loopback no-reply/privacy 回歸；不應視為完整功能已實作）
+#### 表 B：常數表內已有 112 個 `on_<pid>`；41 個（34 列）；14 個靜態 log-only handlers；loopback no-reply/privacy 回歸
+
+盤點涵蓋「純記錄／no-op ack／固定政策回覆／降級替代」；有限行為分類不代表完整功能已實作。
 
 | PID | 目前行為（`fs_server.py`） | 性質與殘餘風險 |
 |---|---|---|
@@ -1147,7 +1169,7 @@ reader，L360615）、`sub_74B5C0`／`sub_6CC280`／`sub_7B8550`（下單幣別�
 
 | **D-15** | **P1** | **Game TCP `70xx`／`8306` 官方結算封包組合與欄位語義未完全閉合** | `sub_A28430`（L743840–743916）：**S2C `7071`→C2S `7072`（80B）**（`sub_A2A940` L744542–744583；14 項統計與 5 項 `sub_5BA950` 數值名稱仍待對照）；`7073` (`A29DC0`→Game UI selector69→`sub_686EE0`)、`7075` (`A29FD0`→Game UI selector70→`sub_687040`) 與 `8306` (`A2A6F0`→Game UI selector53→`sub_5EF0F0`) 是 Game UI handlers，非 Result EXP events；`5002` 另走 layer slot66（`+0x108`）。C2S **`7064`**（4B `{i32 0}`，`sub_A31370` 由 Game／GamePractice update paths 發送；無 S2C 回覆）與 **`7065`**（8B `{i32 reason,u32 elapsed_ms}`；已知 caller 的 `reason=1` 為本地 `this+972` 計時越過門檻〔GamePlayGround／GamePractice >30s；base Game 為 30/60s 條件式門檻〕，`reason=0` 來自 client P2P event type 4 路徑；`elapsed_ms` 為 `timeGetTime()` 差值；無 S2C 回覆）。R32 加入 Game-only exact-length diagnostic handlers，僅 debug 記錄、不改 server state；玩法效果與實機收發仍待 M-15 | **R26 靜態下游 dispatch／receiver 限制**：S2C `7052` 由 pump L743904–743908 呼 slot68；Game／GamePlayGround=`sub_A2E090`，在 `mgr+4740&0x10==0` 時送 manager getter index5 selector8；factory case5 建構 Game，但 getter→factory runtime vptr 未證。Game UI slot40 `sub_685F30` case8→`sub_69F1C0`→manager getter index13 selector1/2（`mgr+4760==2` 選2，否則選1）；factory case13 建構 `CInterfaceLayer_Result`，但 index13 receiver vptr 未證。factory case55 是 `CInterfaceLayer_ResultPractice`，其 slot40=`sub_950710` 空本文；getter index13 的 runtime receiver 未證。R27 對帳把 `sub_69F1C0` 的 getter index13 回傳值，在 selector2 且 `v6+1258==0` 時連到 type1 push command，再到 `sub_5969A0` slot41（具體 vtable 見 [05 章](05-p2p-game-protocol.md) §9）；這是條件式 getter→stack handoff 證據，但仍未連到 factory selector／runtime vptr。`sub_5A10A0`／`sub_B8F200` 也以 0 呼 slot41，故 slot41 不應限定為 add-only callback。若實際 receiver 是 Result，slot40=`sub_7FE1C0`→`sub_7FF510`；parser兩名單 count=0 時 selector1 讀2+4+4+50=60B，selector2 再加兩個33B名稱區塊共126B，其餘分支變長；server 目前 `7052` 為0B placeholder，官方 layout/builder 未還原，未以實機確認越界行為。Practice slot68 override `sub_9A0800` 用 getter index52 selector8；factory case52 建構 GamePractice，該類 slot40=`sub_937D00` case8 同樣到 `sub_69F1C0`，但 getter→factory vptr 仍未證。Result selector3 的來源可追至 `sub_6974D0`→getter index13 selector3；若 receiver 是 Result，`sub_7FE1C0` 會轉 `sub_7F4C40` chat render。`sub_A2EAD0/A2EB60` 是 logic→Game UI selectors1/2/3，並非 Result UI handlers。`CInterfaceLayer_ResultPractice` factory case55 的 slot40=`sub_950710` 為空；目前沒有證據 index13 runtime getter 會回傳哪一個 class | 🔍 `7072` 80B 解析與 server EXP/BP/W-L 入帳已完成。Result selector1/2 的 getter-dispatch 已定位但 receiver、官方 `7052` payload 仍未閉合；Result EXP 動畫／`PopupLevelup` 及 `7064/7065` 的實際 client-side 效果／頻率仍待 Windows 實機錄包（M-15；server handlers 僅嚴格驗長度並 debug 記錄）。R25 排除的 character slot65 mapping-record 候選仍非 `A2EAD0` direct caller；`A2EAD0/A2EB60` 不再視為 Result 上游 |
 | **D-16** | **P2** | **Game 層 `5002` 的 `chat_type=4` 隊伍聊天與 `chat_type=9` 一般聊天先前未分清（靜態 RE 已核實）** | S2C dispatcher `sub_A28430` 的 `5002` case（L744049–744054）走 Gameplay vtable slot 66 `sub_97C940`（vtable 對帳：`tools/re/vtable.py CLogicLayer_GamePlayGround`）；該 handler（L662731–662738）送到 window 60 slot 40，GamePlayGround `sub_933F60` event 0 再呼叫 UI slot 69 `sub_6974D0`（L628176–628182）。`sub_6974D0` 讀 `type=*a2`，特殊 case 為 2/3/5/6，`type=4` 落入 default/general path。對已由 `sub_57B310` 找到的發話者，`sub_5815A0` 只可直接證明兩個參與者欄位相等／不等（欄位名未符號化）；相等分支將非 `type=9` 格式化為 `T_INFO_CHAT_020` 並呼叫 `sub_C3CE70`（L334214–334275），strict UTF-8 sidecar 的 key 文本為 `隊>%s> %s`；不等分支對非 `type=9` return（L334328–334337）。因此這是有直接程式碼與字串佐證的 same-side/team-style `type=4` render path，但 side 欄位語義及實機 UI 仍不宣稱已驗；`type=9` 走一般 `%s> %s` 分支（L334228–334290），未知 sender（例如 `System`）走一般顯示分支（L334174–334195），符合 `/announce` payload 選型 | Game 的 `type=4` 並非不支援：在 participant-field equality path 以 Team 標籤格式顯示，且不同欄位時被 client 丟棄；Room `type=4` 則由 `sub_819DD0 case 4` 顯示於 team tab。伺服器應在 Room/Game 都保留 wire `type=4`，並繼續以 `RoomMember.team` 作同隊 server-side filter；`/announce` 保留 `type=9`。若把 Game team-chat 改為 `type=9`，會改成一般聊天格式、繞過上述 client-side team gate | ✅ **第十九輪靜態 RE＋wire regression**：撤回不正確的 type 轉換，保留 Room/Game 同隊過濾與 `type=4` wire。既有 Room 測試確認 `type=4`／跨隊隔離；新增 2v2 Game regression 確認同隊收 `type=4`、跨隊不收，並確認 `/announce` 對 Game 成員發 `type=9`。結案範圍為 binary control-flow/string evidence 與 server payload；**Windows/Wine 真實 Game UI 仍待 M-15** |
-| **D-17** | **P1（安全設計）** | **Host 權威 P2P 架構下，戰績與勝負由玩家客戶端自報，伺服器無權威物理模擬可驗真** | [05 章](05-p2p-game-protocol.md) §1：比分、進球判定、違例與 `6601` 結算全部由被選為 Host 的**玩家客戶端**模擬；直連 UDP 完全不經伺服器（即使經 `p2p_relay.py` 也只透傳 bytes 不解析語義）；`7072`（80B）由各玩家客戶端自行填報；TCP `7051`/`6028`/`6029`/`6085` 亦由 Host 單方面宣告 | 修改過的客戶端可自報滿分／全數據 999；若 M-17 直接信任 `7072` 與 Host 勝負，將可無限刷 EXP／BP／排行。這是原版協定的結構性信任假設，單靠 TCP 私服無法根除 | 🔍 **R13 已落地防濫用夾取（結構性信任邊界仍在）**：`parse_7072` 拒 NaN/inf 與越界值；`_settle_match_now` 依 `roster_snapshot`＋`settled_seq` 每局最多入帳一次、未回報或上場 <20s 不計勝負、上場秒數受實際牆鐘×1.5+15s 與 `--max-match-play-sec` 夾取、各項數據按 `--max-stat-per-min` 夾取（得分 3×cap）、隊分受 `--max-match-team-score` 限制、Host 自貢獻超 `2×cap` 削頂並記 warning。因直連 P2P 不經伺服器，改機與全房串謀自報仍屬原版協定固有信任假設，待 M-15 實機觀察 |
+| **D-17** | **P1（安全設計）** | **Host 權威 P2P 架構下，戰績與勝負由玩家客戶端自報，伺服器無權威物理模擬可驗真** | [05 章](05-p2p-game-protocol.md) §1：比分、進球判定、違例與 `6601` 結算全部由被選為 Host 的**玩家客戶端**模擬；直連 UDP 完全不經伺服器（即使經 `p2p_relay.py` 也只透傳 bytes 不解析語義）；`7072`（80B）由各玩家客戶端自行填報；TCP `7051`/`6028`/`6029`/`6085` 亦由 Host 單方面宣告 | 修改過的客戶端可自報滿分／全數據 999；若 M-17 直接信任 `7072` 與 Host 勝負，將可無限刷 EXP／BP／排行。這是原版協定的結構性信任假設，單靠 TCP 私服無法根除 | 🔍 **R13 已落地防濫用夾取（結構性信任邊界仍在）**：`parse_7072` 拒 NaN/inf 與越界值；`_settle_match_now` 依 `roster_snapshot`＋`settled_seq` 每局最多入帳一次、未回報或上場 <20s 不計勝負、上場秒數受實際牆鐘×1.5+15s 與 `--max-match-play-sec` 夾取、各項數據按 `--max-stat-per-min` 夾取（得分 3×cap）、隊分受 `--max-match-team-score` 限制，並對實際 P2P Host 本人逐人 `7072` 得分超 `2×cap` 削頂並記 warning；這是本地上限，不作 ±6 Host/Client 比分交叉核對，也不以非 Host 報告回退為共識。因直連 P2P 不經伺服器，改機與全房串謀自報仍屬原版協定固有信任假設，待 M-15 實機觀察 |
 | **D-18** | **P2（架構安全）** | **①（已結案）密碼房沒有伺服器端驗證封包，明文密碼由 `8002 @45` 對全大廳廣播並於客戶端本地 `strcmp`；② 預設 `m_Hsserverinterlock=0` 下同 NAT 換服使用 0B `6385`，封包沒有連線身份；③ P2P UDP relay 僅以來源 public IPv4 whitelist，沒有 per-account relay token** | ① **第十輪靜態結案（取代舊「待錄包」）**：`sub_706E70`（L381273，舊版列表）／`sub_706C00`（L381223，新版列表）直接從房間節點取出 **`8002 @45` 明文密碼**，開 `RoomJoin` mode 5／mode 2 並交由 `sub_84A350`（L520781/520792）／`sub_84A0C0`（L520726）**本地 `strcmp`**，密碼錯誤不發任何封包（詳 F-26）；② `ClientConnection.on_6385` 現先拒絕非空 malformed payload（回 `1024(-1)` 並在 prune/pop redirect 前返回），再處理 source-audited 0B request；非 loopback 預設拒絕任何有 pending 的 0B 請求，回 `1024(-1)` 且不消耗佇列；`--allow-insecure-reauth` 明確 opt-in 後，只在 pending 只涉及單一帳號時放行，多帳號始終 fail-closed；loopback 仍為原版相容而不套用此 gate；③ `GameStartHandshake._allowed_ips` 將 canonical TCP peer IPv4 作 whitelist，`_RelaySideProtocol.datagram_received` 只按來源 IP 比對，同 IP port migration 亦允許 | ① **協定級安全疑慮**：原版設計無法防止同大廳玩家直接讀取所有密碼房的明文密碼；私服若要真正保密，必須修改客戶端（停用本地 `strcmp`、改送自訂驗證封包），否則只能接受明文廣播（F-26）；② remote default-deny 是風險緩解，不是身份認證：若 operator 開啟 `--allow-insecure-reauth` 或請求來自 loopback，單一 pending 仍可被同來源 IP 的其他連線領取；`--allow-insecure-reauth` 亦開放 1023 無 token account fallback。靜態 sender 顯示 `m_Hsserverinterlock=1` 可改走帶 ticket/token 的 `1003`／`1031`，但 runtime 相容性仍待 M-15；`--game-port` 共用同一 per-IP redirect queue，不增加 0B 身份；③ relay whitelist 無法辨認共享 public IPv4 後的不同帳號，能向 pair-specific socket 發包的同 IP source 可能先占用或更換 peer endpoint；無 per-player token 時需 client/protocol authentication 才能根治 | 🔶 ① RE 已結案（原版協定取捨，見 F-26）；② 已加入 remote default-deny、明確 opt-in 與單一／多帳號 loopback／non-loopback regressions（`test_redirect_token_isolation_and_char_sync`、`test_game_end_return_to_room_and_lobby`），但 0B 身份缺口仍在 opt-in／loopback 路徑；③ 本地 relay regression 確認同 IP 來源可占用／遷移 learned UDP endpoint，未提供帳號級身份，因此 D-18 仍未結案。 |
 
 | **D-19** | **P1（崩潰陷阱）** | **大廳新舊房間列表雙系統共用 `this+648`：若在新版頁籤（`button_Filter_new`，`this+644=0`）下收到舊版 `8002 subcmd=0` 將 `this+648` 改為 5..8，雙擊進房會觸發 `sub_706C00` 的 `NULL+8` 解引用閃退** | ① `sub_6F6950`（Lobby OnShow L373458–373482）：`button_roomview_radio==0` → `this+644=1`（舊版 `8001→8002`、`sub_706E70→8005→8006`）；**`radio==1` → `this+644=0`＋送 `3001`→收 `3002`（`sub_709E00`，填 `this+368`）**；`radio==2` → `this+644=2`（球隊）。② 雙擊分派 `sub_702B30`（L379119–379160）與 `sub_6F1310 case 10`（L371412）：當 `this+644==0` 時呼叫 **`sub_706C00`**。③ **`objdump 0x706c29..0x706d8a`**：`j`（`[ebp-4]`）初始化為 `0`；`cmp [this+0x288], 1/2/3/4` 皆不等時 **`0x706d01: jne 0x706d75`** 直接落到 `mov ecx,[ebp-4]`（`ecx=0`）→ **`0x706d78: cmp DWORD PTR [ecx+0x8], 3`（讀取 `0x00000008` → Access Violation）** | **R14 修復前** `broadcast_room_upsert` 只單播 `8002 subcmd=2`（不帶 begin），本身不觸發；若在新版 `3001/3002` 未分流時送舊 `8002 begin`，就會污染 `this+648` 並使下一次雙擊閃退。R14 已將新版列表／增量分流，並固定 `3002 mode=1` 的安全列表狀態 | ✅ **R14 已修並有回歸測試**：`3001/8029` 新 tab 全走 `3002`；`build_3002_begin(mode=1)` 固定使 `this+648=2`，避開 `sub_706C00` NULL+8 分支；room upsert/remove 增量依 tab 分流，kind=1 球隊 tab 不收一般房增量；新版 tab 絕不收到 `8002 subcmd=0`（`test_r14_new_tab_page_cursor_ack_and_d19`）。 |
@@ -1221,7 +1243,7 @@ reader，L360615）、`sub_74B5C0`／`sub_6CC280`／`sub_7B8550`（下單幣別�
 | **H-11** | 初始 BP/SP 重複硬編碼與 signed-i32 餘額界限 | `protocol.py:DEFAULT_NEW_CHAR_BP/SP`／`MAX_CURRENCY_I32`、`ServerConfig.initial_bp/initial_sp`、storage schema v2 DDL | 新角色 BP=5000、SP=0 預設；`--initial-bp`／`--initial-sp` 可由營運設定，wire/persistence 範圍為 `0..0x7FFFFFFF` | 舊 DDL `DEFAULT 5000` 保留作 legacy schema fallback；新帳號與真實建角皆顯式使用設定值；match BP 與 item-sale refund 到 signed-i32 上限時飽和，持久化超界 balance fail-closed，6011/6039/6077 builders 不產生溢位值 | ✅ **R14＋2026-12-05 wire-bound follow-up**：建角／建帳路徑使用設定參數；直接 `ServerConfig`、角色與 legacy account DB load/save、6011/6039/6077 builders、settlement/sale credit 均守 `MAX_CURRENCY_I32` signed-i32 上限。回歸由 `test_r12_p2p_guards_cli_and_storage`、`test_invalid_character_json_fails_closed_without_data_loss`、`test_r13_itemshop_and_myitemshop`、`test_r13_room_modes_passwords_and_match_settlement` 涵蓋，未改合法 wire layout |
 | **H-12** | 等級上限不一致 | `protocol.py:MAX_CHAR_LEVEL=45`、`ChannelInfo`、`build_6011`、GM／EXP 結算、`storage.py`、`catalog.py` | 角色、持久化載入、SkillDef 等級需求、EXP、GM、頻道範圍與 `6011 @35` 共用上限 45 | 舊 `ChannelInfo=50`／`build_6011` 字面 99 曾與其他路徑不一致；第三十三輪掃描另找到 `storage.py` 與 `catalog.py` 各自硬編碼 `min(45, ...)`，若上限更改會漂移 | ✅ **R14＋第三十三輪**：`MAX_CHAR_LEVEL=45` 單一常數現由 `storage.py` 的 DB 載入夾取及 `catalog.py` 的 skill requirement ceiling 共用；新增測試核對三模組常數、資料庫超界角色回載與 catalog 技能等級皆同受上限控制 |
 | **H-13** | 未暴露 CLI 的超時常數 | `ServerConfig` timeout fields／`_validate_server_timeout`／`main()` | `handshake_timeout=10.0`、`idle_timeout=180.0`、`p2p_init_timeout=8.0`、`p2p_stun_timeout=12.0`、`p2p_punch_timeout=10.0`、`p2p_speed_timeout=5.0`、`p2p_host_timeout=10.0`、`p2p_client_timeout=16.0`、`p2p_result_timeout=45.0` | ~~`build_arg_parser()` 未提供這 8 個欄位的 CLI 開關~~ **R12 已補齊 `--handshake-timeout`、`--idle-timeout`、`--p2p-init/stun/punch/speed/host/client-timeout` 共 8 個開關**；CLI 與直接 `ServerConfig` 的必要等待 timeout 下限均為 0.1s，僅接受有限值且上限為 86,400s，`p2p-result-timeout` 另允許 `0` 關閉（範圍 `0..86,400s`）。直接 `ServerConfig` 亦驗證八個 wait timeout 與 result watchdog；NaN、±Inf、負值／零（必要等待）及超界值拒絕。一日上限為本地 asyncio timer 資源政策，非 wire/protocol 限制。 | ✅ **第十二～十三輪已結案**：R12 補齊 8 個超時 CLI＋`--p2p-net-type`（40/40 接線）；**R13 新增 6 欄**（`--no-auto-create-char`、`--stat-collect-timeout`、`--request-stat-report`、`--max-match-play-sec`、`--max-match-team-score`、`--max-stat-per-min`，於 `main()` 附下限／上限夾取），R14 再新增 `--initial-bp`、`--initial-sp`、`--channels-json` 三欄，第二十三輪新增 H-14 六欄與 H-16 一欄，第六十三輪新增 H-27 `room_maps/--room-maps` 後為 **57/57 `ServerConfig` 欄位全數接線**；第六十五輪 H-03 新增三個自動建角模板欄位後為 **60/60**，R68 H-30 新增 `shop_policy_json` 後為 **61/61**；2026-12-05 F-42 再新增五個 TCP/auth resource fields，現為 **66/66**；F-43 新增 `allow_remote_open_login`，現為 **67/67** |
-| **H-14** | ENet STUN 傳輸與維護參數 | `ServerConfig.p2p_enet_*`／`server/p2p_enet.py:ENetStunProtocol` | 預設仍為 `RETRANSMIT_INTERVAL=0.25s`、`RETRANSMIT_MAX=12`、half-open `5s/16 per IP`、established idle `20s`、總 peer `512`；CLI 可調 RTO、retry、兩種 idle TTL、總上限與 per-IP half-open 上限（有界）；MTU `576..4096`、window `4096..32768`、維護 tick `0.1s` 固定。額外硬上限：單 datagram `4096B`、reliable queue `64/peer` 與 `32,768` 全域 | STUN request 是 `10B`（9B app payload + `0xD1`）、echo `28B`；只接受 established ENet peer 的 reliable ch0 probe，probe ACK 與 echo 共用 token bucket `20/s, burst 10`，duplicate ACK 亦受限，sequence 去重 window `64`。ch>0 不處理應用資料、`CMD_SEND_FRAGMENT` 不重組，是明確 STUN-only 範圍，不宣稱完整 ENet transport。operational caps 保留 fail-safe 範圍且預設不變；MTU/window 為協定 clamp，維護 tick 為內部節拍。訊號格與 Host 評分另見 **H-19** | ✅ **H-14 收口＋本輪 hardening**：新增六個 `--p2p-enet-*` knobs 與共用 strict validator；CLI 維持既有夾取，直接 `ServerConfig`／`ENetStunProtocol` 拒絕 bool、fractional integer、NaN、string coercion、越界及 half-open>total；smoke 覆蓋自訂值到 live endpoint、直接設定拒絕、per-IP cap、4,096B ceiling、`0x0A` connectID collision、mixed-endian datagram header（僅 `connectID` LE；peerID/flags 與 sentTime BE；fake client 獨立解析並對明確 bytes 回歸）、reliable reorder/dedup、same endpoint/connectID 的 established duplicate CONNECT 重送同一 VERIFY_CONNECT sequence 並經 ACK 確認，不改 peer／half-open counts、ACK/echo token bucket、fragment dataLength field 與 observation port validation、預設基線 |
+| **H-14** | ENet STUN 傳輸與維護參數 | `ServerConfig.p2p_enet_*`／`server/p2p_enet.py:ENetStunProtocol` | 預設仍為 `RETRANSMIT_INTERVAL=0.25s`、`RETRANSMIT_MAX=12`、half-open `5s/16 per IP`、established idle `20s`、總 peer `512`；CLI 可調 RTO、retry、兩種 idle TTL、總上限與 per-IP half-open 上限（有界）；MTU `576..4096`、window `4096..32768`、維護 tick `0.1s` 固定。額外硬上限：單 datagram `4096B`、reliable queue `64/peer` 與 `32,768` 全域 | STUN request 是 `10B`（9B app payload + `0xD1`）、echo `28B`；只接受 established ENet peer 的 reliable ch0 probe，probe ACK 與 echo 共用 token bucket `20/s, burst 10`，duplicate ACK 亦受限，sequence 去重 window `64`。ch>0 不處理應用資料、`CMD_SEND_FRAGMENT` 不重組，是明確 STUN-only 範圍，不宣稱完整 ENet transport。operational caps 保留 fail-safe 範圍且預設不變；MTU/window 為協定 clamp，維護 tick 為內部節拍。訊號格與 Host 評分另見 **H-19** | ✅ **H-14 收口＋本輪 hardening**：新增六個 `--p2p-enet-*` knobs 與共用 strict validator；CLI 維持既有夾取，直接 `ServerConfig`／`ENetStunProtocol` 拒絕 bool、fractional integer、NaN、string coercion、越界及 half-open>total；smoke 覆蓋自訂值到 live endpoint、直接設定拒絕、per-IP cap、4,096B ceiling、`0x0A` connectID collision、mixed-endian datagram header（僅 `connectID` LE；peerID/flags 與 sentTime BE；fake client 獨立解析並對明確 bytes 回歸）、reliable reorder/dedup、same endpoint/connectID 的 established duplicate CONNECT 重送同一 VERIFY_CONNECT sequence 並經 ACK 確認，不改 peer／half-open counts、ACK/echo token bucket、fragment dataLength field 與 observation port validation、預設基線；maintenance task failures are retrieved and class-only logged；另以回歸驗證 maintenance loop 遇暫時 send `OSError` 後續跑，background task completion 會取回非預期例外並只記錄 task name／exception class，關閉時 cancellation 不當成失敗 |
 | **H-15** | 商城／背包／技能 UI 硬限制 | M-11（`749330`、`74B5C0`、`8576F0`、`762260`、`763580`） | MyItem **每頁 15**；SkillShop **每頁 6**；`6116` 基礎技能槽 **5**、上限 **20**（`sub_763580` L420658）；`6066`/`6114` 計數須與陣列實長一致 | 屬客戶端 UI 真實硬限制，**應保持常數並加邊界測試**（>15 件分頁、>6 技能分頁、>5 格無擴充槽時拒裝回 `6118{-2}`） | ✅（協定常數，**R13 已落實**：`MYITEM_PAGE_SIZE=15`、`SKILL_PAGE_SIZE=6`、`MAX_SKILL_SLOTS=5`、`min(20,5+extra_slots)`、`MAX_6068_PER_PACKET=74`、`MAX_OWNED_ITEMS=500`、`MAX_OWNED_SKILLS=200`，`test_r13_itemshop_and_myitemshop`／`test_r13_skillshop_and_myskillshop` 涵蓋多包、分頁、槽位上限與前置 `-3` 邊界） |
 | **H-16** | 人數／槽位／撞名後綴上限 | `MAX_CHARACTER_SLOTS`／`--max-characters`／`--channels-json`／`GameRoom.free_slot`／`iter_unique_char_name_suffixes` | 頻道預設 `max_load=100`（可由頻道 JSON 覆寫）；房間 `2/4/6` 人、左隊 slots `0..2`／右隊 `5..7`；每帳號建立上限預設 **3**（CLI 可設 `1..3`）；撞名後綴共用 `2..999` | 2/4/6 與 0..2/5..7 對應客戶端 8 槽 UI，房間大小不可擴；三槽為客戶端最大值，只允許營運下調；suffix `2..999` 是集中且有回歸的有限搜尋政策，避免重複迴圈漂移 | ✅ **H-16 收口**：`MAX_CHARACTER_SLOTS=3` 單一上限；`--max-characters`／`ServerConfig.max_characters_per_account` 同時控制 `6135.can_create` 與 `8036/6201` 建角拒絕；JSON channel max_load 與共用 suffix iterator 已有測試 |
 | **H-17** | UDP Relay 資源與安全上限 | `server/p2p_relay.py:P2PRelayManager/RelayPair` | `max_pairs=256`（允許 `1..4096`；每對 2 個 ephemeral UDP socket）、`idle_timeout=180s`（允許 `10..86400s`）、`max_packet=4096B`（不高於 ENet datagram ceiling）、同 canonical IPv4 允許 port migration；direct `idle_timeout` 拒絕 bool／string coercion | 僅雙向打洞皆 `recv_cnt==0` 才分配；空來源 whitelist fail-closed，只接受玩家已驗證 IPv4（IPv4-mapped server peer 正規化、native IPv6 拒絕）；`max_packet=4096` 於 relay ingress 強制丟棄超長 datagram。**已知降級代價**：若 `--no-p2p-relay` 或對稱 NAT 大規模用罄 256 對，`start_handshake` 記 warning 續走直連，該 Client 會等滿 `--p2p-client-timeout`（預設 **16s**）於 `32115` 超時才中止全房（R12 F-41 起會正確送 `6025{-2}` 解鎖） | ✅（設定／CLI bounds、direct timeout type rejection、pair admission、canonical IPv4 whitelist/drop、reuse/reset/close clearing 與 loopback relay 均有 regression） |
@@ -1244,7 +1266,18 @@ reader，L360615）、`sub_74B5C0`／`sub_6CC280`／`sub_7B8550`（下單幣別�
 
 ### 3.2 `clientoption.opt` 全域旗標依賴（伺服器行為會隨客戶端設定改變）
 
-Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE 顯示 `0x005C8FB4` 的 unconditional jump 直接跳到 `0x005C9E78` epilogue，略過 `0x005C8FB9..0x005C9E77` profile-read body。該 body 含全部 119 個 `GetPrivateProfileIntA` IAT calls；`WinMain` 僅見 direct call 到 function entry，whole-file direct CALL/JMP/conditional-branch scan 未找到進入 body 的 direct transfer。非 `.text` sections bytewise dword scan 未找到指向該 function span 的絕對 pointer；computed／indirect entry 與 runtime writes 仍未證。**本 checkout 未附 `clientoption.opt`**，相關 BSS image 初值是 0，但都不能證明 client 有讀取該檔或 effective flags 的 runtime 最終值。下表的 `0` 僅表示 PE/BSS 初值；服務端無法讀取／驗證各連線本地 `.opt`。只有每個 client 的 effective `m_Readybutton` 經 runtime 確認非零時，才可開 `--require-ready`；混用旗標 client 不在已驗證矩陣內。`m_Hsserverinterlock=1` 的 Slot C `1031` re-auth wire 已支援，但 HackShield 主動金鑰／心跳驗證未實作；`m_Privateroomview`／`m_Replay` 尚未端到端驗證；`dword_11B68EC` 只切換客戶端命令 UI，不是授權來源（伺服器以 GM 帳號／ACL 驗權）。下表共 **15 列、涵蓋 17 個 BSS 位址**（前 11 列為既有盤點，末 4 列為第九輪補充，其中 Result 加成列含 3 個位址；部分為無 INI 寫入者或內部狀態的 BSS 旗標，一併列出以標示 server 對本地旗標的驗證邊界，見 H-26）。
+Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE 顯示 `0x005C8FB4` 的 unconditional jump 直接跳到
+`0x005C9E78` epilogue，略過 `0x005C8FB9..0x005C9E77` profile-read body。該 body 含全部 119 個 `GetPrivateProfileIntA`
+IAT calls；`WinMain` 僅見 direct call 到 function entry，whole-file direct CALL/JMP/conditional-branch scan 未找到進入
+body 的 direct transfer。非 `.text` sections bytewise dword scan 未找到指向該 function span 的絕對 pointer；
+computed／indirect entry 與 runtime writes 仍未證。**本 checkout 未附 `clientoption.opt`**，相關 BSS image 初值是 0，
+但都不能證明 client 有讀取該檔或 effective flags 的 runtime 最終值。下表的 `0` 僅表示 PE/BSS 初值；
+服務端無法讀取／驗證各連線本地 `.opt`。只有每個 client 的 effective `m_Readybutton` 經 runtime 確認非零時，才可開
+`--require-ready`；混用旗標 client 不在已驗證矩陣內。`m_Hsserverinterlock=1` 的 Slot C `1031` re-auth wire 已支援，但
+HackShield 主動金鑰／心跳驗證未實作；`m_Privateroomview`／`m_Replay` 尚未端到端驗證；`dword_11B68EC` 只切換客戶端命令
+UI，不是授權來源（伺服器以 GM 帳號／ACL 驗權）。下表共 **15 列、涵蓋 17 個 BSS 位址**（前 11 列為既有盤點，末 4
+列為第九輪補充，其中 Result 加成列含 3 個位址；部分為無 INI 寫入者或內部狀態的 BSS 旗標，一併列出以標示 server
+對本地旗標的驗證邊界，見 H-26）。
 
 | 全域位址（BSS） | 名稱（字串於 `.data`） | PE/BSS image 初值 | 客戶端行為影響（VA / 行號） | 對伺服器的要求 |
 |---|---|---:|---|---|
@@ -1276,14 +1309,18 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
   為人工維護的中文註記字典（硬編碼在腳本內）。**任何 layout 修正都必須同步更新 `gen_docs_tables.py`
   並重新生成**，不可只手改
   markdown，否則下次生成會覆蓋回舊錯誤（第一輪同步 `6011/6012/6024/6046/6167/6168/8002/8024`；第二輪同步
-  `1003/1004/1023/4006/5503/6017/6022/6025/6026/6031/6032/6038/6039/6040/6099/6100/6173..6176/8009/8011/8013/32100..32112`；第三輪同步
+  `1003/1004/1023/4006/5503/6017/6022/6025/6026/6031/6032/6038/6039/6040/6099/6100/6173..6176/`
+  `8009/8011/8013/32100..32112`；
+  第三輪同步
   `4015/4016/6024/6197/8029/8064/8080/8082/8107/8710/8711/32117`；第四輪同步 `6011/6012`；第五輪同步
   `32100..32118`；第六輪同步 `32106/32107/7013` 與
   `4131/4132/6028/6029/6085/6200/7012/7051/7052/8063/8213/8214/8263/8802`；第七輪同步 `1003/1004/1031/1032`；第八輪同步
   `6061..6069`、`6070`、`6077`、`6079/6080`、`6095/6096`、`6101..6119`；**第九輪同步
-  `7415`、`5505..5508`、`40002`、`6053/6054`、`7064/7065`、`7071..7073`、`7075`、`8027/8028`、`8306`、`6393`、`8307/8308`、`8750/8751`；**第十輪同步
+  `7415`、`5505..5508`、`40002`、`6053/6054`、`7064/7065`、`7071..7073`、`7075`、`8027/8028`、`8306`、`6393`、
+  `8307/8308`、`8750/8751`；**第十輪同步
   `8002`（`@12` list_mode 勘誤）、`3001/3002`、`3007/3008`、`6009`、`6025`、`6033`（`@16/@20`
-  勘誤）、`5001/5002`（`type=12`）；第十一～十二輪同步 P1-A／F-36..F-41 相關鍵；第十三輪 R13 共 237 鍵；**第十四輪 R14 更新
+  勘誤）、`5001/5002`（`type=12`）；第十一～十二輪同步 P1-A／F-36..F-41 相關鍵；第十三輪 R13 共 237 鍵；**第十四輪 R14
+  更新
   `3001/3002/3007/3008/3450/5060/5061/6040/8024/8750/8751/40001`，`TCP_SEM` 現為 240 鍵****）。**另注意**：舊版
   `unpack_pgfn.py` 曾把 entry header 起點誤寫為 `@24`（20B header），正確格式為 `count@24`、自 `@28` 起
   `16B {nlen,data_off,data_len,next_off} + name[nlen] + data`（EOF-16 footer `'ICUS',1,0,0`），已修復並驗證全 811 個
@@ -1352,14 +1389,16 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     `build_8002_begin`/`build_6033`/`build_8024`/`build_6017_add_user`、`text.txt.utf8`
     錯誤碼全表核對、密碼房與大廳雙軌制靜態閉合；新增 **F-31..F-35**（含潛伏八輪的 **F-31**：`8002 @12=0` 使
     `room_no>=10`
-    全部隱形且無法翻頁；**F-32/F-33** 錯誤碼誤彈黑名單／虛擬 IP；**F-34** `6033` `@16/@20` 顛倒；**F-35** `chat_type=12`
+    全部隱形且無法翻頁；**F-32/F-33** 錯誤碼誤彈黑名單／虛擬 IP；
+    **F-34** `6033` `@16/@20` 顛倒；**F-35** `chat_type=12`
     被吞）、**D-19**（新版頁籤誤收 `8002 begin` 觸發 `sub_706C00` `NULL+8` 閃退）、**H-27..H-29**（五個 map
     preview 欄位按 signed i16 解讀、全負時房間列隱藏（`0xFFFF` 為 stock unset sentinel）、明交握 `len=0`
     未限長度與逐次重置 timeout、`sub_5EB290` base-layer S2C 數量原估 60、現校正為 69（66 個 hex
     case 標籤＋3 個整數比較））；結案 **D-18①**（密碼房純客戶端本地 `strcmp`，明文隨 `8002 @45` 廣播）；補證
     `7072`=80B（4B bitmask）。**R26 勘誤**：Result selectors1/2 的間接入口為
     `7052→A2E090→Game UI selector8→sub_69F1C0`；`A2EAD0/A2EB60` 是 Game UI events，不是 Result 上游。
-12. **第十一輪 P1-A 核心協定正確性與安全小修批次（✅ 已完成，詳見 §0.2）**：F-17/18/21/22/24/25/29/30/31/32/33/34/35 全數結案（13 項
+12. **第十一輪 P1-A 核心協定正確性與安全小修批次（✅ 已完成，詳見 §0/31/32/33/34/35
+    全數結案（13 項
     ✅），F-19（房內 `6017` 等級刷新）與 F-27（`7415`＋`5507→5508`）🔶 部分完成，H-08/H-10/H-28 ✅ 結案、H-25
     🔶；`server.test_smoke`
     擴充至 **21/21 全綠（零 ResourceWarning）**，`gen_docs_tables.py` 17 條註記與附錄 A/B 已同步重生。
@@ -1389,7 +1428,8 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     increment 僅送 kind=0；遵守 D-19（新版 tab 永不收
     `8002 subcmd=0`），`3002 mode=1` 固定設 `this+648=2`。Room `5060→5061` 裝／卸並以 `6017 op=1` 刷新；`8750→8751`
     房長觀戰開關由 `8024 @92` 同步；`6040{0}` 靜默 no-op；商城 GM op=1/4/5 即時 `6077`＋`6011`；新增
-    `--channels-json`、`--initial-bp/--initial-sp`、共用 `MAX_CHAR_LEVEL=45` 與 `INITIAL_ACCOUNT_UID` floor。R14
+    `--channels-json`、`--initial-bp/--initial-sp`、共用 `MAX_CHAR_LEVEL=45` 與
+    `INITIAL_ACCOUNT_UID` floor。R14
     新增 4 個 smoke tests。
 16. **第十五輪 M-19 RE 調查（本輪未新增 packet handler）**：以 `FreeStyleU_DEVM.exe.c` 的 `sub_85CDE0`／`sub_765ED0` 與
     `ActionSlot.txt` 核對後，確認 `6880/6882/6884` 是 ActionSlot 動作目錄／選取／購買，`6886/6888/6890/6892/6897`
@@ -1398,7 +1438,7 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     商品／價格與逐角色 ActionSlot 持有／裝備資料，沒有假造購買成功或新增空殼 handlers；`extra_slots`
     實際付費取得路徑仍待定位。修正 `6105{5}` 的 RE
     註解、保留其既有空清單相容回覆，並在 `test_r13_skillshop_and_myskillshop` 增加 kind-5 fallback 與 `6116` 5+2／20
-    上限回歸斷言。`py_compile` 通過、`python3 -W error::ResourceWarning -m unittest server.test_smoke`
+    上限回歸斷言。`py_compile` 通過、`python3 -t server.test_smoke`
     **32/32（60.259s）**；靜態對帳仍為 **414 常數 C2S／104 靜態 handlers／310 無 handler＋動態 `on_32118`（共 105
     `on_*`）**。
 17. **第十六輪 M-19 空狀態查詢＋S2C 位移勘誤**：新增嚴格 0B handler
@@ -1416,8 +1456,9 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     靜態＋動態 `on_32118`（110 個 `on_*`）、305 個未處理常數 PID。另追 PID `6829` sender `sub_794A70`（4B
     `{i32 0}`）：xref 有 0
     個直接 caller，C
-    source 僅有函式定義；PE 全映像未命中其 VA 指標，已抽取 vtable 也沒有該入口，仍無已知靜態觸發路徑（不排除未辨識的執行期間接呼叫）；client
-    S2C layout／共用 dispatcher 亦無 PID 6829 reader；它也不是 `CInterfaceLayer_PopupCompensation` vtable
+    source 僅有函式定義；PE 全映像未命中其 VA 指標，已抽取 vtable 也沒有該入口；
+    仍無已知靜態觸發路徑（不排除未辨識的執行期間接呼叫）；client S2C layout／共用 dispatcher 亦無 PID 6829 reader；
+    它也不是 `CInterfaceLayer_PopupCompensation` vtable
     slot（該類 slot 10
     是 `sub_793730`）。`ui_pop_compensation.pak:ui_pop_compensation.bml` 的三個 compensation 按鈕對應
     `sub_793730`，其程式只把本地選擇索引設為 0/1/2、更新兩個 UI 狀態欄位，再呼叫 `sub_7947E0`
@@ -1432,6 +1473,7 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     `6116.extra_slots`；這是 gated debug/test 指令證據，不足以證明公開付費交易。PID `6896` 的 Room
     binding 亦已獨立核實：`0080D250` 的
     case `0x1AF0` 派送到 `00843240`；reader 只在 `a2!=nullptr` 時依本地 roster iterator 讀每筆 36B、i16 N、再讀
+    N×13B，未使N、再讀
     N×13B，未使用長度參數或檢查剩餘 bytes，不能由此推單一完整 wire 長度。P2P 長度複核亦移除 VSLobby
     `32102/32114=42B`、`32112=54B`
     的未證實敘述：client handler 僅證明 `≥22/≥44B` 的讀取下界，`a4` 長度參數未被使用，完整 wire 長度仍待 builder/server
@@ -1441,7 +1483,7 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     `8036 sub=2→8037`，並覆蓋 171/173B 長度拒絕。
 19. **第十九輪 D-16 Game chat 靜態 RE＋server 回歸（已完成）**：`sub_A28430` `5002`→GamePlayGround slot 66
     `sub_97C940`→window 60 slot 40 `sub_933F60` event 0→UI slot 69 `sub_6974D0`。`type=4` 落入 generic path：已知
-    sender 的 participant-field equality branch 用 `T_INFO_CHAT_020`（sidecar
+    sender 的 participant-field AT_020`（sidecar
     `隊>%s> %s`）顯示非 9 訊息，不等分支 drop 非
     9；`type=9`
     是一般聊天／unknown-sender 路徑。由於欄位未符號化，只將 equality 解讀為同側依字串／player-list 脈絡推定；server 保留
@@ -1476,13 +1518,16 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     以 signed i16 判斷 row visibility，任何負值皆視為 unset，故拒絕 `map_id` 不在 `0..0x7FFF` 的值（含
     `0xFFFF`），`ServerConfig`、`--map-id` 皆 fail-fast。仍重複目前已知 map，不臆造未證實的 map
     pool；第二個 u16 雖 wire 填 0，client reader 在 `sub_8132F0` 讀取後未使用，其用途不下結論。H-26 當時將「stock
+    。H-26 當時將「stock
     clientoption 全 0」列為部署假設（歷史 operational assumption，非 runtime 讀取／effective-value 證據；後續靜態覆核見
     13 章 §4）；server 無法讀取／驗證本地 opt，只有每位 client 的 effective `m_Readybutton` 均經 runtime 確認非零才使用
-    `--require-ready`。該輪亦說明 1031 re-auth 與 HackShield active verification 的界線，以及 GM UI flag 不作授權。新增 naming／CP950／signed-i16 map-visibility regression；全 smoke 33/33、RE 17/17、audit／py_compile
-    通過。H-25 結案，H-27 轉 🔶（五槽語義待實機／RE 補證），H-26 維持 ⚠️（外部客戶端設定不可由 server 強制）。
+    `--require-ready`。該輪亦說明 1031 re-auth 與 HackShield active verification 的界線，以及 GM UI flag 不作授權。
+    新增 naming／CP950／signed-i16 map-visibility regression；全 smoke 33/33、RE 17/17、
+    audit／py_compile 通過。H-25 結案，H-27 轉 🔶（五槽語義待實機／RE 補證），
+    H-26 維持 ⚠️（外部客戶端設定不可由 server 強制）。
 23. **第二十三輪 H-04/H-14/H-16**：房號分配使用 `1..0x7FFFFFFF` 正 signed-i32 範圍，到最大值即繞回 `1`
     並跳過仍存活房號，避免
-    `struct.pack('<i')` overflow；官服如何重用／回收房號仍無客戶端或 server-side 證據，H-04 僅部分完成。ENet STUN
+    `struct.pack('<i')` overflow；官服如何戶端或 server-side 證據，H-04 僅部分完成。ENet STUN
     endpoint 的 retransmit interval/max、half-open/established idle timeout、peer total 與每 IP half-open
     cap 改為六項 CLI 可調且有界，stock defaults 維持 `0.25s/12`、`5s/20s`、`512/16`；100ms maintenance tick、MTU/window
     clamp 仍是協定／內部常數，H-14 結案但不宣稱完整
@@ -1511,7 +1556,8 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     layer vptr：Base／PlayGround／Practice character slot 65=`0x4D6F50`、slot 64=`0x486B30`。`sub_A60BC0` 只有
     `sub_A5E4E0` 直接 caller；VSLobby 的 `sub_A65D30`／`sub_A6A040`／`sub_A6B700` 以 mode 64 建
     `CLogicCharacterVSLobby`，其 slot 65=`0xAB8F50`；`sub_A60C70` 是另一個 slot 66（`+0x108`）呼叫。Character event
-    helpers `sub_967900`／`sub_96A950` 的 caller 分別為 PlayGround／Practice character update，也不會直接命中 Result
+    helpers `sub_967900`／`sub_96A950` 的 caller 分別為 PlayGround／Practice character update，
+    也不會直接命中 Result
     target。相對地，`CLogicLayer_Game`／`CLogicLayer_GamePlayGround` slot 64/65 才是
     `sub_A2EB60`／`sub_A2EAD0`；GamePractice 對這兩格覆寫為 `sub_9A0C10`／`sub_99FAD0`。直接 xref 仍為 0；network
     dispatcher `sub_A28430` 對 `7071/7073/7075/8306` 明示走前述 helpers，`5002` 走 slot 66（`+0x108`），未顯示對 slot
@@ -1521,7 +1567,7 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     鏈，也不據此宣稱間接上游不存在。第二十六至二十七輪已沿此方向追查 `7052` 的 logic／UI dispatch、frame
     lifecycle 與 Result parser 讀取下界，但仍未證明
     getter runtime vptr 或取得官方 event 1/2/3
-    payload；此鏈目前仍列為 D-15／M-17 未結案。**本輪當時僅更新 RE 文件，未改 server logic，亦未重跑
+    payload；此鏈目前仍列為 D-15／M-17 未結案。**本輪當時 server logic，亦未重跑
     M-19 或全量測試。**
 26. **第二十六輪 D-15／M-17 追查 7052 selector-8 下游並修正文檔**：`sub_A28430` 的 7052 case 呼 logic
     slot68（Game／GamePlayGround=`sub_A2E090`；GamePractice override=`sub_9A0800`），不是 slot80 no-op
@@ -1551,7 +1597,8 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
     mapping
     證據；runtime vptr 未證。重讀 `sub_7FF510`：selector1/2 分支不檢查 `a4`；first
     `u16@0=0`、兩個列表 count 均 0 時 selector1
-    的讀取下界為 `2+4+4+50=60B`，selector2 再有兩個 33B team-name blocks 共126B。Server `on_7051` 仍回 0B
+    的讀取下界為 `2+4+4+50=60B`，selector2 另有兩個 33B team-name blocks，共 126B。
+    Server `on_7051` 仍回 0B
     placeholder，官方
     7052 layout/builder、runtime receiver 與實際 Windows 越界行為未證；未改 wire behavior。同步更新
     `docs/05`、`docs/07`、D-15/M-17、README、`server/README`、`on_7051` 註解、`TCP_SEM` 並重生附錄。驗證：server smoke
@@ -1561,7 +1608,7 @@ Hex-Rays 對 `sub_5C8FB0`（`0x005C8FB0`, L238058）顯示空函式，但 raw PE
 28. **第二十八輪 sidecar regression 可重現性與盤點文件同步**：將 `test_text_sidecars` 改為直接從 `text_data.pak`
     讀取原始表，並在 temporary directory 產生 UTF-8
     sidecar；以明確的九表 inventory、嚴格 CP950/CP932 解碼、raw-byte 保留與 round-trip 檢查驗證，測試不再依賴被
-    `.gitignore` 排除的 `tools/re/extracted/`。同步更新 `tools/re/README.md` 的抽取／轉碼流程、`server/README.md`
+    `.gitignore` 排除的 `tools/re/extracted/`。同步更新 `tools/re/README.md` 的抽取ME.md`
     的現況與測試範圍，並將本章總覽與歷輪待辦移至第二十七輪之後。驗證：sidecar tests 3/3；合併
     `server.test_smoke`＋三組 RE tests 54/54；`py_compile`
     與 `audit_coverage.py` 通過。本輪只改善測試可重現性與文件一致性，沒有更動伺服器 runtime 或任何協定／政策假設。
@@ -1646,8 +1693,8 @@ report→Appendix 生成鏈 10/10 SHA-256
 重跑穩定；server smoke 34/34、RE 65/65、合併 99/99，`py_compile`、TCP codec self-test、`audit_coverage.py`、51 個
 authored-file whitespace audit、15 個 Markdown 檔 77 個本地 link/anchor targets、`git diff --check` 全通過。工作樹沒有
 Wine/Wine64/Xvfb，也沒有 pcap/pcapng/cap/ETL trace；M-15 基準執行檔 `FreeStyleU_DEVM.exe` SHA-256 為
-`c3c13963c663e24457997b9e83cb1d7ccc79eb4d300f93193cd9a08341813914`。其餘 29 個 issue 均受 stock-client runtime、官方
-builder／資料、身份證明或 client/protocol 改動等證據門檻限制；本輪不以推測結案、不新增 server handler、不改 wire
+`c3c13963c663e24457997b9e83cb1d7ccc79eb4d300f93193cd9a08341813914`。其餘 29 個 issue 仍需 stock-client runtime 證據
+或 client/protocol 改動等佐證；本輪不以推測結案、不新增 server handler、不改 wire
 behavior。
 
 第五十三輪另以 source scan 與 AST 再檢查 `server/`、`tools/re/` 的 TODO/FIXME/XXX/NotImplemented 標記及空 `for/while`
@@ -1675,11 +1722,13 @@ placeholder 稱為有效回覆。Table B 現為 41 個唯一 PID／34 列；`aud
 methods（含純
 read-only `if` logger）都在表內，並精確鎖定 log-only inventory、五個 response/fallback entries 與 row
 evidence，附有 mutation
-regression。同步修正計數語義：41 個列入有限行為／降級分類、餘 71 個只表示未列入該分類，不推定「有／無狀態變更」或完整度；`6046`、`6200/7012`
+regression。同步修正計數語義：41 個列入有限行為／降級分類、餘 71 個只表示未列入該分類，
+不推定「有／無狀態變更」或完整度；`6046`、`6200/7012`
 仍具有限 stateful behavior。`docs/09` 日期為 2026-12-05；F/M/D/H 非 ✅ 仍 29 項。沒有新增 handler、改 wire
 behavior 或生成
 layout／Appendix。最終驗證：server smoke 34/34、RE 67/67、合併 101/101、`compileall`、TCP codec
-self-test、coverage／51-file whitespace audit、77-target Markdown link/anchor scan 與 `git diff --check` 通過。
+self-test、coverage／51-file whitespace audit、77-target Markdown link/anchor scan
+    與 `git diff --check` 通過。
 
 **目前未結案項目與下一步（截至 2026-12-05；逐項 blocker／封存條件另見 [09 章](09-open-items-and-evidence.md)）**：
 
@@ -1751,7 +1800,8 @@ assertion 會使檢查失敗。再次重算後 F/M/D/H 仍有 29 個非 ✅ issu
 sends／112 靜態 handlers／302 無 handler、Table A 56/246、Table B 41 IDs／34 rows、129/129 symbolic records
 source-reviewed 均維持原值；另重掃 production Python AST，未見空函式、空迴圈或 `NotImplementedError` stub。其餘
 `pass`
-均留在已核對的 I/O／取消／資料解碼錯誤處理或刻意保留 unknown 的 parser 分支；無足夠 client/runtime、官方資料或身份協定證據可安全新增功能，故不把 29 個
+均留在已核對的 I/O／取消／資料解碼錯誤處理或刻意保留 unknown 的 parser 分支；無足夠 client/runtime、
+官方資料或身份協定證據可安全新增功能，故不把 29 個
 blocker 假裝結案，亦不改 server wire behavior。最終驗證：完整 smoke＋RE suite **101/101**、`compileall`、TCP codec
 self-test、`audit_coverage.py` 通過；audit 掃描 51 個 authored `.py/.md/.json` 無尾端空白，Markdown link/anchor scan
 **78
@@ -1828,14 +1878,16 @@ iterations 設定下限，沒有工作量上界；verify 亦用資料列內任�
 `dklen`，並只檢查 salt 非空，與新 hash 的 16B salt／32B SHA-256 hash 格式不完全一致。現新增唯一
 `MAX_PBKDF2_ITERS=1,000,000`（預設仍
 120,000、下限 1,000），集中 16B salt／32B digest 常數；hash/config/verify 共用 bounded iteration policy，verify 對
-bool／非整數、低於下限／超上限及錯誤 salt/hash 長度 fail-closed。ServerConfig 正規化同一個可變 config 物件（保留 start() 寫回 ephemeral
+bool／非整數、低於下限／超上限及錯誤 salt/hash 長度 fail-closed。ServerConfig 正規化同一個可變 config 物件（保留 start()
+寫回 ephemeral
 port
 的既有行為）；server CLI 先驗上限，storage passwd
 CLI 更在開啟／建立 DB 前拒絕超上限，避免失敗指令留下 DB／ID 副作用。另發現 `password_bytes` 用
 `errors="replace"`，管理端無法編碼的 Unicode 密碼會被折疊為 `?`；現改為 strict CP950
 encode、保留 32B／NUL 邊界並拒絕非文字。這只拒絕
 malformed／管理端不支援的 credential，不改合法 client wire 密碼格式。PBKDF2-HMAC-SHA256 單次 probe 在本 sandbox 約為
-120k=36ms、1m=298ms；這是單機量測，不是部署效能保證，也不等同登入速率／連線數限制，公網仍需邊界防護。新增 smoke 與 AST/mutation
+120k=36ms、1m=298ms；這是單機量測，不是部署效能保證，也不等同登入速率／連線數限制，公網仍需邊界防護。新增 smoke 與
+AST/mutation
 regressions，H-10/H-23
 文件明列政策範圍；完整回歸 **106/106**（server smoke 34＋RE 72）通過。F/M/D/H 非 ✅ issue 仍 29；Windows/Wine
 capture、官服資料、身份／reply semantics 等 blocker 未受此改動影響。本輪最終驗證：完整生成鏈 10/10
@@ -1879,21 +1931,24 @@ authored `.py/.md/.json` whitespace scan 通過。未新增 handler 或改 wire 
 cycle 是官服完整／合法 map pool。
 
 第六十四輪 H-27 edge-case audit 找到原本 fallback 用 `idx=-step` 令循環外的起始 `map_id`
-在左右兩個方向都跳到首項，與已明列的「右首項／左末項」相反。改為方向明確的起始索引：不在循環時向右從首項前一格開始，向左從首項開始，因此第一次操作分別選首／末項；正常循環內前後步進、既有預設與 wire
+在左右兩個方向都跳到首項，與已明列的「右首項／左末項」相反。改為方向明確的起始索引：不在循環時向右從首項前一格開始，
+向左從首項開始，因此第一次操作分別選首／末項；正常循環內前後步進、既有預設與 wire
 payload 均不變。擴充既有雙 client loopback smoke，覆蓋循環外起始值向右、向左及再進入循環後的步進；coverage
 audit 加入 fallback source assertion，mutation
 tests 確認退回舊公式或把文件改成錯方向會 fail。同步補充 07／08／09 章及 server README，H-27 仍 🔶，29 個非 ✅
 issue 不變，未新增
 handler／改 wire behavior。完整 unittest **109/109**（35 smoke＋74 RE）通過；coverage audit、`py_compile`、TCP
 codec、Markdown 80 個本地 link／anchor references 及 51 個 authored `.py/.md/.json` whitespace scan 通過；再跑完整
-index／inventory／TCP／P2P／Appendix 生成鏈時，10 個生成產物 hash 全數穩定。此修正只界定私服 fallback 行為，不證明預設或自訂清單是官服 map
+index／inventory／TCP／P2P／Appendix 生成鏈時，10 個生成產物 hash 全數穩定。此修正只界定私服 fallback 行為，
+不證明預設或自訂清單是官服 map
 pool，也不提供
 stock-client runtime evidence。
 
 第六十五輪完成 H-03 starter template 與 M-16 height-input
 normalization 的設定化、回歸及文件／coverage 對帳。`protocol.py` 統一 type `1..5`、position `0..2`、height `160..200 cm`
 與本地模板預設 `1/0/180`；`ServerConfig`／`main()`／三個 `--default-char-*`
-flags 共 60/60 接線並 fail-fast 驗證。這些預設仍只是私服相容政策，不是官服預設或 stock-client 驗證值。同步／非同步 starter
+flags 共 60/60 接線並 fail-fast 驗證。這些預設仍只是私服相容政策，不是官服預設或 stock-client 驗證值。同步／非同步
+starter
 helpers 僅在新帳號或
 auto-create 開啟時載入持久化空角色帳號套用模板；`--no-auto-create-char` 兩條路徑都保留空角色，M-16 explicit
 Win8/Win9 仍直接採用 client 提交的
@@ -1929,8 +1984,10 @@ handler 與 5 個 fallback 的 loopback evidence）均通過 audit；302 不等�
 302 個應實作功能。P2P 111 IDs 中 81 exact、`6501` 一筆 mismatch、29 no-counterpart、49 relay/H2C
 verified，仍依證據等級保留。完整測試
 **113/113**、warnings-as-errors compile、TCP codec、coverage audit 通過；RE 生成鏈 10/10 SHA-256 不變；目前 production
-server 為 7 個模組／10,713 行，smoke 為 5,126 行／35 案例。這輪沒有新的客戶端、官方 server/data、身份協定或 runtime 證據，故沒有安全依據新增猜測性 handler
-或宣告任何外部 blocker 結案。結果只能確認「已登錄清冊與現有證據對帳完整」，不能證明未知全集已窮盡，更不能稱「全專案無疑慮」。
+server 為 7 個模組／10,713 行，smoke 為 5,126 行／35 案例。這輪沒有新的客戶端、官方 server/data、身份協定或 runtime
+證據，故沒有安全依據新增猜測性 handler
+或宣告任何外部 blocker 結案。結果只能確認「已登錄清冊與現有證據對帳完整」，不能證明未知全集已窮盡，
+更不能稱「全專案無疑慮」。
 
 第六十八輪 H-30 將既有私服商城／技能公式保留為未列項目的 fallback，新增選配
 `ServerConfig.shop_policy_json`／`--shop-policy-json` version=1 JSON per-item overlay。只允許依現有 asset-verified item
@@ -1972,7 +2029,8 @@ default-deny 是已測本地政策，不會補出連線身份；opt-in／loopbac
 redirect 的風險，`--game-port`
 亦不改變此限制。這輪沒有取得 Windows/Wine stock-client capture、外網 trace、官方 server
 builder/data 或新身份協定；故沒有依鄰近 PID、靜態候選或
-loopback 結果新增猜測性 handler／語義，也沒有結案任何原有 29 項。此重核只能確認已登錄清冊與現有材料對帳一致，**不能證明未知全集已窮盡或全專案「完整且無疑慮」**。
+loopback 結果新增猜測性 handler／語義，也沒有結案任何原有 29 項。此重核只能確認已登錄清冊與現有材料對帳一致，
+**不能證明未知全集已窮盡或全專案「完整且無疑慮」**。
 
 2026-12-05 P2P follow-up（ENet mixed-endian／Stage 4 path 与 relay ownership）：`connectID` 明確按 LE
 u32，`peerID/flags` 與可選 `sentTime` 按 BE u16；client static `ntohs(+4)` 證據、server／fake
@@ -2185,7 +2243,8 @@ ceiling，兩者皆非已證官方／stock-client acceptance maximum。
 初始餘額、角色／legacy empty-account `points/cash` 的 DB load/save、`6011/6039/6077` builders；storage 的超界既有值
 fail-closed 且保留原 DB bytes，寫入超界則拒絕。比賽 BP reward 與 item-sale refund 飽和至 wire 上限，最大合法值的 packet
 layout
-不變。Regression：`test_r12_p2p_guards_cli_and_storage`、`test_invalid_character_json_fails_closed_without_data_loss`（含
+不變。Regression：`test_r12_p2p_guards_cli_and_storage`、
+`test_invalid_character_json_fails_closed_without_data_loss`（含
 character 與 account
 欄位）、`test_r13_itemshop_and_myitemshop`、`test_r13_room_modes_passwords_and_match_settlement`；H-11 source/test/docs
 mutation guard 已對帳。warnings-as-errors suite **137/137**（43 smoke＋94 RE）、`compileall`、TCP codec
@@ -2200,7 +2259,8 @@ S2C），其他 8 個主要產物首輪 hash
 `test_analyze_tcp`、完整 `audit_coverage.py`（含 825/954 靜態長度、805/805 inventory 已知長度、129 symbolic source
 review、所有 ID/handler 對帳）核驗，warnings-as-errors suite **139/139**（43 smoke＋96 RE）及 `compileall`
 通過。此處確認的是當前
-generator 輸出可重現與現有靜態／回歸條件一致；舊生成產物沒有版本庫前快照，首輪 hash 變更的逐欄位舊→新差異無法追溯，因此不宣稱舊輸出已完成 byte-level
+generator 輸出可重現與現有靜態／回歸條件一致；舊生成產物沒有版本庫前快照，首輪 hash 變更的逐欄位舊→新差異無法追溯，
+因此不宣稱舊輸出已完成 byte-level
 diff。`docs/09` 與
 README 已記載此 freshness 發現及測試／runtime 證據界線，`audit_coverage.py` 加入 mutation
 guard 防止把本地 139/139 或 loopback 誤報為
@@ -2222,7 +2282,8 @@ IDs／30 個非
 
 2026-12-05 PID `6038` parser-boundary follow-up：以 27 個 source-audited sender templates 的分支長度 regression 收斂
 server parser，精確接受 `sub=0/17B`、`1/21B|25B`、`5/21B`、`8/17B`、`10/17B|21B|25B`；subtype 8 是 case-8
-fallback，不能錯當未知型別。短 payload、錯誤 subtype/length 配對及未知 subtype 現記錄 metadata 並丟棄，不再因空 payload 被預設為
+fallback，不能錯當未知型別。短 payload、錯誤 subtype/length 配對及未知 subtype 現記錄 metadata 並丟棄，不再因空 payload
+被預設為
 `sub=0/name=""` 而觸發假的 `6039/5002` 回覆。加入合法矩陣、錯配／短／未知 parser assertions 與 loopback no-reply
 assertion；更新
 `docs/04`、本章 F-14/M-06、Appendix A 語義 generator 與
@@ -2307,11 +2368,17 @@ contract／data 與其他外部 blockers 維持未解；未改 server wire behav
 `build_tcp_report.py` → `analyze_p2p.py` → `gen_docs_tables.py` → `gen_packet_audit_matrix.py` → `gen_lua_build_map.py`
 → `asset_inventory.py` → TCP codec；此處未重解包／轉碼 source-exact text sidecars。對 15 個
 JSON／文字／Markdown 產物做前後 SHA-256 對照：首輪與工作樹原始快照相比有 3 個輸出不同——`tcp_layouts.json`
-`a3d1e6305cce36428099321019d4a85852a0053802718f25bca97d29625bf086`→`d2160827f316f7498423a187c2cf8a95987507ff71f82a481d716f327263899b`、Appendix
+`a3d1e6305cce36428099321019d4a85852a0053802718f25bca97d29625bf086`→
+`d2160827f316f7498423a187c2cf8a95987507ff71f82a481d716f327263899b`、
+Appendix
 A
-`2a4259229350191d3773b2daa503a843f0187f1e6d543931b1a8de60729de604`→`d1e455c0da55f5634d2fc8e9c8bb0d90b99ce7be5167e7c7b66c277ff86330be`、Appendix
+`2a4259229350191d3773b2daa503a843f0187f1e6d543931b1a8de60729de604`→
+`d1e455c0da55f5634d2fc8e9c8bb0d90b99ce7be5167e7c7b66c277ff86330be`、
+Appendix
 B
-`cbc2a3702f7608a9a474ae8e0a2b0c9c240c84f5b11457242527a54846c6672d`→`b251afc5fffb1d94078e1c8bca9777672b91c70878985efd231b3a4b7f793724`；其餘
+`cbc2a3702f7608a9a474ae8e0a2b0c9c240c84f5b11457242527a54846c6672d`→
+`b251afc5fffb1d94078e1c8bca9777672b91c70878985efd231b3a4b7f793724`；
+其餘
 12 個未變。第二次相同生成鏈 15/15 hashes 與首輪一致。因工作樹中的 `tools/re/` 與 `docs/`
 產物未追蹤，沒有可用的版本庫前置內容 snapshot；只保存了首輪前
 hash，故無法重建舊輸出的逐欄位差異，也不據此斷言舊內容錯誤。更新後 `audit_coverage.py`、完整 warnings-as-errors suite
@@ -2451,33 +2518,175 @@ smoke＋126 RE；audit tests 47/47；`test_smoke.py` 7,603 行）、item-archive
 **3/3 不變**；未重跑完整 source-derived generator chain。沒有執行 stock-client、外網或官方 server 驗證；F/M/D/H issue
 counts 與 wire behavior 未改。
 
-2026-12-05 Python server formatting/readability follow-up：以根目錄 `ruff.toml` 固定 100 欄格式政策，格式化全部 `server/*.py` 並排序 imports；另將超長協定註解與 docstring 拆行，未改 handler、wire format 或 runtime policy。`server/` 現為 **7 個正式模組共 14,997 行**（`fs_server.py` 7,627、`protocol.py` 2,679、`storage.py` 2,097、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,034 行／44 cases。Human-maintained Markdown prose reflowed at 120 columns while preserving tables; generated matrices, inventories and appendices remain generator-owned. Post-format verification: warnings-as-errors registered Python suite **171/171**（44 smoke＋127 RE；audit tests 48/48）、ItemShop/archive supplemental tests **7/7**、TypeScript `npm run typecheck`、Bun 1.4.5 **35/35（520 expect calls）**、`compileall`、TCP codec、完整 `audit_coverage.py`、`asset_inventory.py --check`、packet-matrix／Lua-lineage `--check`、本地 Markdown table shape scan（54,174 rows／0 mismatch）與設定略過 HTTP(S)／mailto／data links 的本地 link check 均通過；`gen_docs_tables.py` 重生 3 份 appendix 後 SHA-256 **3/3 不變**。Ruff executable 未安裝，因此未執行也不宣稱 Ruff format/lint 通過。沒有新增 stock-client、外網或官方-server evidence。
+2026-12-05 Python server formatting/readability follow-up：以根目錄 `ruff.toml` 固定 100 欄格式政策，格式化全部
+`server/*.py` 並排序 imports；另將超長協定註解與 docstring 拆行，未改 handler、wire format 或 runtime policy。`server/`
+現為 **7 個正式模組共 14,997 行**（`fs_server.py` 7,627、`protocol.py` 2,679、`storage.py` 2,097、`start_handshake.py`
+875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,034 行／44 cases。Human-maintained
+Markdown prose reflowed at 120 columns while preserving tables; generated matrices, inventories and appendices remain
+generator-owned. Post-format verification: warnings-as-errors registered Python suite **171/171**（44 smoke＋127 RE；
+audit tests 48/48）、ItemShop/archive supplemental tests **7/7**、TypeScript `npm run typecheck`、Bun 1.4.5 **35/35（520
+expect calls）**、`compileall`、TCP codec、完整 `audit_coverage.py`、`asset_inventory.py --check`、
+packet-matrix／Lua-lineage `--check`、本地 Markdown table shape scan（54,174 rows／0 mismatch）與設定略過
+HTTP(S)／mailto／data links 的本地 link check 均通過；`gen_docs_tables.py` 重生 3 份 appendix 後 SHA-256 **3/3 不變**。
+Ruff executable 未安裝，因此未執行也不宣稱 Ruff format/lint 通過。沒有新增 stock-client、外網或官方-server evidence。
 
-2026-12-05 storage readability follow-up: 拆分 `AccountStore.load_all()` 的角色 JSON／技能驗證、角色摘要組裝、owned-item UID
+2026-12-05 storage readability follow-up: 拆分 `AccountStore.load_all()` 的角色 JSON／技能驗證、角色摘要組裝、owned-item
+UID
 配置與序列化；主流程保留身分核對、帳戶組裝及單一原子修復交易。Malformed persisted JSON 仍 fail closed；新增 smoke
-檢查重複／legacy UID 重鑄、counter 落盤與 reload 穩定。本輪未改 schema、封包、登入政策或伺服器行為。`server/` 現為 **7 個正式模組共 15,058 行**（`fs_server.py` 7,627、`protocol.py` 2,679、`storage.py` 2,158、`start_handshake.py`
+檢查重複／legacy UID 重鑄、counter 落盤與 reload 穩定。本輪未改 schema、封包、登入政策或伺服器行為。`server/` 現為 **7
+個正式模組共 15,058 行**（`fs_server.py` 7,627、`protocol.py` 2,679、`storage.py` 2,158、`start_handshake.py`
 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,099 行／44 cases。
 
-Post-refactor verification: warnings-as-errors registered Python suite **171/171**（44 smoke＋127 RE；audit tests 48/48）、
+Post-refactor verification: warnings-as-errors registered Python suite **171/171**（44 smoke＋127 RE；audit tests
+48/48）、
 ItemShop/archive supplemental tests **7/7**、TypeScript `npm run typecheck`、Bun 1.4.5 **35/35（520 expect calls）**、
 `compileall`、TCP codec、完整 `audit_coverage.py`、asset inventory／packet-matrix／Lua-lineage freshness checks 均通過；
 `gen_docs_tables.py` 重生 3 份 appendix 後 SHA-256 **3/3 不變**。22 份專案 Markdown 的 table-shape scan 無欄數不符，
 local link check 通過（HTTP(S)、mailto、data links 略過）。Ruff executable 未安裝，因此未執行也不宣稱 Ruff format/lint
 通過。這些是目前 checkout 的本地證據，不替代 Windows/Wine stock-client、外網或官方 server 驗證。
 
-2026-12-05 clientoption Ready-policy wording follow-up：更新 `ServerConfig.require_ready` 註解與 `--require-ready` CLI help，明列 effective `m_Readybutton` 必須逐 client runtime-confirmed nonzero，且 `.opt` 內容不算確認；loopback smoke 註解不再把「stock clientoption 全 0」當事實。新增 AST audit／mutation regression 鎖住 `False` default、`store_true` opt-in 與 CLI runtime-evidence threshold。僅修正文案／audit，不改 wire behavior；沒有新 runtime flag evidence。本輪後 `server/` 現為 **7 個正式模組共 15,059 行**（`fs_server.py` 7,628、`protocol.py` 2,679、`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` **9,100 行／44 cases**。本地 server default 仍是不要求 Ready；只有全員 effective flag 經 runtime 確認後才應啟用 `--require-ready`。
+2026-12-05 clientoption Ready-policy wording follow-up：更新 `ServerConfig.require_ready` 註解與 `--require-ready` CLI
+help，明列 effective `m_Readybutton` 必須逐 client runtime-confirmed nonzero，且 `.opt` 內容不算確認；loopback smoke
+註解不再把「stock clientoption 全 0」當事實。新增 AST audit／mutation regression 鎖住 `False` default、`store_true`
+opt-in 與 CLI runtime-evidence threshold。僅修正文案／audit，不改 wire behavior；沒有新 runtime flag evidence。本輪後
+`server/` 現為 **7 個正式模組共 15,059 行**（`fs_server.py` 7,628、`protocol.py` 2,679、`storage.py` 2,158、
+`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` **9,100 行／44
+cases**。本地 server default 仍是不要求 Ready；只有全員 effective flag 經 runtime 確認後才應啟用 `--require-ready`。
 
-2026-12-05 TypeScript room-settings port and parity-ledger follow-up：加入 `6031` settings refresh、`6032` room size/game-mode update、`6040` private map-cycle control，並把 default room size/map ID/map cycle 接入經驗證的 `ServerConfig` 與 CLI。保留 Python handler 的兩種 `6032` 形狀、候選大小限制、team-capacity rejection、slot repacking、Ready reset、mode/sub-mode normalization、`6033/8024/8002` 更新次序、`6040` zero-direction no-op 與 off-cycle map stepping。新增 direct-room regressions；`npm run typecheck` 通過，Bun 1.4.5 **38/38（620 expectations；6 files）** 通過。新增 [`docs/typescript-port-ledger.md`](typescript-port-ledger.md) 記錄功能／資料／政策對照與 Python runtime 刪除門檻。這些是本機 TypeScript 實作測試，不是 stock-client、外網或官方-server 驗證；未刪除 Python runtime，Ready-policy 門檻維持不變。
+2026-12-05 TypeScript room-settings port and parity-ledger follow-up：加入 `6031` settings refresh、`6032` room
+size/game-mode update、`6040` private map-cycle control，並把 default room size/map ID/map cycle 接入經驗證的
+`ServerConfig` 與 CLI。保留 Python handler 的兩種 `6032` 形狀、候選大小限制、team-capacity rejection、slot repacking、
+Ready reset、mode/sub-mode normalization、`6033/8024/8002` 更新次序、`6040` zero-direction no-op 與 off-cycle map
+stepping。新增 direct-room regressions；`npm run typecheck` 通過，Bun 1.4.5 **38/38（620 expectations；6 files）**
+通過。新增 [`docs/typescript-port-ledger.md`](typescript-port-ledger.md) 記錄功能／資料／政策對照與 Python runtime
+刪除門檻。這些是本機 TypeScript 實作測試，不是 stock-client、外網或官方-server 驗證；未刪除 Python runtime，Ready-policy
+門檻維持不變。
 
-2026-12-05 cross-port request-shape／TypeScript title-route revalidation：`tcp_layouts.json` 的 C2S `6031` 三筆 sender records 均為 4B，`6173`／`6175` 各一筆均為 33B；Python `6031` 固定長度 guard 與 TS room regression 現只接受 source-derived shape，短／長請求均有本地 no-response 覆蓋。已移植的 TS `6173→6176` 房名變更加 lobby `8002(2)` 刷新、`6175→6174` 隊名廣播，對照 Python reference 的 CP950 truncation／Python whitespace strip、chief／playing gate 及 33B/41B builder offsets；user-authored title 不進 log。Route audit 對帳 Python AST `on_<PID>` 113 IDs、TS explicit numeric routes 32 IDs、Python-only 81 IDs 並鎖完整差集；81 是 route-set difference，不是 81 個已證實功能缺陷。重跑後 F/M/D/H 仍為 112 IDs／30 未結案；stock-client、官服與 runtime evidence 未新增。`server/` 現為 **7 個正式模組共 15,068 行**（`fs_server.py` 7,637、`protocol.py` 2,679、`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,122 行／44 cases。2026-12-05 本地收尾驗證：warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE；audit tests 49/49）、supplemental item-archive tests **7/7**、`item_archive_join.py`、`py_compile`、TypeScript `npm run typecheck`、Bun 1.4.5 **40/40（690 expect calls；6 files）**、完整 `audit_coverage.py`、asset inventory／packet-matrix／Lua-lineage freshness checks 與 TCP codec 均通過；完整 source-derived generator chain 連跑兩次，32/32 index／generated-doc／sidecar outputs SHA-256 一致；Markdown link/anchor/table audit（`markdown-it` 15.0.3＋`github-slugger` 2.0.0）覆蓋 23 份 authored Markdown、286 個 destinations、120 個 fragments（115 個 source-line、5 個 heading/HTML anchors）、134 張表／54,028 rows，無失效 path／fragment／欄數；另以 custom whitespace scan 覆蓋 99 個 authored text files，0 trailing spaces/tabs。兩項均排除 ignored `node_modules/`／extracted inputs。此前 2026-12-05 的 dated notes 保留為歷史快照；本段只記本輪重驗，不把 local evidence 升格為 stock-client、官方 contract、runtime／外網相容或未知已窮盡的證明。
+2026-12-05 cross-port request-shape／TypeScript title-route revalidation：`tcp_layouts.json` 的 C2S `6031` 三筆 sender
+records 均為 4B，`6173`／`6175` 各一筆均為 33B；Python `6031` 固定長度 guard 與 TS room regression 現只接受
+source-derived shape，短／長請求均有本地 no-response 覆蓋。已移植的 TS `6173→6176` 房名變更加 lobby `8002(2)` 刷新、
+`6175→6174` 隊名廣播，對照 Python reference 的 CP950 truncation／Python whitespace strip、chief／playing gate 及 33B/41B
+builder offsets；user-authored title 不進 log。Route audit 對帳 Python AST `on_<PID>` 113 IDs、TS explicit numeric
+routes 32 IDs、Python-only 81 IDs 並鎖完整差集；81 是 route-set difference，不是 81 個已證實功能缺陷。重跑後 F/M/D/H
+仍為 112 IDs／30 未結案；stock-client、官服與 runtime evidence 未新增。`server/` 現為 **7 個正式模組共 15,068
+行**（`fs_server.py` 7,637、`protocol.py` 2,679、`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、
+`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,122 行／44 cases。2026-12-05 本地收尾驗證：warnings-as-errors
+registered Python suite **172/172**（44 smoke＋128 RE；audit tests 49/49）、supplemental item-archive tests **7/7**、
+`item_archive_join.py`、`py_compile`、TypeScript `npm run typecheck`、Bun 1.4.5 **40/40（690 expect calls；6 files）**、
+完整 `audit_coverage.py`、asset inventory／packet-matrix／Lua-lineage freshness checks 與 TCP codec 均通過；完整
+source-derived generator chain 連跑兩次，32/32 index／generated-doc／sidecar outputs SHA-256 一致；Markdown
+link/anchor/table audit（`markdown-it` 15.0.3＋`github-slugger` 2.0.0）覆蓋 23 份 authored Markdown、286 個
+destinations、120 個 fragments（115 個 source-line、5 個 heading/HTML anchors）、134 張表／54,028 rows，無失效
+path／fragment／欄數；另以 custom whitespace scan 覆蓋 99 個 authored text files，0 trailing spaces/tabs。兩項均排除
+ignored `node_modules/`／extracted inputs。此前 2026-12-05 的 dated notes 保留為歷史快照；本段只記本輪重驗，不把 local
+evidence 升格為 stock-client、官方 contract、runtime／外網相容或未知已窮盡的證明。
 
-CP950 cross-runtime compatibility follow-up：對照 Python `cp950` 與 TypeScript 目前使用的 `iconv-lite` 0.6.3，65,792 個單／雙 byte decode inputs 中有 249 個差異（全為 `C6xx`／`C7xx`）；Python 嚴格 encoder 的 13,879 個可編碼 Unicode scalars 中有 260 個輸出差異（258 個 iconv-lite fallback 與 2 個 encoder alias 選擇）。新增 `cp950-overrides.ts`，讓 TS decode／encode 及 strict password、account-name、config validation 對齊 Python codec；房間標題 `6173→6176` regression 使用 `C6A1`（U+30FE）驗證不再變成 replacement／`?`。Exhaustive local differential comparison：65,792/65,792 decode inputs、13,879/13,879 encodable scalars，另加 126,990 個含差異 pair 的 3-byte context sequences，均完全符合 Python；`npm run typecheck` 通過，Bun 1.4.5 **40/40（690 expect calls；6 files）** 通過。Coverage audit 掃描 26 個 TypeScript files，0 個常見 unfinished-code 命中。此項只更正 TypeScript 對 Python reference codec 的本地相容性；不證明 stock-client 使用相同 codec，不更動 Python server、PID inventory、handler set 或官方 wire contract。
+CP950 cross-runtime compatibility follow-up：對照 Python `cp950` 與 TypeScript 目前使用的 `iconv-lite` 0.6.3，65,792
+個單／雙 byte decode inputs 中有 249 個差異（全為 `C6xx`／`C7xx`）；Python 嚴格 encoder 的 13,879 個可編碼 Unicode
+scalars 中有 260 個輸出差異（258 個 iconv-lite fallback 與 2 個 encoder alias 選擇）。新增 `cp950-overrides.ts`，讓 TS
+decode／encode 及 strict password、account-name、config validation 對齊 Python codec；房間標題 `6173→6176` regression
+使用 `C6A1`（U+30FE）驗證不再變成 replacement／`?`。Exhaustive local differential comparison：65,792/65,792 decode
+inputs、13,879/13,879 encodable scalars，另加 126,990 個含差異 pair 的 3-byte context sequences，均完全符合 Python；
+`npm run typecheck` 通過，Bun 1.4.5 **40/40（690 expect calls；6 files）** 通過。Coverage audit 掃描 26 個 TypeScript
+files，0 個常見 unfinished-code 命中。此項只更正 TypeScript 對 Python reference codec 的本地相容性；不證明 stock-client
+使用相同 codec，不更動 Python server、PID inventory、handler set 或官方 wire contract。
 
-2026-12-05 TypeScript starter-template configuration cross-port follow-up：將 TypeScript `ServerConfig` 的 local starter type／position／height 接至 bounded CLI（`1..5`／`0..2`／`160..200 cm`），並在 direct config 與 account-storage 建立路徑做同一範圍驗證。新帳號建立與 startup-backfill 的既有空帳號依 type 1–3／4–5 選取 item vectors，將 `char_type`、height、position、`items_json` 及 `owned_items_json` 同步寫入各自原子交易；`autoCreateCharacter=false`／`--no-auto-create-character` 不補空帳號，已有角色的帳號保持不變。這不是完整 Win8/Win9 character lifecycle。vectors 是目前資產過濾 Python `default_items(1..5)` 的 checked-in TypeScript snapshot，coverage audit 會於執行時逐型別重算對照，並核對 Python/TypeScript defaults、bounds、config/server/store wiring、tests 與 port ledger；不會改成未移植的動態 TypeScript catalog。新增五種 type 的 outfit／欄位／owned-item regression、existing-empty-account startup recovery、auto-create opt-out、無效 direct-store template fail-before-account-write、CLI 合法/非法 bounds 及 mutation guards。warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE；audit tests 49/49）、ItemShop/archive supplemental tests **7/7**、TypeScript `npm run typecheck` 與 Bun 1.4.5 **43/43（764 expect calls；6 files）** 通過；heuristic source-shape scan 現掃 27 個 TypeScript files、0 findings。這只結清此項已確認的 local TypeScript configuration/bootstrap parity，不新增 F/M/D/H IDs、不證明官方角色模板、stock-client runtime／外網相容，也不結清完整 character lifecycle、catalog parity 或既有 30 個未結案 issue。
+2026-12-05 TypeScript starter-template configuration cross-port follow-up：將 TypeScript `ServerConfig` 的 local starter
+type／position／height 接至 bounded CLI（`1..5`／`0..2`／`160..200 cm`），並在 direct config 與 account-storage
+建立路徑做同一範圍驗證。新帳號建立與 startup-backfill 的既有空帳號依 type 1–3／4–5 選取 item vectors，將 `char_type`、
+height、position、`items_json` 及 `owned_items_json` 同步寫入各自原子交易；
+`autoCreateCharacter=false`／`--no-auto-create-character` 不補空帳號，已有角色的帳號保持不變。這不是完整 Win8/Win9
+character lifecycle。vectors 是目前資產過濾 Python `default_items(1..5)` 的 checked-in TypeScript snapshot，coverage
+audit 會於執行時逐型別重算對照，並核對 Python/TypeScript defaults、bounds、config/server/store wiring、tests 與 port
+ledger；不會改成未移植的動態 TypeScript catalog。新增五種 type 的 outfit／欄位／owned-item regression、
+existing-empty-account startup recovery、auto-create opt-out、無效 direct-store template fail-before-account-write、CLI
+合法/非法 bounds 及 mutation guards。warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE；audit
+tests 49/49）、ItemShop/archive supplemental tests **7/7**、TypeScript `npm run typecheck` 與 Bun 1.4.5 **43/43（764
+expect calls；6 files）** 通過；heuristic source-shape scan 現掃 27 個 TypeScript files、0 findings。
+這只結清此項已確認的 local TypeScript configuration/bootstrap parity；不新增 F/M/D/H IDs，
+不證明官方角色模板、stock-client runtime／外網相容，
+也不結清完整 character lifecycle、catalog parity 或既有 30 個未結案 issue。
 
-2026-12-05 後續清冊／freshness 對帳：重建並二次 `--check` 後，當前 asset inventory 為 **2,749 client-origin files／2,481,165,787 bytes**，其中 **811 個 PGFN v2 archives／46,369 entries**、**1,938 loose files／476,886,337 bytes**；family／path／duplicate 統計仍為 101／43,683／1,156 groups（3,842 references；525 byte-identical、631 differing）。重生了 `tools/re/asset_inventory.json` 與附錄 D，將 Chapter 13 的舊 2,759／1,948 數字改為 current snapshot。Markdown link/anchor/table audit 重跑為 23 份文件、286 destinations、120 fragments（115 source-line、5 heading/HTML）、134 tables／54,016 rows，0 path／fragment／column-width errors；此前記載的 54,028 是 refresh 前的 parser snapshot。差異的精確輸入檔案來源未能由先前輸出復原，故不推斷十個檔案是刪除、改名或 scope 變更。完整本地刷新後 Python 172/172、supplemental item-archive 7/7、TypeScript typecheck、Bun 43/43（764 expect calls）、coverage／asset／packet／Lua freshness、py_compile、TCP codec 均通過；仍未取得 stock-client／官服／外部 runtime 證據，亦不宣稱 unknowns 已窮盡。
+2026-12-05 後續清冊／freshness 對帳：重建並二次 `--check` 後，當前 asset inventory 為 **2,749 client-origin
+files／2,481,165,787 bytes**，其中 **811 個 PGFN v2 archives／46,369 entries**、**1,938 loose files／476,886,337
+bytes**；family／path／duplicate 統計仍為 101／43,683／1,156 groups（3,842 references；525 byte-identical、631
+differing）。重生了 `tools/re/asset_inventory.json` 與附錄 D，將 Chapter 13 的舊 2,759／1,948 數字改為 current
+snapshot。Markdown link/anchor/table audit 重跑為 23 份文件、286 destinations、120 fragments（115 source-line、5
+heading/HTML）、134 tables／54,016 rows，0 path／fragment／column-width errors；此前記載的 54,028 是 refresh 前的 parser
+snapshot。差異的精確輸入檔案來源未能由先前輸出復原，故不推斷十個檔案是刪除、改名或 scope 變更。完整本地刷新後 Python
+172/172、supplemental item-archive 7/7、TypeScript typecheck、Bun 43/43（764 expect calls）、
+coverage／asset／packet／Lua freshness、py_compile、TCP codec 均通過；仍未取得 stock-client／官服／外部 runtime 證據，
+亦不宣稱 unknowns 已窮盡。
 
 
-2026-12-05 M-06/M-07 Room crosswalk follow-up：靜態反編譯與 sender metadata 對帳確認 `sub_825E40` Room `/invite` PID `4003` 為 19B `{i32 mode @0, char[15] target @4}`，該 slash sender 只產生 mode 0/1/2；同 PID 其他 15B／19B senders（含 mode 4）仍不推定為同一交易。Python parser 僅接受此 exact shape，Room handler 對同頻 Lobby 目標降級送 `5002 type=3`，不是原生好友邀請 UI `3505/3506`；`5503` 亦鎖 exact 15B／非空目標。新增 loopback 覆蓋合法模式解析、錯長／錯 mode／空目標／跨頻拒絕、kick 邊界，以及 M-07 legacy 密碼限制：Lobby `8002 @45` 明文由 client-local `strcmp` 比對，而 `8005{0, room_no}` 的 8B join 不含密碼，local server 因而不能獨立驗證。這些是靜態 RE 與本地 regressions，不是 stock-client/runtime capture 或 official server contract；原生 invite UI、其他 sender 語義與 M-15 仍未結案。`server/` 現為 **7 個正式模組共 15,101 行**（`fs_server.py` 7,650、`protocol.py` 2,699、`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,208 行／45 cases。warnings-as-errors registered Python suite **175/175**（45 smoke＋130 RE；audit tests 50/50）、supplemental item-archive tests **7/7** 均通過；source-derived generator chain 連跑兩次，37/37 generated/index/sidecar outputs SHA-256 穩定；sidecar、asset inventory、packet-matrix、Lua-lineage freshness checks、TCP codec 與 `py_compile` 通過。沒有新增 stock-client、runtime、外網或官方 server 證據，也不將本地 password-bypass regression 描述為官服已確認行為。
+2026-12-05 M-06/M-07 Room crosswalk follow-up：靜態反編譯與 sender metadata 對帳確認 `sub_825E40` Room `/invite` PID
+`4003` 為 19B `{i32 mode @0, char[15] target @4}`，該 slash sender 只產生 mode 0/1/2；同 PID 其他 15B／19B senders（含
+mode 4）仍不推定為同一交易。Python parser 僅接受此 exact shape，Room handler 對同頻 Lobby 目標降級送 `5002 type=3`，
+不是原生好友邀請 UI `3505/3506`；`5503` 亦鎖 exact 15B／非空目標。新增 loopback 覆蓋合法模式解析、錯長／錯
+mode／空目標／跨頻拒絕、kick 邊界，以及 M-07 legacy 密碼限制：Lobby `8002 @45` 明文由 client-local `strcmp` 比對，而
+`8005{0, room_no}` 的 8B join 不含密碼，local server 因而不能獨立驗證。這些是靜態 RE 與本地 regressions，不是
+stock-client/runtime capture 或 official server contract；原生 invite UI、其他 sender 語義與 M-15 仍未結案。`server/`
+現為 **7 個正式模組共 15,101 行**（`fs_server.py` 7,650、`protocol.py` 2,699、`storage.py` 2,158、`start_handshake.py`
+875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,208 行／45 cases。warnings-as-errors
+registered Python suite **175/175**（45 smoke＋130 RE；audit tests 50/50）、supplemental item-archive tests **7/7**
+均通過；source-derived generator chain 連跑兩次，37/37 generated/index/sidecar outputs SHA-256 穩定；sidecar、asset
+inventory、packet-matrix、Lua-lineage freshness checks、TCP codec 與 `py_compile` 通過。沒有新增 stock-client、runtime、
+外網或官方 server 證據，也不將本地 password-bypass regression 描述為官服已確認行為。
 
-2026-12-05 PID `20000` heartbeat parser follow-up：`tcp_layouts.json` 保留一筆目標版 sender record（len=0、條件式約每 20 秒發送）；本地 `on_20000` 僅在空 body 時回 `20001{0B}`，非空 body debug-log 後忽略，不回覆、不改狀態。Loopback 以 pre-auth 1B／4B malformed no-ACK、空 body ACK，以及 Lobby malformed no-ACK／帳號與 stage 不變、25 次正常 ACK 覆蓋。這是依靜態 sender 形狀設立的本地 parser policy，不證官服接受規則、stock-client malformed behavior 或其他版本相容；未結案 issue／外部證據缺口不因而減少。`server/` 現為 **7 個正式模組共 15,110 行**（`fs_server.py` 7,659、`protocol.py` 2,699、`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,240 行／45 cases。本輪 registered warnings-as-errors Python suite **175/175**（45 smoke＋130 RE；audit tests 50/50）、supplemental item-archive tests **7/7**、TypeScript `npm run typecheck` 與 Bun 1.4.5 **46/46（842 expect calls；6 files）** 通過；`audit_coverage.py`、`py_compile`、9/9 text sidecars、asset inventory、packet-matrix／Lua-lineage freshness checks、TCP codec self-test、authored whitespace audit 與 `git diff --check` 亦通過。未取得 stock-client、官服或 runtime 新證據；非 ✅ issue 集合不變。
+2026-12-05 PID `20000` heartbeat parser follow-up：`tcp_layouts.json` 保留一筆目標版 sender record（len=0、條件式約每 20
+秒發送）；本地 `on_20000` 僅在空 body 時回 `20001{0B}`，非空 body debug-log 後忽略，不回覆、不改狀態。Loopback 以
+pre-auth 1B／4B malformed no-ACK、空 body ACK，以及 Lobby malformed no-ACK／帳號與 stage 不變、25 次正常 ACK 覆蓋。
+這是依靜態 sender 形狀設立的本地 parser policy，不證官服接受規則、stock-client malformed behavior 或其他版本相容；未結案
+issue／外部證據缺口不因而減少。`server/` 現為 **7 個正式模組共 15,110 行**（`fs_server.py` 7,659、`protocol.py` 2,699、
+`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py`
+9,240 行／45 cases。本輪 registered warnings-as-errors Python suite **175/175**（45 smoke＋130 RE；audit tests 50/50）、
+supplemental item-archive tests **7/7**、TypeScript `npm run typecheck` 與 Bun 1.4.5 **46/46（842 expect calls；6
+files）** 通過；`audit_coverage.py`、`py_compile`、9/9 text sidecars、asset inventory、packet-matrix／Lua-lineage
+freshness checks、TCP codec self-test、authored whitespace audit 與 `git diff --check` 亦通過。未取得 stock-client、
+官服或 runtime 新證據；非 ✅ issue 集合不變。
+
+2026-12-05 PID `6008/6010` malformed-shape follow-up：`tcp_layouts.json` 的目標版靜態 records 對應 `6008` 兩個 4B sender
+與 `6010` 四個 21B sender；本地 handler 僅接受精確 payload 長度，其他長度 warning/drop、無 reply／無狀態變更。Loopback
+以 `6008` 0／3／5B 與 `6010` 0／4／20／22B malformed cases 驗證 no-reply/state stability；合法 `6008` 仍回 `6007`，合法
+21B `6010` 即使帶非零 opaque tail 仍進既有 `6009` 分支。`6010` tail 內容不作驗證。這只界定本地 parser policy；不證官服
+request contract、stock-client malformed behavior 或 runtime reachability，F/M/D/H issue 計數與外部證據缺口不變。
+`server/` 現為 **7 個正式模組共 15,124 行**（`fs_server.py` 7,673、`protocol.py` 2,699、`storage.py` 2,158、
+`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、`p2p_relay.py` 371）；`test_smoke.py` 9,306 行／46
+cases。warnings-as-errors registered Python suite **178/178**（46 smoke＋132 RE；audit tests 52/52）；新增的 M-19
+cross-document evidence guard、6008/6010 regression、coverage audit 與 `py_compile` 均通過。未取得 stock-client、
+runtime、外網或官方 server 新證據。
+
+2026-12-05 D-17 settlement readability/policy follow-up：將結算整理為獨立的 report-clamp、bounded-score、outcome 與
+per-player credit helpers；凍結實際 P2P Host 身分至延遲結算。Host 的個人 `7072` 得分先套 `2×cap` 再套隊分上限，
+並在收集寬限及結算持久化期間拒絕新開局，避免覆寫 pending roster/report snapshot。
+`7072` 是逐人自報；本地邏輯不做 ±6 Host/Client
+交叉核對或非 Host 共識 fallback，也不宣稱權威比分。新增兩個 smoke regressions，涵蓋 elected Host 與 room chief 不同、
+team-cap 次序，以及寬限窗開局拒絕。`server/` 現為 **7 個正式模組共 15,194 行**（`fs_server.py` 7,743、
+`protocol.py` 2,699、`storage.py` 2,158、`start_handshake.py` 875、`catalog.py` 660、`p2p_enet.py` 688、
+`p2p_relay.py` 371）；`test_smoke.py` 9,429 行／48 cases。
+
+2026-12-05 persistence diagnostics／asset-scope follow-up：再次逐一檢查 Python cleanup 中的 swallowed
+exceptions 時，發現 `AccountStore.close()` 既忽略 `wal_checkpoint(TRUNCATE)` 的 busy result，也吞掉 SQLite
+checkpoint errors；現在會對 busy、no-status 與 SQLite-error paths 發不含 DB path／exception text 的 warning，並照常
+關閉連線。F-28
+`_run_store_write()` 的 cancellation drain 原只取回 worker exception 以避免未取用警告，會悄悄掩蓋 cancelled
+save 的背景寫入失敗；現只記錄 exception class、不輸出 exception text，`save_async()` 仍恢復 dirty marker，之後可重試。
+Loopback regression 覆蓋成功／busy／無 status／error 四種 checkpoint 結果，以及取消後 worker failure 的隱私日誌與 dirty
+retry。此為本地可靠性／可觀測性修正，不變更 wire behavior 或 F/M/D/H 狀態。
+
+完整生成鏈期間第一次發現 `asset_inventory.py` 將 Ruff 建立的 5 個 `.ruff_cache/` 檔案誤列為 client-origin files；此為
+scanner scope bug，非 client asset corpus 增減。現將標準 tooling/cache/virtualenv directory components 加入排除集合，
+以 regression 覆蓋 `.ruff_cache`、其他 cache、build 與 virtualenv dirs，重生後回到 **2,748 files／811 PGFN v2
+archives／46,369 entries／1,156 duplicate-path groups**，不再列出 `.ruff_cache`。`server/` 現為 **7 個正式模組共
+15,255 行**（`fs_server.py` 7,778、`protocol.py` 2,699、`storage.py` 2,164、`start_handshake.py` 875、`catalog.py`
+660、`p2p_enet.py` 708、`p2p_relay.py` 371）；`test_smoke.py` **9,709 行／48 cases**。
+
+最終本地驗證：warnings-as-errors Python suite **180/180**（48 smoke＋132 RE；audit tests 52/52）、supplemental
+item-archive tests **7/7**、TypeScript typecheck 與 Bun 1.4.5 **46/46（842 expect calls）**、`audit_coverage.py`、
+py_compile、asset／packet-matrix／Lua／sidecar freshness checks、TCP codec，以及 Ruff README-prescribed
+format/select gates、`ruff check server tools/re --select F`（0 findings）與 Markdown link/table audit 均通過。
+`ruff check server tools/re --select ALL` 的 exploratory scan 有 **15,500 diagnostics**；這不是 README gate，也
+不是產品缺陷數；未盲目 autofix，不宣稱 full-Ruff clean。
+source-derived generator chain 連跑兩次，32/32 selected index/generated-doc/sidecar outputs SHA-256 穩定。
+沒有新增 client/server wire semantics；
+112 F/M/D/H IDs／30 個非 ✅ blockers 與所有 external/runtime evidence boundaries 維持不變。

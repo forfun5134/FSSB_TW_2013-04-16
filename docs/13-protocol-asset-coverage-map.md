@@ -44,9 +44,9 @@ source 與本地 server 結果放在同一張 evidence map，並列出尚未閉�
 
 ## 2. Checkout 與 PAK snapshot 的確切邊界
 
-`tools/re/asset_inventory.json`／[附錄 D](appendix-client-asset-index.md) 在目前 checkout 中索引 2,749 個 client-origin
-regular files（2,481,165,787 bytes），包含 811 個 PGFN v2 PAK（2,004,279,450 bytes、46,369
-entries）及 PAK 外 1,938 個 loose files（476,886,337 bytes）。機械 filename family 分組為 101 組；normalized
+`tools/re/asset_inventory.json`／[附錄 D](appendix-client-asset-index.md) 在目前 checkout 中索引 2,748 個 client-origin
+regular files（2,481,165,769 bytes），包含 811 個 PGFN v2 PAK（2,004,279,450 bytes、46,369
+entries）及 PAK 外 1,937 個 loose files（476,886,319 bytes）。機械 filename family 分組為 101 組；normalized
 path 有 43,683 個 unique keys，1,156 個
 duplicate-path groups／3,842 個 duplicate references，其中 525 組 payload identical、631 組不同。這些是此 scanner scope
 的完整性基線，不是歷史版本、官方發行包或 runtime mount set 的完整性證明。
@@ -81,7 +81,8 @@ map。`sub_58E1D0`（L207270–207398）有明確的
 名稱、先要求該 packed entry，再建立 XML loader 並傳入 `.\FSResource\<group>\<xml-leaf>`
 路徑。`sub_5E71C0`（L254371–254429；39 個 direct xref callers）與 `sub_5E73C0`（L254430–254470；135 個）都以
 `dword_11B67F0 == 1` 作為此 flag；前者成功後把 `.bml` stem 交給
-`sub_C1E0C0`，後者把回傳物件交給 `sub_C1D700`。§4 另由 PE entrypoint／CRT table 定位 default-1 initializer；但沒有 runtime trace
+`sub_C1E0C0`，後者把回傳物件交給 `sub_C1D700`。§4 另由 PE entrypoint／CRT table 定位 default-1 initializer；但沒有
+runtime trace
 證明 callback 已執行、flag 未覆寫或 reader branch 實際被選中。下表的
 **exact**＝同 family archive
 裡找到逐字相同 leaf；**case-only**＝只找到大小寫不同的 casefold 候選；**absent**＝在整份 PAK manifest／loose-file
@@ -197,7 +198,14 @@ requested leaf 可能是 optional、歷史外部 patch asset 或不完整 checko
 | Path／archive branches | `sub_B2EFA0` 的非零 mode branch 組 `Resource\\<group>\\<leaf>`，先走 filesystem helper；miss 後查 group archive，若查得 archive 再按 sorted entry name 搜尋。零 mode branch組 `FSResource\\<group>\\<leaf>` 並走 filesystem helper，該 branch 本文沒有 pack-manager lookup。若 default initializer 已執行且 flag 最終仍為 `1`，wrapper 傳入的 mode 才會是 `1` 並走前一 branch。 | `sub_B36370` 使用 `findfirst64i32`；傳入 `1` 時還有目錄列舉／遞迴 fallback。CRT callback 是否已執行、computed／indirect entry 或後續 flag 寫入、filesystem 命中與 branch 結果均未 runtime 觀察。 |
 | Pack leaf comparison | `sub_B32BC0` 的本文是 `strcmp(Str1, Str2)`；`sub_B2EFA0` 的 pack-index binary search 使用它比對 requested leaf，因此**該 archive-index path 是 case-sensitive**。 | 結論只限已檢查的 pack-index comparator；不外推至 Windows filesystem semantics、其他 reader 或全域 PAK mount/search precedence。 |
 
-PE 靜態資料確認 default-1 callback 已登記在 CRT `_initterm` 範圍，但不證明 CRT 曾執行。`WinMain` 對 `sub_5C8FB0` 的 direct entry 會由 `0x005C8FB4` 跳過所有 119 個 profile-read call；全檔直接 call／branch sweep 沒有找到進入 skipped body 的 direct transfer，非 `.text` sections 也沒有指向該 function span 的絕對 dword pointer。這仍不能排除未以固定 VA 表示的 computed／indirect entry 或 runtime writes，因此**不推定 `dword_11B67F0` 的最終值，也不把 repo 未附 `clientoption.opt` 當成該檔已被讀取或讀取結果為 0 的證據**。只有在某次 reader call 當下 mode 確為 `1` 時，這 9 個 case-only row 才會於 `Resource` filesystem helper miss、且相應 group archive lookup 成功並含該 leaf 時面臨精確大小寫 archive-index 比較；實際 filesystem／遞迴 fallback、group archive 是否已建立、`_ext` 命中與 table reader 結果仍未知。本地 snapshot 的 missing/case-only 不能升格為 client load failure 或官方 server 行為。
+PE 靜態資料確認 default-1 callback 已登記在 CRT `_initterm` 範圍，但不證明 CRT 曾執行。`WinMain` 對 `sub_5C8FB0` 的
+direct entry 會由 `0x005C8FB4` 跳過所有 119 個 profile-read call；全檔直接 call／branch sweep 沒有找到進入 skipped body
+的 direct transfer，非 `.text` sections 也沒有指向該 function span 的絕對 dword pointer。這仍不能排除未以固定 VA 表示的
+computed／indirect entry 或 runtime writes，因此**不推定 `dword_11B67F0` 的最終值，也不把 repo 未附 `clientoption.opt`
+當成該檔已被讀取或讀取結果為 0 的證據**。只有在某次 reader call 當下 mode 確為 `1` 時，這 9 個 case-only row 才會於
+`Resource` filesystem helper miss、且相應 group archive lookup 成功並含該 leaf 時面臨精確大小寫 archive-index 比較；實際
+filesystem／遞迴 fallback、group archive 是否已建立、`_ext` 命中與 table reader 結果仍未知。本地 snapshot 的
+missing/case-only 不能升格為 client load failure 或官方 server 行為。
 
 ## 5. 全部 27 個 `.txt` entry 的編碼與分布
 
@@ -277,10 +285,15 @@ stable 的聲明。模組範圍、啟動方式、目前已實作路徑與
 calls**（6 files）。有限房間子集含 `6031/6032/6040` 設定路由、`6031` 固定長度 guard，以及 `6173/6175`
 房間／隊名變更；測試對照 Python reference 的本地路徑，並涵蓋 codec vectors、模組測試及本地 TCP／SQLite 回歸。不證明
 stock-client 相容、官方 server contract、外網可達性，亦不代表 TypeScript port 已取代 Python reference。更完整的
-repository-local 測試與缺口索引見 [09 章](09-open-items-and-evidence.md) 及[TypeScript 移植清冊](typescript-port-ledger.md)；
-相關測試計數以 [`server-ts/README.md`](../server-ts/README.md) 與 [`tools/re/README.md`](../tools/re/README.md) 的當前清單為準。
+repository-local 測試與缺口索引見 [09 章](09-open-items-and-evidence.md)
+及[TypeScript 移植清冊](typescript-port-ledger.md)；
+相關測試計數以 [`server-ts/README.md`](../server-ts/README.md) 與 [`tools/re/README.md`](../tools/re/README.md)
+的當前清單為準。
 
-後續 CP950 codec follow-up：TS `npm run typecheck` 通過；Bun 1.4.5 **40 pass／0 fail／690 expect calls**（6 files）。Python `cp950` 與 `iconv-lite` 的 65,792 個單／雙 byte inputs、13,879 個 Python-encodable scalars，及 126,990 個差異 pair 周邊 3-byte contexts 作 exhaustive local differential comparison；所有映射相符。這只建立 TypeScript 對 repository Python reference 的本地 codec evidence，不代表 stock-client／官方 server mapping。
+後續 CP950 codec follow-up：TS `npm run typecheck` 通過；Bun 1.4.5 **40 pass／0 fail／690 expect calls**（6 files）。
+Python `cp950` 與 `iconv-lite` 的 65,792 個單／雙 byte inputs、13,879 個 Python-encodable scalars，及 126,990 個差異
+pair 周邊 3-byte contexts 作 exhaustive local differential comparison；所有映射相符。這只建立 TypeScript 對 repository
+Python reference 的本地 codec evidence，不代表 stock-client／官方 server mapping。
 
 `item_archive_join` 的 7 個 focused tests 是補充測試，與登錄的 Python suite 分開計數；它們只驗第 12 章的 read-only
 selector／manifest join，不證明 runtime asset winner。

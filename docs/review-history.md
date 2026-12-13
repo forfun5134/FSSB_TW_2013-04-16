@@ -10,7 +10,8 @@ change log. Historical claims retain their original evidence boundaries.
 
 ## Protocol documentation status and review notes
 
-> **狀態**：第一～三階段（協定逆向與文件化；啟動參數、角色槽位、頻道列表與換服進大廳〔06 章〕；房間列表、建房／進房、房長設定、`/kick`、離房與
+> **狀態**：第一～三階段（協定逆向與文件化；啟動參數、角色槽位、頻道列表與換服進大廳〔06 章〕；房間列表、建房／進房、
+> 房長設定、`/kick`、離房與
 > `8107`/`4002` 回房／回大廳〔07
 > 章〕）、**第四階段伺服器端鏈路**（`32100..32115` 開局 P2P 控制交握＋ENet 1.1 變體 UDP
 > STUN／RTT＋最終 Host 評選＋對稱 NAT 透明 UDP relay〔03 章
@@ -38,12 +39,14 @@ change log. Historical claims retain their original evidence boundaries.
 > limit）。**第二十二輪 H-25/H-27**集中 wire-visible 名稱與 CP950-safe 撞名模板，並依
 > signed-i16 可見性拒絕負值／越界 map preview ID（`0xFFFF` 為 stock unset
 > sentinel）；H-26 當時以全員 stock clientoption
-> 作部署基線（歷史 operational assumption，不是 runtime 讀取／有效值證據；後續靜態覆核見 13 章 §4），客戶端 GM flag 不是伺服器授權。驗證：第二十二輪 `server.test_smoke` **33/33**（`-W error::ResourceWarning`
+> 作部署基線（歷史 operational assumption，不是 runtime 讀取／有效值證據；後續靜態覆核見 13 章 §4），客戶端 GM flag
+> 不是伺服器授權。驗證：第二十二輪 `server.test_smoke` **33/33**（`-W error::ResourceWarning`
 > 無
 > ResourceWarning）、RE 回歸測試 **17/17**（`test_analyze_tcp` 11/11、`test_switchwalk` 3/3、`test_text_sidecars`
 > 3/3）、`py_compile`、`audit_coverage.py`、RE 附錄重生及 whitespace
 > scan 均通過；第四十二輪重建完整 index→inventory→TCP/P2P
-> report→Appendix 產生鏈，10 個主要產物 SHA-256 前後一致；第四十三輪再重跑同鏈，10 個 hash 仍完全一致。第四十四輪再交叉核對 C2S
+> report→Appendix 產生鏈，10 個主要產物 SHA-256 前後一致；第四十三輪再重跑同鏈，10 個 hash 仍完全一致。
+> 第四十四輪再交叉核對 C2S
 > PID `6330/6343/6345` 的
 > 54
 > 筆 symbolic cursor sends（18 個 sender template）：`6330` 為 16/17B、`6343/6345` 為 15/16B conditional
@@ -125,7 +128,8 @@ change log. Historical claims retain their original evidence boundaries.
 > 2。Regression 覆蓋合法、低／超界／不可解析
 > iterations、salt/hash 長度與型別錯誤、未綁密碼、WAL 尚未 checkpoint 的讀取、輸出隱私、主 DB/WAL
 > bytes 不變、錯誤 schema／non-regular path exit 2 與 missing
-> path 不建立。實際部署 DB 仍不在此工作樹，未能代替部署者盤存量；預檢只驗存量欄位型別／長度／iterations，不驗證 digest 內容、密碼正確性或既有密碼的 CP950
+> path 不建立。實際部署 DB 仍不在此工作樹，未能代替部署者盤存量；預檢只驗存量欄位型別／長度／iterations，不驗證 digest
+> 內容、密碼正確性或既有密碼的 CP950
 > provenance。第六十五輪 H-03 完成可配置 auto-starter
 > template、同步／非同步新帳號與持久化空帳號自動建角／opt-out 回歸，以及 M-16 建角高度輸入正規化；私服
 > starter
@@ -246,7 +250,8 @@ change log. Historical claims retain their original evidence boundaries.
 >   suffix helper；RoomSummary／8024 preview 共用 packer，依 client signed-i16 可見條件拒絕不在 `0..0x7FFF` 的 map
 >   ID（含 `0xFFFF` unset），並在 `ServerConfig`／`--map-id` fail-fast。五個縮圖仍只重複已知 active map，不臆造 map
 >   pool；H-26 當時明示全員 stock `clientoption.opt` 作為部署假設、Ready opt-in 必須全員一致、HackShield／GM
->   flag 邊界（該 stock 全 0 假設不是 runtime evidence，後續由 13 章 §4 加上 static entry-path 限制）。驗證：smoke **33/33**、RE **17/17**、audit／compile 通過。
+>   flag 邊界（該 stock 全 0 假設不是 runtime evidence，後續由 13 章 §4 加上 static entry-path 限制）。驗證：smoke
+> **33/33**、RE **17/17**、audit／compile 通過。
 >
 > - **第二十三輪 H-04/H-14/H-16 收口**：房號以正 signed-i32 `1..0x7FFFFFFF` 遞增，到上限後繞回並略過 live IDs，避免 wire
 >   pack
@@ -307,13 +312,15 @@ change log. Historical claims retain their original evidence boundaries.
 >   sender/handler 路徑確認
 >   `6010→6009`，而 `6008→6007` 是另一流程；Appendix B 將 6009 原本由 `PID-1` 推得的 `6008` 取代為已確認的
 >   `6010`，並將全欄預設 `PID-1`
->   限定為候選索引、不是 request/reply 證據。D-08 的 43B 數值參數與 240B 自訂訊息分支已由文字資源、反編譯與 objdump 靜態交叉核實；未改 server 回覆政策。驗證
+>   限定為候選索引、不是 request/reply 證據。D-08 的 43B 數值參數與 240B 自訂訊息分支已由文字資源、反編譯與 objdump
+> 靜態交叉核實；未改 server 回覆政策。驗證
 >   smoke **34/34**、RE **26/26**、合併 **60/60**、`py_compile`、`audit_coverage.py` 與修改檔 whitespace scan 通過。
 > - **第四十輪 M-13 `6895/6896` roster 資料流交叉確認**：對照四個 `6895` sender（皆 0B）、四個 `6896` layer
 >   binding 與 source-exact reader；Lobby／Room／VSLobby 三個 reader 依本地 roster iterator 逐項讀 36B＋i16 N＋13N
 >   B，無總項數欄且無 payload 長度檢查，VSLobby
 >   第四
->   reader 是獨立的 4B（兩個 i16）狀態訊息格式。確認其非 ActionSlot；格式與最低讀取量不能跨四個 handler 合併，也不足以推造 server
+>   reader 是獨立的 4B（兩個 i16）狀態訊息格式。確認其非 ActionSlot；格式與最低讀取量不能跨四個 handler 合併，
+> 也不足以推造 server
 >   reply。新增兩個 RE regressions，未改 server 行為或 M-13 分類。當輪 smoke **34/34**、RE **28/28**、合併
 >   **62/62**、`py_compile`、`audit_coverage.py` 通過。
 > - **第四十一輪 P2P tokenizer／證據分級修正**：Hex-Rays `` `pseudo-function' ``
@@ -482,7 +489,8 @@ change log. Historical claims retain their original evidence boundaries.
 
 ## Python server README history
 
-> **目前範圍（第二十三輪後伺服器邏輯基準；第二十四至二十八輪為 RE／文件／測試補強；第二十九輪依 D-12 靜態證據補上本地 item-lock 與本地 BP
+> **目前範圍（第二十三輪後伺服器邏輯基準；第二十四至二十八輪為 RE／文件／測試補強；第二十九輪依 D-12 靜態證據補上本地
+> item-lock 與本地 BP
 > quote/refund 對齊；第三十輪修正
 > C2S sender 長度分析；第三十一輪補證 client-side S2C 6070 op=3 gift-result UI branch；第三十二輪依靜態 sender
 > callsites 加入 7064/7065 Game-only 固定長度 no-reply diagnostic
@@ -519,7 +527,8 @@ change log. Historical claims retain their original evidence boundaries.
 > 中三個依本地 roster 逐筆讀取動態欄位且無長度檢查，另一個 VSLobby handler 是獨立 4B 雙 i16
 > reader，證據不足以合併格式或新增 server reply；第四十一輪修正 P2P tokenizer 的 IDA pseudo-function
 > quote 誤解析並重生附錄 C，`1300` loop layout 對帳一致，`6501` 25B sender／22B reader
-> discrepancy 與靜態孤立候選狀態仍未結案。可由程式碼與協定證據安全完成的主鏈均已有實作／loopback 回歸，其餘保留為有界降級或待證，未依 PID 鄰近關係猜造 server
+> discrepancy 與靜態孤立候選狀態仍未結案。可由程式碼與協定證據安全完成的主鏈均已有實作／loopback 回歸，
+> 其餘保留為有界降級或待證，未依 PID 鄰近關係猜造 server
 > reply。最新分類：F 42 ✅／1 🔶；M 5 ✅／11 🔶／3 ⚠️；D 12 ✅／1 🔶／6 🔍；H 23 ✅／5 🔶／1 ⚠️／2 🔍；clientoption/BSS
 > 15 列／17 位址。 另新增 H-31：根目錄
 > `Option.ini` 有明文 updater credential 欄位與 `http://` scheme；hash-pinned launcher disassembly 已證明靜態讀取
@@ -587,7 +596,8 @@ change log. Historical claims retain their original evidence boundaries.
 > fallback：向右選首項、向左選末項，且覆蓋後續正常步進。靜態 `6040` sender 只證方向 ±1，預設清單仍不是官服 map
 > pool 證據，H-27 維持 🔶。coverage audit 與
 > mutation regression 對帳 code、smoke、docs/07／08／09 及設定摘要；第六十五輪 H-03 將 starter type／position／height
-> 設定化並覆蓋同步／非同步新帳號、持久化空帳號 auto-create/no-auto 與高度正規化；私服模板及高度容忍仍待官方／stock-client 證據。本地完整 suite 最新結果為 server
+> 設定化並覆蓋同步／非同步新帳號、持久化空帳號 auto-create/no-auto 與高度正規化；
+> 私服模板及高度容忍仍待官方／stock-client 證據。本地完整 suite 最新結果為 server
 > smoke 35/35、RE 78/78、合併 113/113；H-03 未新增 handler／封包欄位，M-16 height 值改寫限於私有未驗證 normalization
 > policy。 第六十八輪 H-30
 > 僅新增可選私服 per-item policy JSON
@@ -773,6 +783,21 @@ height 值改寫限於明列的私有未驗證 normalization policy。
 >     24/24、合併
 >     57/57。
 
-> **2026-12-05 clientoption static-entry follow-up**: Whole-file `objdump` direct-call/branch scan found no direct transfer into `sub_5C8FB0`'s body; its normal WinMain entry jumps from `0x005C8FB4` to epilogue `0x005C9E78`, skipping all 119 `GetPrivateProfileIntA` calls. No absolute dword pointer to the function span appeared in non-`.text` PE sections. Computed/indirect entry, runtime profile reads, effective flags and final global values remain unverified. Earlier “stock clientoption all-zero” wording is retained only as historical deployment assumption, not as a runtime conclusion; see [Chapter 13 §4](13-protocol-asset-coverage-map.md) and the revised H-26 discussion.
+> **2026-12-05 clientoption static-entry follow-up**: Whole-file `objdump` direct-call/branch scan found no direct
+> transfer into `sub_5C8FB0`'s body; its normal WinMain entry jumps from `0x005C8FB4` to epilogue `0x005C9E78`, skipping
+> all 119 `GetPrivateProfileIntA` calls. No absolute dword pointer to the function span appeared in non-`.text` PE
+> sections. Computed/indirect entry, runtime profile reads, effective flags and final global values remain unverified.
+> Earlier “stock clientoption all-zero” wording is retained only as historical deployment assumption, not as a runtime
+> conclusion; see [Chapter 13 §4](13-protocol-asset-coverage-map.md) and the revised H-26 discussion.
 
-> **2026-12-05 clientoption flag-evidence validation**: The PE import-table guard verifies `GetPrivateProfileIntA` at expected IAT `0x0106D16C`, alongside the `_initterm` invariant; this remains static artifact evidence only. The Ready-policy AST guard pins the `False` default, `store_true` opt-in, and all-client runtime-confirmation CLI guidance; no stock `.opt` values are assumed by the test comment. Final local checks passed: warnings-as-errors registered Python suite **172/172** (44 smoke + 128 RE; audit tests 49/49), supplemental archive tests **7/7**, Python compilation, TypeScript typecheck, Bun 1.4.5 **35/35** (520 expectations), full coverage audit, packet-matrix/Lua/asset freshness checks, TCP codec self-test, and authored-whitespace scan (67 files). Re-running `gen_docs_tables.py` left all three TCP/P2P appendices SHA-256 stable. The evidence boundary is unchanged: no effective client flags or runtime `m_Readybutton` value was established; computed/indirect entry and later writes remain unverified; the server cannot inspect local `.opt`; `--require-ready` remains gated on runtime confirmation for every client.
+> **2026-12-05 clientoption flag-evidence validation**: The PE import-table guard verifies `GetPrivateProfileIntA` at
+> expected IAT `0x0106D16C`, alongside the `_initterm` invariant; this remains static artifact evidence only. The
+> Ready-policy AST guard pins the `False` default, `store_true` opt-in, and all-client runtime-confirmation CLI
+> guidance; no stock `.opt` values are assumed by the test comment. Final local checks passed: warnings-as-errors
+> registered Python suite **172/172** (44 smoke + 128 RE; audit tests 49/49), supplemental archive tests **7/7**, Python
+> compilation, TypeScript typecheck, Bun 1.4.5 **35/35** (520 expectations), full coverage audit,
+> packet-matrix/Lua/asset freshness checks, TCP codec self-test, and authored-whitespace scan (67 files). Re-running
+> `gen_docs_tables.py` left all three TCP/P2P appendices SHA-256 stable. The evidence boundary is unchanged: no
+> effective client flags or runtime `m_Readybutton` value was established; computed/indirect entry and later writes
+> remain unverified; the server cannot inspect local `.opt`; `--require-ready` remains gated on runtime confirmation for
+> every client.

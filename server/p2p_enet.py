@@ -289,6 +289,22 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         self.transport = transport  # type: ignore[assignment]
         self._maintain_task = asyncio.get_running_loop().create_task(self._maintain_loop())
+        self._maintain_task.set_name("enet-stun-maintenance")
+        self._maintain_task.add_done_callback(self._on_maintain_task_done)
+
+    def _on_maintain_task_done(self, task: asyncio.Task[None]) -> None:
+        """Retrieve background maintenance errors without exposing exception text."""
+        if self._maintain_task is task:
+            self._maintain_task = None
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            LOG.error(
+                "[%s] ENet STUN maintenance task failed (%s)",
+                task.get_name(),
+                type(exc).__name__,
+            )
 
     def error_received(self, exc: Exception) -> None:
         # Windows/Linux may surface ICMP port-unreachable when a client closes right after 32103.
@@ -683,6 +699,10 @@ class ENetStunProtocol(asyncio.DatagramProtocol):
                         if out.has_sent_time:
                             sent_time = int(now * 1000) & 0xFFFF
                             struct.pack_into(">H", out.data, 6, sent_time)
-                        self._send_raw(peer.addr, out.data)
+                        try:
+                            self._send_raw(peer.addr, out.data)
+                        except OSError as exc:
+                            # A transient UDP send error must not kill peer expiry/retransmission.
+                            LOG.debug("ENet STUN retransmit send failed (%s)", type(exc).__name__)
         except asyncio.CancelledError:
-            pass
+            raise

@@ -194,7 +194,14 @@ class AssetInventoryBuildTests(unittest.TestCase):
             (root / "b.pak").write_bytes(make_pak([(b"dir/file.PNG", b"different")]))
             (root / "Option.ini").write_text("PRIVATE-LAUNCHER-CONFIG", encoding="ascii")
             (root / ".gitignore").write_text("ignored", encoding="ascii")
-            for excluded in ("docs", "server", "server-ts", "tools"):
+            (root / "ruff.toml").write_text("line-length = 100", encoding="ascii")
+            for excluded in (
+                "docs", "server", "server-ts", "tools", ".arena", ".cache", ".local",
+                ".mypy_cache", ".next", ".nox", ".npm", ".nuxt", ".output",
+                ".parcel-cache", ".playwright-cli", ".pytest_cache", ".ruff_cache",
+                ".svelte-kit", ".tox", ".turbo", ".venv", ".vite", "__pycache__",
+                "build", "coverage", "dist", "env", "node_modules", "out", "target", "venv",
+            ):
                 folder = root / excluded
                 folder.mkdir()
                 (folder / "ignored.pak").write_bytes(make_pak([(b"ignored", b"")]))

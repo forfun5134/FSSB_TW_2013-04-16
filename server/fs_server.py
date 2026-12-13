@@ -203,8 +203,8 @@ from server.protocol import (
     iter_unique_char_name_suffixes,
     normalize_currency_i32,
     normalize_p2p_bw_kbps,
-    parse_5001_with_layout,
     parse_4003_room_invite,
+    parse_5001_with_layout,
     parse_6038_query,
     parse_7072,
     parse_15001_request,
@@ -779,7 +779,7 @@ class ServerConfig:
     stat_collect_timeout: float = 2.0  # seconds between 7071 request and settlement commit
     request_stat_report: bool = False  # push S->C 7071 before 8107 (7072 is always accepted)
     max_match_play_sec: float = 900.0  # regulation + OT hard cap for credited play time
-    max_match_team_score: int = 200  # cross-checked Host-vs-Client final score cap
+    max_match_team_score: int = 200  # local cap on credited points per team
     max_stat_per_min: float = 8.0  # per-player per-counter rate cap (pts/reb/ast/stl/blk)
 
     @property
@@ -1139,6 +1139,7 @@ class GameRoom:
     result_timer: Optional[asyncio.TimerHandle] = field(default=None, repr=False, compare=False)
     handshake: Optional[GameStartHandshake] = field(default=None, repr=False, compare=False)
     host_account: str = ""
+    settlement_host_account: str = ""  # elected Host retained until this game's reports settle
     finish_votes: set[str] = field(default_factory=set, repr=False, compare=False)
     relays: set[frozenset[str]] = field(default_factory=set, repr=False, compare=False)
     last_seed: int = 0
@@ -1189,7 +1190,7 @@ class GameRoom:
         return None
 
     def can_start(self, allow_solo: bool, require_ready: bool = False) -> bool:
-        if self.playing or self.handshake is not None or not self.members:
+        if self.playing or self.handshake is not None or self.collecting_stats or not self.members:
             return False
         if require_ready and not all(m.ready or m.chief for m in self.members.values()):
             return False
@@ -1742,12 +1743,15 @@ class FreeStyleServer:
                     continue
                 except BaseException:
                     break
-            # Retrieve a completed worker exception; cancellation remains the caller-visible result,
-            # while save_async restores the dirty marker for the next retry.
+            # Retrieve a completed worker exception without exposing its message; cancellation
+            # remains caller-visible while save_async restores the dirty marker for retry.
             try:
                 worker.result()
-            except BaseException:
-                pass
+            except BaseException as exc:
+                LOG.warning(
+                    "account store worker failed during cancellation drain (%s)",
+                    type(exc).__name__,
+                )
             raise
 
     async def save_async(
@@ -2527,6 +2531,8 @@ class FreeStyleServer:
         room.playing = False
         room.finish_votes.clear()
         room.host_account = ""
+        if not can_settle:
+            room.settlement_host_account = ""
         self._release_room_relays(room)
         room.resize(room.max_players)  # compact slots if anyone left mid-match
         returned = 0
@@ -2558,71 +2564,88 @@ class FreeStyleServer:
                 room.collecting_stats = True
                 room.collect_seq = seq
                 task = loop.create_task(self._settle_after_grace(room, seq))
+                task.set_name(f"match-settlement-room-{room.room_no}-seq-{seq}")
                 room.collect_task = task
                 self._settle_tasks.add(task)
-                task.add_done_callback(self._settle_tasks.discard)
+                task.add_done_callback(self._on_settlement_task_done)
         return returned
+
+    def _on_settlement_task_done(self, task: asyncio.Task[None]) -> None:
+        """Retrieve background settlement errors and log metadata without exception text."""
+        self._settle_tasks.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            LOG.error(
+                "[%s] match settlement task failed (%s)",
+                task.get_name(),
+                type(exc).__name__,
+            )
 
     async def _settle_after_grace(self, room: GameRoom, seq: int) -> None:
         """Wait for C->S 7072 replies (sent in response to 7071 before 8107), then settle once."""
         try:
-            await asyncio.sleep(min(max(0.05, self.cfg.stat_collect_timeout), 3.0))
-        except asyncio.CancelledError:
-            # Shutdown path: still commit whatever valid reports arrived before cancelling.
-            if seq > room.settled_seq:
-                for name in self._settle_match_now(room, seq):
-                    acct = self.accounts.get(name)
-                    if acct is not None:
-                        try:
-                            await self.save_async(acct)
-                        except Exception:
-                            LOG.exception("failed to persist shutdown settlement for %r", name)
-            raise
+            try:
+                await asyncio.sleep(min(max(0.05, self.cfg.stat_collect_timeout), 3.0))
+            except asyncio.CancelledError:
+                # Shutdown path: still commit whatever valid reports arrived before cancelling.
+                if seq > room.settled_seq:
+                    for name in self._settle_match_now(room, seq):
+                        acct = self.accounts.get(name)
+                        if acct is not None:
+                            try:
+                                await self.save_async(acct)
+                            except Exception:
+                                LOG.exception("failed to persist shutdown settlement for %r", name)
+                raise
+
+            if seq <= room.settled_seq:
+                return
+            credited = self._settle_match_now(room, seq)
+            if not credited:
+                return  # no 7072 reports / no eligible participation -> zero extra packets
+            # Freeze the participant list before the first await; the collection gate remains
+            # active until this task has persisted and pushed the completed settlement.
+            participant_names = tuple(room.roster_snapshot)
+            touched_conns: list[ClientConnection] = []
+            for account_name in participant_names:
+                acct = self.accounts.get(account_name)
+                if acct is None:
+                    continue
+                try:
+                    await self.save_async(acct)
+                except Exception:
+                    LOG.exception("failed to persist post-match stats for %r", account_name)
+                conn = self.online.get(account_name)
+                if conn is not None:
+                    touched_conns.append(conn)
+            for conn in touched_conns:
+                acct = conn.account
+                if acct is None:
+                    continue
+                ch = acct.current_char()
+                if ch is None:
+                    continue
+                # 6077 is handled globally (sub_5F5110) AND in Room/Lobby/Shops; Room has no 6011.
+                conn.send(6077, build_6077(ch.sp, ch.bp))
+                if conn.stage == "room" and conn.room is not None:
+                    member = conn._room_member()
+                    if member is not None:
+                        conn.room.broadcast_6017(member.add_packet())
+                elif conn.stage == "lobby":
+                    conn.send(6011, build_6011(ch))
+                    if self.cfg.spawn_lobby_avatar:
+                        pkt = conn._lobby_user_pkt(conn)
+                        for peer in conn._lobby_peers():
+                            peer.send(6017, pkt)
         finally:
             if room.collect_task is asyncio.current_task():
                 room.collect_task = None
                 room.collecting_stats = False
-        if seq <= room.settled_seq:
-            return
-        credited = self._settle_match_now(room, seq)
-        if not credited:
-            return  # no 7072 reports / no eligible participation -> zero extra packets
-        # Persist & push updated BP/SP + refreshed room roster to participants.
-        touched_conns: list[ClientConnection] = []
-        for account_name in list(room.roster_snapshot):
-            acct = self.accounts.get(account_name)
-            if acct is None:
-                continue
-            try:
-                await self.save_async(acct)
-            except Exception:
-                LOG.exception("failed to persist post-match stats for %r", account_name)
-            conn = self.online.get(account_name)
-            if conn is not None:
-                touched_conns.append(conn)
-        for conn in touched_conns:
-            acct = conn.account
-            if acct is None:
-                continue
-            ch = acct.current_char()
-            if ch is None:
-                continue
-            # 6077 is handled globally (sub_5F5110) AND in Room/Lobby/Shops; Room has no 6011.
-            conn.send(6077, build_6077(ch.sp, ch.bp))
-            if conn.stage == "room" and conn.room is not None:
-                member = conn._room_member()
-                if member is not None:
-                    conn.room.broadcast_6017(member.add_packet())
-            elif conn.stage == "lobby":
-                conn.send(6011, build_6011(ch))
-                if self.cfg.spawn_lobby_avatar:
-                    pkt = conn._lobby_user_pkt(conn)
-                    for peer in conn._lobby_peers():
-                        peer.send(6017, pkt)
 
     def record_stat_report(self, conn: "ClientConnection", report: MatchStatReport) -> bool:
-        """Accept one 7072 report per player per game_seq (latest before settle wins only if
-        not yet collected; duplicates for an already-settled game_seq are ignored, D-17)."""
+        """Accept the first 7072 report per roster player and game_seq; ignore later duplicates."""
         room = conn.room
         acct = conn.account
         if room is None or acct is None:
@@ -2648,19 +2671,203 @@ class FreeStyleServer:
         )
         return True
 
-    def _settle_match_now(self, room: GameRoom, seq: int) -> set[str]:
-        """D-17 anti-cheat clamp + Host/Client score cross-check + idempotent EXP/BP/W-L credit.
+    def _clamp_match_statistics(
+        self,
+        snapshot: dict[str, tuple[int, int, str]],
+        reports: dict[str, MatchStatReport],
+        sec_cap: float,
+    ) -> tuple[dict[str, float], dict[str, tuple[int, ...]]]:
+        """Clamp reported play time and stats to the per-match local policy bounds."""
+        secs: dict[str, float] = {}
+        clamped: dict[str, tuple[int, ...]] = {}
+        for acct_name in snapshot:
+            report = reports.get(acct_name)
+            sec = min(max(0.0, report.play_seconds if report else 0.0), sec_cap)
+            # Players who never reported 7072 get 0 play credit (cannot farm by idling).
+            secs[acct_name] = sec
+            minutes = max(1.0 / 6.0, sec / 60.0)
+            per_cap = int(self.cfg.max_stat_per_min * minutes) + 5
+            raw_stats = report.stats14 if report else (0,) * 14
+            clamped[acct_name] = tuple(
+                max(0, min(int(value), per_cap * 3 if index == 0 else per_cap))
+                for index, value in enumerate(raw_stats)
+            )
+        return secs, clamped
 
-        Returns the set of account names whose character actually received credit.
+    def _bounded_match_scores(
+        self,
+        room: GameRoom,
+        seq: int,
+        host_account: str,
+        snapshot: dict[str, tuple[int, int, str]],
+        reports: dict[str, MatchStatReport],
+        clamped: dict[str, tuple[int, ...]],
+        sec_cap: float,
+    ) -> list[int]:
+        """Apply local team-score and elected-Host contribution caps to 7072 reports."""
+        team_scores = [0, 0]
+        for acct_name, (team, _char_id, _char_name) in snapshot.items():
+            team_index = 1 if team == 1 else 0
+            team_scores[team_index] += clamped[acct_name][0]
+
+        # 7072 carries each player's own counters, not an independent team-score consensus.
+        # Keep the elected Host identity from game start; room.host_account is cleared at end.
+        if host_account in snapshot and host_account in reports:
+            host_team = 1 if snapshot[host_account][0] == 1 else 0
+            host_points = clamped[host_account][0]
+            host_cap = int(self.cfg.max_stat_per_min * max(1.0, sec_cap / 60.0)) * 2
+            if host_points > host_cap:
+                LOG.warning(
+                    "room %d seq=%d Host %r stat anomaly (host_pts=%d cap=%d); clamping",
+                    room.room_no,
+                    seq,
+                    host_account,
+                    host_points,
+                    host_cap,
+                )
+                team_scores[host_team] -= host_points - host_cap
+
+        return [min(max(0, score), self.cfg.max_match_team_score) for score in team_scores]
+
+    @staticmethod
+    def _match_outcome(
+        snapshot: dict[str, tuple[int, int, str]],
+        reports: dict[str, MatchStatReport],
+        secs: dict[str, float],
+        clamped: dict[str, tuple[int, ...]],
+        team_scores: list[int],
+    ) -> tuple[bool, int, str]:
+        """Return (has_result, winning_team, MVP account) from the bounded team scores."""
+        has_result = (
+            len(reports) > 0
+            and any(secs[acct_name] >= 20.0 for acct_name in reports)
+            and team_scores[0] != team_scores[1]
+            and max(team_scores) > 0
+        )
+        winning_team = 0 if team_scores[0] > team_scores[1] else 1
+        # MVP on winning team: pts + 1.5*reb + 1.5*ast (stats14[0], [1], [2]).
+        mvp_account = ""
+        if has_result:
+            mvp_account = max(
+                (
+                    acct_name
+                    for acct_name in snapshot
+                    if (1 if snapshot[acct_name][0] == 1 else 0) == winning_team
+                ),
+                key=lambda acct_name: (
+                    clamped[acct_name][0]
+                    + 1.5 * clamped[acct_name][1]
+                    + 1.5 * clamped[acct_name][2]
+                ),
+                default="",
+            )
+        return has_result, winning_team, mvp_account
+
+    def _credit_match_participant(
+        self,
+        room: GameRoom,
+        seq: int,
+        account_name: str,
+        roster_entry: tuple[int, int, str],
+        *,
+        has_report: bool,
+        seconds: float,
+        stats: tuple[int, ...],
+        has_result: bool,
+        winning_team: int,
+        mvp_account: str,
+    ) -> bool:
+        """Apply one eligible player's settlement and report whether a character was credited."""
+        if not has_report or seconds < 5.0:
+            return False
+        acct = self.accounts.get(account_name)
+        if acct is None:
+            return False
+        team, char_id, char_name = roster_entry
+        character = next((item for item in acct.chars if item.char_id == char_id), None)
+        if character is None:
+            return False
+
+        participation = min(1.0, seconds / 120.0)
+        won = has_result and (1 if team == 1 else 0) == winning_team
+        exp_gain = int(round((40 + 0.35 * min(seconds, 600)) * participation))
+        bp_gain = int(round((30 + 0.20 * min(seconds, 600)) * participation))
+        if has_result:
+            exp_gain += 40 if won else 10
+            bp_gain += 60 if won else 20
+            if won and account_name == mvp_account:
+                exp_gain += 20
+                bp_gain += 50
+
+        level, exp = character.level, character.exp + exp_gain
+        while level < MAX_CHAR_LEVEL and exp >= exp_for_next_level(level):
+            exp -= exp_for_next_level(level)
+            level += 1
+        if level >= MAX_CHAR_LEVEL:
+            exp = min(exp, exp_for_next_level(MAX_CHAR_LEVEL) - 1)
+
+        totals = tuple(
+            old + new
+            for old, new in zip(
+                (tuple(character.stat_totals) + (0,) * 14)[:14],
+                stats,
+            )
+        )
+        stats22 = list((tuple(character.stats22) + (0,) * 22)[:22])
+        if has_result:
+            indices = (0, 2, 4) if won else (1, 3, 5)
+            for index in indices:
+                stats22[index] += 1
+
+        updated = replace(
+            character,
+            level=level,
+            exp=exp,
+            bp=min(MAX_CURRENCY_I32, character.bp + bp_gain),
+            wins=character.wins + (1 if has_result and won else 0),
+            losses=character.losses + (1 if has_result and not won else 0),
+            season_wins=character.season_wins + (1 if has_result and won else 0),
+            season_losses=character.season_losses + (1 if has_result and not won else 0),
+            points=max(0, character.points + (10 if won else (-5 if has_result else 0))),
+            play_time_sec=character.play_time_sec + int(seconds),
+            stat_totals=totals,
+            stats22=tuple(stats22),
+        )
+        acct.chars[acct.chars.index(character)] = updated
+        acct.sync_currency()
+        self.mark_dirty(acct)
+        LOG.info(
+            "settle room=%d seq=%d %s: won=%s sec=%.0f +EXP=%d (Lv%d, %d/%d) +BP=%d pts=%s",
+            room.room_no,
+            seq,
+            char_name,
+            won if has_result else "no-result",
+            seconds,
+            exp_gain,
+            level,
+            exp,
+            exp_for_next_level(level),
+            bp_gain,
+            stats[0],
+        )
+        return True
+
+    def _settle_match_now(self, room: GameRoom, seq: int) -> set[str]:
+        """Apply D-17 local clamps and idempotent EXP/BP/W-L credit to the frozen roster.
+
+        The score inputs remain client-reported; local caps do not establish authoritative
+        game results. Returns account names whose characters actually received credit.
         """
         if seq <= room.settled_seq:
             return set()
         room.settled_seq = max(room.settled_seq, seq)
         snapshot = dict(room.roster_snapshot)
+        host_account = room.settlement_host_account
+        room.settlement_host_account = ""
         reports = {
-            k: v
-            for k, v in room.stat_reports.items()
-            if k in snapshot and room.stat_seq.get(k) == seq
+            name: report
+            for name, report in room.stat_reports.items()
+            if name in snapshot and room.stat_seq.get(name) == seq
         }
         room.stat_reports.clear()
         room.stat_seq.clear()
@@ -2671,154 +2878,28 @@ class FreeStyleServer:
             self.cfg.max_match_play_sec,
             max(30.0, elapsed_wall * 1.5 + 15.0),
         )
-        clamped: dict[str, tuple[int, ...]] = {}
-        secs: dict[str, float] = {}
-        for acct_name in snapshot:
-            rep = reports.get(acct_name)
-            sec = min(max(0.0, rep.play_seconds if rep else 0.0), sec_cap)
-            # Players who never reported 7072 get 0 play credit (cannot farm by idling).
-            secs[acct_name] = sec
-            mins = max(1.0 / 6.0, sec / 60.0)
-            per_cap = int(self.cfg.max_stat_per_min * mins) + 5
-            vals = tuple(
-                max(0, min(int(x), per_cap * 3 if i == 0 else per_cap))
-                for i, x in enumerate(rep.stats14 if rep else (0,) * 14)
-            )
-            clamped[acct_name] = vals
-
-        team_sum = [0, 0]
-        for acct_name, (team, _cid, _cname) in snapshot.items():
-            t = 1 if team == 1 else 0
-            team_sum[t] += clamped[acct_name][0]
-        team_sum = [min(x, self.cfg.max_match_team_score) for x in team_sum]
-
-        # Host-vs-Client cross-check (D-17): Host is elected P2P authority, but its claimed
-        # team points must agree within +/-6 pts with the sum of non-Host reporters when any
-        # non-Host reported; otherwise fall back to the non-Host consensus (or 0 -> no W/L).
-        host_key = next(
-            (
-                a
-                for a, m in ((a, room.members.get(a)) for a in snapshot)
-                if m is not None and m.chief and a in reports
-            ),
-            None,
+        secs, clamped = self._clamp_match_statistics(snapshot, reports, sec_cap)
+        bounded_scores = self._bounded_match_scores(
+            room, seq, host_account, snapshot, reports, clamped, sec_cap
         )
-        non_host = [a for a in snapshot if a != host_key and a in reports and secs[a] > 0]
-        trusted_scores = team_sum
-        if host_key is not None and non_host:
-            nh_sum = [0, 0]
-            for a in non_host:
-                t = 1 if snapshot[a][0] == 1 else 0
-                nh_sum[t] += clamped[a][0]
-            host_pts = [0, 0]
-            for a in snapshot:
-                if a not in non_host:
-                    t = 1 if snapshot[a][0] == 1 else 0
-                    host_pts[t] += clamped[a][0]
-            # Each non-host sees the full game state; if all non-hosts agree with each other
-            # (they report their own counters) and Host's own contribution is wildly inflated,
-            # cap Host contribution to 2x per-cap.
-            host_cap = int(self.cfg.max_stat_per_min * max(1.0, sec_cap / 60.0)) * 2
-            if host_pts[0] > host_cap or host_pts[1] > host_cap:
-                LOG.warning(
-                    "room %d seq=%d Host %r stat anomaly (host_pts=%s cap=%d); clamping",
-                    room.room_no,
-                    seq,
-                    host_key,
-                    host_pts,
-                    host_cap,
-                )
-                over = [max(0, host_pts[t] - host_cap) for t in (0, 1)]
-                trusted_scores = [max(0, team_sum[t] - over[t]) for t in (0, 1)]
-
-        has_result = (
-            len(reports) > 0
-            and any(secs[a] >= 20.0 for a in reports)
-            and trusted_scores[0] != trusted_scores[1]
-            and max(trusted_scores) > 0
+        has_result, winning_team, mvp_acct = self._match_outcome(
+            snapshot, reports, secs, clamped, bounded_scores
         )
-        winning_team = 0 if trusted_scores[0] > trusted_scores[1] else 1
-        # MVP on winning team: pts + 1.5*reb + 1.5*ast (stats14[0], [1], [2]).
-        mvp_acct = ""
-        if has_result:
-            mvp_acct = max(
-                (a for a in snapshot if (1 if snapshot[a][0] == 1 else 0) == winning_team),
-                key=lambda a: clamped[a][0] + 1.5 * clamped[a][1] + 1.5 * clamped[a][2],
-                default="",
-            )
         credited: set[str] = set()
-        for acct_name, (team, cid, cname) in snapshot.items():
-            acct = self.accounts.get(acct_name)
-            if acct is None:
-                continue
-            ch = next((c for c in acct.chars if c.char_id == cid), None)
-            if ch is None:
-                continue
-            sec = secs[acct_name]
-            if acct_name not in reports or sec < 5.0:
-                continue
-            participation = min(1.0, sec / 120.0)
-            won = has_result and (1 if team == 1 else 0) == winning_team
-            exp_gain = int(round((40 + 0.35 * min(sec, 600)) * participation))
-            bp_gain = int(round((30 + 0.20 * min(sec, 600)) * participation))
-            if has_result:
-                exp_gain += 40 if won else 10
-                bp_gain += 60 if won else 20
-                if won and acct_name == mvp_acct:
-                    exp_gain += 20
-                    bp_gain += 50
-            level, exp = ch.level, ch.exp + exp_gain
-            while level < MAX_CHAR_LEVEL and exp >= exp_for_next_level(level):
-                exp -= exp_for_next_level(level)
-                level += 1
-            if level >= MAX_CHAR_LEVEL:
-                exp = min(exp, exp_for_next_level(MAX_CHAR_LEVEL) - 1)
-            totals = tuple(
-                a + b for a, b in zip((tuple(ch.stat_totals) + (0,) * 14)[:14], clamped[acct_name])
-            )
-            s22 = list((tuple(ch.stats22) + (0,) * 22)[:22])
-            if has_result:
-                if won:
-                    s22[0] += 1
-                    s22[2] += 1
-                    s22[4] += 1
-                else:
-                    s22[1] += 1
-                    s22[3] += 1
-                    s22[5] += 1
-            new_ch = replace(
-                ch,
-                level=level,
-                exp=exp,
-                bp=min(MAX_CURRENCY_I32, ch.bp + bp_gain),
-                wins=ch.wins + (1 if has_result and won else 0),
-                losses=ch.losses + (1 if has_result and not won else 0),
-                season_wins=ch.season_wins + (1 if has_result and won else 0),
-                season_losses=ch.season_losses + (1 if has_result and not won else 0),
-                points=max(0, ch.points + (10 if won else (-5 if has_result else 0))),
-                play_time_sec=ch.play_time_sec + int(sec),
-                stat_totals=totals,
-                stats22=tuple(s22),
-            )
-            idx = acct.chars.index(ch)
-            acct.chars[idx] = new_ch
-            acct.sync_currency()
-            self.mark_dirty(acct)
-            credited.add(acct_name)
-            LOG.info(
-                "settle room=%d seq=%d %s: won=%s sec=%.0f +EXP=%d (Lv%d, %d/%d) +BP=%d pts=%s",
-                room.room_no,
+        for account_name, roster_entry in snapshot.items():
+            if self._credit_match_participant(
+                room,
                 seq,
-                cname,
-                won if has_result else "no-result",
-                sec,
-                exp_gain,
-                level,
-                exp,
-                exp_for_next_level(level),
-                bp_gain,
-                clamped[acct_name][0],
-            )
+                account_name,
+                roster_entry,
+                has_report=account_name in reports,
+                seconds=secs[account_name],
+                stats=clamped[account_name],
+                has_result=has_result,
+                winning_team=winning_team,
+                mvp_account=mvp_acct,
+            ):
+                credited.add(account_name)
         return credited
 
     def _enter_game_now(self, room: GameRoom, *, host_account: str = "") -> None:
@@ -2830,6 +2911,7 @@ class FreeStyleServer:
             chief = next((m for m in room.members.values() if m.chief), None)
             host_account = chief.conn.account.account if chief and chief.conn.account else ""
         room.host_account = host_account
+        room.settlement_host_account = host_account
         room.finish_votes.clear()
         room.last_seed = 0
         room.stat_reports.clear()
@@ -3446,24 +3528,45 @@ class ClientConnection:
         except Exception:
             LOG.exception("[%s] unhandled connection error", self.label)
         finally:
-            if self.room is not None:
-                self.server.leave_room(self)
-            if self.account is not None:
-                self.server.mark_dirty(self.account)
-                if self.server.online.get(self.account.account) is self:
-                    await self.server.save_async(self.account)
-            # Remove lobby avatar BEFORE unregistering, using the presence flag (NOT stage,
-            # because on_6081 sets stage='switching' before close — F-30).
-            if self.server.online.get(self.account.account if self.account else None) is self:
-                self._leave_lobby_presence()
-            if self.account is not None and self.server.online.get(self.account.account) is self:
-                del self.server.online[self.account.account]
-            self.writer.close()
             try:
-                await self.writer.wait_closed()
-            except (ConnectionError, OSError):
-                pass
-            LOG.info("[%s] disconnected (stage=%s)", self.label, self.stage)
+                if self.room is not None:
+                    self.server.leave_room(self)
+                if self.account is not None:
+                    self.server.mark_dirty(self.account)
+                    if self.server.online.get(self.account.account) is self:
+                        try:
+                            await self.server.save_async(self.account)
+                        except Exception as exc:
+                            # save_async restores the dirty marker; do not let a disk error
+                            # bypass presence/online/socket cleanup or log exception text.
+                            LOG.warning(
+                                "[%s] account store save failed during disconnect (%s)",
+                                self.label,
+                                type(exc).__name__,
+                            )
+            finally:
+                # Cleanup must run even if persistence fails or cancellation interrupts the
+                # disconnect save. Remove lobby presence before unregistering (F-30).
+                try:
+                    if (
+                        self.server.online.get(self.account.account if self.account else None)
+                        is self
+                    ):
+                        self._leave_lobby_presence()
+                finally:
+                    try:
+                        if (
+                            self.account is not None
+                            and self.server.online.get(self.account.account) is self
+                        ):
+                            del self.server.online[self.account.account]
+                    finally:
+                        self.writer.close()
+                        try:
+                            await self.writer.wait_closed()
+                        except (ConnectionError, OSError):
+                            pass
+                        LOG.info("[%s] disconnected (stage=%s)", self.label, self.stage)
 
     # -- packet handlers ----------------------------------------------------
 
@@ -4017,7 +4120,14 @@ class ClientConnection:
 
     async def on_6008(self, p: bytes) -> None:
         """Channel list request (sub_631400, 0x00631400, L289641): 4B {i32 tab} -> 6007."""
-        tab = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        if len(p) != 4:
+            LOG.warning(
+                "[%s] malformed 6008 shape length=%d (expected 4B i32 tab); ignored",
+                self.label,
+                len(p),
+            )
+            return
+        tab = struct.unpack_from("<i", p, 0)[0]
         chans = self.server.live_channels()
         self.send(6007, build_6007_channels(tab, chans))
         LOG.info("[%s] 6008 tab=%d -> 6007 (%d channels)", self.label, tab, len(chans))
@@ -4029,8 +4139,15 @@ class ClientConnection:
         LOG.info("[%s] 15401 acct=%r -> 15402(1)", self.label, acct_name)
 
     async def on_6010(self, p: bytes) -> None:
-        """Enter channel (sub_6320D0, L289954): 21B {i32 channel_id, char[17] zeros} -> 6009."""
-        ch_id = struct.unpack_from("<i", p, 0)[0] if len(p) >= 4 else 0
+        """Enter channel (sub_6320D0, L289954): 21B {i32 channel_id, 17B tail} -> 6009."""
+        if len(p) != 21:
+            LOG.warning(
+                "[%s] malformed 6010 shape length=%d (expected 21B); ignored",
+                self.label,
+                len(p),
+            )
+            return
+        ch_id = struct.unpack_from("<i", p, 0)[0]
         acct = self.account
         if acct is None:
             return
@@ -5027,7 +5144,9 @@ class ClientConnection:
         if not room.can_start(self.cfg.allow_solo_start, self.cfg.require_ready):
             ready_list = [m.ready or m.chief for m in room.members.values()]
             c0, c1 = room.team_count(0), room.team_count(1)
-            if room.handshake is not None:
+            if room.collecting_stats:
+                why = "The previous match's statistics are still being collected."
+            elif room.handshake is not None:
                 why = "Game start is already in progress."
             elif not (c0 > 0 and c0 == c1) and not self.cfg.allow_solo_start:
                 why = (

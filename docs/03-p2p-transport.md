@@ -168,7 +168,8 @@
      address 僅接受可用 IPv4 literal。`sendto()` 正常返回才更新 `forwarded`／idle activity；同步失敗計入 `dropped`
      且不刷新 idle activity。這些計數表示本地 transport
      接受狀況，不代表遠端已收到 UDP。
-   - **F-39 加固**：來源白名單必須非空且 fail-closed，非白名單來源會被丟棄；同 key 分配沿用 pair 時清除已學對端位址，`RelayPair.close()`
+   - **F-39 加固**：來源白名單必須非空且 fail-closed，非白名單來源會被丟棄；同 key 分配沿用 pair 時清除已學對端位址，
+     `RelayPair.close()`
      同時清除
      `peer_addr`／`ports`。ENet STUN 端點（`p2p_enet.py`）拒收超過 **4096B** 的 datagram，只對已 ACK `VERIFY_CONNECT`
      的 peer 接受
@@ -235,7 +236,8 @@ ENet 接收入口：`IFSP2PNetClient::sub_C6FBE0`（`0x00C6FBE0`, L1023101，呼
 
 - **RakNet**：`sub_C70CE0`（client, L1023899）、`sub_C70FF0`（server broadcast, L1024051）、`sub_C710F0`（server
   unicast, L1024100，peer 表 `this+56`、stride 12、上限 12）：在 composer 資料前加上
-  **`0xD1`**，`RakPeer::Send(..., priority=HIGH(3)? /*內部常數*/, reliability=RELIABLE_ORDERED, channel=0, ...)`；broadcast 位址為
+  **`0xD1`**，`RakPeer::Send(..., priority=HIGH(3)? /*內部常數*/, reliability=RELIABLE_ORDERED, channel=0, ...)`；
+  broadcast 位址為
   `(-1, 0xFFFF, true)`。
 - **ENet**：`sub_C77A10(buf, len+1, 1)` = `enet_packet_create(..., ENET_PACKET_FLAG_RELIABLE)`（`0x00C77A10`,
   L1028916），`sub_C75450(peer, 0, packet)` = `enet_peer_send` channel 0（`0x00C75450`, L1026838），再呼叫 `sub_C77830`
@@ -326,7 +328,9 @@ initializer，而是對二進位 `.data` bytes 與 client readers
 > **實作現況（M-01）**：`server/p2p_enet.py` 已用純 Python `asyncio.DatagramProtocol` 實作上述 1.1 變體 datagram
 > header、40B/36B `CONNECT`/`VERIFY_CONNECT`、reliable ch0 序號去重與 ACK、逾時重傳與閒置清理，供 `32102`
 > STUN／RTT 探測使用（不需 fork ENet 即可服務 STUN
-> 端點）。接收端限制單一 UDP datagram 為 **4,096B**，並按 ENet variable-length fields 檢查
+> 端點）。100ms maintenance loop 對暫時 UDP send `OSError` 只記類別並繼續；maintenance task completion callback
+> retrieves unexpected exceptions，以 task name 與 exception class 診斷而不輸出 exception text。接收端限制單一 UDP
+> datagram 為 **4,096B**，並按 ENet variable-length fields 檢查
 > reliable/unreliable/unsequenced/fragment command 長度；`SEND_FRAGMENT` 尤其使用 `dataLength@cmd+6`（不是
 > `fragmentOffset@cmd+20` 的低位），且 parser 會拒絕宣告長於 datagram 的 command。這是伺服器 parser/resource
 > ceiling，不是宣稱完整 ENet transport，也不代表實作 fragment
@@ -348,7 +352,8 @@ initializer，而是對二進位 `.data` bytes 與 client readers
 assertions）；所有 abort/cancel 都由 `GameStartHandshake`
 釋放尚由握手擁有的 relay pair。成功後 pair 轉交 `room.relays`，`8107` 結束比賽時釋放；`FreeStyleServer.stop()`
 關閉 relay/STUN，啟動中 UDP bind 失敗則回滾已開的 TCP listener、timer 與 store。對應
-loopback：`test_stage4_p2p_start_handshake`、`test_stage4_symmetric_nat_udp_relay`、`test_r12_p2p_guards_cli_and_storage`。這些證明本地狀態／socket
+loopback：`test_stage4_p2p_start_handshake`、`test_stage4_symmetric_nat_udp_relay`、
+`test_r12_p2p_guards_cli_and_storage`。這些證明本地狀態／socket
 ownership regression，不替代 client capture 或 NAT 實測。
 
 ### 未連線 UDP 探測（`0x0A` 前綴）
@@ -391,7 +396,10 @@ control-flow 條件，不替 ID 指派官方 RakNet 名稱。
 - Peer lookup 成功時，原始 `Src` 與 byte count 交給 `sub_CA1A20`。該 helper 對 `Size<=1` 或 null pointer 直接回傳
   `1`（L1052675–1052676）；若它回傳 `0`，外層只有在完整 length predicate 成立時才建立一個 **8-bit、首 byte `0x19`**
   的 queued message，並交給
-  `sub_C85DB0`（L1035863–1035883）。Predicate 為：`(id!=0x0A || n>2) && (id!=0x0B || n>2) && (id!=0x11 || n>2) && (id∉{0x01,0x02,0x1B} || n<5) && (id!=0x2A || n>=400)`。本文只記錄條件及 byte
+  `sub_C85DB0`（L1035863–1035883）。Predicate 為：
+  `(id!=0x0A || n>2) && (id!=0x0B || n>2) && (id!=0x11 || n>2) &&
+  (id∉{0x01,0x02,0x1B} || n<5) && (id!=0x2A || n>=400)`。
+  本文只記錄條件及 byte
   value，不推定 `0x19` 的協定語義。
 - Peer lookup 未命中且 `Size<=512` 時，顯式分支包括：ID `0x01/0x02` 且恰為 5 bytes（`0x02` 另受 `sub_C823D0` gate）；ID
   `0x1B` 長度
@@ -459,7 +467,12 @@ control-flow 條件，不替 ID 指派官方 RakNet 名稱。
 - `sub_9A7F70`（`0x009A7F70`, L679219，f32→自訂 u16）與 `sub_A424B0`（`0x00A424B0`, L754627，自訂 u16→f32）：格式為
   **bit15 sign、bits 11..14 exponent（bias = 7）、bits 0..10 mantissa（11 bits，隱含前導 1）**。Hex-Rays 對 `sub_A424B0`
   的指數偏差反編譯曾顯示錯誤，已以 objdump 確認 bias 為 `7`。
-- **啟用 gate**：`dword_11B696C`（`m_Udpsizepacking`）與 **`dword_11B6A68`**。後者位於 `.bss` 且 image 初值為 0；本次 static direct-store scan 未找到對它的直接寫入。`m_Udpsizepacking` 的 profile-read/store bytes 位於 `sub_5C8FB0` 的 skipped body，而 ordinary entry 會由 `0x005C8FB4` 跳至 `0x005C9E78`。因此本地缺少 `clientoption.opt` 不證明該 key 已被讀取，BSS 初值也不等於 runtime 最終值（詳見 [08 章 §3.2](08-audit-gaps-and-hardcoding.md) 與 [13 章 §4](13-protocol-asset-coverage-map.md)）。只有在 runtime 兩個 gate 的實際值不足以啟用 packed branch 時，`C6F2C0`／`C6F880` 才會走 **4-byte `float`**；目前沒有實機/capture 證據可概括宣稱「實際線上所有封包」都採該格式。
+- **啟用 gate**：`dword_11B696C`（`m_Udpsizepacking`）與 **`dword_11B6A68`**。後者位於 `.bss` 且 image 初值為 0；本次
+  static direct-store scan 未找到對它的直接寫入。`m_Udpsizepacking` 的 profile-read/store bytes 位於 `sub_5C8FB0` 的
+  skipped body，而 ordinary entry 會由 `0x005C8FB4` 跳至 `0x005C9E78`。因此本地缺少 `clientoption.opt` 不證明該 key
+  已被讀取，BSS 初值也不等於 runtime 最終值（詳見 [08 章 §3.2](08-audit-gaps-and-hardcoding.md) 與
+  [13 章 §4](13-protocol-asset-coverage-map.md)）。只有在 runtime 兩個 gate 的實際值不足以啟用 packed branch 時，
+  `C6F2C0`／`C6F880` 才會走 **4-byte `float`**；目前沒有實機/capture 證據可概括宣稱「實際線上所有封包」都採該格式。
 
 ## 7. 錄影（Replay）環狀佇列
 

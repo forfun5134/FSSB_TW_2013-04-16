@@ -615268,12 +615268,6 @@
       "size_bytes": 0
     },
     {
-      "category": "other-client-input",
-      "path": "ruff.toml",
-      "sha256": "719557362456a2848728ec234781934fb2961387d45acb3c590a8067d1a115db",
-      "size_bytes": 18
-    },
-    {
       "category": "shader-or-rendering-input",
       "path": "shader/cartoon.bmp",
       "sha256": "2de7d4fe380827a05b8841ef025c1d281f5465fe8b94aa43cef9217c983e9147",
@@ -628104,8 +628098,8 @@
     },
     "case_only_entry_path_variants": 0,
     "casefold_archive_filename_collisions": 0,
-    "client_bytes": 2481165787,
-    "client_file_count": 2749,
+    "client_bytes": 2481165769,
+    "client_file_count": 2748,
     "duplicate_groups_byte_identical": 525,
     "duplicate_groups_with_differing_payloads": 631,
     "entry_count": 46369,
@@ -628131,7 +628125,7 @@
       "<noext>": 456
     },
     "local_duplicate_paths_inside_archive": 0,
-    "loose_bytes": 476886337,
+    "loose_bytes": 476886319,
     "loose_category_counts": {
       "anti-cheat-or-updater-runtime": {
         "bytes": 15300032,
@@ -628174,8 +628168,8 @@
         "files": 1
       },
       "other-client-input": {
-        "bytes": 1398531,
-        "files": 8
+        "bytes": 1398513,
+        "files": 7
       },
       "runtime-log-or-dump": {
         "bytes": 7276,
@@ -628220,7 +628214,6 @@
       ".ps": 1,
       ".sc-": 6,
       ".scd": 6,
-      ".toml": 1,
       ".txt": 5,
       ".ui": 1,
       ".v3-": 2,
@@ -628231,7 +628224,7 @@
       ".wmv": 1,
       ".xml": 1
     },
-    "loose_file_count": 1938,
+    "loose_file_count": 1937,
     "strict_cp950_filename_decode_failures": 2,
     "unique_normalized_virtual_paths": 43683,
     "unique_raw_path_spellings": 43683,

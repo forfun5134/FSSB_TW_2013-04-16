@@ -28,7 +28,13 @@ MANIFEST_REL = Path("tools/re/asset_inventory.json")
 APPENDIX_REL = Path("docs/appendix-client-asset-index.md")
 SCHEMA = "fs-client-asset-inventory-v1"
 EXCLUDED_ROOTS = {".git", "docs", "server", "server-ts", "tools"}
-EXCLUDED_COMPONENTS = {"__pycache__"}
+EXCLUDED_ROOT_FILES = frozenset({".gitignore", "ruff.toml"})
+EXCLUDED_COMPONENTS = frozenset({
+    ".arena", ".cache", ".local", ".mypy_cache", ".next", ".nox", ".npm", ".nuxt",
+    ".output", ".parcel-cache", ".playwright-cli", ".pytest_cache", ".ruff_cache",
+    ".svelte-kit", ".tox", ".turbo", ".venv", ".vite", "__pycache__", "build",
+    "coverage", "dist", "env", "node_modules", "out", "target", "venv",
+})
 ARCHIVE_FOOTER = struct.pack("<4sIII", b"ICUS", 1, 0, 0)
 MAX_ENTRY_NAME_BYTES = 512
 ARCHIVE_PROBE_EXTENSIONS = frozenset({
@@ -46,13 +52,13 @@ def _is_client_input(path: Path, root: Path) -> bool:
         return False
     if any(part in EXCLUDED_COMPONENTS for part in rel.parts):
         return False
-    if rel.as_posix() == ".gitignore":
+    if rel.as_posix() in EXCLUDED_ROOT_FILES:
         return False
     return path.is_file() and not path.is_symlink()
 
 
 def iter_client_files(root: Path) -> list[Path]:
-    """Return supplied client/IDA inputs, excluding project docs and both server implementations."""
+    """Return client/IDA inputs, excluding project trees and standard tooling/cache directories."""
     files = [p for p in root.rglob("*") if _is_client_input(p, root)]
     return sorted(files, key=lambda p: (p.relative_to(root).as_posix().casefold(),
                                         p.relative_to(root).as_posix()))

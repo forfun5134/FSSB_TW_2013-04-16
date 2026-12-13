@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import contextlib
+import gc
 import io
 import json
 import os
@@ -26,9 +27,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import patch
-
-from tools.re.unpack_pgfn import iter_entries
 
 from server import storage as storage_mod
 from server.catalog import MAX_CHAR_LEVEL as CATALOG_MAX_CHAR_LEVEL
@@ -137,9 +137,9 @@ from server.protocol import (
     iter_unique_char_name_suffixes,
     known_item_ids,
     pack_room_map_thumbnails,
+    parse_4003_room_invite,
     parse_5001,
     parse_5001_with_layout,
-    parse_4003_room_invite,
     parse_6038_query,
     parse_7072,
     parse_15001_request,
@@ -178,6 +178,7 @@ from server.storage import (
     normalize_pbkdf2_iterations,
     verify_password,
 )
+from tools.re.unpack_pgfn import iter_entries
 
 
 class WireClient:
@@ -817,6 +818,11 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             await c.close()
         await self.server.stop()
 
+    async def wait_for_match_settlement(self, room: GameRoom) -> None:
+        task = room.collect_task
+        if task is not None:
+            await task
+
     async def new_client(self, port: int | None = None) -> WireClient:
         c = WireClient()
         await c.connect(self.cfg.port if port is None else port)
@@ -931,7 +937,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(max_load, 0)
         self.assertNotEqual(is_open, 0)
 
-        # Select channel: 15401{account[41]} -> 15402{1} -> 6010{ch_id, 17B zeros} -> 6009 (39B)
+        # Select channel: 15401{account[41]} -> 15402{1} -> 6010{ch_id, 17B tail} -> 6009 (39B)
         c.send(15401, cstr(account, 41))
         p = await c.expect(15402)
         self.assertEqual(struct.unpack("<i", p), (1,))
@@ -1226,6 +1232,71 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         p = await back.expect(6135)
         self.assertEqual(struct.unpack_from("<i", p, 0)[0], 1)
         await back.expect(8498)
+
+    async def test_6008_6010_exact_static_request_shapes(self) -> None:
+        c = await self.new_client()
+        c.send(1003, build_1003("shape_guard_acct"))
+        self.assertEqual(struct.unpack_from("<i", await c.expect(1004), 0)[0], 0)
+        acct = self.server.accounts["shape_guard_acct"]
+        online = self.server.online["shape_guard_acct"]
+
+        def connection_state() -> tuple[object, ...]:
+            return (
+                online.stage,
+                online.channel_id,
+                online.room,
+                online._close_after_flush,
+                online._in_lobby_presence,
+            )
+
+        account_before = acct.snapshot()
+        connection_before = connection_state()
+        malformed_6008 = (b"", b"\x00" * 3, struct.pack("<i", 0) + b"\x00")
+        with self.assertLogs("fs_server", level="WARNING") as logs_6008:
+            for payload in malformed_6008:
+                c.send(6008, payload)
+                await c.expect_no_packet()
+        for expected_length in (0, 3, 5):
+            self.assertTrue(
+                any(
+                    f"malformed 6008 shape length={expected_length} "
+                    "(expected 4B i32 tab); ignored" in line
+                    for line in logs_6008.output
+                )
+            )
+        self.assertEqual(acct.snapshot(), account_before)
+        self.assertEqual(connection_state(), connection_before)
+
+        c.send(6008, struct.pack("<i", 0))
+        channels = await c.expect(6007)
+        tab, channel_count = struct.unpack_from("<iI", channels, 0)
+        self.assertEqual(tab, 0)
+        self.assertEqual(channel_count, len(self.server.channels))
+        self.assertEqual(len(channels), 8 + 78 * channel_count)
+
+        valid_6010 = struct.pack("<i", 99) + b"\xa5" * 17
+        malformed_6010 = (b"", struct.pack("<i", 99), valid_6010[:-1], valid_6010 + b"\x00")
+        account_before = acct.snapshot()
+        connection_before = connection_state()
+        with self.assertLogs("fs_server", level="WARNING") as logs_6010:
+            for payload in malformed_6010:
+                c.send(6010, payload)
+                await c.expect_no_packet()
+        for expected_length in (0, 4, 20, 22):
+            self.assertTrue(
+                any(
+                    f"malformed 6010 shape length={expected_length} (expected 21B); ignored" in line
+                    for line in logs_6010.output
+                )
+            )
+        self.assertEqual(acct.snapshot(), account_before)
+        self.assertEqual(connection_state(), connection_before)
+
+        # Exact-size 6010 remains accepted even with an opaque, nonzero 17B tail.
+        c.send(6010, valid_6010)
+        error = await c.expect(6009)
+        self.assertEqual(len(error), 39)
+        self.assertEqual(struct.unpack_from("<i", error, 0), (-2,))
 
     async def test_version_and_char_errors(self) -> None:
         bad = await self.new_client()
@@ -2073,6 +2144,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
 
         # 2) Start again, then Bob exits from Game via 4001{1,0}: Bob gets 4002 (NEVER 8064!),
         #    and Alice (left alone in Game) is auto-pulled back to Room via 8107.
+        await self.wait_for_match_settlement(room)
         a.send(6022, struct.pack("<i", 0))
         for cl in (a, b):
             self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
@@ -2305,8 +2377,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         # Room `/invite` at sub_825E40 is 19B {i32 mode @0, char[15] target @4};
         # other PID 4003 sender layouts are not parsed as this slash-command route.
         invite_payloads = {
-            mode: struct.pack("<i", mode) + cstr("DaveChar", 15)
-            for mode in (0, 1, 2)
+            mode: struct.pack("<i", mode) + cstr("DaveChar", 15) for mode in (0, 1, 2)
         }
         for mode, payload in invite_payloads.items():
             self.assertEqual(parse_4003_room_invite(payload), (mode, "DaveChar"))
@@ -2937,6 +3008,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             cl.send(6018, struct.pack("<i", 0))
             await self.recv_room_init(cl)
             self.assertEqual(struct.unpack_from("<i", await other.expect(6017), 0)[0], 1)
+        await self.wait_for_match_settlement(room)
 
         # ---- 4) Backend init error in 32101 aborts before UDP work and unlocks everyone ----
         a.send(6022, struct.pack("<i", 0))
@@ -3072,6 +3144,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(room.room_no, rno)
 
         async def start_and_return_to_room() -> None:
+            await self.wait_for_match_settlement(room)
             if not room.playing:
                 a.send(6022, struct.pack("<i", 0))
                 for cl in (a, b):
@@ -3774,8 +3847,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def test_storage_write_failures_restore_dirty_and_auth_retry_mode(
         self,
     ) -> None:
-        """F-28: failed sync/async saves remain retryable, including ACL-bearing writes."""
-        from server.fs_server import AccountSession
+        """F-28: failed saves remain retryable, and disconnect cleanup survives DB errors."""
+        from server.fs_server import AccountSession, ClientConnection
 
         with tempfile.TemporaryDirectory() as tmp:
             db_path = str(Path(tmp) / "retry.db")
@@ -3965,6 +4038,87 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertFalse({first_key, second_key} & server._dirty_accounts)
                 self.assertFalse({first_key, second_key} & server._dirty_auth_accounts)
+
+                # A disconnect write failure must retain its retry marker without leaving the
+                # dead session registered or its transport open; log only the exception class.
+                class _EofWriter:
+                    def __init__(self) -> None:
+                        self.closed = False
+
+                    def get_extra_info(self, name: str, default: Any = None) -> Any:
+                        return ("127.0.0.1", 45000) if name == "peername" else default
+
+                    def close(self) -> None:
+                        self.closed = True
+
+                    async def wait_closed(self) -> None:
+                        return None
+
+                disconnect_reader = asyncio.StreamReader()
+                disconnect_reader.feed_eof()
+                disconnect_writer = _EofWriter()
+                disconnect = ClientConnection(server, disconnect_reader, disconnect_writer, 0)
+                disconnect.account = acct
+                disconnect._in_lobby_presence = True
+                server.online[acct.account] = disconnect
+                acct.points = 9500
+                with patch.object(
+                    store,
+                    "save_account",
+                    side_effect=sqlite3.OperationalError("disconnect test path must stay private"),
+                ):
+                    with self.assertLogs("fs_server", level="WARNING") as disconnect_logs:
+                        await disconnect.run()
+                self.assertTrue(disconnect_writer.closed)
+                self.assertNotIn(acct.account, server.online)
+                self.assertFalse(disconnect._in_lobby_presence)
+                self.assertIn(key, server._dirty_accounts)
+                self.assertTrue(
+                    any(
+                        "account store save failed during disconnect (OperationalError)" in line
+                        for line in disconnect_logs.output
+                    )
+                )
+                self.assertFalse(
+                    any(
+                        "disconnect test path must stay private" in line
+                        for line in disconnect_logs.output
+                    )
+                )
+                await server.flush_dirty_async()
+                self.assertEqual(
+                    {row["account"]: row for row in store.load_all()}[acct.account]["points"],
+                    9500,
+                )
+                self.assertNotIn(key, server._dirty_accounts)
+
+                # Cancellation also propagates, but must not bypass presence/online/socket cleanup.
+                cancel_reader = asyncio.StreamReader()
+                cancel_reader.feed_eof()
+                cancel_writer = _EofWriter()
+                cancel_connection = ClientConnection(server, cancel_reader, cancel_writer, 0)
+                cancel_account = batch_first
+                cancel_connection.account = cancel_account
+                cancel_connection._in_lobby_presence = True
+                server.online[cancel_account.account] = cancel_connection
+                save_started = asyncio.Event()
+
+                async def blocked_disconnect_save(_acct: AccountSession) -> None:
+                    save_started.set()
+                    await asyncio.Event().wait()
+
+                with patch.object(server, "save_async", new=blocked_disconnect_save):
+                    disconnect_task = asyncio.create_task(cancel_connection.run())
+                    await asyncio.wait_for(save_started.wait(), 2)
+                    disconnect_task.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await disconnect_task
+                self.assertTrue(cancel_writer.closed)
+                self.assertNotIn(cancel_account.account, server.online)
+                self.assertFalse(cancel_connection._in_lobby_presence)
+                self.assertIn(cancel_account.account.casefold(), server._dirty_accounts)
+                await server.flush_dirty_async()
+                self.assertNotIn(cancel_account.account.casefold(), server._dirty_accounts)
             finally:
                 await server.stop()
 
@@ -4053,6 +4207,39 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(acct.account.casefold(), server._dirty_accounts)
                     await server.flush_dirty_async()
                     self.assertEqual(store.load_all()[0]["points"], 7500)
+
+                    # A worker error after waiter cancellation must still be visible without
+                    # leaking SQLite's exception text; the failed snapshot remains retryable.
+                    acct.points = 7550
+                    server.mark_dirty(acct)
+                    failed_worker_started = threading.Event()
+                    release_failed_worker = threading.Event()
+
+                    def fail_gated_save(*args, **kwargs):
+                        failed_worker_started.set()
+                        if not release_failed_worker.wait(3):
+                            raise RuntimeError("test did not release failed SQLite worker")
+                        raise sqlite3.OperationalError("private test database path")
+
+                    with patch.object(store, "save_account", side_effect=fail_gated_save):
+                        failed_cancel_flush = asyncio.create_task(server.save_async(acct))
+                        await wait_for_worker(failed_worker_started)
+                        failed_cancel_flush.cancel()
+                        await asyncio.sleep(0.02)
+                        self.assertFalse(failed_cancel_flush.done())
+                        release_failed_worker.set()
+                        with self.assertLogs("fs_server", level="WARNING") as warning_logs:
+                            with self.assertRaises(asyncio.CancelledError):
+                                await asyncio.wait_for(failed_cancel_flush, 3)
+                    worker_logs = " ".join(warning_logs.output)
+                    self.assertIn(
+                        "account store worker failed during cancellation drain", worker_logs
+                    )
+                    self.assertIn("OperationalError", worker_logs)
+                    self.assertNotIn("private test database path", worker_logs)
+                    self.assertIn(acct.account.casefold(), server._dirty_accounts)
+                    await server.flush_dirty_async()
+                    self.assertEqual(store.load_all()[0]["points"], 7550)
 
                     # Repeated cancellation must not escape the drain loop while the non-cancellable
                     # worker still owns the snapshot/write lock and is using the SQLite connection.
@@ -4366,6 +4553,56 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         selected_char/GM flag), globally unique char_ids, PBKDF2 password gate (1004 -3),
         suspension (1004 -50 + 128B CP950 reason), offline char-name uniqueness and strict mode."""
         with tempfile.TemporaryDirectory() as tmp:
+
+            class CheckpointCursor:
+                def __init__(self, result: tuple[int, int, int] | None) -> None:
+                    self.result = result
+
+                def fetchone(self) -> tuple[int, int, int] | None:
+                    return self.result
+
+            class CheckpointConnection:
+                def __init__(
+                    self, result: tuple[int, int, int] | None, *, fail: bool = False
+                ) -> None:
+                    self.result = result
+                    self.fail = fail
+                    self.statement: str | None = None
+                    self.closed = False
+
+                def execute(self, statement: str) -> CheckpointCursor:
+                    self.statement = statement
+                    if self.fail:
+                        raise sqlite3.OperationalError("private test database path")
+                    return CheckpointCursor(self.result)
+
+                def close(self) -> None:
+                    self.closed = True
+
+            success = CheckpointConnection((0, 4, 4))
+            successful_store = AccountStore(str(Path(tmp) / "checkpoint.db"))
+            successful_store._conn = success  # type: ignore[assignment]
+            with self.assertNoLogs("fs_storage", level="WARNING"):
+                successful_store.close()
+            self.assertTrue(success.closed)
+            self.assertIsNone(successful_store._conn)
+
+            for connection, expected in (
+                (CheckpointConnection((1, 4, 2)), "remained busy"),
+                (CheckpointConnection(None), "returned no status"),
+                (CheckpointConnection(None, fail=True), "checkpoint failed"),
+            ):
+                store = AccountStore(str(Path(tmp) / "checkpoint.db"))
+                store._conn = connection  # type: ignore[assignment]
+                with self.assertLogs("fs_storage", level="WARNING") as captured:
+                    store.close()
+                messages = " ".join(captured.output)
+                self.assertIn(expected, messages)
+                self.assertNotIn("private test database path", messages)
+                self.assertEqual(connection.statement, "PRAGMA wal_checkpoint(TRUNCATE)")
+                self.assertTrue(connection.closed)
+                self.assertIsNone(store._conn)
+
             db_path = str(Path(tmp) / "nested" / "fs.db")
             await self._restart_server(db_path=db_path, gm_accounts=frozenset({"alice"}))
 
@@ -4909,9 +5146,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(len(set(item_uids)), len(item_uids))
                 self.assertEqual(
-                    conn.execute(
-                        "SELECT value FROM meta WHERE key='next_item_uid'"
-                    ).fetchone()[0],
+                    conn.execute("SELECT value FROM meta WHERE key='next_item_uid'").fetchone()[0],
                     INITIAL_ITEM_UID + 3,
                 )
                 reloaded_accounts = store.load_all()
@@ -6593,6 +6828,91 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
                 FreeStyleServer(ServerConfig(db_path="", **overrides))
         with self.assertRaisesRegex(ValueError, "retransmit_max must be an integer"):
             ENetStunProtocol(retransmit_max=2.5)
+
+        # H-14 maintenance retries after transient UDP send errors instead of dying with the task.
+        maintenance_loop = asyncio.get_running_loop()
+        retry_attempts = 0
+        second_send = maintenance_loop.create_future()
+
+        def fail_once_then_send(_data: bytes, _addr: tuple[str, int]) -> None:
+            nonlocal retry_attempts
+            retry_attempts += 1
+            if retry_attempts == 1:
+                raise OSError("private UDP send details")
+            if retry_attempts == 2 and not second_send.done():
+                second_send.set_result(None)
+
+        retry_enet = ENetStunProtocol(retransmit_interval=0.05)
+        retry_connect = bytearray(40)
+        struct.pack_into(">BBH", retry_connect, 0, 0x82, 0xFF, 1)
+        struct.pack_into(">HHI", retry_connect, 4, 1, 1400, 32768)
+        struct.pack_into(">I", retry_connect, 12, 2)
+        struct.pack_into("<I", retry_connect, 36, 0x5151)
+        retry_addr = ("198.51.100.77", 32000)
+        retry_enet._handle_connect(bytes(retry_connect), 0, retry_addr)
+        retry_peer = retry_enet._peers[retry_addr]
+        next(iter(retry_peer.unacked.values())).last_sent = time.monotonic() - 1.0
+        retry_transport = SimpleNamespace(sendto=fail_once_then_send, close=lambda: None)
+        retry_enet.connection_made(retry_transport)
+        retry_task = retry_enet._maintain_task
+        self.assertIsNotNone(retry_task)
+        assert retry_task is not None
+        try:
+            with self.assertLogs("fs_p2p_enet", level="DEBUG") as send_logs:
+                await asyncio.wait_for(second_send, timeout=1.0)
+            self.assertEqual(retry_attempts, 2)
+            self.assertFalse(retry_task.done())
+            self.assertTrue(
+                any(
+                    "ENet STUN retransmit send failed (OSError)" in line
+                    for line in send_logs.output
+                )
+            )
+            self.assertFalse(any("private UDP send details" in line for line in send_logs.output))
+        finally:
+            retry_enet.close()
+            self.assertIsNone(retry_enet._maintain_task)
+            await asyncio.gather(retry_task, return_exceptions=True)
+            self.assertTrue(retry_task.cancelled())
+
+        # Unexpected maintenance errors are retrieved, class-only logged, and not sent to the
+        # event loop's "Task exception was never retrieved" handler.
+        failed_enet = ENetStunProtocol()
+
+        def fail_peer_expiry() -> None:
+            raise RuntimeError("private maintenance task details")
+
+        failed_enet._expire_peers = fail_peer_expiry  # type: ignore[method-assign]
+        unhandled: list[dict[str, Any]] = []
+        previous_handler = maintenance_loop.get_exception_handler()
+        maintenance_loop.set_exception_handler(lambda _loop, context: unhandled.append(context))
+        callback_finished = maintenance_loop.create_future()
+        try:
+            with self.assertLogs("fs_p2p_enet", level="ERROR") as maintenance_logs:
+                failed_enet.connection_made(SimpleNamespace(close=lambda: None))
+                failed_task = failed_enet._maintain_task
+                self.assertIsNotNone(failed_task)
+                assert failed_task is not None
+                failed_task.add_done_callback(lambda _task: callback_finished.set_result(None))
+                await asyncio.wait_for(callback_finished, timeout=1.0)
+            self.assertIsNone(failed_enet._maintain_task)
+            self.assertTrue(
+                any(
+                    "ENet STUN maintenance task failed (RuntimeError)" in line
+                    for line in maintenance_logs.output
+                )
+            )
+            self.assertFalse(
+                any("private maintenance task details" in line for line in maintenance_logs.output)
+            )
+            del failed_task
+            gc.collect()
+            await asyncio.sleep(0)
+            self.assertEqual(unhandled, [])
+        finally:
+            failed_enet.close()
+            maintenance_loop.set_exception_handler(previous_handler)
+
         with self.assertRaises(ValueError):
             FreeStyleServer(ServerConfig(port=65535, db_path=""))  # default UDP port would overflow
         with self.assertRaises(ValueError):
@@ -8395,6 +8715,148 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(guest_state.stage, "room")
         self.assertIn("pw_guest", room.members)
 
+    async def test_d17_score_caps_use_the_elected_host_report(self) -> None:
+        """The elected Host's own report is capped; room-chief status is not a score proxy."""
+        self.cfg.max_stat_per_min = 8.0
+        self.cfg.max_match_team_score = 1_000
+        room = GameRoom(room_no=77, title="score-cap")
+        room.settlement_host_account = "p2p_host"
+        room.members["room_chief"] = SimpleNamespace(chief=True)
+        snapshot = {
+            "p2p_host": (0, 1, "Host"),
+            "room_chief": (0, 2, "Chief"),
+            "opponent": (1, 3, "Opponent"),
+        }
+        raw_reports = {
+            "p2p_host": self._stat7072(30, sec=60.0),
+            "room_chief": self._stat7072(20, sec=60.0),
+            "opponent": self._stat7072(20, sec=60.0),
+        }
+        reports = {name: parse_7072(payload) for name, payload in raw_reports.items()}
+        self.assertTrue(all(report is not None for report in reports.values()))
+        valid_reports = {name: report for name, report in reports.items() if report is not None}
+        secs, clamped = self.server._clamp_match_statistics(snapshot, valid_reports, 60.0)
+        self.assertEqual([clamped[name][0] for name in snapshot], [30, 20, 20])
+
+        scores = self.server._bounded_match_scores(
+            room,
+            seq=1,
+            host_account=room.settlement_host_account,
+            snapshot=snapshot,
+            reports=valid_reports,
+            clamped=clamped,
+            sec_cap=60.0,
+        )
+        # Host cap is 16 points (2 * 8/min); it removes 14 from 50 before team cap.
+        self.assertEqual(scores, [36, 20])
+
+        self.cfg.max_match_team_score = 30
+        capped_scores = self.server._bounded_match_scores(
+            room,
+            seq=1,
+            host_account=room.settlement_host_account,
+            snapshot=snapshot,
+            reports=valid_reports,
+            clamped=clamped,
+            sec_cap=60.0,
+        )
+        self.assertEqual(capped_scores, [30, 20])
+
+    async def test_d17_settlement_window_blocks_a_new_match(self) -> None:
+        """Keep the roster/report snapshot intact until the previous match settles."""
+        self.cfg.allow_solo_start = True
+        host = await self.enter_lobby("settle_gate", char_name="SettleGate")
+        await self.await_lobby_self(host, "settle_gate")
+        host.send(8005, struct.pack("<i", 1))
+        _, _, room_no, _ = struct.unpack("<iiiB", await host.expect(8006))
+        room = self.server.rooms[room_no]
+        room.collecting_stats = True
+
+        host.send(6022, struct.pack("<i", 0))
+        notice = await host.expect(5002)
+        self.assertIn(b"statistics", notice.lower())
+        self.assertEqual(struct.unpack("<i", await host.expect(6025)), (-8,))
+        self.assertFalse(room.playing)
+        self.assertEqual(room.game_seq, 0)
+        self.assertIsNone(room.handshake)
+
+        # Keep the gate armed while the completed settlement awaits asynchronous persistence.
+        room.collecting_stats = False
+        account = self.server.accounts["settle_gate"]
+        character = account.current_char()
+        member = room.members["settle_gate"]
+        self.assertIsNotNone(character)
+        assert character is not None
+        room.game_seq = room.collect_seq = 1
+        room.settlement_host_account = account.account
+        room.started_at = time.monotonic() - 60.0
+        room.roster_snapshot = {account.account: (member.team, character.char_id, character.name)}
+        report = parse_7072(self._stat7072(8, sec=60.0))
+        self.assertIsNotNone(report)
+        room.stat_seq = {account.account: 1}
+        room.stat_reports = {account.account: report}
+        self.cfg.stat_collect_timeout = 0.05
+        save_entered = asyncio.Event()
+        save_resume = asyncio.Event()
+
+        async def blocked_save(_account: object) -> None:
+            save_entered.set()
+            await save_resume.wait()
+
+        with patch.object(self.server, "save_async", new=blocked_save):
+            task = asyncio.create_task(self.server._settle_after_grace(room, 1))
+            room.collect_task = task
+            room.collecting_stats = True
+            try:
+                await asyncio.wait_for(save_entered.wait(), timeout=1.0)
+                self.assertTrue(room.collecting_stats)
+                host.send(6022, struct.pack("<i", 0))
+                notice = await host.expect(5002)
+                self.assertIn(b"statistics", notice.lower())
+                self.assertEqual(struct.unpack("<i", await host.expect(6025)), (-8,))
+                self.assertFalse(room.playing)
+            finally:
+                save_resume.set()
+                await task
+        self.assertFalse(room.collecting_stats)
+        self.assertIsNone(room.collect_task)
+
+        # Retrieve unexpected fire-and-forget task errors without sending their text to logs or
+        # asyncio's default loop exception handler.
+        loop = asyncio.get_running_loop()
+        unhandled: list[dict[str, Any]] = []
+        previous_handler = loop.get_exception_handler()
+        loop.set_exception_handler(lambda _loop, context: unhandled.append(context))
+        callback_finished = loop.create_future()
+
+        async def broken_settlement() -> None:
+            raise RuntimeError("private settlement task details")
+
+        failed_task = loop.create_task(broken_settlement())
+        failed_task.set_name("match-settlement-room-77-seq-2")
+        self.server._settle_tasks.add(failed_task)
+        failed_task.add_done_callback(self.server._on_settlement_task_done)
+        failed_task.add_done_callback(lambda _task: callback_finished.set_result(None))
+        try:
+            with self.assertLogs("fs_server", level="ERROR") as settlement_logs:
+                await asyncio.wait_for(callback_finished, timeout=1.0)
+            self.assertNotIn(failed_task, self.server._settle_tasks)
+            self.assertTrue(
+                any(
+                    "match settlement task failed (RuntimeError)" in line
+                    for line in settlement_logs.output
+                )
+            )
+            self.assertFalse(
+                any("private settlement task details" in line for line in settlement_logs.output)
+            )
+            del failed_task
+            gc.collect()
+            await asyncio.sleep(0)
+            self.assertEqual(unhandled, [])
+        finally:
+            loop.set_exception_handler(previous_handler)
+
     async def test_r13_room_modes_passwords_and_match_settlement(self) -> None:
         """F-20 6032 @4/@8 + F-26 6053 + F-27 5505/40002 + F-24 GM replace + M-17/D-17 settle."""
         self.cfg.gm_accounts = frozenset({"alice"})
@@ -8522,6 +8984,8 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         for cl in (a, b):
             self.assertEqual(struct.unpack("<i", await cl.expect(6025)), (0,))
         seq1 = room.game_seq
+        self.assertEqual(room.host_account, "alice")
+        self.assertEqual(room.settlement_host_account, "alice")
         a_ch0 = acct_a.current_char()
         b_ch0 = self.server.accounts["bob"].current_char()
         a.send(7012, struct.pack("<i", 1))
@@ -8529,6 +8993,10 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         for cl in (a, b):
             self.assertEqual(await cl.expect(7071), b"")
             self.assertEqual(struct.unpack("<i", await cl.expect(8107)), (0,))
+        self.assertFalse(room.playing)
+        self.assertEqual(room.host_account, "")
+        self.assertEqual(room.settlement_host_account, "alice")
+        self.assertTrue(room.collecting_stats)
         # Malformed 79B / NaN sec / absurd counter rejected; valid reports accepted (first wins).
         b.send(7072, self._stat7072(8, reb=5, sec=175.0)[:79])
         b.send(7072, self._stat7072(8, sec=float("nan")))
@@ -8558,6 +9026,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             a_ch1.stat_totals[0], a_ch0.stat_totals[0] + 30 if a_ch0.stat_totals else 30
         )
         self.assertEqual(room.settled_seq, seq1)
+        self.assertEqual(room.settlement_host_account, "")
 
         # Late replay of 7072 for already-settled seq1 is a no-op (D-17 idempotence).
         a.send(7072, self._stat7072(20, sec=200.0))

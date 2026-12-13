@@ -2,7 +2,8 @@
 
 > 本章說明 TCP 封包在客戶端的分派架構、各 ID 區段的功能歸屬，以及 **layer/global 範圍內 72 個不直接讀取 payload 的 S->C
 > ID** 如何正確處理。
-> 完整逐封包清單請見：[附錄 A（C->S 414 個常數 ID）](appendix-tcp-c2s.md)、[附錄 B（layer/global S->C 501 個 ID，另有獨立 base routine
+> 完整逐封包清單請見：[附錄 A（C->S 414 個常數 ID）](appendix-tcp-c2s.md)、[附錄 B（layer/global S->C 501 個 ID，
+> 另有獨立 base routine
 > 區段）](appendix-tcp-s2c.md)。
 
 ## 1. 分派架構與綁定統計
@@ -62,7 +63,9 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 > `5002`、`6171`、`8214`）；舊 `switchwalk.py` 曾因連續空 `case`
 > fallthrough 僅列 42 個，現已修正並與來源集合對帳。Base 與 layer/global 範圍重疊
 > **47**、base-only
-> **22**（`6057, 6171, 6194, 6195, 6196, 6422, 6423, 6828, 6894, 8214, 8365, 8373, 8377, 8378, 8381, 8387, 8403, 8413, 8419, 8430, 8760, 40003`），聯集
+> **22**（`6057, 6171, 6194, 6195, 6196, 6422, 6423, 6828, 6894, 8214,
+> 8365, 8373, 8377, 8378, 8381, 8387, 8403, 8413, 8419, 8430, 8760, 40003`），
+> 聯集
 > **523 個不同 PID**；不代表每個 layer 都會執行 base dispatcher。Base 有
 > **31** 個 PID 轉交 `sub_5EB9C0`，其餘 **38** 個走具名函式／vtable；`vtable[n]`
 > 會依執行期物件而異，inventory 的 base-slot 實作僅作 fallback
@@ -160,7 +163,10 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
 - **S->C `6039`（跨層語義不同，嚴禁混用！）**：
   - **Lobby / ClubLobby 等層**（`sub_7188B0`, `0x007188B0`, L388582）：
     - `1B {u8 0}`：查無此人，彈出 `T_MSG_FRIEND_007`；
-    - **`193B {u8 1, u16 0, char[15] name@3, i32 uid@18, u16 has_club=0@22, char[17] club@24, u16@41, u16@43, u16 badge_cnt=0@45, u16 online@47, 22×i32 stats@49, u16@137, u16 level@139, …}`**：開啟
+    - **`193B {u8 1, u16 0, char[15] name@3, i32 uid@18,
+      u16 has_club=0@22, char[17] club@24, u16@41, u16@43,
+      u16 badge_cnt=0@45, u16 online@47, 22×i32 stats@49,
+      u16@137, u16 level@139, …}`**：開啟
       `CInterfaceLayer_UserInfo`（window 32，`sub_870320`, L537427）角色資訊卡。`@47 online`
       為 0 會顯示離線並停用按鈕；`stats` 22 個
       `i32` **必須非負**（UI 在 `w!=0` 時計算 `100*w/(w+l)`）。
@@ -183,7 +189,8 @@ sub_5E77E0 (0x005E77E0, L254591)  [CInterfaceLayer 主迴圈；收件緩衝上�
    `T_MSG_CLUB_001..xxx`（例如 `0x0107BC5C` `T_MSG_CLUB_017`）。
 2. **Special Team（`67xx`）**：`CInterfaceLayer_MySpecialTeam` / `SpecialTeamList`。
 3. **Coach Card（`68xx`）**：`CInterfaceLayer_MyCoachCard` / `CoachCardShop`。
-4. **Tournament（`83xx`、`84xx`、`86xx`）**：`CInterfaceLayer_Tournament`、`TOTournamentWholeList`、`TournamentMatchList`、`PopupInviteTournament`。錯誤訊息為
+4. **Tournament（`83xx`、`84xx`、`86xx`）**：`CInterfaceLayer_Tournament`、`TOTournamentWholeList`、
+   `TournamentMatchList`、`PopupInviteTournament`。錯誤訊息為
    `T_MSG_GROUPRESULT_001..006`（`0x0107A430..0x0107A4A8`）。
 
 > 實作提醒：這四個家族合計佔了 S->C ID 的約三分之一。在尚未逆向各 UI 視窗 vslot[40] 之前，**伺服器不能只因

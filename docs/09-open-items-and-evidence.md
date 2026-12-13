@@ -20,7 +20,7 @@
 | Server 設定 | `ServerConfig` 67/67 欄位已接到 `main()`；production server 7 個模組 | `--channels-json` 採 strict JSON schema，拒絕 duplicate／未知 root keys、錯誤型別／wire-field bounds、非 CP950 或 control names。F-42 本地政策：active TCP cap 預設 1,024（1..65,536）、每 listener backlog 100（1..65,535，OS 可裁切）、reader watermark 16 KiB、canonical-IP fresh-login rate 60/min／burst 64（錯密也扣 token）、最多 4 個並行 PBKDF2 workers。預設 payload cap 16 KiB；65,535 僅為 encrypted frame u16 length-field 的表示界線，不是 stock client/server 接受上限或官方限制；CLI lower floor 為 1 KiB、direct config 可設 0..65,535。所有直接 `ServerConfig` 值亦於 constructor 前驗證型別／範圍；H-11 的 BP/SP 限 `0..MAX_CURRENCY_I32`（signed-i32 最大值 `0x7FFFFFFF`），結算與售物 BP credit 飽和於 wire ceiling，角色與 legacy account 欄位的 DB 超界存量 fail-closed；load/save／6011、6039、6077 builders 皆有上界回歸。這些 limits 均為可調本地政策，不是官服容量或 wire limit；協定硬限制、server policy 與待驗官方值分開看。 |
 | TypeScript incremental port | `npm run typecheck` 通過；Bun 1.4.5 **46 pass／0 fail／842 expect calls**（6 files）。涵蓋 TCP codec／connection、schema-v3 auth/migration、config/CLI bounds（含 room-size/map-cycle、starter type／position／height 與 chat interval）、五種 starter type 的 source-backed outfit vectors 和 invalid direct-store input guards、既有空帳號 startup backfill／opt-out／idempotency、有限房間設定／標題（`6031/6032/6040/6173/6175`）及基本 Room `5001` normal/team chat。新增回歸確認 type `0/9`→全房 `5002 type=9`、type `4` 同隊過濾、Tournament NUL-inclusive layout 丟棄、連線成員資格、可設定限流、Python `5001` exact admin-token suppression/no-secret-echo、`/passwd2` prefix pass-through 及 composed TCP chat round-trip。CP950 overlay 對齊 Python／`iconv-lite` 的 249 decode、260 encode 差異；`C6A1` 房名可經 `6173→6176` 完整 round-trip。65,792 個單／雙 byte inputs、13,879 個 Python-encodable scalars 及 126,990 個含差異 pair 的 3-byte contexts 本地 differential check 全數符合 Python。 | 只證明有限 TypeScript slice 的本機型別、測試及 Python reference codec 對照；不代表 Python server 的完整替代品、stock-client 相容性（亦未確認 client 實際 codec）或官方 contract。未移植 whispers、admin chat commands、其他房間流程；`server-ts/README.md` 列出未完成子系統，逐項缺口與 Python 刪除門檻見[移植清冊](typescript-port-ledger.md)。 |
 | 客戶端旗標 | `clientoption.opt`／BSS 表 15 列、17 個位址 | BSS 初始值為零不證明每台客戶端的 runtime effective value；`sub_5C8FB0` ordinary entry 跳過包含 119 個 `GetPrivateProfileIntA` calls 的 profile-read body，computed／indirect entry 與後續 writes 未證；本機旗標沒有由 server 可驗證的 wire 證據。 |
-| 本地驗證 | **2026-12-05 本地回歸重驗（含 TS Room chat/command-boundary 與 M-06/M-07 follow-ups）**：warnings-as-errors registered Python suite 本輪完整重跑 **175/175**（45 smoke＋130 RE；audit tests 50/50；`test_smoke.py` 9,240 lines）；supplemental item-archive join tests 本輪 **7/7**。`python3 -m py_compile server/*.py tools/re/*.py` 通過。M-06/M-07 follow-up：static RE regression pins Room `/invite` `sub_825E40` PID `4003` at 19B `{i32 mode @0, char[15] target @4}`; loopback covers modes 0/1/2, malformed invite/kick payloads, and the legacy 8B `8005` join that omits the room password. Static/local evidence is not stock-client/runtime capture; no external evidence was added. TypeScript `npm run typecheck` 通過；Bun 1.4.5 **46/46（842 expect calls；6 files）**，含 starter type／position／height、`chatMinIntervalMs` bounds／CLI、Room normal/team chat layout／team isolation／Tournament-layout drop／rate-limit／Python `5001` exact admin-token suppression/no-secret-echo／`/passwd2` pass-through 與 TCP composition、storage snapshot 五類型、無效 direct-store 設定拒絕、既有空帳號 startup backfill／opt-out／idempotency 回歸。Markdown link/anchor/table audit（`markdown-it` 15.0.3＋`github-slugger` 2.0.0；23 份 authored Markdown、286 個 destinations、120 個 fragments、134 張表／54,016 rows）通過，0 path／fragment／column-width errors。PID `8263` target-client static sender 為 13B；loopback malformed 12/14B warning＋empty `8264` ACK、match state unchanged 仍只證本地行為，官方 acceptance／stock-client malformed path 未分類；F-43 default-deny／opt-in／credentialed re-auth regressions 亦限本地。Coverage audit 遞迴掃描 38 個 Python 與 27 個 TypeScript files；TypeScript source-shape heuristic 目前 0 命中，僅檢查 comment markers、空 function/arrow、not-implemented throw、literal-false 等常見形狀，不是 TypeScript parser 或需求完整性證明。完整 source-derived generator chain（`build_index.py`→`build_inventory.py`→`unpack_pgfn.py`→`convert_text_sidecars.py`→`build_tcp_report.py`→`analyze_p2p.py`→`gen_docs_tables.py`→`gen_packet_audit_matrix.py`→`gen_lua_build_map.py`→`asset_inventory.py`→`tcp_codec.py`）本輪重跑兩次；第二次重生後，37 個主要 generated/index/sidecar 產物與第一次之間 **37/37 SHA-256 一致**。`audit_coverage.py`、`asset_inventory.py --check`、packet-matrix `--check`、Lua-lineage `--check`、TCP codec self-test 及 `python3 -m py_compile server/*.py tools/re/*.py` 本輪通過。 | 只證明目前 checkout 內 metadata/signature scanner、生成產物與本地靜態檢查的一致性；清冊不是歷史／官方／runtime 資產全集，也不證明 stock-client reader semantics、PAK mount precedence 或 runtime loading。heuristic TypeScript source-shape scan 不是 TypeScript parser，不證明未登錄需求或語義完整。沒有 Windows/Wine、封包捕獲工具或 trace，不能代替 M-15 stock-client、外網或官方 contract 證據。 |
+| 本地驗證 | **2026-12-05 本地回歸重驗（含 M-16/M-19 domain/cross-document audit、TS Room chat/command-boundary、M-06/M-07 與 PID 6008/6010 follow-ups、ENet maintenance-task recovery）**：warnings-as-errors registered Python suite 本輪完整重跑 **180/180**（48 smoke＋132 RE；audit tests 52/52；`test_smoke.py` 9,709 lines）；supplemental item-archive join tests 本輪 **7/7**。`python3 -m py_compile server/*.py tools/re/*.py` 通過。M-06/M-07 follow-up：static RE regression pins Room `/invite` `sub_825E40` PID `4003` at 19B `{i32 mode @0, char[15] target @4}`; loopback covers modes 0/1/2, malformed invite/kick payloads, and the legacy 8B `8005` join that omits the room password. Static/local evidence is not stock-client/runtime capture; no external evidence was added. PID 6008/6010 follow-up: the target-version layout has two 4B 6008 senders and four 21B 6010 senders; the local handlers now reject other lengths with warning/no-reply/state-stable behavior. Loopback covers 0/3/5B and 0/4/20/22B malformed shapes plus valid 6008→6007 and 21B 6010 with a nonzero opaque tail. This does not establish an official contract, stock-client malformed behavior, or runtime reachability. ENet maintenance regression retries after a transient UDP-send `OSError`; a synthetic unexpected `RuntimeError` is retrieved and logged by task name/class without its text or an unhandled-task loop report. This is local task-lifecycle evidence only. TypeScript `npm run typecheck` 通過；Bun 1.4.5 **46/46（842 expect calls；6 files）**，含 starter type／position／height、`chatMinIntervalMs` bounds／CLI、Room normal/team chat layout／team isolation／Tournament-layout drop／rate-limit／Python `5001` exact admin-token suppression/no-secret-echo／`/passwd2` pass-through 與 TCP composition、storage snapshot 五類型、無效 direct-store 設定拒絕、既有空帳號 startup backfill／opt-out／idempotency 回歸。Markdown link/anchor/table audit（`markdown-it` 15.0.3＋`github-slugger` 2.0.0；23 份 authored Markdown、286 個 destinations、120 個 fragments、135 張表／53,890 parsed data rows（54,025 total tr rows，含 header））通過，0 path／fragment／column-width errors。PID `8263` target-client static sender 為 13B；loopback malformed 12/14B warning＋empty `8264` ACK、match state unchanged 仍只證本地行為，官方 acceptance／stock-client malformed path 未分類；F-43 default-deny／opt-in／credentialed re-auth regressions 亦限本地。Coverage audit 遞迴掃描 38 個 Python 與 27 個 TypeScript files；TypeScript source-shape heuristic 目前 0 命中，僅檢查 comment markers、空 function/arrow、not-implemented throw、literal-false 等常見形狀，不是 TypeScript parser 或需求完整性證明。完整 source-derived generator chain（`build_index.py`→`build_inventory.py`→`unpack_pgfn.py`→`convert_text_sidecars.py`→`build_tcp_report.py`→`analyze_p2p.py`→`gen_docs_tables.py`→`gen_packet_audit_matrix.py`→`gen_lua_build_map.py`→`asset_inventory.py`→`tcp_codec.py`）較早的 2026-12-05 全倉庫交叉稽核中重跑兩次；第二次重生後，37 個主要 generated/index/sidecar 產物與第一次之間 **37/37 SHA-256 一致**。本輪另重生受 `gen_docs_tables.py` 輸入影響的 TCP appendices，並重跑 `audit_coverage.py`、`asset_inventory.py --check`、packet-matrix `--check`、Lua-lineage `--check`、TCP codec self-test 及 `python3 -m py_compile server/*.py tools/re/*.py` 本輪通過。 | 只證明目前 checkout 內 metadata/signature scanner、生成產物與本地靜態檢查的一致性；清冊不是歷史／官方／runtime 資產全集，也不證明 stock-client reader semantics、PAK mount precedence 或 runtime loading。heuristic TypeScript source-shape scan 不是 TypeScript parser，不證明未登錄需求或語義完整。沒有 Windows/Wine、封包捕獲工具或 trace，不能代替 M-15 stock-client、外網或官方 contract 證據。 |
 
 > **非 F/M/D/H 的獨立未知盤點**：F/M/D/H 的 **112 IDs／30 個未結案**只涵蓋正式 issue register，不包括 Chapter 11 的 Lua
 > source／bytecode lineage 與 workflow-marker audit。當前有 **71 個 `.lua`**、**32 個 `.lub`**；embedded debug
@@ -35,7 +35,8 @@
 
 > **Decompiled-client runtime API error-stub scan（獨立，未列為功能缺陷）**：以 `FreeStyleU_DEVM.exe.c` 的 literal
 > `The method … is not implemented` 字串盤點，共 **193 個不同訊息**；類別名稱與命中數包括
-> `BitmapData`（30）、`NetConnection`（14）、`SharedObject`（14）、`URLRequest`（20）、`Stage`（21）、`Capabilities`（21）。這些字串不等於已證實的遊戲功能缺陷，也不計入
+> `BitmapData`（30）、`NetConnection`（14）、`SharedObject`（14）、`URLRequest`（20）、`Stage`（21）、
+> `Capabilities`（21）。這些字串不等於已證實的遊戲功能缺陷，也不計入
 > 112 F/M/D/H IDs／30 個未結案。原始 owner、VM registration/dispatch、是否由 packaged script/UI 呼叫或 stock-client
 > runtime
 > 可見效果目前未證；若要擴大此 client/runtime API 範圍，需先對回 bundled runtime/API owner 與 registration/call
@@ -44,22 +45,50 @@
 > inventory，不是 193 個功能缺陷清單。
 
 > **TypeScript/Bun 增量移植的已知缺口（獨立範圍，不另計 F/M/D/H）**：依 [`server-ts/README.md`](../server-ts/README.md)
-> 與[TypeScript 移植清冊](typescript-port-ledger.md)記錄目前邊界，將未實作範圍整理成 **5 個功能群**（彙整分組，不是完整工作項目數）：①一般房間仍缺
-> `password verification`、`password changes`、`kicking`、`observers`、`invitations`、whispers、admin chat commands 及完整
-> `race/permission policy`。基本 public/team chat 已有有限 TypeScript slice：ordinary `5001` type `0/9` 發 `5002 type=9` 給房內全員、type `4` 僅發同隊，使用共享 per-connection limiter；明確辨識並丟棄 Tournament 的 NUL-inclusive `5001` layout。Python reference 的 `5001` handler 以 exact first token 攔截 `/passwd`、`/setgm`、`/ban`、`/unban`，並在非 whisper 路由攔截 `/announce`，這些命令先於一般聊天限流。TypeScript 不執行命令、不產生 GM／帳號回覆，只在支援的 public text routes 抑制上述 exact token，避免例如 `/passwd` 參數被當聊天回送；`/passwd2` 等前綴相似字仍是普通文字。private whispers 與分離 PID 的 GM／房間命令仍未移植。這只覆蓋本地 common-text Room 分支，不是完整聊天室或 stock-client 驗證。房間設定目前只移植 `6031/6032/6040` 子集，`6173/6175` 房間／隊名變更依 Python reference 實作，仍非完整房間生命週期。②角色生命週期缺 full
+> 與[TypeScript 移植清冊](typescript-port-ledger.md)記錄目前邊界，
+> 將未實作範圍整理成 **5 個功能群**（彙整分組，不是完整工作項目數）：
+> ①一般房間仍缺
+> `password verification`、`password changes`、`kicking`、`observers`、`invitations`、whispers、admin chat commands
+> 及完整
+> `race/permission policy`。基本 public/team chat 已有有限 TypeScript slice：ordinary `5001` type `0/9` 發 `5002 type=9`
+> 給房內全員、type `4` 僅發同隊，使用共享 per-connection limiter；明確辨識並丟棄 Tournament 的 NUL-inclusive `5001`
+> layout。Python reference 的 `5001` handler 以 exact first token 攔截 `/passwd`、`/setgm`、`/ban`、`/unban`，並在非
+> whisper 路由攔截 `/announce`，這些命令先於一般聊天限流。TypeScript 不執行命令、不產生 GM／帳號回覆，只在支援的 public
+> text routes 抑制上述 exact token，避免例如 `/passwd` 參數被當聊天回送；`/passwd2` 等前綴相似字仍是普通文字。private
+> whispers 與分離 PID 的 GM／房間命令仍未移植。這只覆蓋本地 common-text Room 分支，不是完整聊天室或 stock-client 驗證。
+> 房間設定目前只移植 `6031/6032/6040` 子集，`6173/6175` 房間／隊名變更依 Python reference 實作，仍非完整房間生命週期。
+> ②角色生命週期缺 full
 > `character create/delete/lock`；③經濟／道具缺 `inventory and shop operations` 與 separate
 > `M-11 gifting transaction`；④對戰鏈缺 `start/P2P handshake`、`P2P ENet/STUN/relay`、`game/result transitions`
 > 及 `match lifecycle/settlement`；⑤其餘 `Python handler surface` 尚未逐項移植／盤成可計數工作清單，故不能由這 5 群推得
-> TypeScript parity 的總工作量。已知設定／資料差異另列：PBKDF2 work factor、timeout/resource caps、starting balances、starter
-> name 皆有 bounded CLI flags（PBKDF2 CLI／constructor 共用 default 120,000、range 0..1,000,000，低於 1,000
-> normalize 至本地 minimum；`--pbkdf2-iters`、`--max-c2s-payload`、`--max-tcp-connections`、`--handshake-timeout-ms`、`--idle-timeout-ms`、`--body-timeout-ms`、`--chat-min-interval-ms`、`--auth-attempts-per-minute`、`--auth-attempt-burst`、`--auth-kdf-concurrency`、`--default-character-name`、`--default-char-type`、`--default-char-position`、`--default-char-height`、`--initial-bp`／`--initial-sp`、`--room-size`、`--map-id`、`--room-maps`）並可由 direct `ServerConfig` 設定；`chatMinIntervalMs` 預設 350 ms（Python 參考預設 0.35 秒）、整數範圍 0..86,400,000 ms，0 關閉；毫秒粒度與此限流本身都是 TypeScript／私服政策，不是協定限制。channels 已有與 Python 同 schema 的 strict `--channels-json` loader；TypeScript starter BP/SP 共用 signed-i32 `MAX_CURRENCY_I32`（`0x7FFFFFFF`）上限，負值 normalize to 0，這是本地欄位／存檔政策；room map cycle 與 default room values 亦是 local policy，非官方 pool。starter type／position／height 現可設定；fresh-account creation 與 startup-backfill 的既有空帳號皆使用同一模板，且 `--no-auto-create-character` 可停用；female/male outfit vectors 對齊目前 Python `default_items(1..5)`，TypeScript 使用 source/asset snapshot、非動態 catalog，`curse.txt` name validation 仍未移植。六人房、map ID 1、`<character>'s Room`，以及 starter `char_type=1`／face 0／height 180／position 0／BP 5000／SP 0／items
-> `[2111221, 2313381, 2411061, 2510731]`（type 1–3）與 `[2112881, 2313461, 426001, 2510731]`（type 4–5）均是 local compatibility defaults，不是已證官方值。這些已知 port
+> TypeScript parity 的總工作量。已知設定／資料差異另列：
+> PBKDF2 work factor、timeout/resource caps、starting balances、starter name 皆有 bounded CLI flags
+> （PBKDF2 CLI／constructor 共用 default 120,000、range 0..1,000,000，低於 1,000
+> normalize 至本地 minimum；`--pbkdf2-iters`、`--max-c2s-payload`、`--max-tcp-connections`、`--handshake-timeout-ms`、
+> `--idle-timeout-ms`、`--body-timeout-ms`、`--chat-min-interval-ms`、`--auth-attempts-per-minute`、
+> `--auth-attempt-burst`、`--auth-kdf-concurrency`、`--default-character-name`、`--default-char-type`、
+> `--default-char-position`、`--default-char-height`、`--initial-bp`／`--initial-sp`、`--room-size`、`--map-id`、
+> `--room-maps`）並可由 direct `ServerConfig` 設定；`chatMinIntervalMs` 預設 350 ms（Python 參考預設 0.35 秒）、整數範圍
+> 0..86,400,000 ms，0 關閉；毫秒粒度與此限流本身都是 TypeScript／私服政策，不是協定限制。channels 已有與 Python 同
+> schema 的 strict `--channels-json` loader；TypeScript starter BP/SP 共用 signed-i32
+> `MAX_CURRENCY_I32`（`0x7FFFFFFF`）上限，負值 normalize to 0，這是本地欄位／存檔政策；room map cycle 與 default room
+> values 亦是 local policy，非官方 pool。starter type／position／height 現可設定；fresh-account creation 與
+> startup-backfill 的既有空帳號皆使用同一模板，且 `--no-auto-create-character` 可停用；female/male outfit vectors
+> 對齊目前 Python `default_items(1..5)`，TypeScript 使用 source/asset snapshot、非動態 catalog，`curse.txt` name
+> validation 仍未移植。六人房、map ID 1、`<character>'s Room`，以及 starter `char_type=1`／face 0／height 180／position
+> 0／BP 5000／SP 0／items
+> `[2111221, 2313381, 2411061, 2510731]`（type 1–3）與 `[2112881, 2313461, 426001, 2510731]`（type 4–5）均是 local
+> compatibility defaults，不是已證官方值。這些已知 port
 > gaps 不新增 F/M/D/H IDs，也不等同 302 個 C2S send-site/handler 差集中的 302 個待實作 handler；Python/TypeScript
 > source-shape scan 無常見
 > TODO/stub 命中亦不證明 subsystem parity。完整移植仍須分模組建規格、port、測試及 compatibility
 > evidence；未知官方語義不得靠照抄私服 defaults 補猜。
 
-2026-12-05 TypeScript packet-route set-difference snapshot：Python `fs_server.py` AST `on_<PID>` inventory 有 **113 個 Python AST `on_<PID>` methods**；`server-ts/src/server.ts` 與 `room-service.ts` 共 **32 個 TypeScript explicit numeric route comparisons**，其中 32 個均出現在 Python handler set，另有 **81 個 Python method ID 未出現在 TS dispatch set**。這是 route-set 差異，不是 81 個已證實應回覆的功能缺陷；不涵蓋 method body 的語義等價、動態 route 或 stock-client reachability，完整 ID 清單見[移植清冊](typescript-port-ledger.md)。
+2026-12-05 TypeScript packet-route set-difference snapshot：Python `fs_server.py` AST `on_<PID>` inventory 有 **113 個
+Python AST `on_<PID>` methods**；`server-ts/src/server.ts` 與 `room-service.ts` 共 **32 個 TypeScript explicit numeric
+route comparisons**，其中 32 個均出現在 Python handler set，另有 **81 個 Python method ID 未出現在 TS dispatch set**。
+這是 route-set 差異，不是 81 個已證實應回覆的功能缺陷；不涵蓋 method body 的語義等價、動態 route 或 stock-client
+reachability，完整 ID 清單見[移植清冊](typescript-port-ledger.md)。
 
 > 下表按 08 章 F/M/D/H 表逐項重列所有非 ✅ issue ID（共 **30**
 > 項）；每項的完整證據及歷史變更請回查 08 章同 ID。相同缺口可能同時出現在多個分類（例如
@@ -68,7 +97,8 @@
 ### 1.1 未結案證據門檻總表
 
 以下為 30 個非 ✅
-ID 的「主要阻塞門檻」分組，每個 ID 僅放入一組以避免重複計數；實際問題可能同時涉及多種證據。此分類不表示已證明完整涵蓋所有未知，也不授權在證據不足時新增回覆或服務端語義。
+ID 的「主要阻塞門檻」分組，每個 ID 僅放入一組以避免重複計數；實際問題可能同時涉及多種證據。
+此分類不表示已證明完整涵蓋所有未知，也不授權在證據不足時新增回覆或服務端語義。
 
 | 主要阻塞門檻 | ID（每項只列一次） | 數量 | 可安全完成的範圍／仍需什麼 |
 |---|---|---:|---|
@@ -80,6 +110,30 @@ ID 的「主要阻塞門檻」分組，每個 ID 僅放入一組以避免重複�
 | 靜態 RE 與 runtime reachability 差距 | `H-29` | 1 | 129/129 symbolic send records 已 source-reviewed，公式仍保留；尚需 runtime vtable／indirect-call／可達性或 count-source 證據，不能推成固定 wire length 或 server contract。 |
 | Legacy client updater credential／transport 狀態未驗證 | `H-31` | 1 | `Option.ini` 有明文 credential 欄位且列出 HTTP scheme；hash-pinned `FSLauncher.exe` 靜態 disassembly 確認 `[PATCH]` credential keys 的讀取 callsites。updater branch 是否在 runtime 執行、credential 是否傳出／有效與權限範圍、服務狀態及更新傳輸仍未知。不可探測遠端；由所有者確認退役或撤銷／輪替，並在核准發布副本改用受控安全更新。 |
 | **合計** | **本節 ID 必須與上方非 ✅ 清單完全相等** | **30** | **在 stock-client、官方資料、協定身份、runtime 或 updater-owner 證據未到位前，不能誠實宣稱「完整且無疑慮」。** |
+
+### 1.2 跨域盤點快照（各欄定義不同、不得相加）
+
+以下是在目前 checkout 可由清冊、source inventory、生成產物與測試重算的**已知範圍**。不存在可信的「全域未知總數」：
+未觀察到的 client/server 分支、外部服務狀態與未登錄需求，不能從 repo 內封閉列舉。各列有意重疊，**不能把 30 個 issue、302
+個 PID 差集、Lua markers、TypeScript route 差集或 runtime 字串加總成缺陷總數**。
+
+| 盤點範圍 | 可重算快照 | 正確解讀／邊界 |
+|---|---|---|
+| F/M/D/H 已登錄議題 | **112 IDs**（82 ✅／18 🔶／4 ⚠️／8 🔍），**30 非 ✅** | 這是文件已登錄的 issue universe，不是所有可能未知的上界；詳細 ID 與單一 blocker partition 見上表及第 2 節。 |
+| H 硬編碼／隱含預設 | **31 IDs**（**23 ✅／5 🔶／1 ⚠️／2 🔍**） | 已修、可配置私服政策、尚未證實的 client-local 值及待外部核實值分開管理；不是 31 個都要刪常數，也不應用猜測值替代。 |
+| C2S sender／handler 面 | **414 numeric PID keys／954 sender records**；**825/954** 有靜態長度、**129/129** symbolic records 已 source-reviewed；**112** 靜態 handler IDs、**302** sender/handler set differences；Table B **41** unique finite/degraded handler IDs | `302` 不是 302 個缺失功能；`41` 不是完整子系統。129 筆保留 symbolic／conditional 公式，不等同固定長度或 server contract。 |
+| S2C／P2P 靜態矩陣 | S2C **501 layer/global PIDs**、base dispatch **69 PIDs／70 actions**、**104** symbolic formulas；P2P **111 IDs**（81 exact、1 unresolved mismatch `6501`、29 no counterpart） | 靜態配對、reader 下界或候選 vtable route 不證明 runtime dynamic dispatch、封包可達性或官方 reply semantics。 |
+| Python／TypeScript unfinished-shape scan | **38 Python／27 TypeScript files**；目前 bounded scanners **0 命中** | Python tokenizer/AST 與 TypeScript lexical heuristic 只找常見 markers/stubs/disabled branches；0 命中不證明語義完整、需求窮盡或跨 port parity。 |
+| TypeScript port surface | Python **113 `on_<PID>` methods**、TypeScript **32 explicit routes**、**81** route-set differences；已知差異分 **5 組** | 81 不是 81 個已證實功能缺陷；5 組不是可計數完整工作量，method-body 等價及動態 route 未由此判定。 |
+| Lua source／bytecode workflow | **71 `.lua`／32 `.lub`**；debug-name path 命中 **63/71**、未命中 8；**115 markers／14 files** | markers 是 workflow／scenario inventory，不等於 115 個未實作功能；source-name 未命中不證明 runtime 未載入或 bytecode 不等價。 |
+| Decompiled client runtime API strings | **193 distinct “not implemented” messages** | 是 literal error-string inventory，不是 193 個遊戲功能缺陷；owner、registration/call paths 與 stock-client 可見影響仍未證。 |
+| Scoped client asset metadata | **2,748 files／811 PGFN v2 archives／46,369 entries／1,156 duplicate-path groups** | 是目前 checkout 的 metadata/signature index，不是歷史／官方資產全集，也不證明 PAK mount winner 或 runtime loading。 |
+
+本輪交叉盤點不把有 send site、TODO marker、空 reader 下界、靜態孤立 caller 或 client API error string 自動轉成
+handler／feature 缺陷。可由靜態證據與本地回歸安全定義的 parser、storage、資源界限已按各 ID 加 guard；
+剩餘明列缺口包含社交／送禮與 ActionSlot、非一般模式、活動／HackShield、4 個特殊／PCBang 創角 PID、42 個 M-19
+主流程候選及 TypeScript 的已知功能群。其餘行為若欠可信 request/reply、資料來源、身份或 runtime 證據，**不新增猜測性
+handler，也不將未知標成完成**。
 
 ## 2. 全部已登錄的未結案 issue
 
@@ -123,7 +177,8 @@ ID 的「主要阻塞門檻」分組，每個 ID 僅放入一組以避免重複�
   `set(tcp_layouts.json.c2s numeric IDs) - set(fs_server.py on_* IDs)` 與 AST 重算，附帶的 258／44「鄰近
   S2C」僅是機械統計，不是回覆配對。
 - 41 個已存在但僅記錄、no-op ack、固定政策或降級替代，或含明確降級分支的 handler 見
-  [08 章 §1.5 表 B](08-audit-gaps-and-hardcoding.md)。其中一些是合理的 fire-and-forget／相容降級；另一些對應尚未實作子系統。不能將 41 個都視為
+  [08 章 §1.5 表 B](08-audit-gaps-and-hardcoding.md)。其中一些是合理的 fire-and-forget／相容降級；
+  另一些對應尚未實作子系統。不能將 41 個都視為
   bug，也不能將它們視為完整功能。現有 AST 證據識別 14 個靜態 log-only handler，均有 loopback no-reply/privacy
   assertions；這只驗證本地伺服器行為，不證明 stock client／官服語義。
 - 實作新 handler 的最低證據門檻：**可達 sender 或明確接收條件 + 對應 reader/格式 +
@@ -232,7 +287,8 @@ reviews 均重新對帳。發現並修正本節
 65/65、合併 99/99，`py_compile`、TCP codec self-test、coverage audit、51 個 authored-file whitespace
 audit、15 個 Markdown 檔 77 個本地 link/anchor targets 與
 `git diff --check`
-均通過。除該文件矛盾外沒有新 issue 可由現有靜態材料安全結案；repo 缺少可運行的 Windows/Wine/Xvfb 與封包 trace，官方 server
+均通過。除該文件矛盾外沒有新 issue 可由現有靜態材料安全結案；repo 缺少可運行的 Windows/Wine/Xvfb 與封包 trace，官方
+server
 builders／賽事商城資料、每連線身份證明及需 client/protocol 變更的問題仍是明確外部 blockers。沒有新增 handler 或改 wire
 behavior。
 
@@ -249,7 +305,8 @@ expression 仍保留 unknown，避免猜測元素寬度；本次掃描 `inventor
 record；memory-only 檢視 `ui_tournament.pak` 的 PGFN entries／XOR BML 只確認 client tournament UI
 layouts/textures，並未提供可據以推定 server builder、官方資料或 reply pairing 的證據。
 
-因此本章確認的是：**目前登錄的缺口已有明確 ID、狀態、證據缺口與封存條件，且與 08 章及機械 audit 對帳**；不是「專案所有未知已經消失」。若取得 Windows/Wine
+因此本章確認的是：**目前登錄的缺口已有明確 ID、狀態、證據缺口與封存條件，且與 08 章及機械 audit 對帳**；
+不是「專案所有未知已經消失」。若取得 Windows/Wine
 capture、官方商品／事件資料、或修改 client 的安全協定需求，應按本清單解除 blocker，再逐項實作與回歸。
 
 第五十四輪核對本清冊日期（2026-12-05）、F/M/D/H 非 ✅ issue 集合（仍為 29 項）與 handler/Table B scope：除 log-only 漏列
@@ -301,7 +358,8 @@ ID、未改線上封包；目前 29 個非 ✅ blocker 及其封存條件不變�
 > **操作性隱私注意（非 F/M/D/H blocker，不計入 29 項）**：第五十八輪起，`ClientConnection.on_5001`
 > 的聊天、whisper、`/announce`，GM `/ban` reason，以及房間／隊伍名稱更新只記錄路由、字數等 metadata（metadata-only
 > logging），不留本文；這是一般 INFO log
-> 的資料最小化預設，沒有本文日誌開關。發件人／對象的帳號或角色名稱、連線 label/IP 等運維 metadata 仍可能出現在其他事件日誌；本輪沒有聲稱匿名化，部署仍應限制 log 存取並設定
+> 的資料最小化預設，沒有本文日誌開關。發件人／對象的帳號或角色名稱、連線 label/IP 等運維 metadata
+> 仍可能出現在其他事件日誌；本輪沒有聲稱匿名化，部署仍應限制 log 存取並設定
 > retention policy。若 moderation 需要內容證據，應另採明確 opt-in、存取控制與 retention
 > policy，而非把本文寫入一般 log。第五十九輪起，管理 CLI
 > 不再接受密碼 `--password` argv；預設以 `getpass` 隱藏輸入並二次確認，自動化可用 `--password-stdin` 從非 TTY
@@ -412,7 +470,8 @@ Markdown 的 80 個本地連結／fragment 與 51 個 authored-file whitespace
 scan 通過。此回歸只證私服程式方向規則，不是 Windows/Wine stock-client 或官方地圖資料證據。
 
 第六十五輪完成 H-03 的可配置 starter template 與 M-16 height-input normalization。三個 `ServerConfig`／CLI starter
-options（type／position／height）已由共用 constants 與 bounds 驗證；同步／非同步 auto-create 僅將私服模板套用於新帳號及 auto-create
+options（type／position／height）已由共用 constants 與 bounds 驗證；同步／非同步 auto-create 僅將私服模板套用於新帳號及
+auto-create
 開啟時載入的持久化空角色帳號，opt-out 保留空槽，M-16 明確創角仍以 client 提交欄位為準。Height compatibility helper 對
 `120..220 cm` 輸入做本地容忍並夾到
 `160..200 cm`，其餘值回退 `180`。Smoke 測試與 audit
@@ -426,7 +485,8 @@ checks 均通過；`ServerConfig` 為 **60/60** 欄接線。此結果不把 `1/0
 files（包含 tests），涵蓋
 TODO/FIXME/XXX comments、空或 ellipsis/pass-only functions、pass-only loops 及 `NotImplementedError`；新增五種
 placeholder mutation
-regression。目前零命中，但這只排除已掃描檔案中的常見 stub 形式，不證明未登錄需求、動態行為或外部協定未知已清零。全套測試最新為
+regression。目前零命中，但這只排除已掃描檔案中的常見 stub 形式，不證明未登錄需求、動態行為或外部協定未知已清零。
+全套測試最新為
 **113/113**（35 smoke＋78 RE），strict-warning compile、coverage audit、TCP codec 與完整 RE 生成鏈 10/10
 hashes 通過；README
 測試摘要已對齊。F/M/D/H 仍為 41/19/19/30 rows、29 個非 ✅ issue，沒有新證據可結案外部 blocker，也未新增 handler／改 wire
@@ -591,7 +651,8 @@ backfill 均於交易內先檢查 collision，owner spelling／slot ambiguity fa
 account map 共用 casefold key。多語句 `save_account()`、`create_only` 建帳、UID／char-ID reserve、migration 與 load-time
 repair
 改以
-`BEGIN IMMEDIATE`／commit／rollback 原子化；注入第二角色寫入失敗可證明舊帳號與角色保持完整、新帳號無殘列，雙 store 並行 reservation 不重複發 ID。新
+`BEGIN IMMEDIATE`／commit／rollback 原子化；注入第二角色寫入失敗可證明舊帳號與角色保持完整、新帳號無殘列，雙 store 並行
+reservation 不重複發 ID。新
 regression 同時涵蓋 Greek CP950 大小寫、v1/v2 migration、碰撞拒絕、`passwd --create`、登入／載入／owner mapping 與 audit
 mutations。驗證：warnings-as-errors 完整 unittest **121/121**（38 smoke＋83 RE）、`py_compile`、TCP codec
 self-test、`audit_coverage.py` 通過；RE generation 首次重跑更新過期 TCP layouts／appendices，第二次 10/10 artifacts
@@ -637,7 +698,8 @@ credential／transport 項目後，最新為 110 個唯一 IDs、30 個非 ✅�
 inventory agreement 數。精確 send-site
 identity 一對一覆核後為 954/954 配對、舊 inventory 靜態長度 805/805 相符、另解出 20 筆、合計 825
 靜態／129
-symbolic、0 矛盾或退回未解；新增靜態 PID 分布是 1003×9、1023×9、5033×1、7072×1。三個比較器 regression、文件／附錄摘要、coverage
+symbolic、0 矛盾或退回未解；新增靜態 PID 分布是 1003×9、1023×9、5033×1、7072×1。三個比較器 regression、文件／附錄摘要、
+coverage
 guard
 均已更新；完整生成鏈 10/10 hash 穩定，warnings-as-errors suite **126/126**（38 smoke＋88 RE）、compileall、TCP codec 與
 coverage
@@ -718,7 +780,8 @@ socket 發包的同公網 IP 來源無法由 relay
 分辨屬於哪個帳號，可能先學習或遷移預期 peer 的 endpoint；現有 client wire 沒有可供 per-player relay
 authentication 的 token。F-39 的非白名單
 IP 丟棄、pair
-cleanup、大小／速率／資源界限仍有效，但不提供 same-IP 身份證明，因此將此限制列為既有 D-18③，而非新增或結案 ID；F/M/D/H 仍為 110
+cleanup、大小／速率／資源界限仍有效，但不提供 same-IP 身份證明，因此將此限制列為既有 D-18③，而非新增或結案 ID；F/M/D/H
+仍為 110
 IDs／30 個非
 ✅。安全解法需 client/protocol identity 或其他可信 per-connection proof；不依 `32103`
 port 或 PID 鄰近猜出 binding，也不在沒有真實
@@ -741,7 +804,8 @@ entries；錯誤密碼也消耗 token，IPv4-mapped address 共桶，設定 0 �
 slot，shutdown 會關閉 pre-auth sockets。C2S payload default 16 KiB 是本地 reader guard；CLI 對低值沿用 1 KiB floor，超過
 65,535 拒絕，direct `ServerConfig` 接受 0..65,535。65,535 只依 encrypted frame u16 length-field 的 representational
 ceiling，並非 stock-client/server 接受上限或官方容量／wire limit；回歸包含 65,535-byte codec encode/decode round-trip 與
-65,536-byte 拒絕。所有數值均為可調本地政策；不宣稱抵禦 SYN／分散式 flood，需部署者壓測並配合 OS／upstream 防護。這些結果限本機／loopback／codec
+65,536-byte 拒絕。所有數值均為可調本地政策；不宣稱抵禦 SYN／分散式 flood，需部署者壓測並配合 OS／upstream 防護。
+這些結果限本機／loopback／codec
 表示界線，不等同官服、stock-client、外網或官方 payload acceptance evidence。 最終驗證：warnings-as-errors unittest
 **137/137**（server smoke 43/43＋RE 94/94）、`compileall`、TCP codec self-test、`audit_coverage.py` 與 54-file authored
 whitespace scan 通過；目前 7 個 production server modules 12,323 行、`test_smoke.py` 6,931 行／43 cases、`ServerConfig`
@@ -771,7 +835,8 @@ regression 鎖定本地驗證數字與證據邊界。第二次重跑完整 index
 生成鏈時，11/11 artifacts SHA-256 穩定；但本輪首次全鏈生成的 hash 對照發現 `tcp_layouts.json` 與 TCP
 C2S/S2C 附錄被更新，其餘 8 個 artifacts
 未變。更新後的 analyzer regression、coverage audit、matrix `--check` 與全套測試通過。這個工作樹沒有該批 untracked
-產物的版本庫前快照，因此無法可靠還原首次更新的逐欄位／逐位元舊→新差異；本輪只確認目前 generator 輸出可重現且與現有靜態檢查一致，不把它描述成已證明歷史 artifact
+產物的版本庫前快照，因此無法可靠還原首次更新的逐欄位／逐位元舊→新差異；本輪只確認目前 generator
+輸出可重現且與現有靜態檢查一致，不把它描述成已證明歷史 artifact
 的每項內容差異。warnings-as-errors suite 為 **139/139**（43 smoke＋96 RE），`compileall`、TCP codec
 self-test、`audit_coverage.py` 及 packet-matrix `--check` 通過。F/M/D/H 的 30 個非 ✅
 ID、狀態與證據門檻不變。沒有新增 server handler、協定語義或 wire behavior；缺少 capture、官方資料、runtime
@@ -790,7 +855,8 @@ lineage；59,141
 個函式、116 個 TCP dispatcher、501 個 S2C PID／1,242 bindings、954 個 C2S send sites（414 numeric keys）、825/954
 靜態長度（inventory 已知 805/805 相符、另解 20、0 mismatch／越界、129 symbolic）及 P2P 111 IDs（81 exact、`6501`
 mismatch、29 no counterpart、49 relay/H2C
-verified）與清冊一致。對 12 個明列生成檔案做兩次 hash 對照，均與重跑前相同且重跑間穩定；只證明現有 generator 可重現，不代表
+verified）與清冊一致。對 12 個明列生成檔案做兩次 hash 對照，均與重跑前相同且重跑間穩定；只證明現有 generator 可重現，
+不代表
 runtime 或官方契約。Lua lineage `--check`／audit 的 71 `.lua`、32 `.lub` hashes/header/debug-name/TODO inventory
 全通過；未執行 Lua compiler、未重編或覆寫 `.lub`。本輪發現 docs/09 本地驗證列及 mutation
 guard 仍停在 139/139，與現行 143/143（43 smoke＋100 RE）不符，已同步修正清冊、`audit_coverage.py`
@@ -872,7 +938,8 @@ register、`audit_coverage.py` 重算結果與目前 server/RE regression scope�
 A 分為 56 主流程／246 周邊），不是 302
 個都必須回覆或已證可達的 bug；另有 **41 個 unique handler IDs** 已明列為記錄、no-op、固定政策或降級路徑（Table
 B），也不等於 41
-個都應改成功回覆。真正仍明列未實作／部分實作的子域包括 M-10 社交資料與交易、M-11 送禮／ActionSlot 等交易、M-12 非一般比賽模式、M-13 排行／信箱／任務／HackShield、M-16
+個都應改成功回覆。真正仍明列未實作／部分實作的子域包括 M-10 社交資料與交易、M-11 送禮／ActionSlot 等交易、M-12
+非一般比賽模式、M-13 排行／信箱／任務／HackShield、M-16
 4
 個特殊／PCBang 創角 sender、M-18 角色管理殘餘流程、M-19
 42 個尚未逐項確定必要性的主流程候選；其 request/reply、權限、資料來源或 runtime reachability
@@ -895,9 +962,9 @@ RE），`py_compile`／`compileall`、TCP codec、packet-matrix `--check`、Lua 
 及 `audit_coverage.py` 均通過；audit 掃描 36 個 repository Python files，未命中 TODO/FIXME/XXX、空函式／pass-only
 loop、`NotImplementedError` 或 literal-false branch，`ServerConfig` 66/66 接線，62 個 authored `.py/.md/.json`
 whitespace scan 通過。新增的 mutation regression 鎖定本段總數、逐分類狀態、open-ID 集合／算式、Lua marker
-範圍及不宣稱完整的證據邊界。這只說明已登錄範圍與本地回歸／靜態檢查一致，**不能宣稱未知已窮盡、功能完整、零風險或無疑慮**；目前可確認的 30 個 open
-IDs 仍需依各列證據門檻結案，未作無證據的
-wire／官方政策改動。
+範圍及不宣稱完整的證據邊界。這只說明已登錄範圍與本地回歸／靜態檢查一致，
+**不能宣稱未知已窮盡、功能完整、零風險或無疑慮**；目前可確認的 30 個 open IDs
+仍需依各列證據門檻結案，未作無證據的 wire／官方政策改動。
 
 2026-12-05 malformed-request／coverage follow-up：補強 `audit_coverage.py`，讓 generated C2S
 lengths、`6032/6040/8750/8080/8082` handler guards、malformed loopback tests 與 F-20/M-08/M-19 notes 互相對帳，並以
@@ -968,7 +1035,8 @@ audit 測試
 解析 Markdown cells，新增
 regression 驗證 escaped pipe 留在同一 cell。對 decompiled `FreeStyleU_DEVM.exe.c` 掃描得到 193 個 distinct
 `The method … is not implemented` 字串，集中在多個 API class names；其 owner、VM registration／dispatch、是否由 packaged
-script/UI 呼叫及 runtime 可見效果仍未證，故另列為不併入 F/M/D/H 的靜態範圍觀察，沒有推定 193 個功能缺陷或補造 API 行為。另以
+script/UI 呼叫及 runtime 可見效果仍未證，故另列為不併入 F/M/D/H 的靜態範圍觀察，沒有推定 193 個功能缺陷或補造 API 行為。
+另以
 `gen_lua_build_map.py` 既有
 CP949 reader 逐檔重掃 71 個 `.lua`／32 個 `.lub`，確認 115 個 TODO/FIXME/XXX marker occurrences（115 行、14 檔、9 類、0
 未分類），`gen_lua_build_map.py --check` 與 docs/11 一致；這只是註記盤點，不證明 Lua hook 缺陷、runtime reachability 或
@@ -1125,10 +1193,95 @@ storage/auth、match/reporting 分組；`--help` 輸出與重構前一致。`Ser
 1.4.5 **35/35（520 expect calls）**、`audit_coverage.py`、generated-output freshness、TCP codec 與 Markdown link checks
 通過；本地／靜態驗證不提供 stock-client、外網或官方 contract 新證據，112 個 F/M/D/H IDs／30 個未結案維持不變。
 
-2026-12-05 全倉庫交叉稽核續驗：按 `tools/re/README.md` 完整重跑 source-derived chain（59,141-function index、dispatcher／packet inventory、text_data raw extraction 與 strict sidecars、TCP/P2P layouts、Appendix A/B/C、all-ID matrix、Lua lineage、asset metadata、TCP codec）兩次；第二次前後比較 32 個 index／generated docs／sidecar outputs，32/32 SHA-256 一致。`asset_inventory.py --check`、packet-matrix `--check`、Lua-lineage `--check`、TCP codec、coverage audit 及 whitespace scan 通過；warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE，audit tests 49/49）、supplemental item-archive tests **7/7**、`py_compile`、TypeScript typecheck 與 Bun 1.4.5 **40/40（690 expect calls；6 files）** 均通過。再次以 source、layout/inventory、F/M/D/H tables、tests、audit assertions 與 port ledger 對帳，現有 **112 IDs／82 ✅／30 未結案**、414 numeric C2S keys／954 send records／302 無 handler 差集、41 個有限／降級 handler IDs，以及獨立 Lua／API-stub／TypeScript gap inventories 的分類未變；沒有從差集、TODO 或靜態 error strings 推新增功能總數，也沒有足夠證據支持新的 wire/runtime 修正。這些結果只確立本 checkout 的靜態可重現性與 local regressions；stock-client、official data/policy、runtime reachability、真實 NAT、EHsvc ABI/count bounds 及 updater owner/service 狀態等 blockers 仍需文件第 1 節逐項所列證據。
+2026-12-05 全倉庫交叉稽核續驗：按 `tools/re/README.md` 完整重跑 source-derived chain（59,141-function index、
+dispatcher／packet inventory、text_data raw extraction 與 strict sidecars、TCP/P2P layouts、Appendix A/B/C、all-ID
+matrix、Lua lineage、asset metadata、TCP codec）兩次；第二次前後比較 32 個 index／generated docs／sidecar outputs，32/32
+SHA-256 一致。`asset_inventory.py --check`、packet-matrix `--check`、Lua-lineage `--check`、TCP codec、coverage audit 及
+whitespace scan 通過；warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE，audit tests 49/49）、
+supplemental item-archive tests **7/7**、`py_compile`、TypeScript typecheck 與 Bun 1.4.5 **40/40（690 expect calls；6
+files）** 均通過。再次以 source、layout/inventory、F/M/D/H tables、tests、audit assertions 與 port ledger 對帳，現有
+**112 IDs／82 ✅／30 未結案**、414 numeric C2S keys／954 send records／302 無 handler 差集、41 個有限／降級 handler
+IDs，以及獨立 Lua／API-stub／TypeScript gap inventories 的分類未變；沒有從差集、TODO 或靜態 error strings
+推新增功能總數，也沒有足夠證據支持新的 wire/runtime 修正。這些結果只確立本 checkout 的靜態可重現性與 local regressions；
+stock-client、official data/policy、runtime reachability、真實 NAT、EHsvc ABI/count bounds 及 updater owner/service
+狀態等 blockers 仍需文件第 1 節逐項所列證據。
 
-2026-12-05 TypeScript starter-template follow-up：new-account creation 與 startup-backfill 的既有空帳號皆可從 CLI／direct `ServerConfig` 指定 starter type、position、height；依目前 Python 資產過濾 `default_items(1..5)` 對照選擇 type 1–3 與 4–5 的靜態 vectors，並在各自原子 SQLite transaction 中同步持久化角色欄位及兩種 item JSON。`autoCreateCharacter=false`／`--no-auto-create-character` 保留空帳號；啟用時 startup recovery 會按 UID 順序為既有空帳號補建，而已有角色的帳號不變。CLI 與 direct-store 合法／非法邊界、五種 type outfit vectors、owned-item persistence、startup wiring 及「invalid 不建帳號」皆有回歸；`audit_coverage.py` 交叉核對 Python constants／runtime vectors、TS config/CLI/server/storage、測試、README、register 與 port ledger。完整本地驗證列於本節表格；這不代表動態 TS catalog、官方角色模板、stock-client/runtime parity 或完整 create/delete/lock lifecycle，F/M/D/H 仍維持 112 IDs／82 ✅／30 未結案。
+2026-12-05 TypeScript starter-template follow-up：new-account creation 與 startup-backfill 的既有空帳號皆可從
+CLI／direct `ServerConfig` 指定 starter type、position、height；依目前 Python 資產過濾 `default_items(1..5)` 對照選擇
+type 1–3 與 4–5 的靜態 vectors，並在各自原子 SQLite transaction 中同步持久化角色欄位及兩種 item JSON。
+`autoCreateCharacter=false`／`--no-auto-create-character` 保留空帳號；啟用時 startup recovery 會按 UID
+順序為既有空帳號補建，而已有角色的帳號不變。CLI 與 direct-store 合法／非法邊界、五種 type outfit vectors、owned-item
+persistence、startup wiring 及「invalid 不建帳號」皆有回歸；`audit_coverage.py` 交叉核對 Python constants／runtime
+vectors、TS config/CLI/server/storage、測試、README、register 與 port ledger。完整本地驗證列於本節表格；這不代表動態 TS
+catalog、官方角色模板、stock-client/runtime parity 或完整 create/delete/lock lifecycle，F/M/D/H 仍維持 112 IDs／82
+✅／30 未結案。
 
-2026-12-05 TypeScript `5001` Room-chat／command-boundary follow-up（與前述全倉庫快照分列）：這是同一日、但在前述「2026-12-05 全倉庫交叉稽核續驗」之後完成的另一個 scope-specific follow-up；該歷史段落的 Bun **40/40（690 expect calls；6 files）** 保留為當時快照，不是目前 TypeScript 總數。Room／Lobby route 現依 Python whitespace semantics 丟棄 whitespace-only text；既有 per-connection limiter 於 Room→Lobby stage transition 後仍共用；Room public/type-4 same-team 路由保留 membership、stage 與 NUL-inclusive Tournament-layout guards。對 Python 已知 `/passwd`、`/setgm`、`/ban`、`/unban`、`/announce` exact first token 僅抑制回送，不執行命令、不產生 GM／帳號回覆、不洩漏參數；`/passwd2` 等相似前綴仍是普通文字。此 follow-up 最終 `npm run typecheck` 通過；Bun 1.4.5 **46/46（842 expect calls；6 files）**、warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE；audit tests 49/49）、supplemental item-archive tests **7/7** 通過；`audit_coverage.py` 與 `python3 -m py_compile server/*.py tools/re/*.py` 通過。這些是目前 checkout 的本地測試、靜態 audit 與 Python reference 對照；不構成 stock-client、外網或官方 contract 相容性證據，也不代表完整 admin-command／whisper 移植。
+2026-12-05 TypeScript `5001` Room-chat／command-boundary follow-up（與前述全倉庫快照分列）：這是同一日、
+但在前述「2026-12-05 全倉庫交叉稽核續驗」之後完成的另一個 scope-specific follow-up；該歷史段落的 Bun **40/40（690 expect
+calls；6 files）** 保留為當時快照，不是目前 TypeScript 總數。Room／Lobby route 現依 Python whitespace semantics 丟棄
+whitespace-only text；既有 per-connection limiter 於 Room→Lobby stage transition 後仍共用；Room public/type-4 same-team
+路由保留 membership、stage 與 NUL-inclusive Tournament-layout guards。
+對 Python 已知 `/passwd`、`/setgm`、`/ban`、`/unban`、`/announce` exact first token
+僅抑制回送，不執行命令、不產生 GM／帳號回覆、不洩漏參數；`/passwd2` 等相似前綴仍是普通文字。
+此 follow-up 最終 `npm run typecheck` 通過；
+Bun 1.4.5 **46/46（842 expect calls；6 files）**、
+warnings-as-errors registered Python suite **172/172**（44 smoke＋128 RE；audit tests 49/49）、supplemental item-archive
+tests **7/7** 通過；`audit_coverage.py` 與 `python3 -m py_compile server/*.py tools/re/*.py` 通過。這些是目前 checkout
+的本地測試、靜態 audit 與 Python reference 對照；不構成 stock-client、外網或官方 contract 相容性證據，也不代表完整
+admin-command／whisper 移植。
 
-2026-12-05 PID `20000` heartbeat parser follow-up：`tcp_layouts.json` 的目標版本 sender record 為 0B、約每 20 秒條件式發送；本地 handler 現只對空 body 回 `20001{0B}`，非空 body 記 debug 後忽略，並由 pre-auth 1B／4B malformed input、Lobby malformed no-ACK/state-stable 與 valid empty ACK loopback regression 覆蓋。這是目標版本靜態 sender 支持下的本地 shape policy，不證官服對 malformed heartbeat 的 acceptance、其他 client 版本或 runtime reachability；既有 M-15 外部驗證 blocker 與 F/M/D/H 計數不變，未結案 issue 不因此關閉。
+2026-12-05 PID `20000` heartbeat parser follow-up：`tcp_layouts.json` 的目標版本 sender record 為 0B、約每 20
+秒條件式發送；本地 handler 現只對空 body 回 `20001{0B}`，非空 body 記 debug 後忽略，並由 pre-auth 1B／4B malformed
+input、Lobby malformed no-ACK/state-stable 與 valid empty ACK loopback regression 覆蓋。這是目標版本靜態 sender
+支持下的本地 shape policy，不證官服對 malformed heartbeat 的 acceptance、其他 client 版本或 runtime reachability；既有
+M-15 外部驗證 blocker 與 F/M/D/H 計數不變，未結案 issue 不因此關閉。
+
+2026-12-05 PID `6008/6010` malformed-shape follow-up：`tcp_layouts.json` 的目標版靜態 records 有兩個 4B `6008` sender、
+四個 21B `6010` sender；本地 handlers 僅接受精確長度，其他長度記 warning 後 drop、無回覆且不改狀態。Loopback 覆蓋 `6008`
+0／3／5B 與 `6010` 0／4／20／22B malformed payload、合法 `6008→6007`，以及含非零 17B tail 的合法 21B `6010`。
+尾端不作內容驗證。這是本地 parser policy，不證官服 contract、stock-client malformed behavior 或 runtime reachability；
+F/M/D/H issue／外部 evidence blockers 不因而結案。
+
+2026-12-05 persistence-diagnostics／asset-scope follow-up：`AccountStore.close()` 曾忽略
+`wal_checkpoint(TRUNCATE)` busy status 並吞 checkpoint exceptions；現在對 busy、no-status、SQLite-error 產生
+path-free／exception-text-free warning，仍完成 connection close。F-28 cancelled `save_async()` 的 worker error 原只被
+retrieve 後丟棄；現在只 log exception class，不洩漏
+SQLite error text；dirty marker 仍可使後續 flush retry。
+另，source review 發現 `ClientConnection.run()` disconnect finalizer 曾在 save exception/cancellation 逃逸時跳過
+presence／online removal／writer close；現以 nested cleanup `finally` 保證 cleanup，普通 persistence exception
+僅記 exception class，retry marker 保持。EOF fake-writer regressions 覆蓋 exception-text privacy、dirty retry，
+以及 cancellation 下的 presence／registry／socket cleanup。
+另發現 match settlement fire-and-forget task 原只用 `self._settle_tasks.discard` callback 移除追蹤，未取回結果；
+背景邏輯若例外，可能在 Task 被釋放時由 asyncio 輸出 exception text／traceback。
+現以 named task completion callback retrieve 結果，
+記錄 task name 與 exception class，不輸出 exception text；取消中的 task 不記為失敗。Regression 以合成 `RuntimeError`
+驗證日誌隱私與 loop exception handler 無未取回例外。這只改變本地非同步錯誤可觀測性，不變更結算公式／wire behavior。
+原有回歸仍覆蓋 checkpoint success/busy/no-status/error、worker failure、隱私日誌、dirty-state restore 和 retry。
+另一項生成範圍缺失是在首次執行 Ruff 後，asset inventory 把 `.ruff_cache/` 中 5 個工具檔案計入 client-origin files
+（2,754，而非 client snapshot）；新增 scanner exclusions 涵蓋標準 cache/tooling/virtualenv directories 及 root
+`.gitignore`／`ruff.toml`，regression 覆蓋同類路徑，重生後為 **2,748 files／811 archives／46,369 entries／
+1,156 duplicate-path groups**。
+這是 inventory scope 修正，不是 client corpus 改動。完整
+source-derived generator chain 重跑兩次，32/32 index/generated-doc/sidecar hashes 穩定；full read-only
+ItemShop/archive join 也通過。
+最終 warnings-as-errors Python suite **180/180**（48 smoke＋132 RE；audit tests 52/52）、supplemental
+item-archive tests **7/7**、`py_compile`、`audit_coverage.py`、asset／packet-matrix／Lua／sidecar freshness checks 與
+TCP codec self-test 通過；TypeScript `npm run typecheck` 通過，Bun 1.4.5 **46/46（842 expect calls；6 files）**。
+README 所列 Ruff 0.17.7 gates（`ruff format --check server/*.py` 與 `ruff check server --select F,E4,E7,E9,I`）亦通過；
+另 `ruff check server tools/re --select F` 為 0 findings。更嚴格的 `ruff check server tools/re --select ALL`
+exploratory run 產生 **15,500 diagnostics**；這非專案 gate，也非產品缺陷數，未盲目 autofix，因此不宣稱 full-Ruff clean。
+Markdown audit 覆蓋 23 份 authored files、286 destinations、120 fragments、135 tables／53,890 data rows；
+path／fragment／table-column／raw-HTML-link errors 為 0，prose line-width scan 重新確認為 0 超標。這些仍是 local
+source／asset-scope evidence；
+不新增 stock-client、official server 或 runtime 證據，112 IDs／30 個非 ✅ blockers 不變。
+
+2026-12-05 ENet maintenance-task reliability follow-up：
+`ENetStunProtocol._maintain_loop()` 原只處理取消；若維護工作遇到其他例外會直接結束，沒有 completion callback
+取回結果，Task 釋放時可能觸發 asyncio「Task exception was never retrieved」。現在 connection callback 為 task 命名
+並掛完成處理器；正常完成或失敗時清除本地 task reference，取消不記為失敗，非預期例外由 `task.exception()`
+取回，僅記 task name 與 exception class，不輸出 exception text。retransmit `sendto` 的 transient `OSError`
+另於 loop 內攔截並只記類別，保留後續 peer expiry/retry tick；其他 exception 不吞掉，仍由完成處理器診斷。
+新增 fail-once fake transport 與合成 `RuntimeError` 回歸，驗證繼續重送、隱私日誌及 loop exception handler 無未取回錯誤；
+audit mutation guards 拒絕移除結果取回／callback、改為洩漏例外本文或移除 `OSError` retry。這是本地
+fault-injection／task-lifecycle 證據，不是 stock-client、外網或特定 OS socket error 的觀測；不改 ENet wire 行為、
+預設 timer／cap 或 F/M/D/H 狀態。

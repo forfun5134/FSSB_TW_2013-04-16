@@ -3,7 +3,8 @@
 > 本文涵蓋 `0xD1` 之後的 `CPacketComposer` 應用層 PID（`6025{0}` 進入球場後在玩家與玩家 Host 之間傳輸；`6025` 之前的 TCP
 > `32100..32115` 開局交握見
 > [03 章 §1](03-p2p-transport.md)，已實作於 `server/start_handshake.py`＋`server/p2p_enet.py`）。
-> 完整清單見：[附錄 C（P2P 111 個 ID）](appendix-p2p.md)；原始路由走訪結果：`tools/re/A25300.txt`、`tools/re/p2p_layouts.json`。
+> 完整清單見：[附錄 C（P2P 111 個 ID）](appendix-p2p.md)；原始路由走訪結果：`tools/re/A25300.txt`、
+> `tools/re/p2p_layouts.json`。
 
 ## 1. 角色模型：Host 權威（Host-authoritative）
 
@@ -57,7 +58,8 @@
 > 內。這些證據支持「**強靜態孤立候選**」，但只排除已掃描的直接呼叫、絕對
 > VA/RVA 指標與已抽取 RTTI slot，不能排除計算式函式指標、未辨識 callback、外部注入或 runtime-only
 > dispatch，因此**不能把 sender 標成已證 dead
-> code，也不能把 22B 升格為唯一線上格式**。目前 22B 是 reader 的靜態讀取結構，25B 是唯一抽取到的 sender 序列；有效 sender 可達性、封包實際長度與尾欄位語義仍待
+> code，也不能把 22B 升格為唯一線上格式**。目前 22B 是 reader 的靜態讀取結構，25B 是唯一抽取到的 sender 序列；有效
+> sender 可達性、封包實際長度與尾欄位語義仍待
 > Windows/Wine runtime／封包錄製證據（M-15）。
 
 ## 4. 球員動作（`1001..1060`）與投籃（`1007`）
@@ -89,7 +91,8 @@
   讀兩個 header bytes，再按第二
   byte 迴圈讀取 `(id, weight)`；Composer `sub_C6F8C0` 輸出兩個 header bytes，並遍歷剛建立的容器逐 entry 寫兩個 byte。H2C
   `sub_A1CBE0`
-  先讀第一 byte，只有走到相應狀態分支才讀第二 byte 與 count 個 pair；對應分支的靜態讀寫欄位序可匹配，其他分支讀取較短。這是欄位結構對帳，不證明每個 runtime
+  先讀第一 byte，只有走到相應狀態分支才讀第二 byte 與 count 個 pair；對應分支的靜態讀寫欄位序可匹配，其他分支讀取較短。
+  這是欄位結構對帳，不證明每個 runtime
   state 都使用相同長度。
 
 > **分析器修正（本輪）**：原始 `switchwalk.tokenize_stmts` 把 Hex-Rays 的 `` `eh vector constructor iterator'(...) ``
@@ -181,7 +184,8 @@ add-only callback；`CGControlSys::sub_5A10A0`、`sub_B8F200` 另有條件式
 `slot41(layer, 0)`（L216522–216540、L911552–911566）。factory switch case 5/13/52/55/60 的靜態類別表仍未給出 getter
 index→factory selector→runtime vptr 的連接證據；不能用 slot41 的存在或數字相同，推定 getter
 index13 一定回傳 Result。來源：`FreeStyleU_DEVM.exe.c`
-L210608–210621、L211051–211078、L211300–211413、L254282–254292、L335956–335979、L483340–L483650、L642243–L642306；`tools/re/vtables.json`。
+L210608–210621、L211051–211078、L211300–211413、L254282–254292、L335956–335979、L483340–L483650、L642243–L642306；
+`tools/re/vtables.json`。
 
 > **注意**：客戶端**沒有 S2C `6201` handler**；S2C `7013`（0B，Game pump L743921）與 `8107`（4B `{i32 0}`）都進
 > `sub_A2C910`，一般對戰（`dword_11B687C==0 && mgr+5708==0`）會彈出 Game/Result 三層、重顯示 Room（`sub_805F10(room,1)`

@@ -132,7 +132,7 @@ Client (Channel layer 14)                         Server
   | ---- 15401 (41B) {char[41] account=mgr+1416} [sub_6316D0 L289731] -> |
   | <--- 15402 (4B) {i32 res} [sub_6317E0 L289751] -------------------- |
   |      客戶端檢查 mgr+4057 非空、等級 mgr+4236 ∈ [min_lv, max_lv]（res!=0 時）、師徒限制
-  | ---- 6010 (21B) {i32 channel_id, char[17] zeros} [sub_6320D0 L289954] -> |
+  | ---- 6010 (21B) {i32 channel_id, 17B tail} [sub_6320D0 L289954] -> |
   | <--- 6009 (39B) {i32 0, char[15] name, char[16] ip, u32 port} ------ |
   |      寫入 Slot B → sub_5E9130 送 6121（見 §4）
 ```
@@ -142,6 +142,12 @@ Client (Channel layer 14)                         Server
 > 記 warning 後忽略，不回覆且不改變帳號／連線狀態。Channel-select
 > loopback 驗證兩種 payload 均無回覆、狀態不變，並繼續完成 `6008→6007`；這些本地測試與靜態 sender
 > 證據不證明官方伺服器政策或 stock-client runtime 行為。
+>
+> **`6008/6010` 本地 shape policy**：`tcp_layouts.json` 記錄兩個 4B `6008` sender 與四個 21B `6010` sender；本地 handler
+> 僅接受精確長度，其他長度記 warning 後忽略、不回覆且不改狀態。有效 `6008` 仍回 `6007`；有效 `6010` 才進入既有
+> Channel／ACL 檢查及 `6009` 分支。`6010` 的 17B tail 不作內容檢查。Loopback 涵蓋短／長 shape、state stability、合法
+> `6008→6007`，以及含非零 tail 的合法長度 `6010`。這只定義本服 parser policy；靜態 sender 與本地測試不證明官服
+> contract、stock-client malformed behavior 或 runtime 可達性。
 
 #### 5.1 角色槽摘要與槽位鏈（`6134→6135→6099⇄6100`）
 
@@ -221,9 +227,10 @@ Client (Channel layer 14)                         Server
   - 要求 `strlen(mgr+4057) > 0`（已選角色）。
   - `res != 0` 時在客戶端本地檢查 `mgr+4236`（等級）是否在 `[entry+56, entry+60]`（不在則彈
     `T_MSG_MATCH_018`），以及師徒規則（`mgr+3888 % 100 == 2 && entry+72 != 0` → `T_MSG_MENTOR_003`）。
-  - 通過後呼叫 **`sub_6320D0`（`0x006320D0`, L289954）**（內部 `sub_623930`/`sub_623A30` 補零 17B）送出 **C->S
-    `6010`（21B `{i32 channel_id, char[17] zeros}`）**，並設
-    `mgr+5714 = (entry+68 != 0)`、`mgr+6594 = (entry+72 != 0)`。
+  - 通過後呼叫 **`sub_6320D0`（`0x006320D0`, L289954）**送出 **C->S `6010`（21B：`i32 channel_id @0`
+    ＋17B tail）**，並設 `mgr+5714 = (entry+68 != 0)`、`mgr+6594 = (entry+72 != 0)`。目標版另有三個 21B sender
+    records；其 wrappers 有的清零 tail、有的複製 caller-provided bytes，因此本地 shape guard 僅檢查總長，
+    不限制 tail 內容。
 - **S->C `6009`**（`sub_61FB00`, `0x0061FB00`, L280924，游標 L281027–281310）：
   - **前 39 bytes 固定表頭（所有分支都先讀）**：
     | 偏移 | 型別       | 說明                                                                                                                                                                                                                         |
@@ -290,7 +297,8 @@ L847941，內部字串錨點 `CObserverSystem::Process_RoomUserList`）。
 > 若要在大廳 3D 場景顯示角色（`op=1`，`sub_B0BE80` L848015–848121，游標逐欄核算總長 **150 + 4\*item_cnt B**）：
 >
 > - `item_cnt` 位於 `@65`，`item_cnt × u32 item_id` 位於
->   `@69`；其後尾端固定 81B（`4×u32 @off+0`、`char[17] @off+16`、`6×u32 @off+33`、`k[12] @off+57`、`k[230] @off+65`、`k[231] @off+69`、`k[248] @off+73`、`k[249] @off+77`，其中
+>   `@69`；其後尾端固定 81B（`4×u32 @off+0`、`char[17] @off+16`、`6×u32 @off+33`、`k[12] @off+57`、`k[230] @off+65`、
+> `k[231] @off+69`、`k[248] @off+73`、`k[249] @off+77`，其中
 >   `off = 69 + 4*item_cnt`）。
 > - **`@4` 欄位語義依層而異**：Lobby 為 `uid`（僅用於日誌／識別），**Room 為隊伍編號
 >   `m[4]`（`0`=主隊／左，`1`=客隊／右）**，`sub_834A00`（`0x00834A00`, L510901）以此統計兩隊人數。
@@ -310,7 +318,8 @@ L847941，內部字串錨點 `CObserverSystem::Process_RoomUserList`）。
 `sub_72BBB0`（`0x0072BBB0`, L396750，Login 層）：
 
 - S->C `3408`：`{u32 @0, u32 cnt @4, cnt × (char[51] text + char[33] md5_hex)}`（總長 `8 + 84*cnt` B）。
-- C->S `3407` 有兩個已抽出的 sender：連線初始化 `sub_727FB0` 送 startup value `Login+452`（此處觀察值為 `0`）；收到 `3408`
+- C->S `3407` 有兩個已抽出的 sender：連線初始化 `sub_727FB0` 送 startup value `Login+452`（此處觀察值為 `0`）；收到
+  `3408`
   後，`sub_72BBB0` 對每筆 `text`
   計算 MD5 hex 並與 `md5_hex` 比對，不一致則彈 `T_MSG_NET_005` 並中斷，一致才累加
   `Login+452`，再送出本地比對通過數。故不同 `3407` send site
@@ -331,7 +340,8 @@ L847941，內部字串錨點 `CObserverSystem::Process_RoomUserList`）。
 
 - **C->S `5001`**：一般 Lobby／Room 輸入常用 `sub_5E8D70`（`0x005E8D70`, L255233），由
   `Lobby::sub_702D30`（`0x00702D30`,
-  L379161，發送於 L381069–381081）等聊天輸入處理呼叫；同 PID 另有不同 wrapper，不能把所有八個 sender 當成單一格式／語義：
+  L379161，發送於 L381069–381081）等聊天輸入處理呼叫；同 PID 另有不同 wrapper，不能把所有八個 sender
+  當成單一格式／語義：
   - 常見 NUL-excluded text
     layout（`sub_5E8D70`、`sub_6A2F30`、`sub_6A3150`、`sub_7C1FB0`、`sub_7F7CE0`、`sub_A68A20`）：一般頻道
     `{i32 chat_type @0, u32 len @4, char[len+1] text}`，總長 `9 + len` B。`sub_5E8D70` 的 `a3 != nullptr` 以及
@@ -358,8 +368,11 @@ L847941，內部字串錨點 `CObserverSystem::Process_RoomUserList`）。
     `< 1000`。
 - **斜線指令不是一般聊天**：在 Room 聊天 `sub_825E40`（`0x00825E40`）與 Lobby 聊天 `sub_702D30` 中，`/find <name>` 送
   **`6038`（17B `{u16 0, char[15] name@2}`）**（L506046 / L380886）、`/invite <name>` 送
-  **`4003`**（19B `{i32 mode@0, char[15] target@4}`，`sub_825E40` L506129；此 slash sender mode 為 0/1/2）、`/kick <name>` 送
-  **`5503`**（15B，L506192）、`/rt <name>` 送 **`40002`**（15B，L506226）。PID `4003` 另有 15B／其他 19B sender records；未證明為同一交易，見 M-06。此為靜態反編譯 sender 證據；本地 loopback regression 不等同 stock-client/runtime capture（M-15）。
+  **`4003`**（19B `{i32 mode@0, char[15] target@4}`，`sub_825E40` L506129；此 slash sender mode 為 0/1/2）、
+  `/kick <name>` 送
+  **`5503`**（15B，L506192）、`/rt <name>` 送 **`40002`**（15B，L506226）。PID `4003` 另有 15B／其他 19B sender
+  records；未證明為同一交易，見 M-06。此為靜態反編譯 sender 證據；
+  本地 loopback regression 不等同 stock-client/runtime capture（M-15）。
   注意 **S->C `6039` 在 Room 層是「選擇球場」**（`sub_81BAC0`, L500326，4B `{i32 map_id}`，與 `6041`
   共用），在 Lobby 層才由
   `sub_7188B0` 處理（`1B {0}` 查無此人；**193B `{1,0,...}` 開 `CInterfaceLayer_UserInfo`
@@ -493,20 +506,23 @@ SpecialClothes `sub_4675E0`。以下 `mgr` 指 `CharManager + 4056`（`SkillShop
 - CLI 預設 `--db-path server/data/fs_server.db`（WAL journal、`foreign_keys=ON`、`busy_timeout=10000`；`--no-db` 或
   `db_path=""` 回到純記憶體模式，`:memory:` 供測試使用）；`server/data/`、`*.db*` 已加入 `.gitignore`。
 - 目前 schema v3 使用三張表：
-  - `meta`：`schema_version=3`、`next_uid`（自 1001 起）、`next_char_id`（自 1 起，全服唯一且交易式遞增，**修復 H-03 每帳號
+  - `meta`：`schema_version=3`、`next_uid`（自 1001 起）、`next_char_id`（自 1 起，全服唯一且交易式遞增，**修復 H-03
+    每帳號
     `char_id=1`
     重複問題**）、`next_item_uid`（自 100000 起）。v1→v2 保留原角色欄位遷移；v2→v3 回填
     `accounts.name_key`／`characters.name_key = name.casefold()`，唯一索引與 SQLite trigger 共用 Unicode
     casefold 身分政策。遷移若發現舊帳號／角色大小寫碰撞即 rollback 並 fail closed，不自動合併或交叉掛載資料。
   - `accounts`：`name`（保留顯示拼法、`COLLATE NOCASE` 主鍵）、`name_key`（Python Unicode
-    `casefold()`、唯一索引）、`uid`（UNIQUE）、`ticket`、`pw_salt`(16B)、`pw_hash`(32B)、`pw_iters`、`selected_char`、帳號層
-    `points`(BP)/`cash`(SP)、`trophies`、`champion_count`、`is_gm`、`banned`、`ban_reason`、`created_at`、`last_login`、`extra_json`。
+    `casefold()`、唯一索引）、`uid`（UNIQUE）、`ticket`、`pw_salt`(16B)、`pw_hash`(32B)、`pw_iters`、
+    `selected_char`、帳號層 `points`(BP)/`cash`(SP)、`trophies`、`champion_count`、`is_gm`、
+    `banned`、`ban_reason`、`created_at`、`last_login`、`extra_json`。
   - `characters`：`char_id`（全域 PK）、`account`（FK
     `ON DELETE CASCADE`）、`slot`(0..2；`UNIQUE(account,slot)`)、`name`（保留顯示拼法、全域 `COLLATE NOCASE`
     UNIQUE）、`name_key`（Python Unicode
-    `casefold()`、唯一索引）、`level`、`char_type`、`face`、`skin`、`height`、`position`、`items_json`（已穿裝備 ItemCode
-    陣列）、逐角色
-    `bp/sp/exp`、`wins/losses`、`season_wins/season_losses/season/season_points`、`play_time_sec`、`extra_slots`、`owned_items_json`（持有道具及
+    `casefold()`、唯一索引）、`level`、`char_type`、`face`、`skin`、`height`、
+    `position`、`items_json`（已穿裝備 ItemCode 陣列）、逐角色
+    `bp/sp/exp`、`wins/losses`、`season_wins/season_losses/season/season_points`、
+    `play_time_sec`、`extra_slots`、`owned_items_json`（持有道具及
     `item_uid`）、`learned_skills_json`、`equipped_skills_json`、`stat_totals_json`（14 項）、`stats22_json`（22 項）與
     `extra_json`。載入時會驗證名稱 key／owner 關係，以 catalog 過濾未知裝備 ID、驗證 `char_type`
     1..5，避免手改 DB 令客戶端崩潰或 Unicode 碰撞交叉掛角。
@@ -538,8 +554,8 @@ SpecialClothes `sub_4675E0`。以下 `mgr` 指 `CharManager + 4056`（`SkillShop
     redirect 過期後僅認當次 `session_token`，`1031` Slot C 無 redirect 時須附當前 `ticket37`；`6134/6099/6010/9184/6385`
     的
     `guest_*`
-    自動建帳後門全數移除，未認證連線送非白名單 PID（白名單：`1003/1023/1031/15001/6385/20000/20002/32118`）直接斷線，`6385`
-    無 redirect
+    自動建帳後門全數移除，未認證連線送非白名單 PID（白名單：`1003/1023/1031/15001/6385/20000/20002/32118`）直接斷線；
+    `6385` 無 redirect
     回 `1024(-1)`。
   - **全入口即時停權檢查**：`1003/1023/1031/6010/9184/6385/_enter_lobby` 皆先 `refresh_acl` 再查 `banned`（`1003/1023`
     回
@@ -578,9 +594,11 @@ SpecialClothes `sub_4675E0`。以下 `mgr` 指 `CharManager + 4056`（`SkillShop
 ### 8.2 密碼雜湊與三種認證模式
 
 - **PBKDF2-HMAC-SHA256**（16B `secrets.token_bytes` salt、32B digest、`hmac.compare_digest` 常數時間比對；新 hash 預設
-  `--pbkdf2-iters 120000`、最低 1,000、最高 1,000,000；超上限拒絕，verify 對既存 iteration／salt／digest 格式 fail-closed；舊 DB 若
+  `--pbkdf2-iters 120000`、最低 1,000、最高 1,000,000；超上限拒絕，verify 對既存 iteration／salt／digest 格式
+  fail-closed；舊 DB 若
   `pw_iters`
-  超出 1,000..1,000,000 或 salt/hash 非 16B/32B，須由管理者重設密碼，不會自動降級）。密碼只接受可嚴格以 CP950 編碼且不含 NUL 的字串，最多 32
+  超出 1,000..1,000,000 或 salt/hash 非 16B/32B，須由管理者重設密碼，不會自動降級）。密碼只接受可嚴格以 CP950 編碼且不含
+  NUL 的字串，最多 32
   bytes；管理 CLI 不再把不可編碼 Unicode 靜默替換。最大迭代數是本機 CPU／資源政策，非 client
   wire 限制；部署者可依硬體另行選擇較低值。KDF 經 `asyncio.to_thread`
   卸載至工作執行緒，避免多人同時登入阻塞事件迴圈；這不取代網路層登入速率限制或連線數限制。
@@ -602,7 +620,11 @@ SpecialClothes `sub_4675E0`。以下 `mgr` 指 `CharManager + 4056`（`SkillShop
 
 ### 8.3 管理工具與線上指令
 
-- 離線／外部 CLI：`python3 -m server.storage --db <PATH> {audit-passwords | list | passwd <acct> [--create] [--password-stdin] | ban <acct> [--reason-stdin] | unban <acct> | gm <acct> [--revoke]}`。`audit-passwords`
+- 離線／外部 CLI：
+  `python3 -m server.storage --db <PATH> {audit-passwords | list | passwd <acct> [--create]
+  | passwd <acct> [--password-stdin] | ban <acct> [--reason-stdin]
+  | unban <acct> | gm <acct> [--revoke]}`。
+  `audit-passwords`
   以既存資料庫的 SQLite read-only URI＋`query_only` 執行，不建立缺失的主 DB、不遷移、不改主 DB/WAL/account
   rows；若讀取含 WAL、但 `-shm` index
   缺失的 DB，SQLite 可能建立輔助 `-shm` sidecar；只輸出帳號總數、未綁密碼數、`pw_iters`

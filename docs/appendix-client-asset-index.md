@@ -13,8 +13,8 @@ Hex-Rays static clues: `sub_B2E0B0` checks the PGFN magic/version; `sub_B2DE20` 
 
 | Measure | Count / bytes |
 |---|---:|
-| Client-origin input files | 2,749 / 2,481,165,787 bytes |
-| Loose files (outside PAK) | 1,938 / 476,886,337 bytes |
+| Client-origin input files | 2,748 / 2,481,165,769 bytes |
+| Loose files (outside PAK) | 1,937 / 476,886,319 bytes |
 | PGFN archives | 811 / 2,004,279,450 bytes |
 | Archive payload bytes | 2,002,766,240 |
 | PGFN entries / unique normalized virtual paths | 46,369 / 43,683 |
@@ -192,7 +192,6 @@ Family labels are mechanical filename groupings: a trailing decimal suffix is re
 | `.ps` | 1 |
 | `.sc-` | 6 |
 | `.scd` | 6 |
-| `.toml` | 1 |
 | `.txt` | 5 |
 | `.ui` | 1 |
 | `.v3-` | 2 |
@@ -219,7 +218,7 @@ Classification is extension/path heuristic only; it does not establish whether a
 | `lua-source-reference` | 71 | 611,268 |
 | `lua-toolchain-or-source-worktree` | 3 | 219,971 |
 | `opaque-patch-metadata` | 1 | 263,633 |
-| `other-client-input` | 8 | 1,398,531 |
+| `other-client-input` | 7 | 1,398,513 |
 | `runtime-log-or-dump` | 4 | 7,276 |
 | `sensitive-launcher-config-content-not-indexed` | 1 | 974 |
 | `shader-or-rendering-input` | 44 | 50,322 |
@@ -387,7 +386,6 @@ Hashes cover the complete source file bytes. `Option.ini` is indexed by path, si
 | `Option.ini` | sensitive-launcher-config-content-not-indexed | 974 | `8efccfcd6f65a42462584f72a93c80bedccd1db2e6899cc348123cc92a9b18db` |
 | `project.xml` | other-client-input | 440 | `76051ee7dc4c0d0ad8198b9e1e878804d69e64677fcffe98a5f90f8a7d6d8ca4` |
 | `replay/FS.txt` | empty-or-local-feature-placeholder | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
-| `ruff.toml` | other-client-input | 18 | `719557362456a2848728ec234781934fb2961387d45acb3c590a8067d1a115db` |
 | `shader/cartoon.bmp` | shader-or-rendering-input | 248 | `2de7d4fe380827a05b8841ef025c1d281f5465fe8b94aa43cef9217c983e9147` |
 | `shader/cartoon2.bmp` | shader-or-rendering-input | 11,576 | `3b488e1952d8cae5a4dca3885b6e768c4f18765467b6ff45b999314d38b7c52c` |
 | `shader/cartoon_focus.bmp` | shader-or-rendering-input | 248 | `9d20213b9bf2fcd15695c97d4bdb75b7eadee80dc889de4cab357e7b7f2fd664` |
