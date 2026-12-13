@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "provenance": "synthetic local starter profile; identifiers are checked against this checkout's client catalog; not an official character save",
+  "character": {
+    "char_type": 1,
+    "position": 2,
+    "level": 1,
+    "height": 180,
+    "face": 0,
+    "skin": 0,
+    "bp": 1000,
+    "sp": 0,
+    "items": [
+      2111221,
+      2313381,
+      2411061,
+      2510731
+    ],
+    "learned_skills": [
+      [1, 0],
+      [2, 0]
+    ],
+    "equipped_skills": [
+      [2, 0, 0]
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+# Python bytecode / test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local server / client runtime logs
+*.log
+
+# M-14 SQLite runtime databases (WAL/SHM sidecars)
+server/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Regenerable RE archive extractions (source .pak files remain tracked)
+tools/re/extracted/
+
+# TypeScript / Bun working artifacts
+node_modules/
+*.tsbuildinfo

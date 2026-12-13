@@ -1,0 +1,23 @@
+{
+  "name": "freestyle-tw-server-ts",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Incremental TypeScript/Bun port of the FreeStyle TW 2013-04-16 server",
+  "type": "module",
+  "engines": {
+    "bun": "1.4.5"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "dev": "bun --watch src/main.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "iconv-lite": "0.6.3"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "7.1.1-rc"
+  }
+}
