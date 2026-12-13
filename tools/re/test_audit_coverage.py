@@ -3234,6 +3234,17 @@ class RemoteOpenFreshLoginPolicyAuditTests(unittest.TestCase):
         self.check_ts_gap()
         self.check_ts_routes()
 
+        stale_room_chat_followup = list(self.register)
+        room_followup_index = next(
+            index for index, line in enumerate(stale_room_chat_followup)
+            if line.startswith("2026-12-05 TypeScript `5001` Room-chat／command-boundary follow-up（與前述全倉庫快照分列）：")
+        )
+        stale_room_chat_followup[room_followup_index] = stale_room_chat_followup[
+            room_followup_index
+        ].replace("46/46（842 expect calls；6 files）", "45/45（841 expect calls；6 files）", 1)
+        with self.assertRaisesRegex(AssertionError, "Chapter 09 TypeScript 5001 follow-up"):
+            self.check_ts_gap(register_lines=stale_room_chat_followup)
+
         misrouted_starter_outfit = self.ts_starter_template.replace(
             "return charType <= 3 ? STARTER_ITEMS_MALE : STARTER_ITEMS_FEMALE;",
             "return STARTER_ITEMS_MALE;",

@@ -2902,6 +2902,33 @@ def check_typescript_port_gap_inventory(
         "不代表動態 TS catalog", "官方角色模板", "完整 create/delete/lock lifecycle",
         "F/M/D/H 仍維持 112 IDs／82 ✅／30 未結案",
     )), "Chapter 09 starter-template follow-up must preserve its tested scope and non-parity boundary")
+    room_chat_followup_marker = (
+        "2026-12-05 TypeScript `5001` Room-chat／command-boundary follow-up（與前述全倉庫快照分列）："
+    )
+    room_chat_followup_starts = [
+        index for index, line in enumerate(register_lines)
+        if line.startswith(room_chat_followup_marker)
+    ]
+    room_chat_followups = [
+        markdown_paragraph_at(register_lines, index) for index in room_chat_followup_starts
+    ]
+    require(len(room_chat_followups) == 1 and all(fragment in room_chat_followups[0] for fragment in (
+        "在前述「2026-12-05 全倉庫交叉稽核續驗」之後完成",
+        "歷史段落的 Bun **40/40（690 expect calls；6 files）**",
+        "不是目前 TypeScript 總數",
+        "Room／Lobby route 現依 Python whitespace semantics 丟棄 whitespace-only text",
+        "Room→Lobby stage transition 後仍共用",
+        "Python 已知 `/passwd`、`/setgm`、`/ban`、`/unban`、`/announce` exact first token",
+        "不執行命令、不產生 GM／帳號回覆、不洩漏參數",
+        "`/passwd2` 等相似前綴仍是普通文字",
+        "`npm run typecheck` 通過",
+        "Bun 1.4.5 **46/46（842 expect calls；6 files）**",
+        "warnings-as-errors registered Python suite **172/172**",
+        "audit tests 49/49", "supplemental item-archive tests **7/7**",
+        "`audit_coverage.py` 與 `python3 -m py_compile server/*.py tools/re/*.py` 通過",
+        "不構成 stock-client、外網或官方 contract 相容性證據",
+        "不代表完整 admin-command／whisper 移植",
+    )), "Chapter 09 TypeScript 5001 follow-up must separate the current run from the earlier same-day snapshot and retain evidence limits")
     require(
         "Chapter 09 records protocol/evidence omissions, not an exhaustive port task count" in ts_readme_prose
         and "[port ledger](../docs/typescript-port-ledger.md)" in ts_readme_prose,
