@@ -25,6 +25,7 @@ from tools.re.audit_coverage import (
     check_clientoption_ready_gate,
     check_table_b_degraded_fallbacks,
     check_8740_empty_payload_guard,
+    check_20000_heartbeat_shape_guard,
     check_6006_6016_zero_shape_guards,
     check_game_finish_vote_shape_guard,
     check_8263_local_tutorial_ack,
@@ -2351,8 +2352,10 @@ class Session:
                 "Loopback 鎖定當前本地 ACK 行為；不證明官方 server 接受 malformed length 或 stock-client 會送錯長度",
             ],
             20000: [
-                "`20000`", "20001 0B heartbeat ACK",
-                "heartbeat，不驗證 request 長度",
+                "`20000`",
+                "0B heartbeat; 僅空 payload returns 20001; "
+                "非空 payload debug-logged and ignored",
+                "不回覆、不改狀態; local shape guard, not official contract",
             ],
         }
         static_handlers = set(rows)
@@ -2370,6 +2373,65 @@ class Session:
         game_doc = (root / "docs" / "05-p2p-game-protocol.md").read_text(encoding="utf-8")
         chapter09 = (root / "docs" / "09-open-items-and-evidence.md").read_text(encoding="utf-8")
         server_readme = (root / "server" / "README.md").read_text(encoding="utf-8")
+        transport_doc = (root / "docs" / "01-tcp-transport.md").read_text(encoding="utf-8")
+        docs_readme = (root / "docs" / "README.md").read_text(encoding="utf-8")
+        row_20000 = next(line for line in chapter08.splitlines()
+                         if line.startswith("| `20000` |"))
+        heartbeat_args = (
+            layout, server_source, smoke_source, row_20000, server_readme,
+            transport_doc, docs_readme, chapter09,
+        )
+        check_20000_heartbeat_shape_guard(*heartbeat_args)
+
+        stale_heartbeat_layout = json.loads(json.dumps(layout))
+        stale_heartbeat_layout["c2s"]["20000"][0]["len"] = 1
+        with self.assertRaisesRegex(AssertionError, "conditional 0B heartbeat"):
+            check_20000_heartbeat_shape_guard(
+                stale_heartbeat_layout, *heartbeat_args[1:]
+            )
+
+        malformed_no_reply = smoke_source.replace(
+            "c.send(20000, malformed_heartbeat)\n                await c.expect_no_packet()",
+            "c.send(20000, malformed_heartbeat)\n                pass",
+            1,
+        )
+        with self.assertRaisesRegex(AssertionError, "pre-auth malformed/valid loopback sequence"):
+            check_20000_heartbeat_shape_guard(
+                layout, server_source, malformed_no_reply, *heartbeat_args[3:]
+            )
+
+        malformed_guard = (
+            "        if p:\n"
+            "            LOG.debug(\n"
+            '                "[%s] malformed 20000 heartbeat length=%d (expected 0B); ignored",'
+        )
+        loose_heartbeat_guard = server_source.replace(
+            malformed_guard,
+            malformed_guard.replace("if p:", "if False:", 1),
+            1,
+        )
+        self.assertNotEqual(loose_heartbeat_guard, server_source)
+        with self.assertRaisesRegex(AssertionError, "guard the empty-payload path"):
+            check_20000_heartbeat_shape_guard(
+                layout, loose_heartbeat_guard, smoke_source, *heartbeat_args[3:]
+            )
+
+        bad_heartbeat_ack = server_source.replace(
+            'self.send(20001, b"")', 'self.send(20001, b"x")', 1
+        )
+        with self.assertRaisesRegex(AssertionError, "exactly one empty 20001 ACK"):
+            check_20000_heartbeat_shape_guard(
+                layout, bad_heartbeat_ack, smoke_source, *heartbeat_args[3:]
+            )
+
+        overclaim_transport = transport_doc.replace("不證官服", "官服 acceptance 已確認", 1)
+        self.assertNotEqual(overclaim_transport, transport_doc)
+        with self.assertRaisesRegex(AssertionError, "Chapter 01 must distinguish"):
+            check_20000_heartbeat_shape_guard(
+                layout, server_source, smoke_source, row_20000, server_readme,
+                overclaim_transport, docs_readme, chapter09,
+            )
+
         row_8263 = next(line for line in chapter08.splitlines()
                         if line.startswith("| `8263` / `8802` |"))
         check_args = (

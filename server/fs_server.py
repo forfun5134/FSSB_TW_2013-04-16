@@ -6872,6 +6872,15 @@ class ClientConnection:
             self.send(6898, struct.pack("<h", 0))
 
     async def on_20000(self, p: bytes) -> None:
+        """Target client sends an empty keepalive about every 20 seconds; ACK only that shape."""
+        # Static sender evidence is 0B. This is a local parser boundary, not an official contract.
+        if p:
+            LOG.debug(
+                "[%s] malformed 20000 heartbeat length=%d (expected 0B); ignored",
+                self.label,
+                len(p),
+            )
+            return
         # Login layer handles 20001 (error.log check); other layers ignore it safely.
         self.send(20001, b"")
         LOG.debug("[%s] 20000 heartbeat -> 20001", self.label)

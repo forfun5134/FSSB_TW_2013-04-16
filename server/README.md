@@ -105,12 +105,12 @@ send-site 差集、不是 302 個已證實缺功能；Table B 列出 **41 個 un
 |---|---:|---|
 | `protocol.py` | 2,699 | 共用 wire constants 與 packet builders/parsers：TCP/P2P、登入、角色、頻道、房間、商城；CP950 欄位截斷及 `parse_4003_room_invite`／`parse_6038_query`／`parse_7072` 等 source-backed parsers。協定依據見 docs/01–07，codec vectors 見 `tools/re/tcp_codec.py`。 |
 | `catalog.py` | 660 | 掃描 811 個 `.pak` 建立本地 item/skill/curse catalog，支援 shop-policy overlay；同一 root 的 default/explicit 呼叫共用 normalized cache key。catalog scan/overwrite 是私服政策，不代表 client PAK precedence。 |
-| `fs_server.py` | 7,650 | `FreeStyleServer`／`ClientConnection`／`AccountSession`／`GameRoom`：`ServerConfig` 67/67 欄接 CLI，並在 catalog／database／listener side effects 前驗證；負責登入與認證、握手、113 個 `on_<pid>` handler、頻道／大廳／房間／比賽流程、P2P STUN／relay、商城與結算，以及 SQLite snapshot/write、SQLite failure retry 與 shutdown drain。CLI argument registration 依 listener、character/room、timers、P2P、storage/auth、match/reporting 分組；`main()` 透過 `_build_server_config_from_args()` 集中 CLI→config wiring。旗標見下方 CLI 表；協定缺口與證據限制見 docs/08、docs/09。 |
+| `fs_server.py` | 7,659 | `FreeStyleServer`／`ClientConnection`／`AccountSession`／`GameRoom`：`ServerConfig` 67/67 欄接 CLI，並在 catalog／database／listener side effects 前驗證；負責登入與認證、握手、113 個 `on_<pid>` handler、頻道／大廳／房間／比賽流程、P2P STUN／relay、商城與結算，以及 SQLite snapshot/write、SQLite failure retry 與 shutdown drain。CLI argument registration 依 listener、character/room、timers、P2P、storage/auth、match/reporting 分組；`main()` 透過 `_build_server_config_from_args()` 集中 CLI→config wiring。旗標見下方 CLI 表；協定缺口與證據限制見 docs/08、docs/09。 |
 | `storage.py` | 2,158 | SQLite WAL **schema v3**、Unicode `casefold()` `name_key`、`BEGIN IMMEDIATE` 原子存檔／ID reserve、PBKDF2 credentials、admin CLI；`load_all()` 將 JSON／技能驗證、角色摘要與安全 UID 正規化拆為小型 helper，壞資料 fail closed。另有 read-only `audit-passwords` 與 catalog-checked `seed-character`。 |
 | `start_handshake.py` | 875 | 協調 `32100..32115` P2P start handshake：peer/IP/port validation、STUN、雙向 punch、Host selection、relay fallback、timeout、abort 與 result ownership。 |
 | `p2p_enet.py` | 688 | ENet 1.1 變體 UDP STUN／RTT：連線與 ACK/retry、可靠封包去重、observed endpoint cache；datagram、queue、probe rate 與 half-open peer 數量均有界。 |
 | `p2p_relay.py` | 371 | 每組雙向 UDP relay pair 有界；來源 whitelist 僅含已驗證 TCP peer IP，故意排除供直連用的 LAN `loc_ip`；same canonical-IPv4 port migration 有回歸覆蓋。 |
-| `test_smoke.py` | 9,208 | `unittest.IsolatedAsyncioTestCase` loopback suite（**45 個案例**），使用真實 TCP/UDP sockets 與暫存 SQLite，從 packet-codec client 視角驗證登入、設定邊界、封包序、房間／比賽、P2P STUN／relay、PID 4003/5503 request guards、M-07 legacy room-password join limitation、PID 6031／6173／6175 request-shape guards、PID 8263 malformed 12/14B local warning／empty ACK 與存檔失敗恢復；下方逐項列出案例。 |
+| `test_smoke.py` | 9,240 | `unittest.IsolatedAsyncioTestCase` loopback suite（**45 個案例**），使用真實 TCP/UDP sockets 與暫存 SQLite，從 packet-codec client 視角驗證登入、設定邊界、封包序、房間／比賽、P2P STUN／relay、PID 4003/5503 request guards、M-07 legacy room-password join limitation、PID 20000 malformed/valid heartbeat shapes、PID 6031／6173／6175 request-shape guards、PID 8263 malformed 12/14B local warning／empty ACK 與存檔失敗恢復；下方逐項列出案例。 |
 
 ## 快速啟動
 
@@ -238,7 +238,7 @@ UI，不授權伺服器操作；伺服器授權僅由 `--gm-account`／DB ACL �
 | `9184` (8B) | `9185` (24B) | 模式／頻道進場寫 Slot C（`sub_5FBF60` / `sub_617820`） |
 | `6121` (0B) | `6122` (4B `{u32 1}`) | 換服第一步（`sub_5E9510` L255443 要求 `1`） |
 | `6081` (4B) | `6082` (4B `{u32 1}`) | 換服確認；**切 `switching` 前先對大廳廣播 `6017 op=3`**（F-30），客戶端收後主動斷線重連目標 Slot |
-| `20000` (0B) | `20001` (0B) | 心跳回覆 |
+| `20000` (0B) | `20001` (0B) | 僅空 payload 回覆；非空 body 記 debug 並忽略，不回覆、不改狀態。依目標版靜態 sender 的本地 shape guard，不是已驗證官服 contract。 |
 | `20002` / `32118` | —（WARNING log） | 客戶端 error.log／DirectX 報告與發送失敗回報 `{u16 orig_pid, u32 res, u32 wsa_err}`（`sub_C72940` L1025026） |
 
 ### 大廳、聊天與 GM
@@ -429,11 +429,11 @@ ruff check server --select F,E4,E7,E9,I
 5. `test_f28_new_account_sqlite_work_stays_off_event_loop`: 外部 SQLite `BEGIN IMMEDIATE` 寫鎖期間，以 event-loop timer
    釋放並完成新帳號／starter ID reserve 與存檔；延遲 ACL 讀取不可阻塞 loop，且 concurrent in-memory
    GM 更新不能被舊 ACL 結果覆寫。
-6. `test_full_login_char_channel_lobby_flow`：握手 → 心跳 → `1003/1004`（101B、隨機
-   `session_token`；另測 malformed/valid `6006{i32 0}` shape/no-reply）→ `6134/6135`＋`8498` → `6099⇄6100`（回聲
+6. `test_full_login_char_channel_lobby_flow`：握手 → malformed／valid `20000` heartbeat（pre-auth `1B/4B` no-ACK；僅 0B 收 `20001`）→
+   `1003/1004`（101B、隨機 `session_token`；另測 malformed/valid `6006{i32 0}` shape/no-reply）→ `6134/6135`＋`8498` → `6099⇄6100`（回聲
    `req_slot`、`char_type∈1..5`）→ malformed/non-empty and valid 0B `8740` both logged/no-op as appropriate, no reply or
    state change → `6008/6007` → `15401/15402` → `6010/6009` → 換服 `6385/1024` → `8001/8002`（begin `@12==1`）→ `6017` →
-   malformed/valid `6016{u32 0}` shape/no-reply checks → 25 次心跳滾動金鑰同步 → `6016/6017`。
+   Lobby malformed `20000` no-ACK/state-stable plus 25 valid empty ACKs → malformed/valid `6016{u32 0}` shape/no-reply checks → `6016/6017`。
 7. `test_game_end_return_to_room_and_lobby`：Game 查詢封包不多回包、`4015→4016{1}`、Game `/announce` 分層（Game
    `9`／大廳
    `0`）、`8107{0}` 回房重同步再開局、比賽中 `4001{1,0}`→**`4002{0}`**（非 `8064`）＋大廳完整 `op=1`＋殘局自動
@@ -641,7 +641,7 @@ ruff check server --select F,E4,E7,E9,I
 
 目前 warnings-as-errors Python 回歸為 **175/175**（45 個 server loopback cases＋130 個 RE tests，內含 audit tests
 50/50；合併 **175/175**）；TypeScript 另見 [`server-ts/README.md`](../server-ts/README.md)。`ServerConfig`
-**67/67 欄位已接到 CLI**，7 個正式 Python 模組共 **15,101 行**；模組行數與 smoke-test 清單由
+**67/67 欄位已接到 CLI**，7 個正式 Python 模組共 **15,110 行**；模組行數與 smoke-test 清單由
 `tools/re/audit_coverage.py` 對帳。
 
 本地 TCP/UDP loopback、SQLite failure-injection、靜態一致性與 mutation

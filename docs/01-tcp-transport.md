@@ -198,6 +198,9 @@ pkt_id = (w[6] | (w[0] << 8)) ^ s2c_k16
     - 收到 S->C `20001`（len=0）時，僅 **Login 層**（`sub_72AE20` L396372 → `sub_72C230`, `0x0072C230`, L396930）有
       handler：若本機存在 `error.log`，收集 DirectX 版本與錯誤內容回傳 `20002`（2049B）；其他層收到 `20001`
       會落入 switch default 忽略。
+  - **本地 server parser boundary**：目標版本 `20000` static sender 為 0B；本倉庫 `on_20000` 僅對空 payload 回
+    `20001{0B}`，非空 payload 記 debug 後忽略、不回覆、不改狀態。這是 static sender＋loopback 的 local policy，不證官服
+    acceptance 或 stock-client malformed-input runtime behavior。
   - **兩階段分派（L254640–254645，已驗證）**：除 `20000` 外，每個封包**依序**呼叫：
     1. **共通用前處理 `sub_5ECE70`**（`0x005ECE70`, L257488）：所有層都會先執行（處理 `6122→sub_5E9510`、`10023/10024`
        全服廣播等）。

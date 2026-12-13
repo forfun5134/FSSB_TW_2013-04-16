@@ -1036,7 +1036,21 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def test_full_login_char_channel_lobby_flow(self) -> None:
         c = await self.new_client()
 
-        # Heartbeat before login
+        # The target-client sender is statically 0B. Locally drop malformed bodies without an ACK.
+        with self.assertLogs("fs_server", level="DEBUG") as malformed_heartbeat_logs:
+            for malformed_heartbeat in (b"\x00", b"\x00" * 4):
+                c.send(20000, malformed_heartbeat)
+                await c.expect_no_packet()
+        for malformed_len in (1, 4):
+            self.assertTrue(
+                any(
+                    f"malformed 20000 heartbeat length={malformed_len} "
+                    f"(expected 0B); ignored" in line
+                    for line in malformed_heartbeat_logs.output
+                )
+            )
+
+        # Empty heartbeat before login still receives its empty ACK.
         c.send(20000, b"")
         self.assertEqual(await c.expect(20001), b"")
 
@@ -1121,7 +1135,25 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         await lobby.expect_no_packet()
         self.assertEqual(self.server.online["smoke_acct"].stage, "lobby")
 
-        # Heartbeat while in lobby + codec state stays synchronized over many frames
+        # Malformed heartbeat stays silent and state-free after account binding too.
+        heartbeat_connection = self.server.online["smoke_acct"]
+        account_before_bad_heartbeat = self.server.accounts["smoke_acct"].snapshot()
+        stage_before_bad_heartbeat = heartbeat_connection.stage
+        with self.assertLogs("fs_server", level="DEBUG") as lobby_heartbeat_logs:
+            lobby.send(20000, b"\x00")
+            await lobby.expect_no_packet()
+        self.assertTrue(
+            any(
+                "malformed 20000 heartbeat length=1 (expected 0B); ignored" in line
+                for line in lobby_heartbeat_logs.output
+            )
+        )
+        self.assertEqual(
+            self.server.accounts["smoke_acct"].snapshot(), account_before_bad_heartbeat
+        )
+        self.assertEqual(heartbeat_connection.stage, stage_before_bad_heartbeat)
+
+        # Empty heartbeat in Lobby still gets an ACK and keeps codec state synchronized.
         for _ in range(25):
             lobby.send(20000, b"")
             self.assertEqual(await lobby.expect(20001), b"")

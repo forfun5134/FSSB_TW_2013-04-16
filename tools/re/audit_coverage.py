@@ -5213,6 +5213,188 @@ def check_8740_empty_payload_guard(
             "Chapter 09 must record the 8740 follow-up and retain its static/runtime evidence boundary")
 
 
+def check_20000_heartbeat_shape_guard(
+    tcp_layouts: dict[str, Any],
+    server_source: str,
+    smoke_source: str,
+    table_b_row: str,
+    server_readme: str,
+    transport_doc: str,
+    docs_readme: str,
+    open_register: str,
+) -> None:
+    """Guard the target-version 0B heartbeat shape without asserting an official contract."""
+    c2s = tcp_layouts.get("c2s", {})
+    sender_records = c2s.get("20000", []) if isinstance(c2s, dict) else []
+    require(
+        isinstance(sender_records, list)
+        and len(sender_records) == 1
+        and isinstance(sender_records[0], dict)
+        and sender_records[0].get("len") == 0
+        and sender_records[0].get("stmt") == "v14 = sub_C6E600(20000, 0, v12)"
+        and "Time > *(_DWORD *)(this + 152) + 20000" in sender_records[0].get("cond", []),
+        "PID 20000 target-version sender must remain a conditional 0B heartbeat every ~20 seconds",
+    )
+
+    tree = ast.parse(server_source)
+    handlers = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.AsyncFunctionDef) and node.name == "on_20000"
+    ]
+    require(len(handlers) == 1, "PID 20000 must have exactly one async handler")
+    handler_node = handlers[0]
+    handler_source = ast.get_source_segment(server_source, handler_node) or ""
+    guards = [
+        node for node in handler_node.body
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "p"
+    ]
+    require(len(guards) == 1, "PID 20000 must guard the empty-payload path")
+    guard = guards[0]
+    guard_source = ast.get_source_segment(server_source, guard) or ""
+    require(
+        "malformed 20000 heartbeat length=%d (expected 0B); ignored" in guard_source
+        and "LOG.debug(" in guard_source
+        and "len(p)" in guard_source
+        and not guard.orelse
+        and any(isinstance(statement, ast.Return) for statement in guard.body),
+        "PID 20000 must debug-log and return on non-empty bodies before the heartbeat ACK",
+    )
+    stateful_nodes = [
+        node for node in ast.walk(handler_node)
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Delete, ast.NamedExpr,
+                             ast.Await, ast.Yield, ast.YieldFrom))
+    ]
+    require(not stateful_nodes, "PID 20000 must not mutate state or await side-effect helpers")
+    allowed_calls = {"LOG.debug", "len", "self.send"}
+    unexpected_calls = [
+        ast.unparse(node.func) for node in ast.walk(handler_node)
+        if isinstance(node, ast.Call) and ast.unparse(node.func) not in allowed_calls
+    ]
+    require(not unexpected_calls,
+            f"PID 20000 must remain a no-state heartbeat handler: {unexpected_calls}")
+    send_calls = [
+        node for node in ast.walk(handler_node)
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func) == "self.send"
+    ]
+    require(
+        len(send_calls) == 1
+        and len(send_calls[0].args) == 2
+        and not send_calls[0].keywords
+        and isinstance(send_calls[0].args[0], ast.Constant)
+        and send_calls[0].args[0].value == 20001
+        and isinstance(send_calls[0].args[1], ast.Constant)
+        and send_calls[0].args[1].value == b"",
+        "PID 20000 must send exactly one empty 20001 ACK for the valid empty-body path",
+    )
+    guard_index = handler_node.body.index(guard)
+    send_index = next(
+        (index for index, statement in enumerate(handler_node.body)
+         if isinstance(statement, ast.Expr)
+         and isinstance(statement.value, ast.Call)
+         and statement.value is send_calls[0]),
+        -1,
+    )
+    require(send_index > guard_index and "20000 heartbeat -> 20001" in handler_source,
+            "PID 20000 ACK must occur after the malformed-body early return")
+
+    test_tree = ast.parse(smoke_source)
+    smoke_node = next((
+        node for node in ast.walk(test_tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == "test_full_login_char_channel_lobby_flow"
+    ), None)
+    require(smoke_node is not None, "PID 20000 needs a named pre-auth/Lobby loopback regression")
+    smoke = ast.get_source_segment(smoke_source, smoke_node) or ""
+    preauth_sequence = (
+        'with self.assertLogs("fs_server", level="DEBUG") as malformed_heartbeat_logs:',
+        r'for malformed_heartbeat in (b"\x00", b"\x00" * 4):',
+        "c.send(20000, malformed_heartbeat)",
+        "await c.expect_no_packet()",
+        "for malformed_len in (1, 4):",
+        'f"malformed 20000 heartbeat length={malformed_len} "',
+        'f"(expected 0B); ignored" in line',
+        'c.send(20000, b"")',
+        'self.assertEqual(await c.expect(20001), b"")',
+        "# Login",
+    )
+    cursor = 0
+    for fragment in preauth_sequence:
+        position = smoke.find(fragment, cursor)
+        require(position >= 0,
+                f"PID 20000 pre-auth malformed/valid loopback sequence lacks {fragment!r}")
+        cursor = position + len(fragment)
+    lobby_sequence = (
+        'account_before_bad_heartbeat = self.server.accounts["smoke_acct"].snapshot()',
+        'with self.assertLogs("fs_server", level="DEBUG") as lobby_heartbeat_logs:',
+        r'lobby.send(20000, b"\x00")',
+        "await lobby.expect_no_packet()",
+        'self.server.accounts["smoke_acct"].snapshot(), account_before_bad_heartbeat',
+        "self.assertEqual(heartbeat_connection.stage, stage_before_bad_heartbeat)",
+        'lobby.send(20000, b"")',
+        'self.assertEqual(await lobby.expect(20001), b"")',
+    )
+    cursor = 0
+    for fragment in lobby_sequence:
+        position = smoke.find(fragment, cursor)
+        require(position >= 0,
+                f"PID 20000 Lobby malformed/valid loopback sequence lacks {fragment!r}")
+        cursor = position + len(fragment)
+
+    cells = markdown_cells(table_b_row)
+    require(
+        len(cells) == 3
+        and "目標 client 靜態 heartbeat sender 為 0B" in cells[1]
+        and "僅空 payload" in cells[1]
+        and "非空 payload 記 debug 並忽略" in cells[1]
+        and "不回覆、不改狀態" in cells[1]
+        and "不證官服 server acceptance" in cells[2]
+        and "無 runtime capture" in cells[2],
+        "Chapter 08 Table B must document the local 20000 shape policy and evidence boundary",
+    )
+    readme_row = next((
+        line for line in server_readme.splitlines()
+        if line.startswith("| `20000` (0B) |")
+    ), "")
+    require(
+        "僅空 payload 回覆" in readme_row
+        and "非空 body 記 debug 並忽略" in readme_row
+        and "不回覆、不改狀態" in readme_row
+        and "不是已驗證官服 contract" in readme_row,
+        "Server README must match PID 20000's local empty-only ACK behavior",
+    )
+    transport_text = normalize_markdown_prose(transport_doc)
+    require(
+        "目標版本 `20000` static sender 為 0B" in transport_text
+        and "`20001{0B}`" in transport_text
+        and "非空 payload 記 debug 後忽略、不回覆、不改狀態" in transport_text
+        and "不證官服 acceptance 或 stock-client malformed-input runtime behavior" in transport_text,
+        "Chapter 01 must distinguish the local heartbeat parser policy "
+        "from official/runtime evidence",
+    )
+    readme_text = normalize_markdown_prose(docs_readme)
+    require(
+        "2026-12-05 PID `20000` heartbeat parser follow-up" in readme_text
+        and "pre-auth 的 1B／4B malformed shape" in readme_text
+        and "Lobby 的 no-ACK／state-stable" in readme_text
+        and "不證官服 acceptance" in readme_text,
+        "docs README must summarize the PID 20000 regression without overclaiming",
+    )
+    open_register_text = normalize_markdown_prose(open_register)
+    require(
+        "2026-12-05 PID `20000` heartbeat parser follow-up" in open_register_text
+        and "pre-auth 1B／4B malformed input" in open_register_text
+        and "不證官服對 malformed heartbeat 的 acceptance" in open_register_text
+        and "既有 M-15 外部驗證 blocker" in open_register_text
+        and "未結案 issue 不因此關閉" in open_register_text,
+        "Chapter 09 must retain heartbeat acceptance/runtime unknowns after the local guard",
+    )
+    print(
+        "PASS PID 20000 heartbeat: static 0B sender, local malformed drop, "
+        "empty ACK and state-preserving regressions"
+    )
+
+
 def check_6006_6016_zero_shape_guards(
     tcp_layouts: dict[str, Any],
     server_source: str,
@@ -5463,7 +5645,10 @@ def check_table_b_degraded_fallbacks(
         7051: ("7052", "0B", "placeholder", "D-15"),
         8213: ("8214", "不記錄通關／獎勵"),
         8263: ("malformed 12/14B", "warning", "0B no-op", "不證明官方 server 接受 malformed length"),
-        20000: ("20001", "0B", "heartbeat", "不驗證 request 長度"),
+        20000: (
+            "20001", "0B", "heartbeat", "僅空 payload", "非空 payload", "debug",
+            "不回覆", "不改狀態",
+        ),
     }
     missing_static = set(required_fragments) - static_handlers
     require(not missing_static,
@@ -5613,7 +5798,20 @@ def check_table_b_smoke_evidence(smoke_source: str) -> set[int]:
         ),
         20000: (
             "test_full_login_char_channel_lobby_flow",
-            ('c.send(20000, b"")', 'c.expect(20001)'),
+            (
+                r'for malformed_heartbeat in (b"\x00", b"\x00" * 4):',
+                'c.send(20000, malformed_heartbeat)',
+                "await c.expect_no_packet()",
+                "for malformed_len in (1, 4):",
+                'f"malformed 20000 heartbeat length={malformed_len} "',
+                'f"(expected 0B); ignored" in line',
+                'c.send(20000, b"")',
+                'c.expect(20001)',
+                r'lobby.send(20000, b"\x00")',
+                "await lobby.expect_no_packet()",
+                'account_before_bad_heartbeat',
+                'self.assertEqual(heartbeat_connection.stage, stage_before_bad_heartbeat)',
+            ),
         ),
     }
     for pid, (function_name, fragments) in required.items():
@@ -8082,6 +8280,13 @@ def main() -> None:
     channel_flow_doc = (ROOT / "docs" / "06-launch-channel-lobby.md").read_text(encoding="utf-8")
     check_8740_empty_payload_guard(
         layout, source, smoke_source, row_8740_line, server_readme_text, channel_flow_doc,
+        "\n".join(readme), "\n".join(open_register),
+    )
+    row_20000_line = next((line for line in audit[table_b_start:]
+                           if line.startswith("| `20000` |")), "")
+    transport_doc_text = (ROOT / "docs" / "01-tcp-transport.md").read_text(encoding="utf-8")
+    check_20000_heartbeat_shape_guard(
+        layout, source, smoke_source, row_20000_line, server_readme_text, transport_doc_text,
         "\n".join(readme), "\n".join(open_register),
     )
     row_6006_line = next((line for line in audit[table_b_start:]

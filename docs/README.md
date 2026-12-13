@@ -19,7 +19,7 @@
 > 126,990 個差異 pair 周邊 3-byte contexts 作 exhaustive local differential compare。只證明本地 TS 對 Python reference
 > codec 的映射；不證明 stock-client codec、外部相容性或官方 server contract。
 
-> **全量對帳（截至 2026-12-05）**：`server/` 7 個正式模組共 **15,101 行**；`ServerConfig` **67/67 欄接 CLI**。
+> **全量對帳（截至 2026-12-05）**：`server/` 7 個正式模組共 **15,110 行**；`ServerConfig` **67/67 欄接 CLI**。
 > F-01..F-43（42 ✅／1 🔶）、M-01..M-19（5 ✅／11 🔶／3 ⚠️）、D-01..D-19（12 ✅／1 🔶／6 🔍）、H-01..H-31（23 ✅／5
 > 🔶／1 ⚠️／2 🔍），共 112 IDs／30 個非 ✅ issue。
 > Table B 有 **41 個列入有限行為／降級分類**，其餘 71 個不列入該分類。
@@ -97,6 +97,8 @@ checks。其他章節是人工整理的證據文件；不得為了讓文件看�
 > **2026-12-05 PID `6006/6016` parser follow-up**：目標版本兩個 sender 都是無條件
 > 4B zero；本地 server 僅接受精確 4B zero，malformed／非零 payload 記 warning 後忽略，6006 不回覆、malformed 6016 不發
 > `6017`。官服 request semantics 與 stock-client runtime 仍待外部證據。
+
+> **2026-12-05 PID `20000` heartbeat parser follow-up**：目標版本 sender 靜態為 0B；本地 server 僅對空 body 回 `20001{0B}`，非空 body 記 debug 後忽略、不回覆、不改狀態。Loopback 覆蓋 pre-auth 的 1B／4B malformed shape、Lobby 的 no-ACK／state-stable 與 valid empty ACK；這是依 static sender 設定的 local boundary，不證官服 acceptance 或 stock-client malformed runtime behavior。
 
 > **2026-12-05 PID `6200/7012` parser-boundary follow-up**：依 target-client static sender
 > shapes（6200=0B、7012=4B）檢查長度；malformed payload warning/drop，不計入 `finish_votes`。`8263` 的 13B
