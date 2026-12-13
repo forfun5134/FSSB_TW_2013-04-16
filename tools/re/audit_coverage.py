@@ -538,7 +538,7 @@ def check_docs_readme_audit_snapshot_date(
         and docs_readme_text.count("> **全量對帳（截至 2026-12-05）**") == 1
         and docs_readme_text.count("> **2026-12-05 PID `6200/7012` parser-boundary follow-up**") == 1
         and "用途與範圍**：本章是截至 **2026-12-05**" in open_register_text
-        and "| 本地驗證 | **2026-12-05 本地回歸重驗（含 TS Room chat/command-boundary follow-up）**" in open_register_text
+        and "| 本地驗證 | **2026-12-05 本地回歸重驗（含 TS Room chat/command-boundary 與 M-06/M-07 follow-ups）**" in open_register_text
         and "最新交叉複核截至 2026-12-05" in chapter08_text
         and "2026-12-05 本地收尾驗證：" in chapter08_text
         and "盤點日期：2026-12-05" in chapter13_text
@@ -897,6 +897,12 @@ def check_room_request_shape_guards(
     tcp_layouts: dict,
     audit_lines: list[str],
     register_lines: list[str],
+    protocol_source: str,
+    server_readme: str,
+    c2s_appendix: list[str],
+    docs_generator: str,
+    launch_doc: str,
+    room_doc: str,
 ) -> None:
     """Tie local room/detail request validation to generated client send lengths and regressions."""
     def function_sources(source: str) -> dict[str, str]:
@@ -911,6 +917,7 @@ def check_room_request_shape_guards(
 
     handlers = function_sources(server_source)
     tests = function_sources(smoke_source)
+    protocol_handlers = function_sources(protocol_source)
 
     def lengths(pid: str) -> collections.Counter[int | None]:
         return collections.Counter(
@@ -937,19 +944,24 @@ def check_room_request_shape_guards(
     on_8080 = handlers.get("on_8080", "")
     on_8082 = handlers.get("on_8082", "")
     room_test = tests.get("test_channel_isolation_room_settings_and_kick", "")
+    password_room_test = tests.get(
+        "test_m07_room_password_is_client_local_and_8005_join_omits_it", ""
+    )
     detail_test = tests.get("test_lobby_oninit_sync_and_cursor_paging", "")
     observer_test = tests.get("test_r14_new_tab_create_join_and_observer_toggle", "")
     audit_rows = {
         key: next((line for line in audit_lines if line.startswith(prefix)), "")
         for key, prefix in {
             "F-20": "| **F-20** |",
+            "M-06": "| M-06 |",
+            "M-07": "| M-07 |",
             "M-08": "| M-08 |",
             "M-19": "| **M-19** |",
         }.items()
     }
     register_rows = {
         key: next((line for line in register_lines if line.startswith(f"| {key} |")), "")
-        for key in ("F-20", "M-08", "M-19")
+        for key in ("F-20", "M-06", "M-07", "M-08", "M-19")
     }
     require(
         "if len(p) != 4:" in on_6031
@@ -993,6 +1005,95 @@ def check_room_request_shape_guards(
         and "8750` 僅接受恰 1B 的 0/1 bool" in register_rows["M-19"],
         "F-20/M-08/M-19 room request-length handling must match static layouts, local regressions, and evidence labels",
     )
+
+    c2s_4003 = tcp_layouts.get("c2s", {}).get("4003", [])
+    room_invite_record = next(
+        (record for record in c2s_4003 if record.get("fn") == "00825E40"), None
+    )
+    invite_parser = protocol_handlers.get("parse_4003_room_invite", "")
+    on_4003 = handlers.get("on_4003", "")
+    on_5503 = handlers.get("on_5503", "")
+    on_8005 = handlers.get("on_8005", "")
+    join_room = handlers.get("join_room", "")
+    readme_4003 = next(
+        (line for line in server_readme.splitlines() if line.startswith("| `4003`")), ""
+    )
+    appendix_4003 = next(
+        (line for line in c2s_appendix if line.startswith("| `4003` |")), ""
+    )
+    m06_text = " ".join(markdown_cells(audit_rows["M-06"]))
+    m07_text = " ".join(markdown_cells(audit_rows["M-07"]))
+    launch_doc_flat = re.sub(r"\s+", " ", launch_doc)
+    room_doc_flat = re.sub(r"\s+", " ", room_doc)
+    require(
+        collections.Counter(record.get("len") for record in c2s_4003)
+        == collections.Counter({15: 1, 19: 3})
+        and room_invite_record is not None
+        and room_invite_record.get("len") == 19
+        and any(
+            write.get("off") == 4 and write.get("width") == 15
+            for write in room_invite_record.get("writes", [])
+        )
+        and "if len(p) != 19:" in invite_parser
+        and "mode not in (0, 1, 2)" in invite_parser
+        and "target = read_cstr(p[4:19])" in invite_parser
+        and "if not target:" in invite_parser
+        and "mode, target = parse_4003_room_invite(p)" in on_4003
+        and "except ValueError as exc:" in on_4003
+        and 'dst.channel_id != self.channel_id or dst.stage != "lobby":' in on_4003
+        and "build_5002(3, sender" in on_4003
+        and "if len(p) != 15:" in on_5503
+        and "target_name = read_cstr(p)" in on_5503
+        and "if not target_name:" in on_5503
+        and "for mode, payload in invite_payloads.items()" in room_test
+        and "parse_4003_room_invite(payload)" in room_test
+        and "for malformed_invite in" in room_test
+        and "a.send(4003, invite_payloads[0])" in room_test
+        and "for malformed_kick in" in room_test
+        and 'b.send(5503, cstr("TestPlayer", 15))' in room_test
+        and 'host.send(6053, cstr("local-only", 17))' in password_room_test
+        and 'room_update[45:62]' in password_room_test
+        and 'join_request = struct.pack("<ii", 0, room_no)' in password_room_test
+        and 'len(join_request), 8' in password_room_test
+        and 'guest.send(8005, join_request)' in password_room_test
+        and 'self.assertIs(guest_state.room, room)' in password_room_test
+        and len(markdown_cells(appendix_4003)) == 7
+        and "15, 19" in markdown_cells(appendix_4003)[1]
+        and "19B `{i32 mode @0, char[15] target @4}`" in markdown_cells(appendix_4003)[5]
+        and "19B `{i32 mode @0, char[15] target @4}`" in docs_generator
+        and "PID 4003 also has distinct 15B and other 19B sender records" in markdown_cells(appendix_4003)[5]
+        and "`4003`（Room `/invite` 19B：`i32 mode@0`＋`char[15] target@4`" in readme_4003
+        and "靜態 sender mode 0/1/2" in readme_4003
+        and "未驗 stock-client runtime" in readme_4003
+        and "19B `{i32 mode@0, char[15] target@4}`" in launch_doc_flat
+        and "此 slash sender mode 為 0/1/2" in launch_doc_flat
+        and "未證明為同一交易" in launch_doc_flat
+        and "本地 loopback regression 不等同 stock-client/runtime capture（M-15）" in launch_doc_flat
+        and "19B `{i32 mode@0 (sender values 0/1/2), char[15] target@4}`" in room_doc_flat
+        and "同 PID 的 15B／其他 19B sender records 未推定為相同邀請交易" in room_doc_flat
+        and "本地 loopback regression 不等同 stock-client/runtime capture（M-15）" in room_doc_flat
+        and "只是 `LOG.info` 空殼" not in m06_text
+        and "6038` 21B" not in m06_text
+        and "4003` 16B" not in m06_text
+        and "19B `{i32 mode@0, char[15] target@4}`" in m06_text
+        and "3505/3506" in m06_text
+        and "loopback tests 不等同 M-15" in m06_text
+        and "19B `{i32 mode@0, char[15]@4}`" in register_rows["M-06"]
+        and "其他 19B sender layouts" in register_rows["M-06"]
+        and "3505/3506" in register_rows["M-06"]
+        and "`8002 @45`" in m07_text
+        and "`8005{0, room_no}`" in m07_text
+        and "client-local `strcmp`" in m07_text
+        and "同 Lobby 可讀明文" in m07_text
+        and "M-19" in m07_text and "M-08" in m07_text
+        and "password" not in join_room.casefold()
+        and 'room_no = struct.unpack_from("<i", p, 4)[0]' in on_8005
+        and "8002 @45" in register_rows["M-07"]
+        and "server 無法獨立驗證" in register_rows["M-07"]
+        and "不猜新格式" in register_rows["M-07"],
+        "M-06/M-07 room feature rows must match sender layouts, guarded local handlers, password limits, tests, and docs",
+    )
+    print("PASS M-06/M-07 crosswalk: 4003 exact Room invite layout and residuals match source/tests; password-room local-only limitation stays explicit")
     print("PASS room/detail request boundaries: generated 6031/6032/6040/6173/6175/8750/808x lengths match local guards and regressions")
 
 
@@ -4581,9 +4682,12 @@ def check_open_issue_register(
     )
     local_validation_cells = markdown_cells(local_validation_rows[0])
     local_validation_fragments = (
-        "warnings-as-errors registered Python suite 本輪完整重跑 **172/172**",
-        "44 smoke＋128 RE",
-        "audit tests 49/49",
+        "warnings-as-errors registered Python suite 本輪完整重跑 **175/175**",
+        "45 smoke＋130 RE",
+        "audit tests 50/50",
+        "static RE regression pins Room `/invite` `sub_825E40` PID `4003` at 19B `{i32 mode @0, char[15] target @4}`",
+        "loopback covers modes 0/1/2, malformed invite/kick payloads, and the legacy 8B `8005` join that omits the room password",
+        "Static/local evidence is not stock-client/runtime capture; no external evidence was added.",
         "supplemental item-archive join tests 本輪 **7/7**",
         "`python3 -m py_compile server/*.py tools/re/*.py` 通過",
         "`npm run typecheck`",
@@ -4601,7 +4705,7 @@ def check_open_issue_register(
         "完整 source-derived generator chain",
         "本輪重跑兩次",
         "第二次重生後",
-        "32 個主要 generated/index/sidecar 產物與第一次之間 **32/32 SHA-256 一致**",
+        "37 個主要 generated/index/sidecar 產物與第一次之間 **37/37 SHA-256 一致**",
         "`unpack_pgfn.py`",
         "`convert_text_sidecars.py`",
         "`python3 -m py_compile server/*.py tools/re/*.py`",
@@ -6182,6 +6286,7 @@ def main() -> None:
     option_ini = (ROOT / "Option.ini").read_text(encoding="utf-8")
     launcher_binary = (ROOT / "FSLauncher.exe").read_bytes()
     login_topology_doc = (ROOT / "docs" / "02-login-and-topology.md").read_text(encoding="utf-8")
+    launch_doc = (ROOT / "docs" / "06-launch-channel-lobby.md").read_text(encoding="utf-8")
     room_doc = (ROOT / "docs" / "07-room.md").read_text(encoding="utf-8")
     server_readme = (ROOT / "server" / "README.md").read_text(encoding="utf-8").splitlines()
     server_readme_text = "\n".join(server_readme)
@@ -8326,7 +8431,9 @@ def main() -> None:
         source, smoke_source, audit, open_register, room_doc, server_readme_text
     )
     check_room_request_shape_guards(
-        source, smoke_source, layout, audit, open_register
+        source, smoke_source, layout, audit, open_register,
+        protocol_source, server_readme_text, appendix_a, docs_generator,
+        launch_doc, room_doc,
     )
     check_channel_config_validation(
         source, smoke_source, audit, open_register, server_readme_text

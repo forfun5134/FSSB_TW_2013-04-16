@@ -350,11 +350,11 @@ slot 3,4,8,9  -> 無 Ready 圖示（sub_83B8A0 直接 return；sub_829260 亦排
   | 指令             | C->S PID |                                                      長度 |  發送行 |
   | ---------------- | -------: | --------------------------------------------------------: | ------: |
   | `/find <name>`   |   `6038` | **17B** `{u16 0 @0, char[15] name @2}`（`_WORD v418[8]`） | L506046 |
-  | `/invite <name>` |   `4003` |                     16B `{u8 mode(0/1/2), char[15] name}` | L506129 |
+  | `/invite <name>` |   `4003` | 19B `{i32 mode@0 (sender values 0/1/2), char[15] target@4}` | L506129 |
   | `/kick <name>`   |   `5503` |                                       15B `char[15] name` | L506192 |
   | `/rt <name>`     |  `40002` |                                       15B `char[15] name` | L506226 |
 
-  伺服器對應回覆（已實作）：`/find` 在 Room 回 `5002 type=9`（**不可回 `6039`**，見 5.2）；`/invite` 對同頻道大廳目標送
+  表中 `4003` 僅記錄 `sub_825E40` 的 Room slash-command sender；同 PID 的 15B／其他 19B sender records 未推定為相同邀請交易（見 M-06）。此為靜態反編譯 sender 證據；本地 loopback regression 不等同 stock-client/runtime capture（M-15）。伺服器對應回覆（已實作）：`/find` 在 Room 回 `5002 type=9`（**不可回 `6039`**，見 5.2）；`/invite` 對同頻道大廳目標送
   `5002 type=3`
   悄悄話附房號；`/kick` 由房長觸發廣播 **`4006`（30B
   `{char[15] kicker, char[15] target}`，`sub_8306A0`）**，被踢客戶端收到後會**自行送

@@ -16,6 +16,7 @@ from convert_text_sidecars import (  # noqa: E402
     ENCODING_BY_NAME,
     convert_file,
     decode_table,
+    is_sidecar_current,
 )
 from unpack_pgfn import iter_entries  # noqa: E402
 
@@ -66,7 +67,15 @@ class ExtractedTextSidecarTests(unittest.TestCase):
                     sidecar = convert_file(source)
                     self.assertEqual(source.read_bytes(), raw, "conversion must preserve source bytes")
                     decoded = decode_table(raw, name)
-                    self.assertEqual(sidecar.read_bytes(), decoded.encode("utf-8"))
+                    expected = decoded.encode("utf-8")
+                    self.assertEqual(sidecar.read_bytes(), expected)
+                    self.assertTrue(is_sidecar_current(source))
+                    sidecar.write_bytes(b"stale sidecar")
+                    self.assertFalse(is_sidecar_current(source))
+                    sidecar.unlink()
+                    self.assertFalse(is_sidecar_current(source), "missing sidecars must fail freshness checks")
+                    sidecar.write_bytes(expected)
+                    self.assertTrue(is_sidecar_current(source))
                     encoding = ENCODING_BY_NAME.get(name, DEFAULT_ENCODING)
                     self.assertEqual(decoded.encode(encoding), raw, "source encoding must round-trip exactly")
 

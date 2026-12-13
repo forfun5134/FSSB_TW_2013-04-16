@@ -58,7 +58,7 @@
 | PID | Payload 長度 | 代表發送函式（VA / `.c` 行） | 寫入欄位摘要（節錄） | 字串線索 | 語義註解 | 信心度 |
 |---:|---|---|---|---|---|---|
 | `4001` | 8 | `0x005E0FA0` (L250659)<br>`0x008043B0` (L490711)<br>（共 4 處） | （無 stack 寫入／直接轉發） | button_option<br>button_exit<br>button_teamchange | C->S 離開房間回大廳（8B {is_mode5, 0}，Room 8123D0 / Result button_golobby 8043B0 L490726 / **Game button_exit 934870 L628520 送 {1,0}**）→ 統一回 **S->C 4002{0}**（Room 與 Game 皆有 handler，F-36） | 已驗證 |
-| `4003` | 15, 19 | `0x006B2D10` (L344910)<br>`0x00825E40` (L504648)<br>（共 4 處） | +0[15]=v11 + 3 | button_chat_tab_room<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>T_MSG_CLUB_038="正在尋找對手隊伍。" | C->S 房間聊天 /invite（16B {u8 mode, char[15] target}，825E40） | 已驗證 |
+| `4003` | 15, 19 | `0x006B2D10` (L344910)<br>`0x00825E40` (L504648)<br>（共 4 處） | +0[15]=v11 + 3 | button_chat_tab_room<br>T_MSG_CHAT_003="您已重複輸入達5次，請稍候再輸入"<br>T_MSG_CLUB_038="正在尋找對手隊伍。" | Room `/invite` at `sub_825E40` L506129 is 19B `{i32 mode @0, char[15] target @4}` with sender values 0/1/2; the local route degrades it to a `5002` whisper. PID 4003 also has distinct 15B and other 19B sender records (including mode 4); their semantics are not inferred or routed as this slash command. | 部分 |
 | `4005` | 15 | `0x00830090` (L509200)<br>`0x00A86800` (L785976) | +0[15]=Destination |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |
 | `4015` | 0 | `0x00A2C7F0` (L745254) | （無 stack 寫入／直接轉發） |  | C->S 球局內投票/MVP 請求（0B，4D1C40 L118665→A2C7F0 L745254，僅 mgr+4740==0；鎖定 +2357 等待 4016 解鎖） | 已驗證 |
 | `4017` | 15 | `0x00A48D70` (L757555) | +0[15]=Buffer |  | （未個別命名，請參照欄位與字串） | 結構已抽出 |

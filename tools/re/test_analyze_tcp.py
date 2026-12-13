@@ -1,5 +1,6 @@
 """Regression tests for TCP payload offset and sender-loop analysis."""
 
+import collections
 import json
 import re
 import sys
@@ -1314,6 +1315,36 @@ class ReviewedSymbolicSenderTests(unittest.TestCase):
                 repeated = [write for write in record["writes"]
                             if write.get("repeat") == [{"count": count, "stride": stride}]]
                 self.assertTrue(repeated)
+
+    def test_4003_room_invite_sender_is_i32_mode_then_15_byte_name(self) -> None:
+        records = self.c2s["4003"]
+        self.assertEqual(
+            collections.Counter(record["len"] for record in records),
+            collections.Counter({15: 1, 19: 3}),
+        )
+        room_invite = self.record(4003, "00825E40")
+        self.assertEqual(room_invite["len"], 19)
+        self.assertEqual(room_invite["len_raw"], "v407 - (_BYTE *)v406")
+        self.assertEqual(len(room_invite["writes"]), 1)
+        self.assertEqual(
+            (room_invite["writes"][0]["off"], room_invite["writes"][0]["width"]),
+            (4, 15),
+        )
+        body = self.compact("00825E40")
+        self.assertIn('strcmp(v422, "invite") == 0', body)
+        self.assertIn("_DWORD v406[4];", body)
+        self.assertIn("v406[0] = v411; memcpy(&v406[1], v410, 0xFu);", body)
+        self.assertIn("if ( v259[307] == (_DWORD *)1 ) { v411 = 1; }", body)
+        self.assertIn("if ( v259[307] == (_DWORD *)5 ) v411 = 2;", body)
+        self.assertIn("else { v411 = 0; }", body)
+        self.assertIn("sub_C6E600(4003, v407 - (_BYTE *)v406, v406)", body)
+
+        # Other source records are not this slash-command path: the Invite-layer sender is
+        # 15B, and sub_A869B0 explicitly writes mode=4 in a different 19B record.
+        self.assertEqual(self.record(4003, "006B2D10")["len"], 15)
+        mode4 = self.compact("00A869B0")
+        self.assertIn("v2[0] = 4; memcpy(&v2[1], a1, 0xFu);", mode4)
+        self.assertIn("sub_C6E600(4003, &v3 - (char *)v2, v2)", mode4)
 
     def test_6038_source_templates_prove_the_subtype_size_matrix(self) -> None:
         records = self.c2s["6038"]

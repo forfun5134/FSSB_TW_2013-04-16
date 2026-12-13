@@ -8,7 +8,7 @@
 > server contract；尚未取得的 runtime／外部證據一律保留為未結案。
 
 > **狀態**（截至 2026-12-05）：協定文件與 Python server 的已實作路徑有本地回歸；warnings-as-errors Python suite
-> **172/172**（`server.test_smoke` **44/44**、RE 回歸 **128/128**、audit tests **49/49**；合併 **172/172**）、TypeScript
+> **175/175**（`server.test_smoke` **45/45**、RE 回歸 **130/130**、audit tests **50/50**；合併 **175/175**）、TypeScript
 > `npm run typecheck` 通過且 Bun 1.4.5 **46 pass／0 fail／842 expect calls**。正式 F/M/D/H 清冊共 **112
 > IDs／30 未結案**（30 個非 ✅ blockers）；`ServerConfig` **67/67 欄接 CLI**。沒有 Windows/Wine stock-client
 > run、官方 server capture 或真實外網／NAT
@@ -19,7 +19,7 @@
 > 126,990 個差異 pair 周邊 3-byte contexts 作 exhaustive local differential compare。只證明本地 TS 對 Python reference
 > codec 的映射；不證明 stock-client codec、外部相容性或官方 server contract。
 
-> **全量對帳（截至 2026-12-05）**：`server/` 7 個正式模組共 **15,068 行**；`ServerConfig` **67/67 欄接 CLI**。
+> **全量對帳（截至 2026-12-05）**：`server/` 7 個正式模組共 **15,101 行**；`ServerConfig` **67/67 欄接 CLI**。
 > F-01..F-43（42 ✅／1 🔶）、M-01..M-19（5 ✅／11 🔶／3 ⚠️）、D-01..D-19（12 ✅／1 🔶／6 🔍）、H-01..H-31（23 ✅／5
 > 🔶／1 ⚠️／2 🔍），共 112 IDs／30 個非 ✅ issue。
 > Table B 有 **41 個列入有限行為／降級分類**，其餘 71 個不列入該分類。
@@ -161,7 +161,7 @@ python3 -m py_compile server/*.py tools/re/*.py
 python3 tools/re/asset_inventory.py --check
 python3 tools/re/audit_coverage.py
 
-# 5. 執行伺服器的 TCP/UDP loopback 回歸（目前 44 個測試案例）
+# 5. 執行伺服器的 TCP/UDP loopback 回歸（目前 45 個測試案例）
 python3 -W error::ResourceWarning -m unittest server.test_smoke -v
 
 # 6. 啟動本機私服（預設 0.0.0.0:10001；loopback redirect IP）

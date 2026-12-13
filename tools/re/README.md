@@ -20,6 +20,7 @@ python3 tools/re/build_index.py        # 1.9s  -> index.json, defs.txt, xrefs.js
 python3 tools/re/build_inventory.py    # ~2s   -> inventory.json（使用 switchwalk.py）
 python3 tools/re/unpack_pgfn.py text_data.pak # 9 raw text tables -> tools/re/extracted/text_data/
 python3 tools/re/convert_text_sidecars.py # strict CP950/CP932 UTF-8 sidecars
+python3 tools/re/convert_text_sidecars.py --check # compare existing sidecars with archive-derived bytes; read-only
 python3 tools/re/build_tcp_report.py   # 4.0s  -> tcp_layouts.json（使用 analyze_tcp.py）
 python3 tools/re/analyze_p2p.py        # ~2s   -> p2p_layouts.json
 python3 tools/re/gen_docs_tables.py    # 0.8s -> docs/appendix-tcp-{c2s,s2c}.md, docs/appendix-p2p.md
@@ -31,7 +32,7 @@ python3 tools/re/tcp_codec.py          # <0.1s -> TCP codec 自我測試
 # Compile the registered Python modules.
 python3 -m py_compile server/*.py tools/re/*.py
 
-# current combined suite: 172 tests (44 server smoke + 128 RE)
+# current combined suite: 175 tests (45 server smoke + 130 RE, including 50 audit tests)
 python3 -W error::ResourceWarning -m unittest \
   server.test_smoke \
   tools.re.test_analyze_tcp tools.re.test_switchwalk tools.re.test_text_sidecars \

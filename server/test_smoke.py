@@ -139,6 +139,7 @@ from server.protocol import (
     pack_room_map_thumbnails,
     parse_5001,
     parse_5001_with_layout,
+    parse_4003_room_invite,
     parse_6038_query,
     parse_7072,
     parse_15001_request,
@@ -2269,6 +2270,27 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         d.send(8005, struct.pack("<ii", 0, rno))
         self.assertEqual(struct.unpack("<iiiB", await d.expect(8006)), (0, -1, 0, 0))
 
+        # Room `/invite` at sub_825E40 is 19B {i32 mode @0, char[15] target @4};
+        # other PID 4003 sender layouts are not parsed as this slash-command route.
+        invite_payloads = {
+            mode: struct.pack("<i", mode) + cstr("DaveChar", 15)
+            for mode in (0, 1, 2)
+        }
+        for mode, payload in invite_payloads.items():
+            self.assertEqual(parse_4003_room_invite(payload), (mode, "DaveChar"))
+        malformed_4003 = (
+            b"",
+            cstr("DaveChar", 15),
+            invite_payloads[0][:-1],
+            invite_payloads[0] + b"\x00",
+            struct.pack("<i", 4) + cstr("DaveChar", 15),
+            struct.pack("<i", 0) + b"\x00" * 15,
+        )
+        for bad_4003 in malformed_4003:
+            with self.subTest(bad_4003_len=len(bad_4003)):
+                with self.assertRaises(ValueError):
+                    parse_4003_room_invite(bad_4003)
+
         # /find wire layout is 17B {u16 sub=0 @0, char[15] name @2} (sub_711E40 / L506042).
         q_find = struct.pack("<H", 0) + cstr("CarolChar", 15)
         self.assertEqual(parse_6038_query(q_find), (0, "CarolChar", 0, 0))
@@ -2360,17 +2382,44 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             build_6039_user_info("X", stats22=(0,) * 21 + (-1,))
 
+        # Malformed/other-layout 4003 records must not become a fake empty-name invite or
+        # the Room slash route. The identified sender is exactly i32 mode + char[15] (19B).
+        for malformed_invite in (
+            cstr("DaveChar", 15),
+            invite_payloads[0][:-1],
+            invite_payloads[0] + b"\x00",
+            struct.pack("<i", 4) + cstr("DaveChar", 15),
+            struct.pack("<i", 0) + b"\x00" * 15,
+        ):
+            a.send(4003, malformed_invite)
+            await a.expect_no_packet()
+            await d.expect_no_packet()
+
         # Cross-channel /invite to CarolChar (ch2) is denied for inviter.
-        a.send(4003, b"\x00" + cstr("CarolChar", 15))
+        a.send(4003, struct.pack("<i", 0) + cstr("CarolChar", 15))
         pden = await a.expect(5002)
         self.assertEqual(struct.unpack_from("<i", pden, 0)[0], 9)
 
         # /invite Dave (in ch1 lobby) -> Dave gets whisper (type=3) with room number.
-        a.send(4003, b"\x00" + cstr("DaveChar", 15))
+        a.send(4003, invite_payloads[0])
         pw = await d.expect(5002)
         self.assertEqual(struct.unpack_from("<i", pw, 0)[0], 3)
         self.assertIn(f"#{rno}".encode(), pw[24:])
         self.assertEqual(struct.unpack_from("<i", await a.expect(5002), 0)[0], 9)
+
+        # Room /kick is exact 15B; malformed and empty target fields are dropped, and a
+        # non-chief cannot remove the room chief.
+        for malformed_kick in (
+            cstr("BobChar", 15)[:-1],
+            cstr("BobChar", 15) + b"\x00",
+            b"\x00" * 15,
+        ):
+            a.send(5503, malformed_kick)
+            await a.expect_no_packet()
+            await b.expect_no_packet()
+        b.send(5503, cstr("TestPlayer", 15))
+        self.assertEqual(struct.unpack_from("<i", await b.expect(5002), 0)[0], 9)
+        await a.expect_no_packet()
 
         # /kick BobChar: both receive 4006{kicker, target}; Alice gets 6017 op=3 (no chief change).
         a.send(5503, cstr("BobChar", 15))
@@ -8276,6 +8325,43 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             c.send(request_pid)
             self.assertEqual(await c.expect(response_pid), struct.pack("<H", 0))
         self.assertEqual(acct.current_char(), original_char)
+
+    async def test_m07_room_password_is_client_local_and_8005_join_omits_it(self) -> None:
+        """M-07 local regression: legacy 8005 join omits password; it is not server validation."""
+        host = await self.enter_lobby("pw_host", char_name="PasswordHost")
+        await self.await_lobby_self(host, "pw_host")
+        guest = await self.enter_lobby("pw_guest", char_name="PasswordGuest")
+        await self.await_lobby_self(guest, "pw_guest")
+        guest_presence = await host.expect(6017)
+        self.assertEqual(read_cstr(guest_presence[8:23]), "PasswordGuest")
+
+        host.send(8005, struct.pack("<i", 1))
+        _, create_res, room_no, _ = struct.unpack("<iiiB", await host.expect(8006))
+        self.assertEqual(create_res, 0)
+        await self.expect_lobby_8002(guest, entering_char="PasswordHost")
+        host.send(6018, struct.pack("<i", 0))
+        await self.recv_room_init(host)
+
+        # The legacy lobby summary exposes the password at @45 and the client compares it
+        # locally. 8005{0, room_no} has no password field, so the local server cannot verify it.
+        host.send(6053, cstr("local-only", 17))
+        self.assertEqual(read_cstr(await host.expect(6054)), "local-only")
+        room = self.server.rooms[room_no]
+        self.assertEqual(room.password, "local-only")
+        room_update = await guest.expect(8002)
+        self.assertEqual(read_cstr(room_update[45:62]), "local-only")
+        self.assertEqual(await guest.expect(8002), struct.pack("<i", 4))
+
+        join_request = struct.pack("<ii", 0, room_no)
+        self.assertEqual(len(join_request), 8)
+        guest.send(8005, join_request)
+        join_reply = await guest.expect(8006)
+        self.assertEqual(struct.unpack_from("<ii", join_reply, 0), (0, 0))
+        self.assertEqual(struct.unpack_from("<i", join_reply, 8)[0], room_no)
+        guest_state = self.server.online["pw_guest"]
+        self.assertIs(guest_state.room, room)
+        self.assertEqual(guest_state.stage, "room")
+        self.assertIn("pw_guest", room.members)
 
     async def test_r13_room_modes_passwords_and_match_settlement(self) -> None:
         """F-20 6032 @4/@8 + F-26 6053 + F-27 5505/40002 + F-24 GM replace + M-17/D-17 settle."""

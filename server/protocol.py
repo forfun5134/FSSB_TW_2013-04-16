@@ -103,6 +103,7 @@ __all__ = [
     "build_6039_not_found",
     "build_6039_user_info",
     "parse_6038_query",
+    "parse_4003_room_invite",
     "build_6021",
     "build_6025",
     "build_6033",
@@ -1594,6 +1595,25 @@ def build_6039_not_found() -> bytes:
     Only send this to clients in the Lobby layer.
     """
     return b"\x00"
+
+
+def parse_4003_room_invite(p: bytes) -> tuple[int, str]:
+    """Parse the source-identified Room `/invite` sender in `sub_825E40` (19B).
+
+    The known branch writes an i32 mode at @0 followed by a 15-byte target at @4;
+    its sender-derived mode values are 0, 1, and 2. PID 4003 also has distinct
+    15B and other 19B sender records, including a mode-4 path; this parser does
+    not reinterpret those records as the Room slash-command transaction.
+    """
+    if len(p) != 19:
+        raise ValueError(f"bad 4003 Room /invite length {len(p)}B (expected 19B)")
+    mode = struct.unpack_from("<i", p, 0)[0]
+    if mode not in (0, 1, 2):
+        raise ValueError(f"unsupported 4003 Room /invite mode {mode}")
+    target = read_cstr(p[4:19])
+    if not target:
+        raise ValueError("empty 4003 Room /invite target")
+    return mode, target
 
 
 def parse_6038_query(p: bytes) -> tuple[int, str, int, int]:

@@ -358,8 +358,8 @@ L847941，內部字串錨點 `CObserverSystem::Process_RoomUserList`）。
     `< 1000`。
 - **斜線指令不是一般聊天**：在 Room 聊天 `sub_825E40`（`0x00825E40`）與 Lobby 聊天 `sub_702D30` 中，`/find <name>` 送
   **`6038`（17B `{u16 0, char[15] name@2}`）**（L506046 / L380886）、`/invite <name>` 送
-  **`4003`**（16B，L506129）、`/kick <name>` 送
-  **`5503`**（15B，L506192）、`/rt <name>` 送 **`40002`**（15B，L506226）。
+  **`4003`**（19B `{i32 mode@0, char[15] target@4}`，`sub_825E40` L506129；此 slash sender mode 為 0/1/2）、`/kick <name>` 送
+  **`5503`**（15B，L506192）、`/rt <name>` 送 **`40002`**（15B，L506226）。PID `4003` 另有 15B／其他 19B sender records；未證明為同一交易，見 M-06。此為靜態反編譯 sender 證據；本地 loopback regression 不等同 stock-client/runtime capture（M-15）。
   注意 **S->C `6039` 在 Room 層是「選擇球場」**（`sub_81BAC0`, L500326，4B `{i32 map_id}`，與 `6041`
   共用），在 Lobby 層才由
   `sub_7188B0` 處理（`1B {0}` 查無此人；**193B `{1,0,...}` 開 `CInterfaceLayer_UserInfo`

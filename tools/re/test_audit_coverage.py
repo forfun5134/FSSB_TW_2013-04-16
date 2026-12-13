@@ -672,6 +672,18 @@ class RoomRequestShapeAuditTests(unittest.TestCase):
         self.register = (root / "docs" / "09-open-items-and-evidence.md").read_text(
             encoding="utf-8"
         ).splitlines()
+        self.protocol_source = (root / "server" / "protocol.py").read_text(encoding="utf-8")
+        self.server_readme = (root / "server" / "README.md").read_text(encoding="utf-8")
+        self.c2s_appendix = (root / "docs" / "appendix-tcp-c2s.md").read_text(
+            encoding="utf-8"
+        ).splitlines()
+        self.docs_generator = (root / "tools" / "re" / "gen_docs_tables.py").read_text(
+            encoding="utf-8"
+        )
+        self.launch_doc = (root / "docs" / "06-launch-channel-lobby.md").read_text(
+            encoding="utf-8"
+        )
+        self.room_doc = (root / "docs" / "07-room.md").read_text(encoding="utf-8")
 
     def check(
         self,
@@ -681,6 +693,12 @@ class RoomRequestShapeAuditTests(unittest.TestCase):
         layouts: dict | None = None,
         audit: list[str] | None = None,
         register: list[str] | None = None,
+        protocol: str | None = None,
+        server_readme: str | None = None,
+        c2s_appendix: list[str] | None = None,
+        docs_generator: str | None = None,
+        launch_doc: str | None = None,
+        room_doc: str | None = None,
     ) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
             check_room_request_shape_guards(
@@ -689,6 +707,12 @@ class RoomRequestShapeAuditTests(unittest.TestCase):
                 self.layouts if layouts is None else layouts,
                 self.audit if audit is None else audit,
                 self.register if register is None else register,
+                self.protocol_source if protocol is None else protocol,
+                self.server_readme if server_readme is None else server_readme,
+                self.c2s_appendix if c2s_appendix is None else c2s_appendix,
+                self.docs_generator if docs_generator is None else docs_generator,
+                self.launch_doc if launch_doc is None else launch_doc,
+                self.room_doc if room_doc is None else room_doc,
             )
 
     def test_generated_send_lengths_local_guards_and_open_item_notes_are_locked(self) -> None:
@@ -854,6 +878,103 @@ class RoomRequestShapeAuditTests(unittest.TestCase):
                     server=server, smoke=smoke, layouts=layouts,
                     audit=audit, register=register,
                 )
+
+    def test_m06_m07_invite_layout_and_password_residual_cannot_drift(self) -> None:
+        wrong_invite_offset = self.protocol_source.replace(
+            "target = read_cstr(p[4:19])", "target = read_cstr(p[1:16])", 1
+        )
+        wrong_invite_length = self.protocol_source.replace(
+            "if len(p) != 19:", "if len(p) < 19:", 1
+        )
+        wrong_kick_length = self.server_source.replace(
+            'if len(p) != 15:\n            LOG.warning("[%s] malformed 5503',
+            'if len(p) < 15:\n            LOG.warning("[%s] malformed 5503',
+            1,
+        )
+        no_invite_regression = self.smoke_source.replace(
+            "a.send(4003, invite_payloads[0])", "a.send(4003, cstr(\"DaveChar\", 15))", 1
+        )
+        no_password_join_regression = self.smoke_source.replace(
+            "test_m07_room_password_is_client_local_and_8005_join_omits_it",
+            "test_removed_password_join_regression",
+            1,
+        )
+        wrong_layouts = json.loads(json.dumps(self.layouts))
+        next(record for record in wrong_layouts["c2s"]["4003"]
+             if record["fn"] == "00825E40")["len"] = 16
+        stale_m06_audit = [
+            line.replace("19B `{i32 mode@0, char[15] target@4}`", "16B `{u8 mode, char[15]}`")
+            if line.startswith("| M-06 |") else line
+            for line in self.audit
+        ]
+        stale_m06_register = [
+            line.replace("19B `{i32 mode@0, char[15]@4}`", "16B `{u8 mode, char[15]}`")
+            if line.startswith("| M-06 |") else line
+            for line in self.register
+        ]
+        stale_m07_audit = [
+            line.replace("`8002 @45`", "`8002 @41`")
+            if line.startswith("| M-07 |") else line
+            for line in self.audit
+        ]
+        stale_m07_register = [
+            line.replace("server 無法獨立驗證", "server independently validates the room password")
+            if line.startswith("| M-07 |") else line
+            for line in self.register
+        ]
+        stale_generator = self.docs_generator.replace(
+            "19B `{i32 mode @0, char[15] target @4}`",
+            "16B `{u8 mode, char[15] target @1}`",
+            1,
+        )
+        stale_readme = self.server_readme.replace(
+            "`4003`（Room `/invite` 19B：`i32 mode@0`＋`char[15] target@4`",
+            "`4003`（Room `/invite` 16B：`i32 mode@0`＋`char[15] target@4`",
+            1,
+        )
+        stale_launch_layout = self.launch_doc.replace(
+            "19B `{i32 mode@0, char[15] target@4}`",
+            "16B `{u8 mode, char[15] target}`",
+            1,
+        )
+        missing_launch_evidence_boundary = self.launch_doc.replace(
+            "本地 loopback regression 不等同 stock-client/runtime capture（M-15）",
+            "本地 loopback regression verifies stock-client/runtime capture（M-15）",
+            1,
+        )
+        missing_room_evidence_boundary = self.room_doc.replace(
+            "本地 loopback regression 不等同 stock-client/runtime capture（M-15）",
+            "本地 loopback regression verifies stock-client/runtime capture（M-15）",
+            1,
+        )
+        mutations = (
+            ("wrong target offset", {"protocol": wrong_invite_offset}),
+            ("overlong invite accepted", {"protocol": wrong_invite_length}),
+            ("non-exact kick length", {"server": wrong_kick_length}),
+            ("fabricated 16B invite test", {"smoke": no_invite_regression}),
+            ("missing password-join residual regression", {
+                "smoke": no_password_join_regression,
+            }),
+            ("wrong generated sender length", {"layouts": wrong_layouts}),
+            ("stale M-06 audit layout", {"audit": stale_m06_audit}),
+            ("stale M-06 register layout", {"register": stale_m06_register}),
+            ("stale M-07 audit password offset", {"audit": stale_m07_audit}),
+            ("stale M-07 password claim", {"register": stale_m07_register}),
+            ("stale Appendix A generator", {"docs_generator": stale_generator}),
+            ("stale server README", {"server_readme": stale_readme}),
+            ("stale Chapter 6 sender layout", {"launch_doc": stale_launch_layout}),
+            ("Chapter 6 overclaims runtime evidence", {
+                "launch_doc": missing_launch_evidence_boundary,
+            }),
+            ("Chapter 7 overclaims runtime evidence", {
+                "room_doc": missing_room_evidence_boundary,
+            }),
+        )
+        for name, overrides in mutations:
+            with self.subTest(name=name), self.assertRaisesRegex(
+                AssertionError, "M-06/M-07 room feature rows"
+            ):
+                self.check(**overrides)
 
 
 class P2PRelayWhitelistAuditTests(unittest.TestCase):
@@ -2515,7 +2636,7 @@ class OpenIssueRegisterTests(unittest.TestCase):
             "| 協定疑慮 **D** | 1 項：1 🔍 | x |",
             "| 硬編碼／隱含預設 **H** | 3 項：1 ✅、1 🔶、1 🔍 | x |",
             "| 客戶端 C2S 靜態覆蓋 | 302 個無 handler；主流程 56／周邊 246；258/44 鄰近 key | x |",
-            '| 本地驗證 | **2026-12-05 本地回歸重驗（含 TS Room chat/command-boundary follow-up）**：warnings-as-errors registered Python suite 本輪完整重跑 **172/172**（44 smoke＋128 RE；audit tests 49/49；`test_smoke.py` 9,122 lines）；supplemental item-archive join tests 本輪 **7/7**。`python3 -m py_compile server/*.py tools/re/*.py` 通過。TypeScript `npm run typecheck` 通過；Bun 1.4.5 **46/46（842 expect calls；6 files）**，含 starter type／position／height、`chatMinIntervalMs` bounds／CLI、Room normal/team chat layout／team isolation／Tournament-layout drop／rate-limit／Python `5001` exact admin-token suppression/no-secret-echo／`/passwd2` pass-through 與 TCP composition、storage snapshot 五類型、無效 direct-store 設定拒絕、既有空帳號 startup backfill／opt-out／idempotency 回歸。Markdown link/anchor/table audit（`markdown-it` 15.0.3＋`github-slugger` 2.0.0；23 份 authored Markdown、286 個 destinations、120 個 fragments、134 張表／54,016 rows）通過，0 path／fragment／column-width errors。PID `8263` target-client static sender 為 13B；loopback malformed 12/14B warning＋empty `8264` ACK、match state unchanged 仍只證本地行為，官方 acceptance／stock-client malformed path 未分類；F-43 default-deny／opt-in／credentialed re-auth regressions 亦限本地。Coverage audit 遞迴掃描 38 個 Python 與 27 個 TypeScript files；TypeScript source-shape heuristic 目前 0 命中，僅檢查 comment markers、空 function/arrow、not-implemented throw、literal-false 等常見形狀，不是 TypeScript parser 或需求完整性證明。完整 source-derived generator chain（`build_index.py`→`build_inventory.py`→`unpack_pgfn.py`→`convert_text_sidecars.py`→`build_tcp_report.py`→`analyze_p2p.py`→`gen_docs_tables.py`→`gen_packet_audit_matrix.py`→`gen_lua_build_map.py`→`asset_inventory.py`→`tcp_codec.py`）本輪重跑兩次；第二次重生後，32 個主要 generated/index/sidecar 產物與第一次之間 **32/32 SHA-256 一致**。`audit_coverage.py`、`asset_inventory.py --check`、packet-matrix `--check`、Lua-lineage `--check`、TCP codec self-test 及 `python3 -m py_compile server/*.py tools/re/*.py` 本輪通過。 | 只證明目前 checkout 內 metadata/signature scanner、生成產物與本地靜態檢查的一致性；清冊不是歷史／官方／runtime 資產全集，也不證明 stock-client reader semantics、PAK mount precedence 或 runtime loading。heuristic TypeScript source-shape scan 不是 TypeScript parser，不證明未登錄需求或語義完整。沒有 Windows/Wine、封包捕獲工具或 trace，不能代替 M-15 stock-client、外網或官方 contract 證據。 |',
+            '| 本地驗證 | **2026-12-05 本地回歸重驗（含 TS Room chat/command-boundary 與 M-06/M-07 follow-ups）**：warnings-as-errors registered Python suite 本輪完整重跑 **175/175**（45 smoke＋130 RE；audit tests 50/50；`test_smoke.py` 9,208 lines）；supplemental item-archive join tests 本輪 **7/7**。`python3 -m py_compile server/*.py tools/re/*.py` 通過。M-06/M-07 follow-up：static RE regression pins Room `/invite` `sub_825E40` PID `4003` at 19B `{i32 mode @0, char[15] target @4}`; loopback covers modes 0/1/2, malformed invite/kick payloads, and the legacy 8B `8005` join that omits the room password. Static/local evidence is not stock-client/runtime capture; no external evidence was added. TypeScript `npm run typecheck` 通過；Bun 1.4.5 **46/46（842 expect calls；6 files）**，含 starter type／position／height、`chatMinIntervalMs` bounds／CLI、Room normal/team chat layout／team isolation／Tournament-layout drop／rate-limit／Python `5001` exact admin-token suppression/no-secret-echo／`/passwd2` pass-through 與 TCP composition、storage snapshot 五類型、無效 direct-store 設定拒絕、既有空帳號 startup backfill／opt-out／idempotency 回歸。Markdown link/anchor/table audit（`markdown-it` 15.0.3＋`github-slugger` 2.0.0；23 份 authored Markdown、286 個 destinations、120 個 fragments、134 張表／54,016 rows）通過，0 path／fragment／column-width errors。PID `8263` target-client static sender 為 13B；loopback malformed 12/14B warning＋empty `8264` ACK、match state unchanged 仍只證本地行為，官方 acceptance／stock-client malformed path 未分類；F-43 default-deny／opt-in／credentialed re-auth regressions 亦限本地。Coverage audit 遞迴掃描 38 個 Python 與 27 個 TypeScript files；TypeScript source-shape heuristic 目前 0 命中，僅檢查 comment markers、空 function/arrow、not-implemented throw、literal-false 等常見形狀，不是 TypeScript parser 或需求完整性證明。完整 source-derived generator chain（`build_index.py`→`build_inventory.py`→`unpack_pgfn.py`→`convert_text_sidecars.py`→`build_tcp_report.py`→`analyze_p2p.py`→`gen_docs_tables.py`→`gen_packet_audit_matrix.py`→`gen_lua_build_map.py`→`asset_inventory.py`→`tcp_codec.py`）本輪重跑兩次；第二次重生後，37 個主要 generated/index/sidecar 產物與第一次之間 **37/37 SHA-256 一致**。`audit_coverage.py`、`asset_inventory.py --check`、packet-matrix `--check`、Lua-lineage `--check`、TCP codec self-test 及 `python3 -m py_compile server/*.py tools/re/*.py` 本輪通過。 | 只證明目前 checkout 內 metadata/signature scanner、生成產物與本地靜態檢查的一致性；清冊不是歷史／官方／runtime 資產全集，也不證明 stock-client reader semantics、PAK mount precedence 或 runtime loading。heuristic TypeScript source-shape scan 不是 TypeScript parser，不證明未登錄需求或語義完整。沒有 Windows/Wine、封包捕獲工具或 trace，不能代替 M-15 stock-client、外網或官方 contract 證據。 |',
             '| TypeScript incremental port | `npm run typecheck` 通過；Bun 1.4.5 **46 pass／0 fail／842 expect calls**（6 files）。涵蓋 TCP codec／connection、schema-v3 auth/migration、config/CLI bounds（含 room-size/map-cycle、starter type／position／height 與 chat interval）、五種 starter type 的 source-backed outfit vectors 和 invalid direct-store input guards、既有空帳號 startup backfill／opt-out／idempotency、有限房間設定／標題（`6031/6032/6040/6173/6175`）及基本 Room `5001` normal/team chat。新增回歸確認 type `0/9`→全房 `5002 type=9`、type `4` 同隊過濾、Tournament NUL-inclusive layout 丟棄、連線成員資格、可設定限流、Python `5001` exact admin-token suppression/no-secret-echo、`/passwd2` prefix pass-through 及 composed TCP chat round-trip。CP950 overlay 對齊 Python／`iconv-lite` 的 249 decode、260 encode 差異；`C6A1` 房名可經 `6173→6176` 完整 round-trip。65,792 個單／雙 byte inputs、13,879 個 Python-encodable scalars 及 126,990 個含差異 pair 的 3-byte contexts 本地 differential check 全數符合 Python。 | 只證明有限 TypeScript slice 的本機型別、測試及 Python reference codec 對照；不代表 Python server 的完整替代品、stock-client 相容性（亦未確認 client 實際 codec）或官方 contract。未移植 whispers、admin chat commands、其他房間流程；`server-ts/README.md` 列出未完成子系統，逐項缺口與 Python 刪除門檻見[移植清冊](typescript-port-ledger.md)。 |',
             "> 下表列出非 ✅ issue（共 **5** 項）。",
             "### 1.1 未結案證據門檻總表",
@@ -2546,7 +2667,7 @@ class OpenIssueRegisterTests(unittest.TestCase):
             check_open_issue_register(
                 audit or self.audit,
                 register or self.register,
-                smoke_line_count=9_122,
+                smoke_line_count=9_208,
             )
 
     def test_exact_active_rows_and_statuses_pass(self) -> None:
@@ -2661,7 +2782,7 @@ class OpenIssueRegisterTests(unittest.TestCase):
             if line.startswith("| 本地驗證 |")
         )
         stale_validation[validation_index] = stale_validation[validation_index].replace(
-            "172/172", "171/172", 1
+            "175/175", "174/175", 1
         )
         with self.assertRaisesRegex(AssertionError, "local-validation row must report the current"):
             self.check(register=stale_validation)
@@ -2672,7 +2793,7 @@ class OpenIssueRegisterTests(unittest.TestCase):
             if line.startswith("| 本地驗證 |")
         )
         stale_validation_split[validation_index] = stale_validation_split[validation_index].replace(
-            "44 smoke＋128 RE", "44 smoke＋127 RE", 1
+            "45 smoke＋130 RE", "45 smoke＋129 RE", 1
         )
         with self.assertRaisesRegex(AssertionError, "local-validation row must report the current"):
             self.check(register=stale_validation_split)
@@ -2728,8 +2849,8 @@ class OpenIssueRegisterTests(unittest.TestCase):
             if line.startswith("| 本地驗證 |")
         )
         stale_audit_test_count[validation_index] = stale_audit_test_count[validation_index].replace(
-            "audit tests 49/49",
-            "audit tests 48/49",
+            "audit tests 50/50",
+            "audit tests 49/50",
             1
         )
         with self.assertRaisesRegex(AssertionError, "local-validation row must report the current"):
@@ -2763,7 +2884,7 @@ class OpenIssueRegisterTests(unittest.TestCase):
             if line.startswith("| 本地驗證 |")
         )
         stale_generation_snapshot[validation_index] = stale_generation_snapshot[validation_index].replace(
-            "32 個主要 generated/index/sidecar 產物與第一次之間 **32/32 SHA-256 一致**",
+            "37 個主要 generated/index/sidecar 產物與第一次之間 **37/37 SHA-256 一致**",
             "31 個主要 generated/index/sidecar 產物與第一次之間 **31/32 SHA-256 一致**",
             1,
         )

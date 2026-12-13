@@ -204,6 +204,7 @@ from server.protocol import (
     normalize_currency_i32,
     normalize_p2p_bw_kbps,
     parse_5001_with_layout,
+    parse_4003_room_invite,
     parse_6038_query,
     parse_7072,
     parse_15001_request,
@@ -5560,12 +5561,18 @@ class ClientConnection:
         )
 
     async def on_4003(self, p: bytes) -> None:
-        """Room /invite <name> (sub_825E40 L506129): 16B {u8 mode @0, char[15] target @1}.
+        """Room `/invite <name>` (`sub_825E40` L506129): 19B `{i32 mode @0, char[15] target @4}`.
 
-        Friend-system invite popup (3505/3506) is not implemented; deliver the room number
-        to the invitee as a whisper (5002 type=3) and confirm to the inviter.
+        The identified slash-command sender emits modes 0/1/2. Other PID 4003 sender
+        layouts are not assumed to be this transaction. The native friend invite UI
+        (`3505/3506`) is not implemented; this route sends a same-channel Lobby player
+        a downgraded whisper containing the room number.
         """
-        target = read_cstr(p[1:16]) if len(p) >= 16 else ""
+        try:
+            mode, target = parse_4003_room_invite(p)
+        except ValueError as exc:
+            LOG.warning("[%s] malformed/unsupported 4003 (%dB): %s", self.label, len(p), exc)
+            return
         sender = self._current_char().name
         dst = self.server.find_by_char_name(target)
         if self.room is None or not dst:
@@ -5581,9 +5588,9 @@ class ClientConnection:
         )
         self._send_system(f"Invited '{target}' to room #{rno}.")
         LOG.info(
-            "[%s] 4003 invite %s -> room %d (whisper notification)",
+            "[%s] 4003 invite mode=%d -> room %d (whisper notification)",
             self.label,
-            target,
+            mode,
             rno,
         )
 
@@ -5596,7 +5603,13 @@ class ClientConnection:
         disconnect the target from the channel. Lobby has NO 4006 S2C handler (sub_707910/
         sub_70xxxx switch), so never send 4006 outside a Room.
         """
-        target_name = read_cstr(p[:15]) if len(p) >= 15 else ""
+        if len(p) != 15:
+            LOG.warning("[%s] malformed 5503 (%dB; expected 15B); ignored", self.label, len(p))
+            return
+        target_name = read_cstr(p)
+        if not target_name:
+            LOG.warning("[%s] malformed 5503 (empty target); ignored", self.label)
+            return
         if self.room is None:
             if self.stage != "lobby":
                 return
