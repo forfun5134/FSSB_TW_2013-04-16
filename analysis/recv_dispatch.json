@@ -1,0 +1,3838 @@
+{
+ "00A25300": {
+  "label": "CLogicLayer_Game/sub_A25300 (vtable+0xFC)",
+  "fn": "CLogicLayer_Game::sub_A25300",
+  "cases": [
+   {
+    "case": 0,
+    "handler": "sub_A25200"
+   },
+   {
+    "case": 99,
+    "handler": null
+   },
+   {
+    "case": 100,
+    "handler": null
+   },
+   {
+    "case": 101,
+    "handler": null
+   },
+   {
+    "case": 102,
+    "handler": null
+   },
+   {
+    "case": 103,
+    "handler": null
+   },
+   {
+    "case": 104,
+    "handler": null
+   },
+   {
+    "case": 105,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 106,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 107,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 108,
+    "handler": "sub_A37510"
+   },
+   {
+    "case": 109,
+    "handler": "sub_A360C0"
+   },
+   {
+    "case": 110,
+    "handler": null
+   },
+   {
+    "case": 111,
+    "handler": null
+   },
+   {
+    "case": 113,
+    "handler": null
+   },
+   {
+    "case": 114,
+    "handler": null
+   },
+   {
+    "case": 115,
+    "handler": "sub_A36E80"
+   },
+   {
+    "case": 116,
+    "handler": "sub_A36E80"
+   },
+   {
+    "case": 117,
+    "handler": "sub_A36E80"
+   },
+   {
+    "case": 118,
+    "handler": "sub_A31C90"
+   },
+   {
+    "case": 124,
+    "handler": "sub_A364C0"
+   },
+   {
+    "case": 128,
+    "handler": "sub_A364C0"
+   },
+   {
+    "case": 129,
+    "handler": "sub_A36F70"
+   },
+   {
+    "case": 130,
+    "handler": "sub_A37200"
+   },
+   {
+    "case": 139,
+    "handler": "sub_A37200"
+   },
+   {
+    "case": 160,
+    "handler": "sub_A29E20"
+   },
+   {
+    "case": 205,
+    "handler": "sub_C6F260"
+   },
+   {
+    "case": 206,
+    "handler": "sub_A31A50"
+   },
+   {
+    "case": 207,
+    "handler": "sub_A3A220"
+   },
+   {
+    "case": 6500,
+    "handler": "sub_A25270"
+   },
+   {
+    "case": 1305,
+    "handler": "sub_A391E0"
+   },
+   {
+    "case": 5011,
+    "handler": "sub_A38620"
+   },
+   {
+    "case": 5013,
+    "handler": "sub_A38700"
+   },
+   {
+    "case": 0,
+    "handler": "sub_A1B370"
+   },
+   {
+    "case": 2,
+    "handler": "sub_A245B0"
+   },
+   {
+    "case": 3,
+    "handler": "sub_A24A60"
+   },
+   {
+    "case": 6,
+    "handler": "sub_A1C150"
+   },
+   {
+    "case": 7,
+    "handler": "sub_A1D820"
+   },
+   {
+    "case": 8,
+    "handler": "sub_A24DB0"
+   },
+   {
+    "case": 10,
+    "handler": "sub_A1E4E0"
+   },
+   {
+    "case": 11,
+    "handler": "sub_A20270"
+   },
+   {
+    "case": 12,
+    "handler": "sub_A1B970"
+   },
+   {
+    "case": 14,
+    "handler": "sub_A25100"
+   },
+   {
+    "case": 15,
+    "handler": "sub_A1F000"
+   },
+   {
+    "case": 16,
+    "handler": "sub_A1EA60"
+   },
+   {
+    "case": 17,
+    "handler": "sub_A1FA00"
+   },
+   {
+    "case": 18,
+    "handler": "sub_A1FEE0"
+   },
+   {
+    "case": 19,
+    "handler": "sub_A20610"
+   },
+   {
+    "case": 20,
+    "handler": "sub_A20AF0"
+   },
+   {
+    "case": 21,
+    "handler": "sub_A20EE0"
+   },
+   {
+    "case": 22,
+    "handler": "sub_A21270"
+   },
+   {
+    "case": 23,
+    "handler": "sub_A215E0"
+   },
+   {
+    "case": 24,
+    "handler": "sub_A21CB0"
+   },
+   {
+    "case": 25,
+    "handler": "sub_A22300"
+   },
+   {
+    "case": 26,
+    "handler": "sub_A22860"
+   },
+   {
+    "case": 27,
+    "handler": "sub_A1B640"
+   },
+   {
+    "case": 28,
+    "handler": "sub_A1D3A0"
+   },
+   {
+    "case": 29,
+    "handler": "sub_A1C4F0"
+   },
+   {
+    "case": 30,
+    "handler": "sub_A23BE0"
+   },
+   {
+    "case": 31,
+    "handler": "sub_A23EA0"
+   },
+   {
+    "case": 32,
+    "handler": "sub_A240E0"
+   },
+   {
+    "case": 33,
+    "handler": "sub_A1C7D0"
+   },
+   {
+    "case": 34,
+    "handler": "sub_A1AFB0"
+   },
+   {
+    "case": 37,
+    "handler": "sub_A1D1A0"
+   },
+   {
+    "case": 38,
+    "handler": "sub_A22560"
+   },
+   {
+    "case": 39,
+    "handler": "sub_A21950"
+   },
+   {
+    "case": 40,
+    "handler": "sub_A1BCA0"
+   },
+   {
+    "case": 41,
+    "handler": "sub_A1DD10"
+   },
+   {
+    "case": 42,
+    "handler": "sub_A21FA0"
+   },
+   {
+    "case": 43,
+    "handler": "sub_A1E0C0"
+   },
+   {
+    "case": 44,
+    "handler": "sub_A1DE50"
+   },
+   {
+    "case": 45,
+    "handler": "sub_A38F80"
+   },
+   {
+    "case": 46,
+    "handler": "sub_A41090"
+   },
+   {
+    "case": 59,
+    "handler": "sub_A1D010"
+   },
+   {
+    "case": 100,
+    "handler": "sub_A30320"
+   },
+   {
+    "case": 101,
+    "handler": "sub_A30B50"
+   },
+   {
+    "case": 102,
+    "handler": "sub_A30BF0"
+   },
+   {
+    "case": 230,
+    "handler": "sub_A39030"
+   },
+   {
+    "case": 240,
+    "handler": "sub_A394C0"
+   },
+   {
+    "case": 241,
+    "handler": "sub_A1F390"
+   }
+  ]
+ },
+ "00989D30": {
+  "label": "CLogicLayer_GamePractice/sub_989D30 (vtable+0xFC)",
+  "fn": "CLogicLayer_GamePractice::sub_989D30",
+  "cases": [
+   {
+    "case": 1001,
+    "handler": "sub_A1B370"
+   },
+   {
+    "case": 1003,
+    "handler": "sub_A245B0"
+   },
+   {
+    "case": 1004,
+    "handler": "sub_A24A60"
+   },
+   {
+    "case": 1007,
+    "handler": "sub_A1C150"
+   },
+   {
+    "case": 1008,
+    "handler": "sub_A1D820"
+   },
+   {
+    "case": 1009,
+    "handler": "sub_A24DB0"
+   },
+   {
+    "case": 1011,
+    "handler": "sub_A1E4E0"
+   },
+   {
+    "case": 1012,
+    "handler": "sub_A20270"
+   },
+   {
+    "case": 1013,
+    "handler": "sub_A1B970"
+   },
+   {
+    "case": 1015,
+    "handler": "sub_A25100"
+   },
+   {
+    "case": 1016,
+    "handler": "sub_A1F000"
+   },
+   {
+    "case": 1017,
+    "handler": "sub_A1EA60"
+   },
+   {
+    "case": 1018,
+    "handler": "sub_A1FA00"
+   },
+   {
+    "case": 1019,
+    "handler": "sub_A1FEE0"
+   },
+   {
+    "case": 1020,
+    "handler": "sub_A20610"
+   },
+   {
+    "case": 1021,
+    "handler": "sub_A20AF0"
+   },
+   {
+    "case": 1022,
+    "handler": "sub_A20EE0"
+   },
+   {
+    "case": 1023,
+    "handler": "sub_A21270"
+   },
+   {
+    "case": 1024,
+    "handler": "sub_A215E0"
+   },
+   {
+    "case": 1025,
+    "handler": "sub_A21CB0"
+   },
+   {
+    "case": 1026,
+    "handler": "sub_A22300"
+   },
+   {
+    "case": 1027,
+    "handler": "sub_A22860"
+   },
+   {
+    "case": 1028,
+    "handler": "sub_A1B640"
+   },
+   {
+    "case": 1029,
+    "handler": "sub_A1D3A0"
+   },
+   {
+    "case": 1030,
+    "handler": "sub_A1C4F0"
+   },
+   {
+    "case": 1031,
+    "handler": "sub_A23BE0"
+   },
+   {
+    "case": 1032,
+    "handler": "sub_A23EA0"
+   },
+   {
+    "case": 1033,
+    "handler": "sub_A240E0"
+   },
+   {
+    "case": 1034,
+    "handler": "sub_A1C7D0"
+   },
+   {
+    "case": 1035,
+    "handler": "sub_A1AFB0"
+   },
+   {
+    "case": 1038,
+    "handler": "sub_A1D1A0"
+   },
+   {
+    "case": 1039,
+    "handler": "sub_A22560"
+   },
+   {
+    "case": 1040,
+    "handler": "sub_A21950"
+   },
+   {
+    "case": 1041,
+    "handler": "sub_A1BCA0"
+   },
+   {
+    "case": 1042,
+    "handler": "sub_A1DD10"
+   },
+   {
+    "case": 1043,
+    "handler": "sub_A21FA0"
+   },
+   {
+    "case": 1044,
+    "handler": "sub_A1E0C0"
+   },
+   {
+    "case": 1101,
+    "handler": "sub_A30320"
+   },
+   {
+    "case": 1102,
+    "handler": "sub_A30B50"
+   },
+   {
+    "case": 1103,
+    "handler": "sub_A30BF0"
+   },
+   {
+    "case": 1231,
+    "handler": "sub_A39030"
+   },
+   {
+    "case": 1241,
+    "handler": "sub_A394C0"
+   },
+   {
+    "case": 1242,
+    "handler": "sub_A1F390"
+   },
+   {
+    "case": 1300,
+    "handler": "sub_A391E0"
+   },
+   {
+    "case": 1305,
+    "handler": "sub_A391E0"
+   },
+   {
+    "case": 6500,
+    "handler": "sub_A25270"
+   },
+   {
+    "case": 6501,
+    "handler": "sub_A25200"
+   },
+   {
+    "case": 6601,
+    "handler": null
+   },
+   {
+    "case": 6602,
+    "handler": null
+   },
+   {
+    "case": 6603,
+    "handler": null
+   },
+   {
+    "case": 6604,
+    "handler": null
+   },
+   {
+    "case": 6605,
+    "handler": null
+   },
+   {
+    "case": 6606,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 6607,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 6608,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 6609,
+    "handler": "sub_A37510"
+   },
+   {
+    "case": 6706,
+    "handler": "sub_C6F260"
+   },
+   {
+    "case": 6707,
+    "handler": "sub_A31A50"
+   }
+  ]
+ },
+ "00979E30": {
+  "label": "CLogicLayer_GamePlayGround/sub_979E30 (vtable+0xFC)",
+  "fn": "CLogicLayer_GamePlayGround::sub_979E30",
+  "cases": [
+   {
+    "case": 1001,
+    "handler": "sub_A1B370"
+   },
+   {
+    "case": 1003,
+    "handler": "sub_A245B0"
+   },
+   {
+    "case": 1004,
+    "handler": "sub_A24A60"
+   },
+   {
+    "case": 1007,
+    "handler": "sub_A1C150"
+   },
+   {
+    "case": 1008,
+    "handler": "sub_A1D820"
+   },
+   {
+    "case": 1009,
+    "handler": "sub_A24DB0"
+   },
+   {
+    "case": 1011,
+    "handler": "sub_A1E4E0"
+   },
+   {
+    "case": 1012,
+    "handler": "sub_A20270"
+   },
+   {
+    "case": 1013,
+    "handler": "sub_A1B970"
+   },
+   {
+    "case": 1015,
+    "handler": "sub_A25100"
+   },
+   {
+    "case": 1016,
+    "handler": "sub_A1F000"
+   },
+   {
+    "case": 1017,
+    "handler": "sub_A1EA60"
+   },
+   {
+    "case": 1018,
+    "handler": "sub_A1FA00"
+   },
+   {
+    "case": 1019,
+    "handler": "sub_A1FEE0"
+   },
+   {
+    "case": 1020,
+    "handler": "sub_A20610"
+   },
+   {
+    "case": 1021,
+    "handler": "sub_A20AF0"
+   },
+   {
+    "case": 1022,
+    "handler": "sub_A20EE0"
+   },
+   {
+    "case": 1023,
+    "handler": "sub_A21270"
+   },
+   {
+    "case": 1024,
+    "handler": "sub_A215E0"
+   },
+   {
+    "case": 1025,
+    "handler": "sub_A21CB0"
+   },
+   {
+    "case": 1026,
+    "handler": "sub_A22300"
+   },
+   {
+    "case": 1027,
+    "handler": "sub_A22860"
+   },
+   {
+    "case": 1028,
+    "handler": "sub_A1B640"
+   },
+   {
+    "case": 1029,
+    "handler": "sub_A1D3A0"
+   },
+   {
+    "case": 1030,
+    "handler": "sub_A1C4F0"
+   },
+   {
+    "case": 1031,
+    "handler": "sub_A23BE0"
+   },
+   {
+    "case": 1032,
+    "handler": "sub_A23EA0"
+   },
+   {
+    "case": 1033,
+    "handler": "sub_A240E0"
+   },
+   {
+    "case": 1034,
+    "handler": "sub_A1C7D0"
+   },
+   {
+    "case": 1035,
+    "handler": "sub_A1AFB0"
+   },
+   {
+    "case": 1038,
+    "handler": "sub_A1D1A0"
+   },
+   {
+    "case": 1039,
+    "handler": "sub_A22560"
+   },
+   {
+    "case": 1040,
+    "handler": "sub_A21950"
+   },
+   {
+    "case": 1041,
+    "handler": "sub_A1BCA0"
+   },
+   {
+    "case": 1042,
+    "handler": "sub_A1DD10"
+   },
+   {
+    "case": 1043,
+    "handler": "sub_A21FA0"
+   },
+   {
+    "case": 1044,
+    "handler": "sub_A1E0C0"
+   },
+   {
+    "case": 1045,
+    "handler": "sub_A1DE50"
+   },
+   {
+    "case": 1046,
+    "handler": "sub_A38F80"
+   },
+   {
+    "case": 1101,
+    "handler": "sub_97EB90"
+   },
+   {
+    "case": 1102,
+    "handler": "sub_A30B50"
+   },
+   {
+    "case": 1103,
+    "handler": "sub_97F360"
+   },
+   {
+    "case": 1231,
+    "handler": "sub_A39030"
+   },
+   {
+    "case": 1241,
+    "handler": "sub_A394C0"
+   },
+   {
+    "case": 1242,
+    "handler": "sub_A1F390"
+   },
+   {
+    "case": 1305,
+    "handler": "sub_A391E0"
+   },
+   {
+    "case": 6500,
+    "handler": "sub_A25270"
+   },
+   {
+    "case": 6501,
+    "handler": "sub_A25200"
+   },
+   {
+    "case": 6601,
+    "handler": null
+   },
+   {
+    "case": 6602,
+    "handler": null
+   },
+   {
+    "case": 6603,
+    "handler": null
+   },
+   {
+    "case": 6604,
+    "handler": null
+   },
+   {
+    "case": 6605,
+    "handler": null
+   },
+   {
+    "case": 6606,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 6607,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 6608,
+    "handler": "sub_A371B0"
+   },
+   {
+    "case": 6609,
+    "handler": "sub_A37510"
+   },
+   {
+    "case": 6620,
+    "handler": "sub_981F00"
+   },
+   {
+    "case": 6621,
+    "handler": "sub_981850"
+   },
+   {
+    "case": 6622,
+    "handler": "sub_9817C0"
+   },
+   {
+    "case": 6632,
+    "handler": "sub_981F70"
+   },
+   {
+    "case": 6633,
+    "handler": "sub_932D70"
+   },
+   {
+    "case": 6706,
+    "handler": "sub_C6F260"
+   }
+  ]
+ },
+ "00A4BE60": {
+  "label": "Game-recvd-sub_A4BE60 (72 cases)",
+  "fn": "??",
+  "cases": [
+   {
+    "case": 1000,
+    "handler": "sub_A4E430"
+   },
+   {
+    "case": 1001,
+    "handler": "sub_A4E620"
+   },
+   {
+    "case": 1003,
+    "handler": "sub_A4ECB0"
+   },
+   {
+    "case": 1004,
+    "handler": "sub_A4F3E0"
+   },
+   {
+    "case": 1007,
+    "handler": "sub_A4F950"
+   },
+   {
+    "case": 1008,
+    "handler": "sub_A50180"
+   },
+   {
+    "case": 1009,
+    "handler": "sub_A50C40"
+   },
+   {
+    "case": 1011,
+    "handler": "sub_A512D0"
+   },
+   {
+    "case": 1012,
+    "handler": "sub_A52810"
+   },
+   {
+    "case": 1013,
+    "handler": "sub_A56980"
+   },
+   {
+    "case": 1015,
+    "handler": "sub_A57590"
+   },
+   {
+    "case": 1016,
+    "handler": "sub_A55C20"
+   },
+   {
+    "case": 1017,
+    "handler": "sub_A56210"
+   },
+   {
+    "case": 1018,
+    "handler": "sub_A51AC0"
+   },
+   {
+    "case": 1019,
+    "handler": "sub_A52CC0"
+   },
+   {
+    "case": 1020,
+    "handler": "sub_A52FA0"
+   },
+   {
+    "case": 1021,
+    "handler": "sub_A556D0"
+   },
+   {
+    "case": 1022,
+    "handler": "sub_A53220"
+   },
+   {
+    "case": 1023,
+    "handler": "sub_A534A0"
+   },
+   {
+    "case": 1024,
+    "handler": "sub_A536E0"
+   },
+   {
+    "case": 1025,
+    "handler": "sub_A53B60"
+   },
+   {
+    "case": 1026,
+    "handler": "sub_A54090"
+   },
+   {
+    "case": 1027,
+    "handler": "sub_A542D0"
+   },
+   {
+    "case": 1028,
+    "handler": "sub_A4E9A0"
+   },
+   {
+    "case": 1031,
+    "handler": "sub_A54CB0"
+   },
+   {
+    "case": 1032,
+    "handler": "sub_A54FB0"
+   },
+   {
+    "case": 1033,
+    "handler": "sub_A55090"
+   },
+   {
+    "case": 1034,
+    "handler": "sub_A55450"
+   },
+   {
+    "case": 1035,
+    "handler": "sub_A55250"
+   },
+   {
+    "case": 1038,
+    "handler": "sub_A4CB90"
+   },
+   {
+    "case": 1039,
+    "handler": "sub_A4C790"
+   },
+   {
+    "case": 1040,
+    "handler": "sub_A53920"
+   },
+   {
+    "case": 1041,
+    "handler": "sub_A57020"
+   },
+   {
+    "case": 1042,
+    "handler": "sub_A54550"
+   },
+   {
+    "case": 1043,
+    "handler": "sub_A53E50"
+   },
+   {
+    "case": 1044,
+    "handler": "sub_A54A30"
+   },
+   {
+    "case": 1045,
+    "handler": "sub_A547D0"
+   },
+   {
+    "case": 1046,
+    "handler": "sub_A54900"
+   },
+   {
+    "case": 1047,
+    "handler": "sub_A59970"
+   },
+   {
+    "case": 1060,
+    "handler": "sub_A55330"
+   },
+   {
+    "case": 1101,
+    "handler": "sub_A4DA90"
+   },
+   {
+    "case": 1102,
+    "handler": "sub_A4E2A0"
+   },
+   {
+    "case": 1103,
+    "handler": "sub_A4DEE0"
+   },
+   {
+    "case": 1200,
+    "handler": "sub_A572F0"
+   },
+   {
+    "case": 1230,
+    "handler": "sub_A4CEE0"
+   },
+   {
+    "case": 1240,
+    "handler": "sub_A4D080"
+   },
+   {
+    "case": 1242,
+    "handler": "sub_A4D190"
+   },
+   {
+    "case": 1243,
+    "handler": "sub_A4D450"
+   },
+   {
+    "case": 1244,
+    "handler": "sub_A4C900"
+   },
+   {
+    "case": 1245,
+    "handler": "sub_A4CA70"
+   },
+   {
+    "case": 1300,
+    "handler": "sub_A4D770"
+   },
+   {
+    "case": 1301,
+    "handler": "sub_A487C0"
+   },
+   {
+    "case": 1304,
+    "handler": "sub_A4CFA0"
+   },
+   {
+    "case": 5014,
+    "handler": "sub_A58DE0"
+   },
+   {
+    "case": 5015,
+    "handler": "sub_A58E00"
+   },
+   {
+    "case": 6612,
+    "handler": "sub_A48700"
+   },
+   {
+    "case": 6613,
+    "handler": "sub_A487A0"
+   },
+   {
+    "case": 6619,
+    "handler": "sub_A485D0"
+   },
+   {
+    "case": 6620,
+    "handler": "sub_A57FF0"
+   },
+   {
+    "case": 6621,
+    "handler": "sub_A58460"
+   },
+   {
+    "case": 6622,
+    "handler": "sub_A58580"
+   },
+   {
+    "case": 6625,
+    "handler": "sub_A48660"
+   },
+   {
+    "case": 6627,
+    "handler": "sub_A4CAA0"
+   },
+   {
+    "case": 6628,
+    "handler": "sub_A4CAD0"
+   },
+   {
+    "case": 6632,
+    "handler": "sub_A58360"
+   },
+   {
+    "case": 6633,
+    "handler": "sub_A580D0"
+   },
+   {
+    "case": 6660,
+    "handler": "sub_A4C9B0"
+   },
+   {
+    "case": 6702,
+    "handler": "sub_A481F0"
+   },
+   {
+    "case": 6703,
+    "handler": "sub_A47FA0"
+   },
+   {
+    "case": 6704,
+    "handler": "sub_A480B0"
+   },
+   {
+    "case": 6705,
+    "handler": "sub_A48180"
+   },
+   {
+    "case": 20005,
+    "handler": "sub_A4CDC0"
+   }
+  ]
+ },
+ "00A60CD0": {
+  "label": "sub_A60CD0",
+  "fn": "sub_A60CD0",
+  "cases": [
+   {
+    "case": 8304,
+    "handler": "sub_A73FE0"
+   },
+   {
+    "case": 8306,
+    "handler": null
+   },
+   {
+    "case": 8309,
+    "handler": null
+   },
+   {
+    "case": 8362,
+    "handler": null
+   },
+   {
+    "case": 8363,
+    "handler": null
+   },
+   {
+    "case": 8365,
+    "handler": null
+   },
+   {
+    "case": 8367,
+    "handler": null
+   },
+   {
+    "case": 8370,
+    "handler": null
+   },
+   {
+    "case": 8372,
+    "handler": null
+   },
+   {
+    "case": 8373,
+    "handler": null
+   },
+   {
+    "case": 8375,
+    "handler": null
+   },
+   {
+    "case": 8377,
+    "handler": null
+   },
+   {
+    "case": 8378,
+    "handler": null
+   },
+   {
+    "case": 8381,
+    "handler": null
+   },
+   {
+    "case": 8385,
+    "handler": null
+   },
+   {
+    "case": 8387,
+    "handler": null
+   },
+   {
+    "case": 8388,
+    "handler": null
+   },
+   {
+    "case": 8390,
+    "handler": null
+   },
+   {
+    "case": 8392,
+    "handler": null
+   },
+   {
+    "case": 8394,
+    "handler": null
+   },
+   {
+    "case": 8395,
+    "handler": null
+   },
+   {
+    "case": 8397,
+    "handler": null
+   },
+   {
+    "case": 8398,
+    "handler": null
+   },
+   {
+    "case": 8399,
+    "handler": null
+   },
+   {
+    "case": 8400,
+    "handler": null
+   },
+   {
+    "case": 8401,
+    "handler": null
+   },
+   {
+    "case": 8403,
+    "handler": null
+   },
+   {
+    "case": 8404,
+    "handler": null
+   },
+   {
+    "case": 8407,
+    "handler": null
+   },
+   {
+    "case": 8410,
+    "handler": null
+   },
+   {
+    "case": 8413,
+    "handler": null
+   },
+   {
+    "case": 8414,
+    "handler": null
+   },
+   {
+    "case": 8417,
+    "handler": null
+   },
+   {
+    "case": 8418,
+    "handler": null
+   },
+   {
+    "case": 8419,
+    "handler": null
+   },
+   {
+    "case": 8421,
+    "handler": null
+   },
+   {
+    "case": 8422,
+    "handler": null
+   },
+   {
+    "case": 8424,
+    "handler": null
+   },
+   {
+    "case": 8426,
+    "handler": null
+   },
+   {
+    "case": 8430,
+    "handler": null
+   },
+   {
+    "case": 8431,
+    "handler": null
+   },
+   {
+    "case": 8432,
+    "handler": null
+   },
+   {
+    "case": 8450,
+    "handler": null
+   },
+   {
+    "case": 8496,
+    "handler": null
+   },
+   {
+    "case": 8551,
+    "handler": null
+   },
+   {
+    "case": 8610,
+    "handler": null
+   },
+   {
+    "case": 8613,
+    "handler": null
+   },
+   {
+    "case": 8614,
+    "handler": null
+   },
+   {
+    "case": 8615,
+    "handler": null
+   },
+   {
+    "case": 8701,
+    "handler": null
+   },
+   {
+    "case": 8703,
+    "handler": null
+   },
+   {
+    "case": 8711,
+    "handler": null
+   },
+   {
+    "case": 8713,
+    "handler": null
+   },
+   {
+    "case": 8725,
+    "handler": null
+   },
+   {
+    "case": 8727,
+    "handler": null
+   },
+   {
+    "case": 8760,
+    "handler": null
+   },
+   {
+    "case": 9111,
+    "handler": "sub_A6A040"
+   },
+   {
+    "case": 9120,
+    "handler": "sub_A69E60"
+   },
+   {
+    "case": 9132,
+    "handler": "sub_A6C9E0"
+   },
+   {
+    "case": 9135,
+    "handler": "sub_A6D4D0"
+   },
+   {
+    "case": 9136,
+    "handler": "sub_A6D750"
+   },
+   {
+    "case": 9141,
+    "handler": "sub_A6E4D0"
+   },
+   {
+    "case": 9142,
+    "handler": "sub_A71950"
+   },
+   {
+    "case": 9143,
+    "handler": "sub_A71550"
+   },
+   {
+    "case": 9147,
+    "handler": "sub_A6E770"
+   },
+   {
+    "case": 9157,
+    "handler": "sub_A68BA0"
+   },
+   {
+    "case": 9158,
+    "handler": "sub_A68E50"
+   },
+   {
+    "case": 9161,
+    "handler": "sub_A713A0"
+   },
+   {
+    "case": 9171,
+    "handler": "sub_A695A0"
+   },
+   {
+    "case": 9177,
+    "handler": "sub_A697B0"
+   },
+   {
+    "case": 9181,
+    "handler": null
+   },
+   {
+    "case": 9185,
+    "handler": null
+   },
+   {
+    "case": 9195,
+    "handler": null
+   },
+   {
+    "case": 9199,
+    "handler": null
+   },
+   {
+    "case": 9201,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9211,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9301,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9303,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9363,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9365,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9366,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9191,
+    "handler": "sub_A72240"
+   },
+   {
+    "case": 9230,
+    "handler": "sub_A64E90"
+   },
+   {
+    "case": 9233,
+    "handler": "sub_A64710"
+   },
+   {
+    "case": 9235,
+    "handler": "sub_A65900"
+   },
+   {
+    "case": 9237,
+    "handler": "sub_A65600"
+   },
+   {
+    "case": 9239,
+    "handler": "sub_A65220"
+   },
+   {
+    "case": 9240,
+    "handler": "sub_A65470"
+   },
+   {
+    "case": 9242,
+    "handler": "sub_A64670"
+   },
+   {
+    "case": 9250,
+    "handler": "sub_A652C0"
+   },
+   {
+    "case": 9254,
+    "handler": "sub_A64480"
+   },
+   {
+    "case": 9256,
+    "handler": "sub_A65B60"
+   },
+   {
+    "case": 9259,
+    "handler": "sub_A642D0"
+   },
+   {
+    "case": 9261,
+    "handler": "sub_A62C20"
+   },
+   {
+    "case": 9263,
+    "handler": "sub_A62DB0"
+   },
+   {
+    "case": 9265,
+    "handler": "sub_A62D50"
+   },
+   {
+    "case": 9267,
+    "handler": "sub_A6DB20"
+   },
+   {
+    "case": 9269,
+    "handler": "sub_A62B70"
+   },
+   {
+    "case": 9271,
+    "handler": "sub_A63450"
+   },
+   {
+    "case": 9273,
+    "handler": "sub_A63410"
+   },
+   {
+    "case": 9310,
+    "handler": "sub_A63EB0"
+   },
+   {
+    "case": 9311,
+    "handler": "sub_A64160"
+   },
+   {
+    "case": 9312,
+    "handler": "sub_A63D90"
+   },
+   {
+    "case": 9313,
+    "handler": "sub_A64010"
+   },
+   {
+    "case": 9314,
+    "handler": "sub_A63F70"
+   },
+   {
+    "case": 9316,
+    "handler": "sub_A63880"
+   },
+   {
+    "case": 9317,
+    "handler": "sub_A63930"
+   },
+   {
+    "case": 9318,
+    "handler": "sub_A635B0"
+   },
+   {
+    "case": 9322,
+    "handler": "sub_A6D930"
+   },
+   {
+    "case": 9326,
+    "handler": "sub_A6DC20"
+   },
+   {
+    "case": 9327,
+    "handler": "sub_A6D6C0"
+   },
+   {
+    "case": 9330,
+    "handler": "sub_A62EB0"
+   },
+   {
+    "case": 9332,
+    "handler": "sub_A63340"
+   },
+   {
+    "case": 9334,
+    "handler": "sub_A62F60"
+   },
+   {
+    "case": 9338,
+    "handler": "sub_A6DD90"
+   },
+   {
+    "case": 9346,
+    "handler": "sub_A639D0"
+   },
+   {
+    "case": 9348,
+    "handler": "sub_A63C70"
+   },
+   {
+    "case": 9350,
+    "handler": "sub_A62A40"
+   },
+   {
+    "case": 9351,
+    "handler": "sub_A62AC0"
+   },
+   {
+    "case": 9352,
+    "handler": "sub_A625E0"
+   },
+   {
+    "case": 32108,
+    "handler": null
+   },
+   {
+    "case": 32110,
+    "handler": null
+   },
+   {
+    "case": 32112,
+    "handler": null
+   },
+   {
+    "case": 32114,
+    "handler": "sub_A723B0"
+   },
+   {
+    "case": 15402,
+    "handler": "sub_A723B0"
+   },
+   {
+    "case": 32100,
+    "handler": null
+   },
+   {
+    "case": 32102,
+    "handler": "sub_A701B0"
+   },
+   {
+    "case": 32106,
+    "handler": "sub_A701B0"
+   },
+   {
+    "case": 15010,
+    "handler": "sub_A6FAA0"
+   },
+   {
+    "case": 15012,
+    "handler": "sub_A6FAA0"
+   },
+   {
+    "case": 15014,
+    "handler": "sub_A6EDE0"
+   },
+   {
+    "case": 15016,
+    "handler": "sub_A6EBF0"
+   },
+   {
+    "case": 8006,
+    "handler": null
+   },
+   {
+    "case": 8008,
+    "handler": null
+   },
+   {
+    "case": 8010,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8014,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8017,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8020,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8024,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8028,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8066,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 8072,
+    "handler": "sub_A74120"
+   },
+   {
+    "case": 7301,
+    "handler": "sub_A6C3C0"
+   },
+   {
+    "case": 7304,
+    "handler": "sub_A6C3C0"
+   },
+   {
+    "case": 7420,
+    "handler": "sub_A6C3C0"
+   },
+   {
+    "case": 7422,
+    "handler": "sub_A6C490"
+   },
+   {
+    "case": 7018,
+    "handler": null
+   },
+   {
+    "case": 7025,
+    "handler": null
+   },
+   {
+    "case": 7092,
+    "handler": null
+   },
+   {
+    "case": 7094,
+    "handler": null
+   },
+   {
+    "case": 7095,
+    "handler": null
+   },
+   {
+    "case": 7097,
+    "handler": null
+   },
+   {
+    "case": 7108,
+    "handler": null
+   },
+   {
+    "case": 7112,
+    "handler": null
+   },
+   {
+    "case": 6753,
+    "handler": null
+   },
+   {
+    "case": 6757,
+    "handler": null
+   },
+   {
+    "case": 6758,
+    "handler": null
+   },
+   {
+    "case": 6760,
+    "handler": null
+   },
+   {
+    "case": 6762,
+    "handler": null
+   },
+   {
+    "case": 6763,
+    "handler": null
+   },
+   {
+    "case": 6803,
+    "handler": null
+   },
+   {
+    "case": 6807,
+    "handler": null
+   },
+   {
+    "case": 6827,
+    "handler": null
+   },
+   {
+    "case": 6828,
+    "handler": null
+   },
+   {
+    "case": 6301,
+    "handler": "sub_A73C50"
+   },
+   {
+    "case": 6302,
+    "handler": "sub_A73E00"
+   },
+   {
+    "case": 6311,
+    "handler": "sub_A65C40"
+   },
+   {
+    "case": 6331,
+    "handler": "sub_A66810"
+   },
+   {
+    "case": 6336,
+    "handler": "sub_A665F0"
+   },
+   {
+    "case": 6340,
+    "handler": "sub_A665A0"
+   },
+   {
+    "case": 6344,
+    "handler": "sub_A672D0"
+   },
+   {
+    "case": 6346,
+    "handler": "sub_A679D0"
+   },
+   {
+    "case": 6348,
+    "handler": "sub_A670C0"
+   },
+   {
+    "case": 6350,
+    "handler": "sub_A677C0"
+   },
+   {
+    "case": 6381,
+    "handler": "sub_A67EC0"
+   },
+   {
+    "case": 6383,
+    "handler": "sub_A68290"
+   },
+   {
+    "case": 6390,
+    "handler": "sub_A68380"
+   },
+   {
+    "case": 6392,
+    "handler": "sub_A685E0"
+   },
+   {
+    "case": 6009,
+    "handler": "sub_A72440"
+   },
+   {
+    "case": 6017,
+    "handler": null
+   },
+   {
+    "case": 6025,
+    "handler": null
+   },
+   {
+    "case": 6026,
+    "handler": null
+   },
+   {
+    "case": 6030,
+    "handler": null
+   },
+   {
+    "case": 6033,
+    "handler": null
+   },
+   {
+    "case": 6041,
+    "handler": null
+   },
+   {
+    "case": 6047,
+    "handler": null
+   },
+   {
+    "case": 6054,
+    "handler": null
+   },
+   {
+    "case": 6055,
+    "handler": null
+   },
+   {
+    "case": 6056,
+    "handler": null
+   },
+   {
+    "case": 6057,
+    "handler": null
+   },
+   {
+    "case": 6076,
+    "handler": null
+   },
+   {
+    "case": 6084,
+    "handler": null
+   },
+   {
+    "case": 6110,
+    "handler": null
+   },
+   {
+    "case": 6132,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6142,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6144,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6146,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6171,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6186,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6222,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6039,
+    "handler": "sub_A6C560"
+   },
+   {
+    "case": 6077,
+    "handler": "sub_A65CA0"
+   },
+   {
+    "case": 6082,
+    "handler": "sub_A72F90"
+   },
+   {
+    "case": 6122,
+    "handler": "sub_A71A60"
+   },
+   {
+    "case": 6140,
+    "handler": "sub_A65D30"
+   },
+   {
+    "case": 5314,
+    "handler": "sub_A68700"
+   },
+   {
+    "case": 5317,
+    "handler": "sub_A68700"
+   },
+   {
+    "case": 5552,
+    "handler": "sub_A68700"
+   },
+   {
+    "case": 5562,
+    "handler": "sub_A687F0"
+   },
+   {
+    "case": 5002,
+    "handler": "sub_A68840"
+   },
+   {
+    "case": 5032,
+    "handler": null
+   },
+   {
+    "case": 5034,
+    "handler": null
+   },
+   {
+    "case": 5046,
+    "handler": null
+   },
+   {
+    "case": 5051,
+    "handler": null
+   }
+  ]
+ },
+ "00A64710": {
+  "label": "sub_A64710 (204)",
+  "fn": "sub_A64710",
+  "cases": [
+   {
+    "case": 1,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 2,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 3,
+    "handler": null
+   },
+   {
+    "case": 4,
+    "handler": null
+   },
+   {
+    "case": 5,
+    "handler": null
+   },
+   {
+    "case": 6,
+    "handler": null
+   },
+   {
+    "case": 7,
+    "handler": null
+   },
+   {
+    "case": 8,
+    "handler": null
+   },
+   {
+    "case": 9,
+    "handler": null
+   },
+   {
+    "case": 10,
+    "handler": null
+   },
+   {
+    "case": 11,
+    "handler": null
+   },
+   {
+    "case": 12,
+    "handler": null
+   },
+   {
+    "case": 13,
+    "handler": null
+   },
+   {
+    "case": 14,
+    "handler": null
+   },
+   {
+    "case": 15,
+    "handler": null
+   },
+   {
+    "case": 16,
+    "handler": null
+   },
+   {
+    "case": 17,
+    "handler": null
+   },
+   {
+    "case": 18,
+    "handler": null
+   },
+   {
+    "case": 19,
+    "handler": null
+   },
+   {
+    "case": 20,
+    "handler": null
+   },
+   {
+    "case": 21,
+    "handler": null
+   },
+   {
+    "case": 22,
+    "handler": null
+   },
+   {
+    "case": 23,
+    "handler": null
+   },
+   {
+    "case": 24,
+    "handler": null
+   },
+   {
+    "case": 25,
+    "handler": null
+   },
+   {
+    "case": 26,
+    "handler": null
+   },
+   {
+    "case": 27,
+    "handler": null
+   },
+   {
+    "case": 28,
+    "handler": null
+   },
+   {
+    "case": 29,
+    "handler": null
+   },
+   {
+    "case": 30,
+    "handler": null
+   },
+   {
+    "case": 31,
+    "handler": null
+   },
+   {
+    "case": 32,
+    "handler": null
+   },
+   {
+    "case": 33,
+    "handler": null
+   },
+   {
+    "case": 34,
+    "handler": null
+   },
+   {
+    "case": 35,
+    "handler": null
+   },
+   {
+    "case": 36,
+    "handler": null
+   },
+   {
+    "case": 37,
+    "handler": null
+   },
+   {
+    "case": 38,
+    "handler": null
+   },
+   {
+    "case": 39,
+    "handler": null
+   },
+   {
+    "case": 40,
+    "handler": null
+   },
+   {
+    "case": 41,
+    "handler": null
+   },
+   {
+    "case": 42,
+    "handler": null
+   },
+   {
+    "case": 43,
+    "handler": null
+   },
+   {
+    "case": 44,
+    "handler": null
+   },
+   {
+    "case": 45,
+    "handler": null
+   },
+   {
+    "case": 46,
+    "handler": null
+   },
+   {
+    "case": 47,
+    "handler": null
+   },
+   {
+    "case": 48,
+    "handler": null
+   },
+   {
+    "case": 49,
+    "handler": null
+   },
+   {
+    "case": 50,
+    "handler": null
+   },
+   {
+    "case": 51,
+    "handler": null
+   },
+   {
+    "case": 52,
+    "handler": null
+   },
+   {
+    "case": 53,
+    "handler": null
+   },
+   {
+    "case": 54,
+    "handler": null
+   },
+   {
+    "case": 55,
+    "handler": null
+   },
+   {
+    "case": 56,
+    "handler": null
+   },
+   {
+    "case": 57,
+    "handler": null
+   },
+   {
+    "case": 58,
+    "handler": null
+   },
+   {
+    "case": 59,
+    "handler": null
+   },
+   {
+    "case": 60,
+    "handler": null
+   },
+   {
+    "case": 61,
+    "handler": null
+   },
+   {
+    "case": 62,
+    "handler": null
+   },
+   {
+    "case": 63,
+    "handler": null
+   },
+   {
+    "case": 64,
+    "handler": null
+   },
+   {
+    "case": 65,
+    "handler": null
+   },
+   {
+    "case": 66,
+    "handler": null
+   },
+   {
+    "case": 67,
+    "handler": null
+   },
+   {
+    "case": 68,
+    "handler": null
+   },
+   {
+    "case": 69,
+    "handler": null
+   },
+   {
+    "case": 70,
+    "handler": null
+   },
+   {
+    "case": 71,
+    "handler": null
+   },
+   {
+    "case": 72,
+    "handler": null
+   },
+   {
+    "case": 73,
+    "handler": null
+   },
+   {
+    "case": 74,
+    "handler": null
+   },
+   {
+    "case": 75,
+    "handler": null
+   },
+   {
+    "case": 76,
+    "handler": null
+   },
+   {
+    "case": 77,
+    "handler": null
+   },
+   {
+    "case": 78,
+    "handler": null
+   },
+   {
+    "case": 79,
+    "handler": null
+   },
+   {
+    "case": 80,
+    "handler": null
+   },
+   {
+    "case": 81,
+    "handler": null
+   },
+   {
+    "case": 82,
+    "handler": null
+   },
+   {
+    "case": 83,
+    "handler": null
+   },
+   {
+    "case": 84,
+    "handler": null
+   },
+   {
+    "case": 85,
+    "handler": null
+   },
+   {
+    "case": 86,
+    "handler": null
+   },
+   {
+    "case": 87,
+    "handler": null
+   },
+   {
+    "case": 88,
+    "handler": null
+   },
+   {
+    "case": 89,
+    "handler": null
+   },
+   {
+    "case": 90,
+    "handler": null
+   },
+   {
+    "case": 91,
+    "handler": null
+   },
+   {
+    "case": 92,
+    "handler": null
+   },
+   {
+    "case": 93,
+    "handler": null
+   },
+   {
+    "case": 94,
+    "handler": null
+   },
+   {
+    "case": 95,
+    "handler": null
+   },
+   {
+    "case": 96,
+    "handler": null
+   },
+   {
+    "case": 97,
+    "handler": null
+   },
+   {
+    "case": 98,
+    "handler": null
+   },
+   {
+    "case": 99,
+    "handler": null
+   },
+   {
+    "case": 100,
+    "handler": null
+   },
+   {
+    "case": 101,
+    "handler": null
+   },
+   {
+    "case": 102,
+    "handler": null
+   },
+   {
+    "case": 103,
+    "handler": null
+   },
+   {
+    "case": 104,
+    "handler": null
+   },
+   {
+    "case": 105,
+    "handler": null
+   },
+   {
+    "case": 106,
+    "handler": null
+   },
+   {
+    "case": 107,
+    "handler": null
+   },
+   {
+    "case": 108,
+    "handler": null
+   },
+   {
+    "case": 109,
+    "handler": null
+   },
+   {
+    "case": 110,
+    "handler": null
+   },
+   {
+    "case": 111,
+    "handler": null
+   },
+   {
+    "case": 112,
+    "handler": null
+   },
+   {
+    "case": 113,
+    "handler": null
+   },
+   {
+    "case": 114,
+    "handler": null
+   },
+   {
+    "case": 115,
+    "handler": null
+   },
+   {
+    "case": 116,
+    "handler": null
+   },
+   {
+    "case": 117,
+    "handler": null
+   },
+   {
+    "case": 118,
+    "handler": null
+   },
+   {
+    "case": 119,
+    "handler": null
+   },
+   {
+    "case": 120,
+    "handler": null
+   },
+   {
+    "case": 121,
+    "handler": null
+   },
+   {
+    "case": 122,
+    "handler": null
+   },
+   {
+    "case": 123,
+    "handler": null
+   },
+   {
+    "case": 124,
+    "handler": null
+   },
+   {
+    "case": 125,
+    "handler": null
+   },
+   {
+    "case": 126,
+    "handler": null
+   },
+   {
+    "case": 127,
+    "handler": null
+   },
+   {
+    "case": 128,
+    "handler": null
+   },
+   {
+    "case": 129,
+    "handler": null
+   },
+   {
+    "case": 130,
+    "handler": null
+   },
+   {
+    "case": 131,
+    "handler": null
+   },
+   {
+    "case": 132,
+    "handler": null
+   },
+   {
+    "case": 133,
+    "handler": null
+   },
+   {
+    "case": 134,
+    "handler": null
+   },
+   {
+    "case": 135,
+    "handler": null
+   },
+   {
+    "case": 136,
+    "handler": null
+   },
+   {
+    "case": 137,
+    "handler": null
+   },
+   {
+    "case": 138,
+    "handler": null
+   },
+   {
+    "case": 139,
+    "handler": null
+   },
+   {
+    "case": 140,
+    "handler": null
+   },
+   {
+    "case": 141,
+    "handler": null
+   },
+   {
+    "case": 142,
+    "handler": null
+   },
+   {
+    "case": 143,
+    "handler": null
+   },
+   {
+    "case": 144,
+    "handler": null
+   },
+   {
+    "case": 145,
+    "handler": null
+   },
+   {
+    "case": 146,
+    "handler": null
+   },
+   {
+    "case": 147,
+    "handler": null
+   },
+   {
+    "case": 148,
+    "handler": null
+   },
+   {
+    "case": 149,
+    "handler": null
+   },
+   {
+    "case": 150,
+    "handler": null
+   },
+   {
+    "case": 151,
+    "handler": null
+   },
+   {
+    "case": 152,
+    "handler": null
+   },
+   {
+    "case": 153,
+    "handler": null
+   },
+   {
+    "case": 154,
+    "handler": null
+   },
+   {
+    "case": 155,
+    "handler": null
+   },
+   {
+    "case": 156,
+    "handler": null
+   },
+   {
+    "case": 157,
+    "handler": null
+   },
+   {
+    "case": 158,
+    "handler": null
+   },
+   {
+    "case": 159,
+    "handler": null
+   },
+   {
+    "case": 160,
+    "handler": null
+   },
+   {
+    "case": 161,
+    "handler": null
+   },
+   {
+    "case": 162,
+    "handler": null
+   },
+   {
+    "case": 163,
+    "handler": null
+   },
+   {
+    "case": 164,
+    "handler": null
+   },
+   {
+    "case": 165,
+    "handler": null
+   },
+   {
+    "case": 166,
+    "handler": null
+   },
+   {
+    "case": 167,
+    "handler": null
+   },
+   {
+    "case": 168,
+    "handler": null
+   },
+   {
+    "case": 169,
+    "handler": null
+   },
+   {
+    "case": 170,
+    "handler": null
+   },
+   {
+    "case": 171,
+    "handler": null
+   },
+   {
+    "case": 172,
+    "handler": null
+   },
+   {
+    "case": 173,
+    "handler": null
+   },
+   {
+    "case": 174,
+    "handler": null
+   },
+   {
+    "case": 175,
+    "handler": null
+   },
+   {
+    "case": 176,
+    "handler": null
+   },
+   {
+    "case": 177,
+    "handler": null
+   },
+   {
+    "case": 178,
+    "handler": null
+   },
+   {
+    "case": 179,
+    "handler": null
+   },
+   {
+    "case": 180,
+    "handler": null
+   },
+   {
+    "case": 181,
+    "handler": null
+   },
+   {
+    "case": 182,
+    "handler": null
+   },
+   {
+    "case": 183,
+    "handler": null
+   },
+   {
+    "case": 184,
+    "handler": null
+   },
+   {
+    "case": 185,
+    "handler": null
+   },
+   {
+    "case": 186,
+    "handler": null
+   },
+   {
+    "case": 187,
+    "handler": null
+   },
+   {
+    "case": 188,
+    "handler": null
+   },
+   {
+    "case": 189,
+    "handler": null
+   },
+   {
+    "case": 190,
+    "handler": null
+   },
+   {
+    "case": 191,
+    "handler": null
+   },
+   {
+    "case": 192,
+    "handler": null
+   },
+   {
+    "case": 193,
+    "handler": null
+   },
+   {
+    "case": 194,
+    "handler": null
+   },
+   {
+    "case": 195,
+    "handler": null
+   },
+   {
+    "case": 196,
+    "handler": null
+   },
+   {
+    "case": 197,
+    "handler": null
+   },
+   {
+    "case": 198,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 199,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 200,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 201,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 202,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 203,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 204,
+    "handler": "sub_42FF80"
+   }
+  ]
+ },
+ "00A65600": {
+  "label": "sub_A65600 (203)",
+  "fn": "sub_A65600",
+  "cases": [
+   {
+    "case": 1,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 2,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 3,
+    "handler": null
+   },
+   {
+    "case": 4,
+    "handler": null
+   },
+   {
+    "case": 5,
+    "handler": null
+   },
+   {
+    "case": 6,
+    "handler": null
+   },
+   {
+    "case": 7,
+    "handler": null
+   },
+   {
+    "case": 8,
+    "handler": null
+   },
+   {
+    "case": 9,
+    "handler": null
+   },
+   {
+    "case": 10,
+    "handler": null
+   },
+   {
+    "case": 11,
+    "handler": null
+   },
+   {
+    "case": 12,
+    "handler": null
+   },
+   {
+    "case": 13,
+    "handler": null
+   },
+   {
+    "case": 14,
+    "handler": null
+   },
+   {
+    "case": 15,
+    "handler": null
+   },
+   {
+    "case": 16,
+    "handler": null
+   },
+   {
+    "case": 17,
+    "handler": null
+   },
+   {
+    "case": 18,
+    "handler": null
+   },
+   {
+    "case": 19,
+    "handler": null
+   },
+   {
+    "case": 20,
+    "handler": null
+   },
+   {
+    "case": 21,
+    "handler": null
+   },
+   {
+    "case": 22,
+    "handler": null
+   },
+   {
+    "case": 23,
+    "handler": null
+   },
+   {
+    "case": 24,
+    "handler": null
+   },
+   {
+    "case": 25,
+    "handler": null
+   },
+   {
+    "case": 26,
+    "handler": null
+   },
+   {
+    "case": 27,
+    "handler": null
+   },
+   {
+    "case": 28,
+    "handler": null
+   },
+   {
+    "case": 29,
+    "handler": null
+   },
+   {
+    "case": 30,
+    "handler": null
+   },
+   {
+    "case": 31,
+    "handler": null
+   },
+   {
+    "case": 32,
+    "handler": null
+   },
+   {
+    "case": 33,
+    "handler": null
+   },
+   {
+    "case": 34,
+    "handler": null
+   },
+   {
+    "case": 35,
+    "handler": null
+   },
+   {
+    "case": 36,
+    "handler": null
+   },
+   {
+    "case": 37,
+    "handler": null
+   },
+   {
+    "case": 38,
+    "handler": null
+   },
+   {
+    "case": 39,
+    "handler": null
+   },
+   {
+    "case": 40,
+    "handler": null
+   },
+   {
+    "case": 41,
+    "handler": null
+   },
+   {
+    "case": 42,
+    "handler": null
+   },
+   {
+    "case": 43,
+    "handler": null
+   },
+   {
+    "case": 44,
+    "handler": null
+   },
+   {
+    "case": 45,
+    "handler": null
+   },
+   {
+    "case": 46,
+    "handler": null
+   },
+   {
+    "case": 47,
+    "handler": null
+   },
+   {
+    "case": 48,
+    "handler": null
+   },
+   {
+    "case": 49,
+    "handler": null
+   },
+   {
+    "case": 50,
+    "handler": null
+   },
+   {
+    "case": 51,
+    "handler": null
+   },
+   {
+    "case": 52,
+    "handler": null
+   },
+   {
+    "case": 53,
+    "handler": null
+   },
+   {
+    "case": 54,
+    "handler": null
+   },
+   {
+    "case": 55,
+    "handler": null
+   },
+   {
+    "case": 56,
+    "handler": null
+   },
+   {
+    "case": 57,
+    "handler": null
+   },
+   {
+    "case": 58,
+    "handler": null
+   },
+   {
+    "case": 59,
+    "handler": null
+   },
+   {
+    "case": 60,
+    "handler": null
+   },
+   {
+    "case": 61,
+    "handler": null
+   },
+   {
+    "case": 62,
+    "handler": null
+   },
+   {
+    "case": 63,
+    "handler": null
+   },
+   {
+    "case": 64,
+    "handler": null
+   },
+   {
+    "case": 65,
+    "handler": null
+   },
+   {
+    "case": 66,
+    "handler": null
+   },
+   {
+    "case": 67,
+    "handler": null
+   },
+   {
+    "case": 68,
+    "handler": null
+   },
+   {
+    "case": 69,
+    "handler": null
+   },
+   {
+    "case": 70,
+    "handler": null
+   },
+   {
+    "case": 71,
+    "handler": null
+   },
+   {
+    "case": 72,
+    "handler": null
+   },
+   {
+    "case": 73,
+    "handler": null
+   },
+   {
+    "case": 74,
+    "handler": null
+   },
+   {
+    "case": 75,
+    "handler": null
+   },
+   {
+    "case": 76,
+    "handler": null
+   },
+   {
+    "case": 77,
+    "handler": null
+   },
+   {
+    "case": 78,
+    "handler": null
+   },
+   {
+    "case": 79,
+    "handler": null
+   },
+   {
+    "case": 80,
+    "handler": null
+   },
+   {
+    "case": 81,
+    "handler": null
+   },
+   {
+    "case": 82,
+    "handler": null
+   },
+   {
+    "case": 83,
+    "handler": null
+   },
+   {
+    "case": 84,
+    "handler": null
+   },
+   {
+    "case": 85,
+    "handler": null
+   },
+   {
+    "case": 86,
+    "handler": null
+   },
+   {
+    "case": 87,
+    "handler": null
+   },
+   {
+    "case": 88,
+    "handler": null
+   },
+   {
+    "case": 89,
+    "handler": null
+   },
+   {
+    "case": 90,
+    "handler": null
+   },
+   {
+    "case": 91,
+    "handler": null
+   },
+   {
+    "case": 92,
+    "handler": null
+   },
+   {
+    "case": 93,
+    "handler": null
+   },
+   {
+    "case": 94,
+    "handler": null
+   },
+   {
+    "case": 95,
+    "handler": null
+   },
+   {
+    "case": 96,
+    "handler": null
+   },
+   {
+    "case": 97,
+    "handler": null
+   },
+   {
+    "case": 98,
+    "handler": null
+   },
+   {
+    "case": 99,
+    "handler": null
+   },
+   {
+    "case": 100,
+    "handler": null
+   },
+   {
+    "case": 101,
+    "handler": null
+   },
+   {
+    "case": 102,
+    "handler": null
+   },
+   {
+    "case": 103,
+    "handler": null
+   },
+   {
+    "case": 104,
+    "handler": null
+   },
+   {
+    "case": 105,
+    "handler": null
+   },
+   {
+    "case": 106,
+    "handler": null
+   },
+   {
+    "case": 107,
+    "handler": null
+   },
+   {
+    "case": 108,
+    "handler": null
+   },
+   {
+    "case": 109,
+    "handler": null
+   },
+   {
+    "case": 110,
+    "handler": null
+   },
+   {
+    "case": 111,
+    "handler": null
+   },
+   {
+    "case": 112,
+    "handler": null
+   },
+   {
+    "case": 113,
+    "handler": null
+   },
+   {
+    "case": 114,
+    "handler": null
+   },
+   {
+    "case": 115,
+    "handler": null
+   },
+   {
+    "case": 116,
+    "handler": null
+   },
+   {
+    "case": 117,
+    "handler": null
+   },
+   {
+    "case": 118,
+    "handler": null
+   },
+   {
+    "case": 119,
+    "handler": null
+   },
+   {
+    "case": 120,
+    "handler": null
+   },
+   {
+    "case": 121,
+    "handler": null
+   },
+   {
+    "case": 122,
+    "handler": null
+   },
+   {
+    "case": 123,
+    "handler": null
+   },
+   {
+    "case": 124,
+    "handler": null
+   },
+   {
+    "case": 125,
+    "handler": null
+   },
+   {
+    "case": 126,
+    "handler": null
+   },
+   {
+    "case": 127,
+    "handler": null
+   },
+   {
+    "case": 128,
+    "handler": null
+   },
+   {
+    "case": 129,
+    "handler": null
+   },
+   {
+    "case": 130,
+    "handler": null
+   },
+   {
+    "case": 131,
+    "handler": null
+   },
+   {
+    "case": 132,
+    "handler": null
+   },
+   {
+    "case": 133,
+    "handler": null
+   },
+   {
+    "case": 134,
+    "handler": null
+   },
+   {
+    "case": 135,
+    "handler": null
+   },
+   {
+    "case": 136,
+    "handler": null
+   },
+   {
+    "case": 137,
+    "handler": null
+   },
+   {
+    "case": 138,
+    "handler": null
+   },
+   {
+    "case": 139,
+    "handler": null
+   },
+   {
+    "case": 140,
+    "handler": null
+   },
+   {
+    "case": 141,
+    "handler": null
+   },
+   {
+    "case": 142,
+    "handler": null
+   },
+   {
+    "case": 143,
+    "handler": null
+   },
+   {
+    "case": 144,
+    "handler": null
+   },
+   {
+    "case": 145,
+    "handler": null
+   },
+   {
+    "case": 146,
+    "handler": null
+   },
+   {
+    "case": 147,
+    "handler": null
+   },
+   {
+    "case": 148,
+    "handler": null
+   },
+   {
+    "case": 149,
+    "handler": null
+   },
+   {
+    "case": 150,
+    "handler": null
+   },
+   {
+    "case": 151,
+    "handler": null
+   },
+   {
+    "case": 152,
+    "handler": null
+   },
+   {
+    "case": 153,
+    "handler": null
+   },
+   {
+    "case": 154,
+    "handler": null
+   },
+   {
+    "case": 155,
+    "handler": null
+   },
+   {
+    "case": 156,
+    "handler": null
+   },
+   {
+    "case": 157,
+    "handler": null
+   },
+   {
+    "case": 158,
+    "handler": null
+   },
+   {
+    "case": 159,
+    "handler": null
+   },
+   {
+    "case": 160,
+    "handler": null
+   },
+   {
+    "case": 161,
+    "handler": null
+   },
+   {
+    "case": 162,
+    "handler": null
+   },
+   {
+    "case": 163,
+    "handler": null
+   },
+   {
+    "case": 164,
+    "handler": null
+   },
+   {
+    "case": 165,
+    "handler": null
+   },
+   {
+    "case": 166,
+    "handler": null
+   },
+   {
+    "case": 167,
+    "handler": null
+   },
+   {
+    "case": 168,
+    "handler": null
+   },
+   {
+    "case": 169,
+    "handler": null
+   },
+   {
+    "case": 170,
+    "handler": null
+   },
+   {
+    "case": 171,
+    "handler": null
+   },
+   {
+    "case": 172,
+    "handler": null
+   },
+   {
+    "case": 173,
+    "handler": null
+   },
+   {
+    "case": 174,
+    "handler": null
+   },
+   {
+    "case": 175,
+    "handler": null
+   },
+   {
+    "case": 176,
+    "handler": null
+   },
+   {
+    "case": 177,
+    "handler": null
+   },
+   {
+    "case": 178,
+    "handler": null
+   },
+   {
+    "case": 179,
+    "handler": null
+   },
+   {
+    "case": 180,
+    "handler": null
+   },
+   {
+    "case": 181,
+    "handler": null
+   },
+   {
+    "case": 182,
+    "handler": null
+   },
+   {
+    "case": 183,
+    "handler": null
+   },
+   {
+    "case": 184,
+    "handler": null
+   },
+   {
+    "case": 185,
+    "handler": null
+   },
+   {
+    "case": 186,
+    "handler": null
+   },
+   {
+    "case": 187,
+    "handler": null
+   },
+   {
+    "case": 188,
+    "handler": null
+   },
+   {
+    "case": 189,
+    "handler": null
+   },
+   {
+    "case": 190,
+    "handler": null
+   },
+   {
+    "case": 191,
+    "handler": null
+   },
+   {
+    "case": 192,
+    "handler": null
+   },
+   {
+    "case": 193,
+    "handler": null
+   },
+   {
+    "case": 194,
+    "handler": null
+   },
+   {
+    "case": 195,
+    "handler": null
+   },
+   {
+    "case": 196,
+    "handler": null
+   },
+   {
+    "case": 197,
+    "handler": null
+   },
+   {
+    "case": 198,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 199,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 200,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 201,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 202,
+    "handler": "sub_42FF80"
+   },
+   {
+    "case": 203,
+    "handler": "sub_42FF80"
+   }
+  ]
+ },
+ "00A28430": {
+  "label": "sub_A28430 (23)",
+  "fn": "sub_A28430",
+  "cases": [
+   {
+    "case": 0,
+    "handler": "sub_A3DFC0"
+   },
+   {
+    "case": 23,
+    "handler": null
+   },
+   {
+    "case": 182,
+    "handler": "sub_A2F3D0"
+   },
+   {
+    "case": 184,
+    "handler": "sub_A2F4D0"
+   },
+   {
+    "case": 191,
+    "handler": "sub_A2F650"
+   },
+   {
+    "case": 10023,
+    "handler": "sub_A2EFA0"
+   },
+   {
+    "case": 9502,
+    "handler": "sub_A40CC0"
+   },
+   {
+    "case": 10022,
+    "handler": "sub_A2EEA0"
+   },
+   {
+    "case": 9158,
+    "handler": null
+   },
+   {
+    "case": 8715,
+    "handler": null
+   },
+   {
+    "case": 8803,
+    "handler": null
+   },
+   {
+    "case": 0,
+    "handler": null
+   },
+   {
+    "case": 2,
+    "handler": null
+   },
+   {
+    "case": 48,
+    "handler": null
+   },
+   {
+    "case": 60,
+    "handler": "sub_A2C910"
+   },
+   {
+    "case": 76,
+    "handler": "sub_A2C910"
+   },
+   {
+    "case": 102,
+    "handler": "sub_A2A6F0"
+   },
+   {
+    "case": 201,
+    "handler": "sub_A2C910"
+   },
+   {
+    "case": 227,
+    "handler": "sub_601100"
+   },
+   {
+    "case": 229,
+    "handler": "sub_A29B20"
+   },
+   {
+    "case": 246,
+    "handler": null
+   },
+   {
+    "case": 8202,
+    "handler": "sub_A2C910"
+   },
+   {
+    "case": 8064,
+    "handler": "sub_A2C910"
+   },
+   {
+    "case": 8107,
+    "handler": "sub_A2C910"
+   },
+   {
+    "case": 7112,
+    "handler": "sub_A2E1F0"
+   },
+   {
+    "case": 7075,
+    "handler": "sub_A29FD0"
+   },
+   {
+    "case": 7102,
+    "handler": "sub_A2BBA0"
+   },
+   {
+    "case": 0,
+    "handler": "sub_A2DBC0"
+   },
+   {
+    "case": 24,
+    "handler": null
+   },
+   {
+    "case": 33,
+    "handler": "sub_A2D2A0"
+   },
+   {
+    "case": 44,
+    "handler": "sub_A2D2A0"
+   },
+   {
+    "case": 52,
+    "handler": "sub_A2A940"
+   },
+   {
+    "case": 0,
+    "handler": null
+   },
+   {
+    "case": 13,
+    "handler": "sub_A2FC10"
+   },
+   {
+    "case": 42,
+    "handler": "sub_A2FC10"
+   },
+   {
+    "case": 43,
+    "handler": "sub_A2A0A0"
+   },
+   {
+    "case": 65,
+    "handler": "sub_A2A0A0"
+   },
+   {
+    "case": 67,
+    "handler": "sub_A3D320"
+   },
+   {
+    "case": 69,
+    "handler": "sub_445920"
+   },
+   {
+    "case": 93,
+    "handler": "sub_A2A7F0"
+   },
+   {
+    "case": 155,
+    "handler": "sub_A3D3C0"
+   },
+   {
+    "case": 203,
+    "handler": "sub_A3D3C0"
+   },
+   {
+    "case": 5032,
+    "handler": "sub_A2F0A0"
+   },
+   {
+    "case": 4130,
+    "handler": "sub_A382A0"
+   },
+   {
+    "case": 4132,
+    "handler": "sub_A383B0"
+   },
+   {
+    "case": 5002,
+    "handler": null
+   },
+   {
+    "case": 3515,
+    "handler": "sub_A3DE30"
+   },
+   {
+    "case": 4002,
+    "handler": "sub_A2E430"
+   },
+   {
+    "case": 4016,
+    "handler": "sub_A2E430"
+   },
+   {
+    "case": 3012,
+    "handler": "sub_A2A170"
+   },
+   {
+    "case": 1024,
+    "handler": "sub_A2A170"
+   },
+   {
+    "case": 1501,
+    "handler": "sub_A3D920"
+   },
+   {
+    "case": 3008,
+    "handler": "sub_A2D5E0"
+   }
+  ]
+ }
+}

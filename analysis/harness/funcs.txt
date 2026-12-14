@@ -1,0 +1,283 @@
+// 00C78BA0
+{
+  int result; // eax
+  unsigned int v5; // [esp+8h] [ebp-10h]
+  __int64 Src; // [esp+Ch] [ebp-Ch]
+  char *i; // [esp+20h] [ebp+8h]
+
+  result = this;
+  if ( *(_DWORD *)(this + 4) != 0 )
+  {
+    sub_C78E90((_DWORD *)this);
+    a2[2] ^= *(_WORD *)(this + 94);
+    a2[3] ^= *(_WORD *)(this + 94);
+    LOBYTE(Src) = *(_BYTE *)(this + 36);
+    BYTE3(Src) = *(_BYTE *)(this + 37);
+    BYTE2(Src) = *(_BYTE *)(this + 38);
+    BYTE5(Src) = *(_BYTE *)(this + 39);
+    BYTE1(Src) = *((_BYTE *)a2 + 4);
+    HIWORD(Src) = *(_WORD *)((char *)a2 + 5);
+    BYTE4(Src) = *((_BYTE *)a2 + 7);
+    *(_QWORD *)a2 = Src;
+    v5 = a3 - 8;
+    if ( a3 != 8 )
+    {
+      for ( i = (char *)(a2 + 4); ; i += 4 )
+      {
+        while ( v5 >= 8 )
+        {
+          *(_DWORD *)i ^= *(_DWORD *)(this + 104);
+          *((_DWORD *)i + 1) ^= *(_DWORD *)(this + 104);
+          i += 8;
+          v5 -= 8;
+        }
+        if ( v5 < 4 )
+          break;
+        *(_DWORD *)i ^= *(_DWORD *)(this + 104);
+        v5 -= 4;
+      }
+      switch ( v5 )
+      {
+        case 1u:
+          *i ^= *(_BYTE *)(this + 92);
+          break;
+        case 2u:
+          *(_WORD *)i ^= *(_WORD *)(this + 94);
+          break;
+        case 3u:
+          *(_WORD *)i ^= *(_WORD *)(this + 94);
+          i[2] ^= *(_BYTE *)(this + 100);
+          break;
+        default:
+          break;
+      }
+    }
+    *(_BYTE *)(this + 92) += (*(_BYTE *)(this + 248))++;
+    *(_WORD *)(this + 94) += (*(_WORD *)(this + 250))++;
+    *(_BYTE *)(this + 100) += (*(_BYTE *)(this + 252))++;
+    *(_DWORD *)(this + 104) += (*(_DWORD *)(this + 264))++;
+    return this;
+  }
+  return result;
+}
+
+// 00C78740
+{
+  void *v7; // eax
+  int v8; // [esp-4h] [ebp-144h]
+  unsigned int i; // [esp+Ch] [ebp-134h]
+  struct _SYSTEMTIME SystemTime; // [esp+10h] [ebp-130h] BYREF
+  char Buffer[264]; // [esp+20h] [ebp-120h] BYREF
+  size_t Size; // [esp+128h] [ebp-18h]
+  __int16 v15; // [esp+12Ch] [ebp-14h]
+  int v16; // [esp+130h] [ebp-10h]
+  __int64 v17; // [esp+134h] [ebp-Ch] BYREF
+
+  if ( *(_DWORD *)(this + 8) != 0 )
+  {
+    if ( (unsigned int)a3 + 8 <= 0x8000 )
+    {
+      v17 = *(_QWORD *)&Src[a3];
+    }
+    else
+    {
+      Size = 0x8000 - a3;
+      memcpy(&v17, &Src[a3], Size);
+      memcpy((char *)&v17 + Size, Src, (a3 + 8) & 0x7FFF);
+    }
+    LOBYTE(v16) = BYTE3(v17);
+    BYTE1(v16) = HIBYTE(v17);
+    BYTE2(v16) = BYTE1(v17);
+    HIBYTE(v16) = BYTE5(v17);
+    if ( sub_C78E50((_DWORD *)this, v16) )
+    {
+      LOBYTE(v15) = BYTE6(v17);
+      HIBYTE(v15) = v17;
+      v15 ^= *(_WORD *)(this + 118);
+      *(_WORD *)a6 = v15;
+      if ( a5 != 0 )
+      {
+        for ( i = a5; ; i -= 4 )
+        {
+          while ( i >= 8 )
+          {
+            *(_DWORD *)a4 ^= *(_DWORD *)(this + 132);
+            *(_DWORD *)(a4 + 4) ^= *(_DWORD *)(this + 132);
+            a4 += 8;
+            i -= 8;
+          }
+          if ( i < 4 )
+            break;
+          *(_DWORD *)a4 ^= *(_DWORD *)(this + 132);
+          a4 += 4;
+        }
+        switch ( i )
+        {
+          case 1u:
+            *(_BYTE *)a4 ^= *(_BYTE *)(this + 116);
+            break;
+          case 2u:
+            *(_WORD *)a4 ^= *(_WORD *)(this + 118);
+            break;
+          case 3u:
+            *(_WORD *)a4 ^= *(_WORD *)(this + 118);
+            *(_BYTE *)(a4 + 2) ^= *(_BYTE *)(this + 120);
+            break;
+          default:
+            break;
+        }
+      }
+      *(_BYTE *)(this + 116) += (*(_BYTE *)(this + 268))++;
+      *(_WORD *)(this + 118) += (*(_WORD *)(this + 270))++;
+      *(_BYTE *)(this + 120) += (*(_BYTE *)(this + 276))++;
+      *(_DWORD *)(this + 132) += (*(_DWORD *)(this + 280))++;
+      return 1;
+    }
+    else
+    {
+      GetLocalTime(&SystemTime);
+      sprintf(
+        Buffer,
+        "%04u_%02u_%02u_%02u_%02u_%02u_LogOut_CheckTag_Failed.log",
+        SystemTime.wYear,
+        SystemTime.wMonth,
+        SystemTime.wDay,
+        SystemTime.wHour,
+        SystemTime.wMinute,
+        SystemTime.wSecond);
+      v8 = v16;
+      v7 = sub_C73060();
+      nullsub_28(v7, Buffer, "_WRITE_GAME_ID : TCPDisconnect - FALSE == CheckTag(ulSequenceNumber) Number = %ld!", v8);
+      return -1;
+    }
+  }
+  else
+  {
+    *(_BYTE *)a6 = Src[(a3 + 4) & 0x7FFF];
+    *(_BYTE *)(a6 + 1) = Src[(a3 + 5) & 0x7FFF];
+    return 1;
+  }
+}
+
+// 00C78E50
+{
+  int v3; // [esp+0h] [ebp-8h]
+
+  v3 = *(this + 36) + 1;
+  *(this + 36) = v3;
+  return v3 == (*(this + 21) ^ a2);
+}
+
+// 00C78E90
+{
+  int v2; // [esp+0h] [ebp-8h]
+
+  v2 = *(this + 35) + 1;
+  *(this + 35) = v2;
+  *(this + 9) = v2 ^ *(this + 21);
+  return this;
+}
+
+// 00C73420
+{
+  int result; // eax
+
+  *(this + 15) = a2;
+  *(this + 6) = *(this + 38) ^ *(this + 15);
+  result = *(this + 6) >> *(this + 44);
+  *(this + 6) = result | (*(this + 6) << *(this + 41));
+  return result;
+}
+
+// 00C73480
+{
+  int result; // eax
+
+  *(_DWORD *)(this + 52) = a2;
+  *(_DWORD *)(this + 84) = *(_DWORD *)(this + 60) ^ *(_DWORD *)(this + 52);
+  *(_DWORD *)(this + 140) = *(_DWORD *)(this + 84) ^ 0xAAAAAAAA;
+  *(_DWORD *)(this + 144) = *(_DWORD *)(this + 84) ^ 0x55555555;
+  *(_BYTE *)(this + 92) = *(_DWORD *)(this + 140) >> *(_DWORD *)(this + 292);
+  *(_WORD *)(this + 94) = *(_DWORD *)(this + 140) >> *(_DWORD *)(this + 296);
+  *(_BYTE *)(this + 100) = *(_DWORD *)(this + 140) >> *(_DWORD *)(this + 300);
+  *(_DWORD *)(this + 104) = (*(_DWORD *)(this + 52) >> *(_DWORD *)(this + 312))
+                          | (*(_DWORD *)(this + 140) << *(_DWORD *)(this + 308));
+  *(_BYTE *)(this + 116) = *(_DWORD *)(this + 144) >> *(_DWORD *)(this + 344);
+  *(_WORD *)(this + 118) = *(_DWORD *)(this + 144) >> *(_DWORD *)(this + 352);
+  *(_BYTE *)(this + 120) = *(_DWORD *)(this + 144) >> *(_DWORD *)(this + 356);
+  *(_DWORD *)(this + 132) = (*(_DWORD *)(this + 60) >> *(_DWORD *)(this + 368))
+                          | (*(_DWORD *)(this + 144) << *(_DWORD *)(this + 364));
+  *(_DWORD *)(this + 144) = *(_DWORD *)(this + 84) & 0xFFF;
+  result = *(_DWORD *)(this + 144) ^ 0xCCC;
+  *(_DWORD *)(this + 140) = result;
+  return result;
+}
+
+// 00C78660
+{
+  __int16 v5; // [esp+4h] [ebp-4h]
+  unsigned __int16 v6; // [esp+4h] [ebp-4h]
+
+  if ( *(_DWORD *)(this + 8) != 0 )
+  {
+    LOBYTE(v5) = *(_BYTE *)(a2 + ((a3 + 2) & 0x7FFF));
+    HIBYTE(v5) = *(_BYTE *)(a2 + ((a3 + 4) & 0x7FFF));
+    v6 = *(_WORD *)(this + 118) ^ v5;
+    if ( v6 > a4 - 8 )
+      return -1;
+  }
+  else
+  {
+    LOBYTE(v6) = *(_BYTE *)(a2 + ((a3 + 6) & 0x7FFF));
+    HIBYTE(v6) = *(_BYTE *)(a2 + ((a3 + 7) & 0x7FFF));
+  }
+  return (unsigned __int16)(v6 + 8);
+}
+
+// 00C6F480
+{
+  *(_WORD *)(this + 16388) = 5;
+  *(_BYTE *)(this + 4) = 0;
+  *(_WORD *)(this + 5) = a2;
+  *(_WORD *)(this + 7) = 0;
+  return this;
+}
+
+// 00C6F4C0
+{
+  unsigned int result; // eax
+  unsigned int i; // [esp+4h] [ebp-4h]
+
+  *(_WORD *)(this + 7) = *(_WORD *)(this + 16388) - 5;
+  *(_BYTE *)(this + 4) = 0;
+  for ( i = 1; ; ++i )
+  {
+    result = *(unsigned __int16 *)(this + 7) + 5;
+    if ( i >= result )
+      break;
+    *(_BYTE *)(this + 4) += *(_BYTE *)(i + this + 4);
+  }
+  return result;
+}
+
+// 00A424B0
+{
+  int v2; // [esp+8h] [ebp-14h]
+
+  v2 = (2 * sub_A432C0() - 1) & a1;
+  if ( a1 != 0 )
+    return COERCE_FLOAT((v2 << 12) | ((((a1 & 0x7FFF) >> 11) - 7 + 127) << 23) | ((a1 & 0x8000) >> 15 << 31));
+  else
+    return 0.0;
+}
+
+// 009A7F70
+{
+  unsigned int v2; // [esp+8h] [ebp-Ch]
+
+  v2 = ((a1 & 0x7F800000u) >> 23) - 127;
+  if ( (int)(v2 + 7) >= 0 )
+    return ((a1 & 0x7FFFFF) >> 12) | ((v2 + 7) << 11) | ((a1 < 0) << 15);
+  else
+    return 0;
+}

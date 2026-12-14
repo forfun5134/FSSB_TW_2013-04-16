@@ -1,0 +1,5344 @@
+{
+"20006": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A27F70",
+"fields": [
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"20005": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A27E80",
+"fields": [
+"i32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CDC0",
+"fields": [
+"i32"
+]
+}
+],
+"6501": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A25200",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A25200",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A25200",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"u8",
+"u8"
+]
+}
+],
+"6600": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+}
+],
+"6601": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": null,
+"fields": null
+}
+],
+"6602": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": null,
+"fields": null
+}
+],
+"6603": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": null,
+"fields": null
+}
+],
+"6604": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": null,
+"fields": null
+}
+],
+"6605": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A371B0",
+"fields": null
+}
+],
+"6606": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A371B0",
+"fields": null
+}
+],
+"6607": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A371B0",
+"fields": null
+}
+],
+"6608": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A371B0",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A371B0",
+"fields": null
+}
+],
+"6609": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A37510",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A37510",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A37510",
+"fields": null
+}
+],
+"6610": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A360C0",
+"fields": [
+"i32"
+]
+}
+],
+"6611": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+}
+],
+"6612": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A48700",
+"fields": null
+}
+],
+"6614": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+}
+],
+"6615": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A36E80",
+"fields": null
+}
+],
+"6616": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A36E80",
+"fields": null
+}
+],
+"6617": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A36E80",
+"fields": null
+}
+],
+"6618": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A36E80",
+"fields": null
+}
+],
+"6619": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A31C90",
+"fields": [
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A485D0",
+"fields": null
+}
+],
+"6625": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A364C0",
+"fields": null
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A48660",
+"fields": null
+}
+],
+"6629": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A364C0",
+"fields": null
+}
+],
+"6630": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A36F70",
+"fields": null
+}
+],
+"6631": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A37200",
+"fields": null
+}
+],
+"6640": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A37200",
+"fields": null
+}
+],
+"6661": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A29E20",
+"fields": null
+}
+],
+"6706": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_C6F260",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_C6F260",
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_C6F260",
+"fields": null
+}
+],
+"6707": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A31A50",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A31A50",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"6708": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A3A220",
+"fields": [
+"i32",
+"i32",
+"u8",
+"u8",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"13001": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A25270",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"7806": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A391E0",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"11512": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A38620",
+"fields": null
+}
+],
+"11514": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A38700",
+"fields": null
+}
+],
+"1300": [
+{
+"layer": "CLogicLayer_Game",
+"handler": null,
+"fields": null
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A391E0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4D770",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8"
+]
+}
+],
+"1001": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1B370",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1B370",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1B370",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4E620",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1003": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A245B0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A245B0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A245B0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4ECB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+}
+],
+"1004": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A24A60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A24A60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A24A60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4F3E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A37FD0",
+"fields": null
+}
+],
+"1007": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1C150",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1C150",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1C150",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4F950",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8"
+]
+}
+],
+"1008": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1D820",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1D820",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1D820",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A50180",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+}
+],
+"1009": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A24DB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A24DB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A24DB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A50C40",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1011": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1E4E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1E4E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1E4E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A512D0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1012": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A20270",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A20270",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A20270",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A52810",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8"
+]
+}
+],
+"1013": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1B970",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1B970",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1B970",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A56980",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1015": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A25100",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A25100",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A25100",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A57590",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1016": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1F000",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1F000",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1F000",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A55C20",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+}
+],
+"1017": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1EA60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1EA60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1EA60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A56210",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+}
+],
+"1018": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1FA00",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1FA00",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1FA00",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A51AC0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1019": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1FEE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1FEE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1FEE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A52CC0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8"
+]
+}
+],
+"1020": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A20610",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A20610",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A20610",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A52FA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+}
+],
+"1021": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A20AF0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A20AF0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A20AF0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A556D0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1022": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A20EE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A20EE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A20EE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A53220",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1023": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A21270",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A21270",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A21270",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A534A0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1024": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A215E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A215E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A215E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A536E0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A71AC0",
+"fields": null
+}
+],
+"1025": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A21CB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A21CB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A21CB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A53B60",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1026": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A22300",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A22300",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A22300",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A54090",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1027": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A22860",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A22860",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A22860",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A542D0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1028": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1B640",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1B640",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1B640",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4E9A0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1029": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1D3A0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1D3A0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1D3A0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"1030": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1C4F0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1C4F0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1C4F0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"1031": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A23BE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A23BE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A23BE0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8",
+"i32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A54CB0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"u8",
+"u8",
+"i32",
+"i32"
+]
+}
+],
+"1032": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A23EA0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A23EA0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A23EA0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A54FB0",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"1033": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A240E0",
+"fields": [
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A240E0",
+"fields": [
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A240E0",
+"fields": [
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A55090",
+"fields": [
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1034": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1C7D0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1C7D0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1C7D0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A55450",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32",
+"u8"
+]
+}
+],
+"1035": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1AFB0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1AFB0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1AFB0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A55250",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"1038": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1D1A0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1D1A0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1D1A0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CB90",
+"fields": [
+"u8",
+"u8",
+"u8",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"1039": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A22560",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A22560",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A22560",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4C790",
+"fields": [
+"u8",
+"u8",
+"u8",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"1040": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A21950",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A21950",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A21950",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A53920",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1041": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1BCA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1BCA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1BCA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A57020",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1042": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1DD10",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1DD10",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1DD10",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A54550",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1043": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A21FA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A21FA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A21FA0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A53E50",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32"
+]
+}
+],
+"1044": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1E0C0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1E0C0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1E0C0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A54A30",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"f32"
+]
+}
+],
+"1045": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1DE50",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1DE50",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A547D0",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"1046": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A38F80",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A38F80",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A54900",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"1047": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A41090",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A59970",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"1060": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1D010",
+"fields": [
+"u8",
+"u8",
+"u8",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A55330",
+"fields": [
+"u8",
+"u8",
+"u8",
+"i32"
+]
+}
+],
+"1101": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A30320",
+"fields": [
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A30320",
+"fields": [
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_97EB90",
+"fields": [
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4DA90",
+"fields": [
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32"
+]
+}
+],
+"1102": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A30B50",
+"fields": [
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A30B50",
+"fields": [
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A30B50",
+"fields": [
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4E2A0",
+"fields": [
+"i32"
+]
+}
+],
+"1103": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A30BF0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A30BF0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_97F360",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"bytes",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4DEE0",
+"fields": [
+"i32",
+"guid"
+]
+}
+],
+"1231": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A39030",
+"fields": [
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A39030",
+"fields": [
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A39030",
+"fields": [
+"u8"
+]
+}
+],
+"1241": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A394C0",
+"fields": [
+"u8",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A394C0",
+"fields": [
+"u8",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A394C0",
+"fields": [
+"u8",
+"u8",
+"u8"
+]
+}
+],
+"1242": [
+{
+"layer": "CLogicLayer_Game",
+"handler": "sub_A1F390",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A1F390",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A1F390",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4D190",
+"fields": [
+"u8",
+"u8",
+"u8",
+"f32",
+"f32",
+"i32",
+"u8",
+"u8"
+]
+}
+],
+"1305": [
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A391E0",
+"fields": [
+"u8",
+"u8"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A391E0",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"6500": [
+{
+"layer": "CLogicLayer_GamePractice",
+"handler": "sub_A25270",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+},
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_A25270",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"6620": [
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_981F00",
+"fields": [
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A57FF0",
+"fields": [
+"i32"
+]
+}
+],
+"6621": [
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_981850",
+"fields": [
+"i32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A58460",
+"fields": [
+"i32",
+"i32"
+]
+}
+],
+"6622": [
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_9817C0",
+"fields": [
+"i32",
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A58580",
+"fields": [
+"i32",
+"i32"
+]
+}
+],
+"6632": [
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_981F70",
+"fields": [
+"i32"
+]
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A58360",
+"fields": [
+"i32"
+]
+}
+],
+"6633": [
+{
+"layer": "CLogicLayer_GamePlayGround",
+"handler": "sub_932D70",
+"fields": null
+},
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A580D0",
+"fields": [
+"u8",
+"u8",
+"bytes",
+"u8",
+"u8"
+]
+}
+],
+"1000": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4E430",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"1200": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A572F0",
+"fields": [
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32",
+"i32"
+]
+}
+],
+"1230": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CEE0",
+"fields": [
+"u8"
+]
+}
+],
+"1240": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4D080",
+"fields": [
+"u8",
+"u8",
+"u8"
+]
+}
+],
+"1243": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4D450",
+"fields": [
+"u8",
+"u8",
+"u8"
+]
+}
+],
+"1244": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4C900",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"1245": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CA70",
+"fields": null
+}
+],
+"1301": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A487C0",
+"fields": [
+"u8"
+]
+}
+],
+"1304": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CFA0",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"5014": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A58DE0",
+"fields": null
+}
+],
+"5015": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A58E00",
+"fields": null
+}
+],
+"6613": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A487A0",
+"fields": null
+}
+],
+"6627": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CAA0",
+"fields": null
+}
+],
+"6628": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4CAD0",
+"fields": null
+}
+],
+"6660": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A4C9B0",
+"fields": null
+}
+],
+"6702": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A481F0",
+"fields": [
+"u8",
+"u8",
+"u8",
+"u8",
+"i32"
+]
+}
+],
+"6703": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A47FA0",
+"fields": [
+"u8",
+"u8"
+]
+}
+],
+"6704": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A480B0",
+"fields": [
+"u8",
+"u8",
+"u8"
+]
+}
+],
+"6705": [
+{
+"layer": "RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)",
+"handler": "sub_A48180",
+"fields": [
+"u8"
+]
+}
+],
+"8304": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A73FE0",
+"fields": null
+}
+],
+"8306": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A6F0",
+"fields": null
+}
+],
+"8309": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8362": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8363": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8365": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8367": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8370": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8372": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8373": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8375": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8377": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8378": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8381": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8385": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8387": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8388": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8390": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8392": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8394": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8395": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8397": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8398": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8399": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8400": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8401": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8403": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8404": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8407": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8410": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8413": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8414": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8417": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8418": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8419": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8421": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8422": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8424": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8426": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8430": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8431": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_601100",
+"fields": null
+}
+],
+"8432": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3DA70",
+"fields": null
+}
+],
+"8450": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"8496": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8551": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"9101": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65B80",
+"fields": null
+}
+],
+"8610": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8613": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8614": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8615": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8701": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8703": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8711": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8713": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8725": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8727": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8760": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"9111": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6A040",
+"fields": null
+}
+],
+"9120": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A69E60",
+"fields": null
+}
+],
+"9132": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C9E0",
+"fields": null
+}
+],
+"9135": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6D4D0",
+"fields": null
+}
+],
+"9136": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6D750",
+"fields": null
+}
+],
+"9141": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6E4D0",
+"fields": null
+}
+],
+"9142": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A71950",
+"fields": null
+}
+],
+"9143": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A71550",
+"fields": null
+}
+],
+"9147": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6E770",
+"fields": null
+}
+],
+"9157": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68BA0",
+"fields": null
+}
+],
+"9158": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68E50",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"9161": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A713A0",
+"fields": null
+}
+],
+"9171": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A695A0",
+"fields": null
+}
+],
+"9177": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A697B0",
+"fields": null
+}
+],
+"9181": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"9185": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"9195": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9199": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9201": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9211": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9301": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9303": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3DC90",
+"fields": null
+}
+],
+"9363": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9365": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9366": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9191": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72240",
+"fields": null
+}
+],
+"9230": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A64E90",
+"fields": null
+}
+],
+"9233": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A64710",
+"fields": null
+}
+],
+"9235": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65900",
+"fields": null
+}
+],
+"9237": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65600",
+"fields": null
+}
+],
+"9239": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65220",
+"fields": null
+}
+],
+"9240": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65470",
+"fields": null
+}
+],
+"9242": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A64670",
+"fields": null
+}
+],
+"9250": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A652C0",
+"fields": null
+}
+],
+"9254": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A64480",
+"fields": null
+}
+],
+"9256": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65B60",
+"fields": null
+}
+],
+"9259": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A642D0",
+"fields": null
+}
+],
+"9261": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62C20",
+"fields": null
+}
+],
+"9263": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62DB0",
+"fields": null
+}
+],
+"9265": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62D50",
+"fields": null
+}
+],
+"9267": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6DB20",
+"fields": null
+}
+],
+"9269": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62B70",
+"fields": null
+}
+],
+"9271": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63450",
+"fields": null
+}
+],
+"9273": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63410",
+"fields": null
+}
+],
+"9310": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63EB0",
+"fields": null
+}
+],
+"9311": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A64160",
+"fields": null
+}
+],
+"9312": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63D90",
+"fields": null
+}
+],
+"9313": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A64010",
+"fields": null
+}
+],
+"9314": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63F70",
+"fields": null
+}
+],
+"9316": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63880",
+"fields": null
+}
+],
+"9317": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63930",
+"fields": null
+}
+],
+"9318": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A635B0",
+"fields": null
+}
+],
+"9322": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6D930",
+"fields": null
+}
+],
+"9326": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6DC20",
+"fields": null
+}
+],
+"9327": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6D6C0",
+"fields": null
+}
+],
+"9330": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62EB0",
+"fields": null
+}
+],
+"9332": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63340",
+"fields": null
+}
+],
+"9334": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62F60",
+"fields": null
+}
+],
+"9338": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6DD90",
+"fields": null
+}
+],
+"9346": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A639D0",
+"fields": null
+}
+],
+"9348": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A63C70",
+"fields": null
+}
+],
+"9350": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62A40",
+"fields": null
+}
+],
+"9351": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A62AC0",
+"fields": null
+}
+],
+"9352": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A625E0",
+"fields": null
+}
+],
+"32108": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"32110": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A723B0",
+"fields": null
+}
+],
+"32112": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A723B0",
+"fields": null
+}
+],
+"32114": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A723B0",
+"fields": null
+}
+],
+"15402": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A723B0",
+"fields": null
+}
+],
+"32100": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A701B0",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A29BD0",
+"fields": null
+}
+],
+"32102": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A701B0",
+"fields": null
+}
+],
+"32106": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A701B0",
+"fields": null
+}
+],
+"15021": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A701B0",
+"fields": null
+}
+],
+"15010": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6FAA0",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"15012": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6FAA0",
+"fields": null
+}
+],
+"15014": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6EDE0",
+"fields": null
+}
+],
+"15016": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6EBF0",
+"fields": null
+}
+],
+"15008": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6F3E0",
+"fields": null
+}
+],
+"12002": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8006": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2D860",
+"fields": null
+}
+],
+"8008": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"8010": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"8014": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3DF30",
+"fields": null
+}
+],
+"8017": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3DEF0",
+"fields": null
+}
+],
+"8020": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"8024": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"8028": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"8066": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"8072": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A74120",
+"fields": null
+}
+],
+"7301": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C3C0",
+"fields": null
+}
+],
+"7304": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C3C0",
+"fields": null
+}
+],
+"7420": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C3C0",
+"fields": null
+}
+],
+"7422": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C490",
+"fields": null
+}
+],
+"7018": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7025": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7092": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7094": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7095": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7097": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7108": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"7112": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6753": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6757": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6758": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"6760": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6762": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6763": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6803": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6807": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6827": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6828": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6301": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A73C50",
+"fields": null
+}
+],
+"6302": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A73E00",
+"fields": null
+}
+],
+"6311": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65C40",
+"fields": null
+}
+],
+"6331": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A66810",
+"fields": null
+}
+],
+"6336": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A665F0",
+"fields": null
+}
+],
+"6340": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A665A0",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"6344": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A672D0",
+"fields": null
+}
+],
+"6346": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A679D0",
+"fields": null
+}
+],
+"6348": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A670C0",
+"fields": null
+}
+],
+"6350": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A677C0",
+"fields": null
+}
+],
+"6381": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A67EC0",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2F3D0",
+"fields": null
+}
+],
+"6383": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68290",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2F4D0",
+"fields": null
+}
+],
+"6390": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68380",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2F650",
+"fields": null
+}
+],
+"6392": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A685E0",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2F910",
+"fields": null
+}
+],
+"6300": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6009": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72440",
+"fields": null
+}
+],
+"6017": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"6025": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6026": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6030": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2FC10",
+"fields": null
+}
+],
+"6033": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6041": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6047": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6054": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6055": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6056": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6057": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6076": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"6084": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3D320",
+"fields": null
+}
+],
+"6110": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A7F0",
+"fields": null
+}
+],
+"6132": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6142": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6144": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6146": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6171": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6186": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6222": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"6039": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C560",
+"fields": null
+}
+],
+"6077": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65CA0",
+"fields": null
+}
+],
+"6082": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A72F90",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A0A0",
+"fields": null
+}
+],
+"6122": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A71A60",
+"fields": null
+}
+],
+"6140": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A65D30",
+"fields": null
+}
+],
+"6007": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A6C920",
+"fields": null
+}
+],
+"5314": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68700",
+"fields": null
+}
+],
+"5317": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68700",
+"fields": null
+}
+],
+"5552": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68700",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A37EE0",
+"fields": null
+}
+],
+"5562": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A687F0",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2F1A0",
+"fields": null
+}
+],
+"5002": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "sub_A68840",
+"fields": null
+}
+],
+"5032": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"5034": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"5046": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2AD80",
+"fields": null
+}
+],
+"5051": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"4014": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": null,
+"fields": null
+}
+],
+"8805": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"6199": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3DFC0",
+"fields": null
+}
+],
+"6036": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"3514": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"10023": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2EFA0",
+"fields": null
+}
+],
+"9502": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A40CC0",
+"fields": null
+}
+],
+"10022": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2EEA0",
+"fields": null
+}
+],
+"9500": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A40E70",
+"fields": null
+}
+],
+"8715": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"8803": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"8501": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A380E0",
+"fields": null
+}
+],
+"8204": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"8206": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"8252": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"8264": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"8280": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"8405": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"8433": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A29B20",
+"fields": null
+}
+],
+"16406": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"16268": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"16311": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"8058": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2AE10",
+"fields": null
+}
+],
+"15316": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2E1F0",
+"fields": null
+}
+],
+"15279": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A29FD0",
+"fields": null
+}
+],
+"15306": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2BBA0",
+"fields": null
+}
+],
+"7073": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A29DC0",
+"fields": null
+}
+],
+"7019": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2DBC0",
+"fields": null
+}
+],
+"7043": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"7052": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2D2A0",
+"fields": null
+}
+],
+"7063": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2D2A0",
+"fields": null
+}
+],
+"7071": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A940",
+"fields": null
+}
+],
+"7013": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2C910",
+"fields": null
+}
+],
+"6315": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3E790",
+"fields": null
+}
+],
+"6314": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3E550",
+"fields": null
+}
+],
+"6059": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2FC10",
+"fields": null
+}
+],
+"6060": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A0A0",
+"fields": null
+}
+],
+"6086": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_445920",
+"fields": null
+}
+],
+"6172": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3D3C0",
+"fields": null
+}
+],
+"6220": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3D3C0",
+"fields": null
+}
+],
+"5202": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"5042": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2ACC0",
+"fields": null
+}
+],
+"11049": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2F0A0",
+"fields": null
+}
+],
+"10147": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A382A0",
+"fields": null
+}
+],
+"10149": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A383B0",
+"fields": null
+}
+],
+"11019": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": null,
+"fields": null
+}
+],
+"4018": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2E2F0",
+"fields": null
+}
+],
+"9532": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3DE30",
+"fields": null
+}
+],
+"10019": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2E430",
+"fields": null
+}
+],
+"10033": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2E430",
+"fields": null
+}
+],
+"9029": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A170",
+"fields": null
+}
+],
+"7041": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2A170",
+"fields": null
+}
+],
+"7518": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A3D920",
+"fields": null
+}
+],
+"9025": [
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2D5E0",
+"fields": null
+}
+]
+}

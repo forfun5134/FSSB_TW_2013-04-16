@@ -1,0 +1,310 @@
+OPCODE v10: 1 sender(s)
+    sub_A31730
+OPCODE v13: 1 sender(s)
+    sub_A4DEE0
+OPCODE v2: 51 sender(s)
+    sub_A4C790
+    sub_A4CB90
+    sub_A4D190
+    sub_A4DA90
+    sub_A4E2A0
+    sub_A4E430
+    sub_A4E620
+    sub_A4E9A0
+    sub_A4ECB0
+    sub_A4F3E0
+    sub_A4F950
+    sub_A50180
+    sub_A50C40
+    sub_A512D0
+    sub_A51AC0
+    sub_A52290
+    sub_A52810
+    sub_A52CC0
+    sub_A52FA0
+    sub_A53220
+    sub_A534A0
+    sub_A536E0
+    sub_A53920
+    sub_A53B60
+    sub_A53E50
+    sub_A54090
+    sub_A542D0
+    sub_A54550
+    sub_A547D0
+    sub_A54900
+    sub_A54A30
+    sub_A54CB0
+    sub_A54FB0
+    sub_A55090
+    sub_A55250
+    sub_A55330
+    sub_A55450
+    sub_A556D0
+    sub_A55C20
+    sub_A56210
+    sub_A56980
+    sub_A57020
+    sub_A572F0
+    sub_A57590
+    sub_A57FF0
+    sub_A580D0
+    sub_A58360
+    sub_A58460
+    sub_A58580
+    sub_A594B0
+    sub_A59970
+OPCODE v4: 1 sender(s)
+    CLogicLayer_Game::sub_A25300
+OPCODE 1000: 2 sender(s)
+    CLogicLayer_Game::sub_A1AFF0
+    CLogicLayer_GamePractice::sub_990EE0
+OPCODE 1001: 2 sender(s)
+    CLogicLayer_Game::sub_A1B160
+    CLogicLayer_GamePractice::sub_990FD0
+OPCODE 1003: 2 sender(s)
+    CLogicLayer_Game::sub_A241D0
+    CLogicLayer_GamePractice::sub_9940A0
+OPCODE 1004: 2 sender(s)
+    CLogicLayer_Game::sub_A24850
+    CLogicLayer_GamePractice::sub_9943F0
+OPCODE 1007: 2 sender(s)
+    CLogicLayer_Game::sub_A1BDA0
+    CLogicLayer_GamePractice::sub_991450
+OPCODE 1008: 2 sender(s)
+    CLogicLayer_Game::sub_A1D400
+    CLogicLayer_GamePractice::sub_991AE0
+OPCODE 1009: 2 sender(s)
+    CLogicLayer_Game::sub_A24B60
+    CLogicLayer_GamePractice::sub_994570
+OPCODE 1011: 2 sender(s)
+    CLogicLayer_Game::sub_A1E200
+    CLogicLayer_GamePractice::sub_991ED0
+OPCODE 1012: 2 sender(s)
+    CLogicLayer_Game::sub_A20020
+    CLogicLayer_GamePractice::sub_992870
+OPCODE 1013: 2 sender(s)
+    CLogicLayer_Game::sub_A1B740
+    CLogicLayer_GamePractice::sub_9912B0
+OPCODE 1015: 2 sender(s)
+    CLogicLayer_Game::sub_A24EF0
+    CLogicLayer_GamePractice::sub_994730
+OPCODE 1016: 2 sender(s)
+    CLogicLayer_Game::sub_A1ECE0
+    CLogicLayer_GamePractice::sub_992460
+OPCODE 1017: 2 sender(s)
+    CLogicLayer_Game::sub_A1E6A0
+    CLogicLayer_GamePractice::sub_992130
+OPCODE 1018: 1 sender(s)
+    CLogicLayer_Game::sub_A1F5A0
+OPCODE 1019: 2 sender(s)
+    CLogicLayer_Game::sub_A1FC90
+    CLogicLayer_GamePractice::sub_9926B0
+OPCODE 1020: 2 sender(s)
+    CLogicLayer_Game::sub_A203B0
+    CLogicLayer_GamePractice::sub_992A30
+OPCODE 1021: 2 sender(s)
+    CLogicLayer_Game::sub_A20760
+    CLogicLayer_GamePractice::sub_992C10
+OPCODE 1022: 2 sender(s)
+    CLogicLayer_Game::sub_A20C80
+    CLogicLayer_GamePractice::sub_992E80
+OPCODE 1023: 3 sender(s)
+    CLogicLayer_Game::sub_A21030
+    CLogicLayer_GamePractice::sub_993060
+    CLogicLayer_GamePractice::sub_993220
+OPCODE 1024: 1 sender(s)
+    CLogicLayer_Game::sub_A213A0
+OPCODE 1025: 2 sender(s)
+    CLogicLayer_Game::sub_A21A80
+    CLogicLayer_GamePractice::sub_9935A0
+OPCODE 1026: 2 sender(s)
+    CLogicLayer_Game::sub_A220C0
+    CLogicLayer_GamePractice::sub_9938E0
+OPCODE 1027: 2 sender(s)
+    CLogicLayer_Game::sub_A225E0
+    sub_993AA0
+OPCODE 1028: 2 sender(s)
+    CLogicLayer_Game::sub_A1B470
+    CLogicLayer_GamePractice::sub_991160
+OPCODE 1029: 2 sender(s)
+    CLogicLayer_Game::sub_A1D220
+    CLogicLayer_GamePractice::sub_9919E0
+OPCODE 1030: 2 sender(s)
+    CLogicLayer_Game::sub_A1C340
+    CLogicLayer_GamePractice::sub_9916E0
+OPCODE 1031: 2 sender(s)
+    CLogicLayer_Game::sub_A23920
+    sub_993C60
+OPCODE 1032: 2 sender(s)
+    CLogicLayer_Game::sub_A23D60
+    CLogicLayer_GamePractice::sub_993E70
+OPCODE 1033: 2 sender(s)
+    CLogicLayer_Game::sub_A23EE0
+    CLogicLayer_GamePractice::sub_993F20
+OPCODE 1034: 2 sender(s)
+    CLogicLayer_Game::sub_A1C570
+    CLogicLayer_GamePractice::sub_991800
+OPCODE 1035: 2 sender(s)
+    CLogicLayer_Game::sub_A1AE70
+    CLogicLayer_GamePractice::sub_990E30
+OPCODE 1036: 1 sender(s)
+    sub_A1AAD0
+OPCODE 1037: 1 sender(s)
+    CLogicLayer_Game::sub_A2FC90
+OPCODE 1038: 1 sender(s)
+    sub_A1D070
+OPCODE 1039: 1 sender(s)
+    sub_A22430
+OPCODE 1040: 2 sender(s)
+    CLogicLayer_Game::sub_A21710
+    CLogicLayer_GamePractice::sub_9933E0
+OPCODE 1041: 1 sender(s)
+    CLogicLayer_Game::sub_A1BA90
+OPCODE 1042: 1 sender(s)
+    CLogicLayer_Game::sub_A1DB00
+OPCODE 1043: 2 sender(s)
+    CLogicLayer_Game::sub_A21DD0
+    CLogicLayer_GamePractice::sub_993740
+OPCODE 1044: 1 sender(s)
+    CLogicLayer_Game::sub_A1DEB0
+OPCODE 1045: 1 sender(s)
+    CLogicLayer_Game::sub_A38DF0
+OPCODE 1046: 1 sender(s)
+    CLogicLayer_Game::sub_A38ED0
+OPCODE 1047: 1 sender(s)
+    sub_A40FE0
+OPCODE 1060: 1 sender(s)
+    sub_A1CF10
+OPCODE 1101: 1 sender(s)
+    sub_A2FF60
+OPCODE 1102: 1 sender(s)
+    sub_A30250
+OPCODE 1103: 1 sender(s)
+    sub_A2FF60
+OPCODE 1230: 1 sender(s)
+    sub_A38CA0
+OPCODE 1231: 1 sender(s)
+    sub_A4CEE0
+OPCODE 1240: 1 sender(s)
+    sub_A39400
+OPCODE 1241: 1 sender(s)
+    sub_A4D080
+OPCODE 1242: 1 sender(s)
+    sub_A1F1B0
+OPCODE 1243: 1 sender(s)
+    sub_A1F4E0
+OPCODE 1244: 2 sender(s)
+    sub_A15380
+    sub_A4C900
+OPCODE 1245: 1 sender(s)
+    sub_A154C0
+OPCODE 1300: 2 sender(s)
+    sub_A1C920
+    sub_A4D770
+OPCODE 1301: 1 sender(s)
+    sub_9948B0
+OPCODE 1304: 1 sender(s)
+    sub_A38D40
+OPCODE 1305: 1 sender(s)
+    sub_A4CFA0
+OPCODE 5011: 1 sender(s)
+    sub_A58CC0
+OPCODE 5013: 1 sender(s)
+    sub_A58D50
+OPCODE 5014: 1 sender(s)
+    sub_A387D0
+OPCODE 5015: 1 sender(s)
+    sub_A38860
+OPCODE 6500: 1 sender(s)
+    sub_A4BC00
+OPCODE 6501: 1 sender(s)
+    sub_A4BB00
+OPCODE 6600: 1 sender(s)
+    sub_A46110
+OPCODE 6601: 1 sender(s)
+    sub_A468A0
+OPCODE 6602: 1 sender(s)
+    sub_A47220
+OPCODE 6603: 1 sender(s)
+    sub_A47360
+OPCODE 6604: 1 sender(s)
+    sub_A476A0
+OPCODE 6605: 1 sender(s)
+    sub_A477E0
+OPCODE 6606: 1 sender(s)
+    sub_A479D0
+OPCODE 6607: 1 sender(s)
+    sub_A47CA0
+OPCODE 6608: 1 sender(s)
+    sub_A47DD0
+OPCODE 6609: 1 sender(s)
+    sub_A47F10
+OPCODE 6610: 1 sender(s)
+    sub_A47740
+OPCODE 6611: 1 sender(s)
+    sub_A47180
+OPCODE 6612: 2 sender(s)
+    sub_A37CD0
+    sub_A48700
+OPCODE 6613: 1 sender(s)
+    sub_A37DF0
+OPCODE 6614: 1 sender(s)
+    sub_A47A60
+OPCODE 6615: 1 sender(s)
+    sub_A47AF0
+OPCODE 6617: 1 sender(s)
+    sub_A47920
+OPCODE 6618: 1 sender(s)
+    sub_A47C10
+OPCODE 6619: 2 sender(s)
+    sub_A37C40
+    sub_A46070
+OPCODE 6620: 1 sender(s)
+    sub_981440
+OPCODE 6621: 1 sender(s)
+    sub_981580
+OPCODE 6622: 1 sender(s)
+    sub_981670
+OPCODE 6623: 1 sender(s)
+    sub_A388F0
+OPCODE 6625: 2 sender(s)
+    sub_A37D60
+    sub_A48660
+OPCODE 6627: 1 sender(s)
+    sub_A15550
+OPCODE 6628: 1 sender(s)
+    sub_A155E0
+OPCODE 6629: 2 sender(s)
+    sub_A4A9B0
+    sub_A4CAD0
+OPCODE 6630: 1 sender(s)
+    sub_A47B80
+OPCODE 6631: 1 sender(s)
+    sub_A47880
+OPCODE 6632: 1 sender(s)
+    sub_9814E0
+OPCODE 6633: 1 sender(s)
+    sub_9848B0
+OPCODE 6640: 1 sender(s)
+    sub_A47D40
+OPCODE 6660: 1 sender(s)
+    sub_A15430
+OPCODE 6661: 1 sender(s)
+    sub_A4C9B0
+OPCODE 6662: 1 sender(s)
+    sub_A152F0
+OPCODE 6702: 1 sender(s)
+    sub_A37650
+OPCODE 6703: 1 sender(s)
+    sub_A37780
+OPCODE 6704: 2 sender(s)
+    sub_A378D0
+    sub_A37AD0
+OPCODE 6705: 1 sender(s)
+    sub_A37830
+OPCODE 6708: 1 sender(s)
+    CLogicLayer_Game::sub_A15760
+OPCODE 20005: 2 sender(s)
+    CLogicLayer_Game::sub_A15760
+    sub_A4CDC0

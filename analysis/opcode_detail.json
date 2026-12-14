@@ -1,0 +1,476 @@
+{
+ "send_map": {
+  "6620": [
+   "sub_981440"
+  ],
+  "6632": [
+   "sub_9814E0"
+  ],
+  "6621": [
+   "sub_981580"
+  ],
+  "6622": [
+   "sub_981670"
+  ],
+  "6633": [
+   "sub_9848B0"
+  ],
+  "1035": [
+   "CLogicLayer_Game::sub_A1AE70",
+   "CLogicLayer_GamePractice::sub_990E30"
+  ],
+  "1000": [
+   "CLogicLayer_Game::sub_A1AFF0",
+   "CLogicLayer_GamePractice::sub_990EE0"
+  ],
+  "1001": [
+   "CLogicLayer_Game::sub_A1B160",
+   "CLogicLayer_GamePractice::sub_990FD0"
+  ],
+  "1028": [
+   "CLogicLayer_Game::sub_A1B470",
+   "CLogicLayer_GamePractice::sub_991160"
+  ],
+  "1013": [
+   "CLogicLayer_Game::sub_A1B740",
+   "CLogicLayer_GamePractice::sub_9912B0"
+  ],
+  "1007": [
+   "CLogicLayer_Game::sub_A1BDA0",
+   "CLogicLayer_GamePractice::sub_991450"
+  ],
+  "1030": [
+   "CLogicLayer_Game::sub_A1C340",
+   "CLogicLayer_GamePractice::sub_9916E0"
+  ],
+  "1034": [
+   "CLogicLayer_Game::sub_A1C570",
+   "CLogicLayer_GamePractice::sub_991800"
+  ],
+  "1029": [
+   "CLogicLayer_Game::sub_A1D220",
+   "CLogicLayer_GamePractice::sub_9919E0"
+  ],
+  "1008": [
+   "CLogicLayer_Game::sub_A1D400",
+   "CLogicLayer_GamePractice::sub_991AE0"
+  ],
+  "1011": [
+   "CLogicLayer_Game::sub_A1E200",
+   "CLogicLayer_GamePractice::sub_991ED0"
+  ],
+  "1017": [
+   "CLogicLayer_Game::sub_A1E6A0",
+   "CLogicLayer_GamePractice::sub_992130"
+  ],
+  "1016": [
+   "CLogicLayer_Game::sub_A1ECE0",
+   "CLogicLayer_GamePractice::sub_992460"
+  ],
+  "1019": [
+   "CLogicLayer_Game::sub_A1FC90",
+   "CLogicLayer_GamePractice::sub_9926B0"
+  ],
+  "1012": [
+   "CLogicLayer_Game::sub_A20020",
+   "CLogicLayer_GamePractice::sub_992870"
+  ],
+  "1020": [
+   "CLogicLayer_Game::sub_A203B0",
+   "CLogicLayer_GamePractice::sub_992A30"
+  ],
+  "1021": [
+   "CLogicLayer_Game::sub_A20760",
+   "CLogicLayer_GamePractice::sub_992C10"
+  ],
+  "1022": [
+   "CLogicLayer_Game::sub_A20C80",
+   "CLogicLayer_GamePractice::sub_992E80"
+  ],
+  "1023": [
+   "CLogicLayer_Game::sub_A21030",
+   "CLogicLayer_GamePractice::sub_993060",
+   "CLogicLayer_GamePractice::sub_993220"
+  ],
+  "1040": [
+   "CLogicLayer_Game::sub_A21710",
+   "CLogicLayer_GamePractice::sub_9933E0"
+  ],
+  "1025": [
+   "CLogicLayer_Game::sub_A21A80",
+   "CLogicLayer_GamePractice::sub_9935A0"
+  ],
+  "1043": [
+   "CLogicLayer_Game::sub_A21DD0",
+   "CLogicLayer_GamePractice::sub_993740"
+  ],
+  "1026": [
+   "CLogicLayer_Game::sub_A220C0",
+   "CLogicLayer_GamePractice::sub_9938E0"
+  ],
+  "1027": [
+   "CLogicLayer_Game::sub_A225E0",
+   "sub_993AA0"
+  ],
+  "1031": [
+   "CLogicLayer_Game::sub_A23920",
+   "sub_993C60"
+  ],
+  "1032": [
+   "CLogicLayer_Game::sub_A23D60",
+   "CLogicLayer_GamePractice::sub_993E70"
+  ],
+  "1033": [
+   "CLogicLayer_Game::sub_A23EE0",
+   "CLogicLayer_GamePractice::sub_993F20"
+  ],
+  "1003": [
+   "CLogicLayer_Game::sub_A241D0",
+   "CLogicLayer_GamePractice::sub_9940A0"
+  ],
+  "1004": [
+   "CLogicLayer_Game::sub_A24850",
+   "CLogicLayer_GamePractice::sub_9943F0"
+  ],
+  "1009": [
+   "CLogicLayer_Game::sub_A24B60",
+   "CLogicLayer_GamePractice::sub_994570"
+  ],
+  "1015": [
+   "CLogicLayer_Game::sub_A24EF0",
+   "CLogicLayer_GamePractice::sub_994730"
+  ],
+  "1301": [
+   "sub_9948B0"
+  ],
+  "6662": [
+   "sub_A152F0"
+  ],
+  "1244": [
+   "sub_A15380",
+   "sub_A4C900"
+  ],
+  "6660": [
+   "sub_A15430"
+  ],
+  "1245": [
+   "sub_A154C0"
+  ],
+  "6627": [
+   "sub_A15550"
+  ],
+  "6628": [
+   "sub_A155E0"
+  ],
+  "20005": [
+   "CLogicLayer_Game::sub_A15760",
+   "sub_A4CDC0"
+  ],
+  "6708": [
+   "CLogicLayer_Game::sub_A15760"
+  ],
+  "1036": [
+   "sub_A1AAD0"
+  ],
+  "1041": [
+   "CLogicLayer_Game::sub_A1BA90"
+  ],
+  "1300": [
+   "sub_A1C920",
+   "sub_A4D770"
+  ],
+  "1060": [
+   "sub_A1CF10"
+  ],
+  "1038": [
+   "sub_A1D070"
+  ],
+  "1042": [
+   "CLogicLayer_Game::sub_A1DB00"
+  ],
+  "1044": [
+   "CLogicLayer_Game::sub_A1DEB0"
+  ],
+  "1242": [
+   "sub_A1F1B0"
+  ],
+  "1243": [
+   "sub_A1F4E0"
+  ],
+  "1018": [
+   "CLogicLayer_Game::sub_A1F5A0"
+  ],
+  "1024": [
+   "CLogicLayer_Game::sub_A213A0"
+  ],
+  "1039": [
+   "sub_A22430"
+  ],
+  "v4": [
+   "CLogicLayer_Game::sub_A25300"
+  ],
+  "1037": [
+   "CLogicLayer_Game::sub_A2FC90"
+  ],
+  "1103": [
+   "sub_A2FF60"
+  ],
+  "1101": [
+   "sub_A2FF60"
+  ],
+  "1102": [
+   "sub_A30250"
+  ],
+  "v10": [
+   "sub_A31730"
+  ],
+  "6702": [
+   "sub_A37650"
+  ],
+  "6703": [
+   "sub_A37780"
+  ],
+  "6705": [
+   "sub_A37830"
+  ],
+  "6704": [
+   "sub_A378D0",
+   "sub_A37AD0"
+  ],
+  "6619": [
+   "sub_A37C40",
+   "sub_A46070"
+  ],
+  "6612": [
+   "sub_A37CD0",
+   "sub_A48700"
+  ],
+  "6625": [
+   "sub_A37D60",
+   "sub_A48660"
+  ],
+  "6613": [
+   "sub_A37DF0"
+  ],
+  "5014": [
+   "sub_A387D0"
+  ],
+  "5015": [
+   "sub_A38860"
+  ],
+  "6623": [
+   "sub_A388F0"
+  ],
+  "1230": [
+   "sub_A38CA0"
+  ],
+  "1304": [
+   "sub_A38D40"
+  ],
+  "1045": [
+   "CLogicLayer_Game::sub_A38DF0"
+  ],
+  "1046": [
+   "CLogicLayer_Game::sub_A38ED0"
+  ],
+  "1240": [
+   "sub_A39400"
+  ],
+  "1047": [
+   "sub_A40FE0"
+  ],
+  "6600": [
+   "sub_A46110"
+  ],
+  "6601": [
+   "sub_A468A0"
+  ],
+  "6611": [
+   "sub_A47180"
+  ],
+  "6602": [
+   "sub_A47220"
+  ],
+  "6603": [
+   "sub_A47360"
+  ],
+  "6604": [
+   "sub_A476A0"
+  ],
+  "6610": [
+   "sub_A47740"
+  ],
+  "6605": [
+   "sub_A477E0"
+  ],
+  "6631": [
+   "sub_A47880"
+  ],
+  "6617": [
+   "sub_A47920"
+  ],
+  "6606": [
+   "sub_A479D0"
+  ],
+  "6614": [
+   "sub_A47A60"
+  ],
+  "6615": [
+   "sub_A47AF0"
+  ],
+  "6630": [
+   "sub_A47B80"
+  ],
+  "6618": [
+   "sub_A47C10"
+  ],
+  "6607": [
+   "sub_A47CA0"
+  ],
+  "6640": [
+   "sub_A47D40"
+  ],
+  "6608": [
+   "sub_A47DD0"
+  ],
+  "6609": [
+   "sub_A47F10"
+  ],
+  "6629": [
+   "sub_A4A9B0",
+   "sub_A4CAD0"
+  ],
+  "6501": [
+   "sub_A4BB00"
+  ],
+  "6500": [
+   "sub_A4BC00"
+  ],
+  "v2": [
+   "sub_A4C790",
+   "sub_A4CB90",
+   "sub_A4D190",
+   "sub_A4DA90",
+   "sub_A4E2A0",
+   "sub_A4E430",
+   "sub_A4E620",
+   "sub_A4E9A0",
+   "sub_A4ECB0",
+   "sub_A4F3E0",
+   "sub_A4F950",
+   "sub_A50180",
+   "sub_A50C40",
+   "sub_A512D0",
+   "sub_A51AC0",
+   "sub_A52290",
+   "sub_A52810",
+   "sub_A52CC0",
+   "sub_A52FA0",
+   "sub_A53220",
+   "sub_A534A0",
+   "sub_A536E0",
+   "sub_A53920",
+   "sub_A53B60",
+   "sub_A53E50",
+   "sub_A54090",
+   "sub_A542D0",
+   "sub_A54550",
+   "sub_A547D0",
+   "sub_A54900",
+   "sub_A54A30",
+   "sub_A54CB0",
+   "sub_A54FB0",
+   "sub_A55090",
+   "sub_A55250",
+   "sub_A55330",
+   "sub_A55450",
+   "sub_A556D0",
+   "sub_A55C20",
+   "sub_A56210",
+   "sub_A56980",
+   "sub_A57020",
+   "sub_A572F0",
+   "sub_A57590",
+   "sub_A57FF0",
+   "sub_A580D0",
+   "sub_A58360",
+   "sub_A58460",
+   "sub_A58580",
+   "sub_A594B0",
+   "sub_A59970"
+  ],
+  "6661": [
+   "sub_A4C9B0"
+  ],
+  "1231": [
+   "sub_A4CEE0"
+  ],
+  "1305": [
+   "sub_A4CFA0"
+  ],
+  "1241": [
+   "sub_A4D080"
+  ],
+  "v13": [
+   "sub_A4DEE0"
+  ],
+  "5011": [
+   "sub_A58CC0"
+  ],
+  "5013": [
+   "sub_A58D50"
+  ]
+ },
+ "fieldseq": {
+  "CLogicLayer_GamePlayGround::sub_979240": {
+   "addr": "00979240",
+   "kind": "recv",
+   "fields": []
+  },
+  "CLogicLayer_GamePractice::sub_986C80": {
+   "addr": "00986C80",
+   "kind": "recv",
+   "fields": []
+  },
+  "CLogicLayer_GamePractice::sub_9898B0": {
+   "addr": "009898B0",
+   "kind": "recv",
+   "fields": []
+  },
+  "CLogicLayer_Game::sub_A15760": {
+   "addr": "00A15760",
+   "kind": "recv",
+   "fields": []
+  },
+  "CLogicLayer_Game::sub_A28000": {
+   "addr": "00A28000",
+   "kind": "recv",
+   "fields": []
+  },
+  "sub_A28230": {
+   "addr": "00A28230",
+   "kind": "recv",
+   "fields": []
+  },
+  "sub_A46110": {
+   "addr": "00A46110",
+   "kind": "recv",
+   "fields": []
+  },
+  "CLogicLayer_Host::sub_A48EB0": {
+   "addr": "00A48EB0",
+   "kind": "recv",
+   "fields": []
+  },
+  "IFSP2PNetEventHandler::sub_A58E70": {
+   "addr": "00A58E70",
+   "kind": "recv",
+   "fields": []
+  },
+  "sub_B0B290": {
+   "addr": "00B0B290",
+   "kind": "recv",
+   "fields": []
+  }
+ }
+}
