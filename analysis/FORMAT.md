@@ -93,6 +93,32 @@ The client speaks **two different framing stacks** that share one cipher:
   with opcode **12** (empty payload). Before that, opcode **10** is sent on
   connect and a `sub_C72940` ping uses `sub=0x12B/299`.
 
+#### TCP-stack opcode catalog (`analysis/tcp_opcodes.json` / `.txt`)
+
+`sub_C6E600(op, size, buf)` is the only send entry point for this stack.
+Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
+(`analysis/extract_tcp_ops.py`). Opcode buckets:
+`6000–6999` (175), `8000–8999` (90), `7000–7999` (40), `9000–9999` (35),
+`10000–19999` (19), `3000–3999` (14), `5000–5999` (14), `30000–39999` (7),
+`4000–4999` (7), `1000–1999` (4), `20000–29999` (2), `40000–49999` (2),
+`<1000` (1: `2`).
+
+* Payload size is the 2nd argument; the payload buffer is a hand-packed local
+  array whose end is a pointer variable advanced by `memcpy`/`+=`.
+* **Payload sizes** are statically resolved for 391 of 946 sites (216 opcodes):
+  the size expression is either the literal `0` (196 sites / 117 opcodes →
+  **empty payload**) or a difference of two `&local` stack addresses
+  (`(char *)&v8 - (char *)&v7`, resolved from the `[esp+...]` declaration
+  offsets: 195 sites). Resolved non-zero sizes seen: `4` (177), `2` (12),
+  `8` (3), `15` (2), `19` (1). The remaining 554 sites (194 opcodes) compute
+  the size from a runtime pointer (`(char *)&local - ptr`), e.g. a hand-packed
+  buffer of fields; these are marked `null` / `dynamic_ptr` in the JSON.
+* At least 6 of these opcode numbers (`1003`, `1023`, `1031`, `6501`, `6703`,
+  `6705`) are **also** used by the logic-packet stack — see the overlay note
+  below. Attribute by transport + payload shape, not by opcode number alone.
+* Example (opcode `6357`, fn `sub_44C5E0`): payload is one `i32` (`&v7`..`&v8`
+  = 4 bytes).
+
 ### B. Logic-packet stack (game opcodes 1000–6708, 20005)
 
 ```
@@ -445,6 +471,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 | `extract_dispatch_full.py` | `recv_dispatch_full.json` | resolved per-layer recv switches (v1 — superseded) |
 | `extract_dispatch_v2.py` | `recv_dispatch_v2.json` | **authoritative** recv dispatch: per-case bodies, relative bases, vtable vcall resolution, goto relays, two-stage (`sub_A28430`) |
 | `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merged float mode, consumes v2 dispatch) |
+| `extract_tcp_ops.py` | `tcp_opcodes.json`, `tcp_opcodes.txt` | TCP cipher-frame send catalog: `sub_C6E600` call sites, static payload sizes from `[esp+..]` offsets (946 sites / 410 opcodes) |
 | `harness/funcs.txt` | — | decompiled cipher function bodies (reference only) |
 
 ### Pitfalls (learned the hard way)
