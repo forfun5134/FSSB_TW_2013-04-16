@@ -622,8 +622,10 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
   found; do not conclude it is always 0.
 * The `raw` dispatch_switches list has many false positives; filter by opcode range
   and handler adjacency.
-* `sub_A15760` (send 6708) is spurious: it is a giant function whose first
-  composer constructor is 20005; treat 6708 send as empty/unknown.
+* `sub_A15760` does construct 20005 first, but it also constructs 6708 and
+  fills it through helper `sub_A39B30` (41 fields, matching recv `sub_A3A220`).
+  The earlier "6708 send empty/unknown" note was an extractor artifact; the
+  composer-writer helper fallback in `extract_final.py` now recovers it.
 * Dispatch v1 (`extract_dispatch_full.py`) had four defects fixed in v2:
   1. its per-case scan did not stop at `break`/`return` at the same brace depth,
      so a case with no direct call inherited the *next* case's handler (e.g. `6501`
