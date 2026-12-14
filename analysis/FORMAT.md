@@ -121,7 +121,7 @@ Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
 * **Receive side (same connection, `sub_C6E6A0` pump).** Only 4 functions call
   the decrypt/dequeue pump `sub_C6E6A0(op, len, payload)`:
   * `CInterfaceLayer::sub_5E77E0` (`this+148` gate) — calls the UI handler
-    `sub_5ECE70(this, op, payload, len)` (55-case switch) and then the layer's
+    `sub_5ECE70(this, op, payload, len)` (61 tested opcodes) and then the layer's
     `+172` virtual with the same `(op, payload, len)`;
   * `sub_A4BD30` — drain loop only (discards);
   * `CLogicLayer_VSLobby::sub_A5E4E0` → `sub_A60CD0(this, dt)` — **222 TCP-frame
@@ -457,9 +457,10 @@ consume **raw TCP cipher-frame payloads `(Src, len)`** (no 5-byte header, no
 decomposer). Hence their opcode space (273 distinct opcodes, range 1004–32114)
 is disjoint from the logic-packet opcodes except `1004`/`1024`, and their
 handlers never use the `sub_C6Fxxx` field readers (0 resolved fields in
-`recv_fields.json`). `sub_5ECE70` (55-case UI switch, called from
+`recv_fields.json`). `sub_5ECE70` (61 explicitly tested opcodes, called from
 `CInterfaceLayer::sub_5E77E0`'s TCP pump with the same raw payload) is the
-layer-agnostic UI consumer of the same TCP frames.
+layer-agnostic UI pre-dispatch consumer of the same TCP frames; the pump then
+invokes the concrete layer dispatcher through vtable slot 43 (`+172`).
 
 **Excluded** (not packet dispatchers): `sub_A64710` and `sub_A65600` — these are
 VL mini-game message switches (`T_MSG_VL_MINIGAME_014` …), switching on a
@@ -485,10 +486,15 @@ its own `v14 -= 6204/6199`-style relative bases and equality trees. Its virtual
 calls are on the layer object, so they resolve per layer via the three vtables above
 (recorded in `handler_resolved`).
 
-`CLogicLayer_VSLobby` has no dedicated PE vtable symbol in the dump's type table —
-its `LABEL_133` relay gets a manager object via factory id 62 and forwards
-`(*(*v7 + 172))(v7, opcode, Src, len)`. 131 VSLobby opcodes go through this relay;
-the remaining 91 are direct calls.
+`sub_A60CD0`'s `LABEL_133` relay resolves the resource manager through
+`CSystemWin32Imp` slot 11 (`+44`), then requests registry id 62 through
+`CResourceSysWin32Imp` slot 11 (`+44`). The returned object is
+`CInterfaceLayer_VSLobby`; its slot 43 (`+172`) receives `(opcode, Src, len)`.
+The current source scan finds 135 relay opcodes: the 131 listed in
+`recv_dispatch_v2.json` plus four additional `if (v8 == N) goto LABEL_133`
+paths (`6300`, `9450`, `10022`, `10023`) that v2's case-oriented relay parser
+did not capture. Treat 135 as the broader source-derived count, not a replacement
+for v2's handler table. Other switch paths in the function dispatch directly or take other branches.
 
 Resolved tables (relative bases, virtual-call resolution, two-stage, goto relays):
 `analysis/recv_dispatch_v2.json` (supersedes `recv_dispatch_full.json`).
@@ -502,6 +508,23 @@ type 6 → `sub_C6EF10` + `sub_C6EFF0` + slot 252; node type 7 → relay via
 `+0 type`, `+8 payload[0x1000]`, `+1026 size`, `+1027` 16-byte context block
 (`a5[0..3]`) — the context block becomes `this+16396` of the decomposer in
 `sub_A4BE60`/`sub_A4DEE0` (§4). `sub_AEAFC0` pushes from the send side (type 6).
+
+### CInterfaceLayer UI receive family
+
+The TCP UI pump is `sub_5E77E0` (base vtable `0x1087744`, slot 50). It dequeues
+raw frames with `sub_C6E6A0`, runs shared preprocessing in `sub_5ECE70`, then
+dispatches through slot 43 (`+172`). The base class slot is `_purecall`; 113 of
+115 identified `CInterfaceLayer*` vtables provide concrete slot-43 dispatchers
+(108 unique handler bodies). The layer-specific cases and aliases are catalogued
+in `analysis/ui_dispatch.json`.
+
+`sub_5EB290` is the shared base handler (68 opcode tests, including two
+if-chain tests beyond its switch cases); `sub_5ECE70` handles 61 tested opcodes
+(55 switch cases plus six equality checks). The VSLobby handler `sub_A879E0`
+combines both helpers with its own switch (88 cases). Across those three sets,
+134 of 135 source-derived VSLobby relay opcodes are covered; `7095` is the sole
+unmatched opcode, so the coverage report is an explicit near-complete cross-check,
+not proof that every relay has a recovered UI case.
 
 ### Recv field sequences
 
@@ -605,6 +628,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 | `extract_dispatch_v2.py` | `recv_dispatch_v2.json` | **authoritative** recv dispatch: per-case bodies, relative bases, vtable vcall resolution, goto relays, two-stage (`sub_A28430`) |
 | `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merged float mode, consumes v2 dispatch) |
 | `extract_tcp_ops.py` | `tcp_opcodes.json`, `tcp_opcodes.txt` | TCP cipher-frame send catalog: `sub_C6E600` call sites, static payload sizes from `[esp+..]` offsets (946 sites / 410 opcodes) |
+| `extract_ui_dispatch.py` | `ui_dispatch.json` | CInterfaceLayer slot-43 dispatcher family, shared UI helper cases, VSLobby `LABEL_133` relay and coverage cross-check |
 | `harness/funcs.txt` | — | decompiled cipher function bodies (reference only) |
 
 ### Pitfalls (learned the hard way)
