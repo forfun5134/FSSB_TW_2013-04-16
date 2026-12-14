@@ -1,122 +1,123 @@
 OPCODE 1000
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4E430 fields=i32,i32,i32,i32,i32
+  [RecvGame_sub_A4BE60] sub_A4E430 fields=i32,i32,i32,i32,i32
 OPCODE 1001
   [CLogicLayer_Game] sub_A1B370 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A1B370 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1B370 fields=u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4E620 fields=u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A4E620 fields=u8,u8,u8,f32,f32,f32
 OPCODE 1003
   [CLogicLayer_Game] sub_A245B0 fields=u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
   [CLogicLayer_GamePractice] sub_A245B0 fields=u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
   [CLogicLayer_GamePlayGround] sub_A245B0 fields=u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4ECB0 fields=u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
+  [RecvGame_sub_A4BE60] sub_A4ECB0 fields=u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
 OPCODE 1004
   [CLogicLayer_Game] sub_A24A60 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A24A60 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A24A60 fields=u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4F3E0 fields=u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A4F3E0 fields=u8,u8,u8,f32,f32
   [Dispatch_sub_A28430] sub_A37FD0 fields=?
 OPCODE 1007
   [CLogicLayer_Game] sub_A1C150 fields=u8,u8,u8,f32,f32,f32,i32,u8,u8,u8,u8,u8
   [CLogicLayer_GamePractice] sub_A1C150 fields=u8,u8,u8,f32,f32,f32,i32,u8,u8,u8,u8,u8
   [CLogicLayer_GamePlayGround] sub_A1C150 fields=u8,u8,u8,f32,f32,f32,i32,u8,u8,u8,u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4F950 fields=u8,u8,u8,f32,f32,f32,i32,u8,u8,u8,u8,u8
+  [RecvGame_sub_A4BE60] sub_A4F950 fields=u8,u8,u8,f32,f32,f32,i32,u8,u8,u8,u8,u8
 OPCODE 1008
   [CLogicLayer_Game] sub_A1D820 fields=u8,u8,u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
   [CLogicLayer_GamePractice] sub_A1D820 fields=u8,u8,u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
   [CLogicLayer_GamePlayGround] sub_A1D820 fields=u8,u8,u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A50180 fields=u8,u8,u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
+  [RecvGame_sub_A4BE60] sub_A50180 fields=u8,u8,u8,u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
 OPCODE 1009
   [CLogicLayer_Game] sub_A24DB0 fields=u8,u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A24DB0 fields=u8,u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A24DB0 fields=u8,u8,u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A50C40 fields=u8,u8,u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A50C40 fields=u8,u8,u8,u8,u8,f32,f32
 OPCODE 1011
   [CLogicLayer_Game] sub_A1E4E0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A1E4E0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1E4E0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A512D0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A512D0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
 OPCODE 1012
   [CLogicLayer_Game] sub_A20270 fields=u8,u8,u8,u8,f32,f32,u8
   [CLogicLayer_GamePractice] sub_A20270 fields=u8,u8,u8,u8,f32,f32,u8
   [CLogicLayer_GamePlayGround] sub_A20270 fields=u8,u8,u8,u8,f32,f32,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A52810 fields=u8,u8,u8,u8,f32,f32,u8
+  [RecvGame_sub_A4BE60] sub_A52810 fields=u8,u8,u8,u8,f32,f32,u8
 OPCODE 1013
   [CLogicLayer_Game] sub_A1B970 fields=u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A1B970 fields=u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1B970 fields=u8,u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A56980 fields=u8,u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A56980 fields=u8,u8,u8,u8,f32,f32
 OPCODE 1015
   [CLogicLayer_Game] sub_A25100 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A25100 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A25100 fields=u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A57590 fields=u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A57590 fields=u8,u8,u8,f32,f32
 OPCODE 1016
   [CLogicLayer_Game] sub_A1F000 fields=u8,u8,u8,u8,f32,f32,f32,i32,u8,u8
   [CLogicLayer_GamePractice] sub_A1F000 fields=u8,u8,u8,u8,f32,f32,f32,i32,u8,u8
   [CLogicLayer_GamePlayGround] sub_A1F000 fields=u8,u8,u8,u8,f32,f32,f32,i32,u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A55C20 fields=u8,u8,u8,u8,f32,f32,f32,i32,u8,u8
+  [RecvGame_sub_A4BE60] sub_A55C20 fields=u8,u8,u8,u8,f32,f32,f32,i32,u8,u8
 OPCODE 1017
   [CLogicLayer_Game] sub_A1EA60 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
   [CLogicLayer_GamePractice] sub_A1EA60 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
   [CLogicLayer_GamePlayGround] sub_A1EA60 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A56210 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
+  [RecvGame_sub_A4BE60] sub_A56210 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,u8
 OPCODE 1018
   [CLogicLayer_Game] sub_A1FA00 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A1FA00 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1FA00 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A51AC0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A51AC0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32,f32,f32,f32,f32
 OPCODE 1019
   [CLogicLayer_Game] sub_A1FEE0 fields=u8,u8,u8,f32,f32,u8,u8
   [CLogicLayer_GamePractice] sub_A1FEE0 fields=u8,u8,u8,f32,f32,u8,u8
   [CLogicLayer_GamePlayGround] sub_A1FEE0 fields=u8,u8,u8,f32,f32,u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A52CC0 fields=u8,u8,u8,f32,f32,u8,u8
+  [RecvGame_sub_A4BE60] sub_A52CC0 fields=u8,u8,u8,f32,f32,u8,u8
 OPCODE 1020
   [CLogicLayer_Game] sub_A20610 fields=u8,u8,u8,f32,f32,f32,u8
   [CLogicLayer_GamePractice] sub_A20610 fields=u8,u8,u8,f32,f32,f32,u8
   [CLogicLayer_GamePlayGround] sub_A20610 fields=u8,u8,u8,f32,f32,f32,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A52FA0 fields=u8,u8,u8,f32,f32,f32,u8
+  [RecvGame_sub_A4BE60] sub_A52FA0 fields=u8,u8,u8,f32,f32,f32,u8
 OPCODE 1021
   [CLogicLayer_Game] sub_A20AF0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A20AF0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A20AF0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A556D0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A556D0 fields=u8,u8,u8,u8,f32,f32,f32,f32,f32
 OPCODE 1022
   [CLogicLayer_Game] sub_A20EE0 fields=u8,u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A20EE0 fields=u8,u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A20EE0 fields=u8,u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A53220 fields=u8,u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A53220 fields=u8,u8,u8,u8,f32,f32,f32
 OPCODE 1023
   [CLogicLayer_Game] sub_A21270 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A21270 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A21270 fields=u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A534A0 fields=u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A534A0 fields=u8,u8,u8,f32,f32,f32
 OPCODE 1024
   [CLogicLayer_Game] sub_A215E0 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A215E0 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A215E0 fields=u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A536E0 fields=u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A536E0 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_VSLobby] sub_A71AC0 fields=?
+  [Dispatch_sub_A28430] sub_A2A170 fields=?
 OPCODE 1025
   [CLogicLayer_Game] sub_A21CB0 fields=u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A21CB0 fields=u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A21CB0 fields=u8,u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A53B60 fields=u8,u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A53B60 fields=u8,u8,u8,u8,f32,f32
 OPCODE 1026
   [CLogicLayer_Game] sub_A22300 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A22300 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A22300 fields=u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A54090 fields=u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A54090 fields=u8,u8,u8,f32,f32,f32
 OPCODE 1027
   [CLogicLayer_Game] sub_A22860 fields=u8,u8,u8,f32,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A22860 fields=u8,u8,u8,f32,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A22860 fields=u8,u8,u8,f32,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A542D0 fields=u8,u8,u8,f32,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A542D0 fields=u8,u8,u8,f32,f32,f32,f32
 OPCODE 1028
   [CLogicLayer_Game] sub_A1B640 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A1B640 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1B640 fields=u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4E9A0 fields=u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A4E9A0 fields=u8,u8,u8,f32,f32
 OPCODE 1029
   [CLogicLayer_Game] sub_A1D3A0 fields=i32,i32,i32,i32,i32,i32
   [CLogicLayer_GamePractice] sub_A1D3A0 fields=i32,i32,i32,i32,i32,i32
@@ -129,101 +130,101 @@ OPCODE 1031
   [CLogicLayer_Game] sub_A23BE0 fields=u8,u8,u8,f32,f32,u8,u8,i32,i32
   [CLogicLayer_GamePractice] sub_A23BE0 fields=u8,u8,u8,f32,f32,u8,u8,i32,i32
   [CLogicLayer_GamePlayGround] sub_A23BE0 fields=u8,u8,u8,f32,f32,u8,u8,i32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A54CB0 fields=u8,u8,u8,f32,f32,u8,u8,i32,i32
+  [RecvGame_sub_A4BE60] sub_A54CB0 fields=u8,u8,u8,f32,f32,u8,u8,i32,i32
 OPCODE 1032
   [CLogicLayer_Game] sub_A23EA0 fields=u8,u8
   [CLogicLayer_GamePractice] sub_A23EA0 fields=u8,u8
   [CLogicLayer_GamePlayGround] sub_A23EA0 fields=u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A54FB0 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A54FB0 fields=u8,u8
 OPCODE 1033
   [CLogicLayer_Game] sub_A240E0 fields=u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A240E0 fields=u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A240E0 fields=u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A55090 fields=u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A55090 fields=u8,f32,f32,f32
 OPCODE 1034
   [CLogicLayer_Game] sub_A1C7D0 fields=u8,u8,u8,f32,f32,f32,u8
   [CLogicLayer_GamePractice] sub_A1C7D0 fields=u8,u8,u8,f32,f32,f32,u8
   [CLogicLayer_GamePlayGround] sub_A1C7D0 fields=u8,u8,u8,f32,f32,f32,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A55450 fields=u8,u8,u8,f32,f32,f32,u8
+  [RecvGame_sub_A4BE60] sub_A55450 fields=u8,u8,u8,f32,f32,f32,u8
 OPCODE 1035
   [CLogicLayer_Game] sub_A1AFB0 fields=u8,u8
   [CLogicLayer_GamePractice] sub_A1AFB0 fields=u8,u8
   [CLogicLayer_GamePlayGround] sub_A1AFB0 fields=u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A55250 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A55250 fields=u8,u8
 OPCODE 1038
   [CLogicLayer_Game] sub_A1D1A0 fields=u8,u8,u8,f32,f32,i32
   [CLogicLayer_GamePractice] sub_A1D1A0 fields=u8,u8,u8,f32,f32,i32
   [CLogicLayer_GamePlayGround] sub_A1D1A0 fields=u8,u8,u8,f32,f32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CB90 fields=u8,u8,u8,i32,i32,i32
+  [RecvGame_sub_A4BE60] sub_A4CB90 fields=u8,u8,u8,i32,i32,i32
 OPCODE 1039
   [CLogicLayer_Game] sub_A22560 fields=u8,u8,u8,f32,f32,i32
   [CLogicLayer_GamePractice] sub_A22560 fields=u8,u8,u8,f32,f32,i32
   [CLogicLayer_GamePlayGround] sub_A22560 fields=u8,u8,u8,f32,f32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4C790 fields=u8,u8,u8,i32,i32,i32
+  [RecvGame_sub_A4BE60] sub_A4C790 fields=u8,u8,u8,i32,i32,i32
 OPCODE 1040
   [CLogicLayer_Game] sub_A21950 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A21950 fields=u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A21950 fields=u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A53920 fields=u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A53920 fields=u8,u8,u8,f32,f32,f32
 OPCODE 1041
   [CLogicLayer_Game] sub_A1BCA0 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A1BCA0 fields=u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1BCA0 fields=u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A57020 fields=u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A57020 fields=u8,u8,u8,f32,f32
 OPCODE 1042
   [CLogicLayer_Game] sub_A1DD10 fields=u8,u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A1DD10 fields=u8,u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1DD10 fields=u8,u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A54550 fields=u8,u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A54550 fields=u8,u8,u8,u8,f32,f32,f32
 OPCODE 1043
   [CLogicLayer_Game] sub_A21FA0 fields=u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePractice] sub_A21FA0 fields=u8,u8,u8,u8,f32,f32
   [CLogicLayer_GamePlayGround] sub_A21FA0 fields=u8,u8,u8,u8,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A53E50 fields=u8,u8,u8,u8,f32,f32
+  [RecvGame_sub_A4BE60] sub_A53E50 fields=u8,u8,u8,u8,f32,f32
 OPCODE 1044
   [CLogicLayer_Game] sub_A1E0C0 fields=u8,u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePractice] sub_A1E0C0 fields=u8,u8,u8,u8,f32,f32,f32
   [CLogicLayer_GamePlayGround] sub_A1E0C0 fields=u8,u8,u8,u8,f32,f32,f32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A54A30 fields=u8,u8,u8,u8,f32,f32,f32
+  [RecvGame_sub_A4BE60] sub_A54A30 fields=u8,u8,u8,u8,f32,f32,f32
 OPCODE 1045
   [CLogicLayer_Game] sub_A1DE50 fields=u8,u8
   [CLogicLayer_GamePlayGround] sub_A1DE50 fields=u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A547D0 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A547D0 fields=u8,u8
 OPCODE 1046
   [CLogicLayer_Game] sub_A38F80 fields=u8,u8
   [CLogicLayer_GamePlayGround] sub_A38F80 fields=u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A54900 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A54900 fields=u8,u8
 OPCODE 1047
   [CLogicLayer_Game] sub_A41090 fields=u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A59970 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A59970 fields=u8,u8
 OPCODE 1060
   [CLogicLayer_Game] sub_A1D010 fields=u8,u8,u8,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A55330 fields=u8,u8,u8,i32
+  [RecvGame_sub_A4BE60] sub_A55330 fields=u8,u8,u8,i32
 OPCODE 1101
   [CLogicLayer_Game] sub_A30320 fields=i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
   [CLogicLayer_GamePractice] sub_A30320 fields=i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
   [CLogicLayer_GamePlayGround] sub_97EB90 fields=i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4DA90 fields=i32,i32,bytes,i32,i32,i32,i32,i32,i32,i32,bytes,i32
+  [RecvGame_sub_A4BE60] sub_A4DA90 fields=i32,i32,bytes,i32,i32,i32,i32,i32,i32,i32,bytes,i32
 OPCODE 1102
   [CLogicLayer_Game] sub_A30B50 fields=i32
   [CLogicLayer_GamePractice] sub_A30B50 fields=i32
   [CLogicLayer_GamePlayGround] sub_A30B50 fields=i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4E2A0 fields=i32
+  [RecvGame_sub_A4BE60] sub_A4E2A0 fields=i32
 OPCODE 1103
   [CLogicLayer_Game] sub_A30BF0 fields=i32,i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
   [CLogicLayer_GamePractice] sub_A30BF0 fields=i32,i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
   [CLogicLayer_GamePlayGround] sub_97F360 fields=i32,i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4DEE0 fields=i32,guid
+  [RecvGame_sub_A4BE60] sub_A4DEE0 fields=i32,guid
 OPCODE 1200
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A572F0 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32,i32
+  [RecvGame_sub_A4BE60] sub_A572F0 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32,i32
 OPCODE 1230
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CEE0 fields=u8
+  [RecvGame_sub_A4BE60] sub_A4CEE0 fields=u8
 OPCODE 1231
   [CLogicLayer_Game] sub_A39030 fields=u8
   [CLogicLayer_GamePractice] sub_A39030 fields=u8
   [CLogicLayer_GamePlayGround] sub_A39030 fields=u8
 OPCODE 1240
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4D080 fields=u8,u8,u8
+  [RecvGame_sub_A4BE60] sub_A4D080 fields=u8,u8,u8
 OPCODE 1241
   [CLogicLayer_Game] sub_A394C0 fields=u8,u8,u8
   [CLogicLayer_GamePractice] sub_A394C0 fields=u8,u8,u8
@@ -232,53 +233,76 @@ OPCODE 1242
   [CLogicLayer_Game] sub_A1F390 fields=u8,u8,u8,f32,f32,i32,u8,u8
   [CLogicLayer_GamePractice] sub_A1F390 fields=u8,u8,u8,f32,f32,i32,u8,u8
   [CLogicLayer_GamePlayGround] sub_A1F390 fields=u8,u8,u8,f32,f32,i32,u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4D190 fields=u8,u8,u8,f32,f32,i32,u8,u8
+  [RecvGame_sub_A4BE60] sub_A4D190 fields=u8,u8,u8,f32,f32,i32,u8,u8
 OPCODE 1243
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4D450 fields=u8,u8,u8
+  [RecvGame_sub_A4BE60] sub_A4D450 fields=u8,u8,u8
 OPCODE 1244
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4C900 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A4C900 fields=u8,u8
 OPCODE 1245
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CA70 fields=?
+  [RecvGame_sub_A4BE60] sub_A4CA70 fields=?
 OPCODE 1300
-  [CLogicLayer_Game] None fields=?
-  [CLogicLayer_GamePractice] sub_A391E0 fields=u8,u8
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4D770 fields=u8,u8,u8,u8
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A1CBE0 fields=u8,u8,u8,u8
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_989B00 fields=u8,u8,u8,u8
+  [RecvGame_sub_A4BE60] sub_A4D770 fields=u8,u8,u8,u8
 OPCODE 1301
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A487C0 fields=u8
+  [RecvGame_sub_A4BE60] sub_A487C0 fields=u8
 OPCODE 1304
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CFA0 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A4CFA0 fields=u8,u8
 OPCODE 1305
+  [CLogicLayer_Game] sub_A391E0 fields=u8,u8
   [CLogicLayer_GamePractice] sub_A391E0 fields=u8,u8
   [CLogicLayer_GamePlayGround] sub_A391E0 fields=u8,u8
+OPCODE 1501
+  [Dispatch_sub_A28430] sub_A3D920 fields=?
+OPCODE 3008
+  [Dispatch_sub_A28430] sub_A2D5E0 fields=?
+OPCODE 3012
+  [Dispatch_sub_A28430] vcall+280 fields=?
 OPCODE 3514
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] sub_5ECE70 fields=?
+OPCODE 3515
+  [Dispatch_sub_A28430] sub_A3DE30 fields=?
+OPCODE 4002
+  [Dispatch_sub_A28430] vcall+332 fields=?
 OPCODE 4014
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+OPCODE 4016
+  [Dispatch_sub_A28430] sub_A2E430 fields=?
 OPCODE 4018
   [Dispatch_sub_A28430] sub_A2E2F0 fields=?
+OPCODE 4130
+  [Dispatch_sub_A28430] sub_A382A0 fields=?
+OPCODE 4132
+  [Dispatch_sub_A28430] sub_A383B0 fields=?
 OPCODE 5002
   [CLogicLayer_VSLobby] sub_A68840 fields=?
+  [Dispatch_sub_A28430] vcall+264 fields=?
+OPCODE 5011
+  [CLogicLayer_Game] sub_A38620 fields=?
+OPCODE 5013
+  [CLogicLayer_Game] sub_A38700 fields=?
 OPCODE 5014
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A58DE0 fields=?
+  [RecvGame_sub_A4BE60] sub_A58DE0 fields=?
 OPCODE 5015
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A58E00 fields=?
+  [RecvGame_sub_A4BE60] sub_A58E00 fields=?
 OPCODE 5032
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] sub_A2F0A0 fields=?
 OPCODE 5034
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 5042
   [Dispatch_sub_A28430] sub_A2ACC0 fields=?
 OPCODE 5046
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A2AD80 fields=?
 OPCODE 5051
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 5202
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+284 fields=?
 OPCODE 5314
-  [CLogicLayer_VSLobby] sub_A68700 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 5317
-  [CLogicLayer_VSLobby] sub_A68700 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 5552
   [CLogicLayer_VSLobby] sub_A68700 fields=?
   [Dispatch_sub_A28430] sub_A37EE0 fields=?
@@ -290,79 +314,79 @@ OPCODE 6007
 OPCODE 6009
   [CLogicLayer_VSLobby] sub_A72440 fields=?
 OPCODE 6017
-  [CLogicLayer_VSLobby] None fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] vcall+328 fields=?
 OPCODE 6025
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6026
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6030
-  [CLogicLayer_VSLobby] None fields=?
-  [Dispatch_sub_A28430] sub_A2FC10 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] vcall+336 fields=?
 OPCODE 6033
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6036
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+432 fields=?
 OPCODE 6039
   [CLogicLayer_VSLobby] sub_A6C560 fields=?
 OPCODE 6041
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6047
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6054
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6055
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6056
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6057
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6059
   [Dispatch_sub_A28430] sub_A2FC10 fields=?
 OPCODE 6060
-  [Dispatch_sub_A28430] sub_A2A0A0 fields=?
+  [Dispatch_sub_A28430] vcall+300 fields=?
 OPCODE 6076
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6077
   [CLogicLayer_VSLobby] sub_A65CA0 fields=?
 OPCODE 6082
   [CLogicLayer_VSLobby] sub_A72F90 fields=?
   [Dispatch_sub_A28430] sub_A2A0A0 fields=?
 OPCODE 6084
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A3D320 fields=?
 OPCODE 6086
-  [Dispatch_sub_A28430] sub_445920 fields=?
+  [Dispatch_sub_A28430] sub_58BC10 fields=?
 OPCODE 6110
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A2A7F0 fields=?
 OPCODE 6122
   [CLogicLayer_VSLobby] sub_A71A60 fields=?
 OPCODE 6132
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6140
   [CLogicLayer_VSLobby] sub_A65D30 fields=?
 OPCODE 6142
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6144
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6146
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6171
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6172
-  [Dispatch_sub_A28430] sub_A3D3C0 fields=?
+  [Dispatch_sub_A28430] vcall+292 fields=?
 OPCODE 6186
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6199
   [Dispatch_sub_A28430] sub_A3DFC0 fields=?
 OPCODE 6220
   [Dispatch_sub_A28430] sub_A3D3C0 fields=?
 OPCODE 6222
-  [CLogicLayer_VSLobby] sub_A6C560 fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] sub_5FBBC0 fields=?
 OPCODE 6300
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] sub_A72440 fields=?
 OPCODE 6301
   [CLogicLayer_VSLobby] sub_A73C50 fields=?
 OPCODE 6302
@@ -379,7 +403,7 @@ OPCODE 6336
   [CLogicLayer_VSLobby] sub_A665F0 fields=?
 OPCODE 6340
   [CLogicLayer_VSLobby] sub_A665A0 fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+288 fields=?
 OPCODE 6344
   [CLogicLayer_VSLobby] sub_A672D0 fields=?
 OPCODE 6346
@@ -401,6 +425,7 @@ OPCODE 6392
   [CLogicLayer_VSLobby] sub_A685E0 fields=?
   [Dispatch_sub_A28430] sub_A2F910 fields=?
 OPCODE 6500
+  [CLogicLayer_Game] sub_A25270 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32
   [CLogicLayer_GamePractice] sub_A25270 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32
   [CLogicLayer_GamePlayGround] sub_A25270 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32
 OPCODE 6501
@@ -408,35 +433,35 @@ OPCODE 6501
   [CLogicLayer_GamePractice] sub_A25200 fields=i32,i32,i32,i32,i32,u8,u8
   [CLogicLayer_GamePlayGround] sub_A25200 fields=i32,i32,i32,i32,i32,u8,u8
 OPCODE 6600
-  [CLogicLayer_Game] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A31CB0 fields=i32,i32,i32,i32
 OPCODE 6601
-  [CLogicLayer_Game] None fields=?
-  [CLogicLayer_GamePractice] None fields=?
-  [CLogicLayer_GamePlayGround] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A32A90 fields=i32,i32,i32,i32,i32,i32,i32,i32
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_9A0FE0 fields=i32,i32,i32,i32,i32,i32,i32,i32
+  [CLogicLayer_GamePlayGround] CLogicLayer_GamePlayGround::sub_97FB00 fields=i32,i32,i32,i32,i32,i32,i32,i32
 OPCODE 6602
-  [CLogicLayer_Game] None fields=?
-  [CLogicLayer_GamePractice] None fields=?
-  [CLogicLayer_GamePlayGround] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A35060 fields=i32,i32,i32,i32
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_9A2600 fields=i32,i32,i32,i32
+  [CLogicLayer_GamePlayGround] CLogicLayer_GamePlayGround::sub_981250 fields=i32,i32,i32,i32
 OPCODE 6603
-  [CLogicLayer_Game] None fields=?
-  [CLogicLayer_GamePractice] None fields=?
-  [CLogicLayer_GamePlayGround] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A35800 fields=u8,u8,u8,u8,u8,u8,u8,u8
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_99FB30 fields=u8,u8,u8,u8,u8,u8,u8,u8
+  [CLogicLayer_GamePlayGround] CLogicLayer_Game::sub_A35800 fields=u8,u8,u8,u8,u8,u8,u8,u8
 OPCODE 6604
-  [CLogicLayer_Game] None fields=?
-  [CLogicLayer_GamePractice] None fields=?
-  [CLogicLayer_GamePlayGround] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A35DF0 fields=i32
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_9A2840 fields=i32,i32,i32
+  [CLogicLayer_GamePlayGround] CLogicLayer_Game::sub_A35DF0 fields=i32
 OPCODE 6605
-  [CLogicLayer_Game] sub_A371B0 fields=?
-  [CLogicLayer_GamePractice] sub_A371B0 fields=?
-  [CLogicLayer_GamePlayGround] sub_A371B0 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A361A0 fields=i32
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_9A28F0 fields=i32
+  [CLogicLayer_GamePlayGround] CLogicLayer_Game::sub_A361A0 fields=i32
 OPCODE 6606
-  [CLogicLayer_Game] sub_A371B0 fields=?
-  [CLogicLayer_GamePractice] sub_A371B0 fields=?
-  [CLogicLayer_GamePlayGround] sub_A371B0 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A368B0 fields=?
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_9A2990 fields=?
+  [CLogicLayer_GamePlayGround] CLogicLayer_Game::sub_A368B0 fields=?
 OPCODE 6607
-  [CLogicLayer_Game] sub_A371B0 fields=?
-  [CLogicLayer_GamePractice] sub_A371B0 fields=?
-  [CLogicLayer_GamePlayGround] sub_A371B0 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A37120 fields=i32
+  [CLogicLayer_GamePractice] CLogicLayer_GamePractice::sub_99FDD0 fields=?
+  [CLogicLayer_GamePlayGround] CLogicLayer_Game::sub_A37120 fields=i32
 OPCODE 6608
   [CLogicLayer_Game] sub_A371B0 fields=?
   [CLogicLayer_GamePractice] sub_A371B0 fields=?
@@ -448,67 +473,67 @@ OPCODE 6609
 OPCODE 6610
   [CLogicLayer_Game] sub_A360C0 fields=i32
 OPCODE 6611
-  [CLogicLayer_Game] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A34AC0 fields=i32
 OPCODE 6612
-  [CLogicLayer_Game] None fields=?
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A48700 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A363B0 fields=?
+  [RecvGame_sub_A4BE60] sub_A48700 fields=?
 OPCODE 6613
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A487A0 fields=?
+  [RecvGame_sub_A4BE60] sub_A487A0 fields=?
 OPCODE 6614
-  [CLogicLayer_Game] None fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A36C90 fields=?
 OPCODE 6615
-  [CLogicLayer_Game] sub_A36E80 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A36AB0 fields=?
 OPCODE 6616
-  [CLogicLayer_Game] sub_A36E80 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A36680 fields=i32,i32
 OPCODE 6617
-  [CLogicLayer_Game] sub_A36E80 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A36280 fields=i32,i32
 OPCODE 6618
   [CLogicLayer_Game] sub_A36E80 fields=?
 OPCODE 6619
   [CLogicLayer_Game] sub_A31C90 fields=i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A485D0 fields=?
+  [RecvGame_sub_A4BE60] sub_A485D0 fields=?
 OPCODE 6620
   [CLogicLayer_GamePlayGround] sub_981F00 fields=i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A57FF0 fields=i32
+  [RecvGame_sub_A4BE60] sub_A57FF0 fields=i32
 OPCODE 6621
   [CLogicLayer_GamePlayGround] sub_981850 fields=i32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A58460 fields=i32,i32
+  [RecvGame_sub_A4BE60] sub_A58460 fields=i32,i32
 OPCODE 6622
   [CLogicLayer_GamePlayGround] sub_9817C0 fields=i32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A58580 fields=i32,i32
+  [RecvGame_sub_A4BE60] sub_A58580 fields=i32,i32
 OPCODE 6625
-  [CLogicLayer_Game] sub_A364C0 fields=?
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A48660 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A36570 fields=?
+  [RecvGame_sub_A4BE60] sub_A48660 fields=?
 OPCODE 6627
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CAA0 fields=?
+  [RecvGame_sub_A4BE60] sub_A4CAA0 fields=?
 OPCODE 6628
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CAD0 fields=?
+  [RecvGame_sub_A4BE60] sub_A4CAD0 fields=?
 OPCODE 6629
   [CLogicLayer_Game] sub_A364C0 fields=?
 OPCODE 6630
   [CLogicLayer_Game] sub_A36F70 fields=?
 OPCODE 6631
-  [CLogicLayer_Game] sub_A37200 fields=?
+  [CLogicLayer_Game] CLogicLayer_Game::sub_A367C0 fields=i32
 OPCODE 6632
   [CLogicLayer_GamePlayGround] sub_981F70 fields=i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A58360 fields=i32
+  [RecvGame_sub_A4BE60] sub_A58360 fields=i32
 OPCODE 6633
   [CLogicLayer_GamePlayGround] sub_932D70 fields=?
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A580D0 fields=u8,u8,bytes,u8,u8
+  [RecvGame_sub_A4BE60] sub_A580D0 fields=u8,u8,bytes,u8,u8
 OPCODE 6640
   [CLogicLayer_Game] sub_A37200 fields=?
 OPCODE 6660
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4C9B0 fields=?
+  [RecvGame_sub_A4BE60] sub_A4C9B0 fields=?
 OPCODE 6661
   [CLogicLayer_Game] sub_A29E20 fields=?
 OPCODE 6702
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A481F0 fields=u8,u8,u8,u8,i32
+  [RecvGame_sub_A4BE60] sub_A481F0 fields=u8,u8,u8,u8,i32
 OPCODE 6703
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A47FA0 fields=u8,u8
+  [RecvGame_sub_A4BE60] sub_A47FA0 fields=u8,u8
 OPCODE 6704
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A480B0 fields=u8,u8,u8
+  [RecvGame_sub_A4BE60] sub_A480B0 fields=u8,u8,u8
 OPCODE 6705
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A48180 fields=u8
+  [RecvGame_sub_A4BE60] sub_A48180 fields=u8
 OPCODE 6706
   [CLogicLayer_Game] sub_C6F260 fields=?
   [CLogicLayer_GamePractice] sub_C6F260 fields=?
@@ -519,237 +544,239 @@ OPCODE 6707
 OPCODE 6708
   [CLogicLayer_Game] sub_A3A220 fields=i32,i32,u8,u8,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32
 OPCODE 6753
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6757
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6758
-  [CLogicLayer_VSLobby] None fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] sub_5ECE70 fields=?
 OPCODE 6760
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] sub_5ECE70 fields=?
 OPCODE 6762
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6763
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6803
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6807
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6827
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6828
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7013
   [Dispatch_sub_A28430] sub_A2C910 fields=?
 OPCODE 7018
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7019
   [Dispatch_sub_A28430] sub_A2DBC0 fields=?
 OPCODE 7025
-  [CLogicLayer_VSLobby] None fields=?
-OPCODE 7041
-  [Dispatch_sub_A28430] sub_A2A170 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7043
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+276 fields=?
 OPCODE 7052
-  [Dispatch_sub_A28430] sub_A2D2A0 fields=?
+  [Dispatch_sub_A28430] vcall+272 fields=?
 OPCODE 7063
   [Dispatch_sub_A28430] sub_A2D2A0 fields=?
 OPCODE 7071
   [Dispatch_sub_A28430] sub_A2A940 fields=?
 OPCODE 7073
   [Dispatch_sub_A28430] sub_A29DC0 fields=?
+OPCODE 7075
+  [Dispatch_sub_A28430] sub_A29FD0 fields=?
 OPCODE 7092
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7094
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7095
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7097
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+OPCODE 7102
+  [Dispatch_sub_A28430] sub_A2BBA0 fields=?
 OPCODE 7108
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7112
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] sub_A2E1F0 fields=?
 OPCODE 7301
-  [CLogicLayer_VSLobby] sub_A6C3C0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7304
-  [CLogicLayer_VSLobby] sub_A6C3C0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 7420
   [CLogicLayer_VSLobby] sub_A6C3C0 fields=?
 OPCODE 7422
   [CLogicLayer_VSLobby] sub_A6C490 fields=?
-OPCODE 7518
-  [Dispatch_sub_A28430] sub_A3D920 fields=?
-OPCODE 7806
-  [CLogicLayer_Game] sub_A391E0 fields=u8,u8
 OPCODE 8006
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A2D860 fields=?
 OPCODE 8008
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8010
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8014
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A3DF30 fields=?
 OPCODE 8017
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A3DEF0 fields=?
 OPCODE 8020
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8024
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8028
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8058
   [Dispatch_sub_A28430] sub_A2AE10 fields=?
+OPCODE 8064
+  [Dispatch_sub_A28430] sub_A2C910 fields=?
 OPCODE 8066
-  [CLogicLayer_VSLobby] sub_A74120 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8072
   [CLogicLayer_VSLobby] sub_A74120 fields=?
-OPCODE 8204
-  [Dispatch_sub_A28430] None fields=?
-OPCODE 8206
-  [Dispatch_sub_A28430] None fields=?
-OPCODE 8252
-  [Dispatch_sub_A28430] None fields=?
-OPCODE 8264
+OPCODE 8107
   [Dispatch_sub_A28430] sub_A2C910 fields=?
+OPCODE 8202
+  [Dispatch_sub_A28430] vcall+304 fields=?
+OPCODE 8204
+  [Dispatch_sub_A28430] vcall+312 fields=?
+OPCODE 8206
+  [Dispatch_sub_A28430] vcall+316 fields=?
+OPCODE 8252
+  [Dispatch_sub_A28430] vcall+308 fields=?
+OPCODE 8264
+  [Dispatch_sub_A28430] vcall+320 fields=?
 OPCODE 8280
   [Dispatch_sub_A28430] sub_A2C910 fields=?
 OPCODE 8304
   [CLogicLayer_VSLobby] sub_A73FE0 fields=?
 OPCODE 8306
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A2A6F0 fields=?
 OPCODE 8309
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8362
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8363
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8365
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8367
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8370
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8372
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8373
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8375
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8377
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8378
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8381
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8385
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8387
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8388
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8390
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8392
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8394
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8395
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8397
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8398
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8399
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8400
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8401
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8403
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8404
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8405
   [Dispatch_sub_A28430] sub_A2C910 fields=?
 OPCODE 8407
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8410
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8413
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8414
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8417
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8418
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8419
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8421
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8422
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8424
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8426
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8430
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8431
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_601100 fields=?
 OPCODE 8432
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A3DA70 fields=?
 OPCODE 8433
   [Dispatch_sub_A28430] sub_A29B20 fields=?
 OPCODE 8450
-  [CLogicLayer_VSLobby] None fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] vcall+236 fields=?
 OPCODE 8496
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8501
   [Dispatch_sub_A28430] sub_A380E0 fields=?
 OPCODE 8551
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8610
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8613
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8614
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8615
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8701
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8703
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8711
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8713
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8715
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+340 fields=?
 OPCODE 8725
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8727
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8760
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 8803
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+324 fields=?
 OPCODE 8805
-  [Dispatch_sub_A28430] None fields=?
-OPCODE 9025
-  [Dispatch_sub_A28430] sub_A2D5E0 fields=?
-OPCODE 9029
-  [Dispatch_sub_A28430] sub_A2A170 fields=?
+  [Dispatch_sub_A28430] sub_A3DEF0 fields=?
 OPCODE 9101
   [CLogicLayer_VSLobby] sub_A65B80 fields=?
 OPCODE 9111
@@ -774,7 +801,7 @@ OPCODE 9157
   [CLogicLayer_VSLobby] sub_A68BA0 fields=?
 OPCODE 9158
   [CLogicLayer_VSLobby] sub_A68E50 fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [Dispatch_sub_A28430] vcall+268 fields=?
 OPCODE 9161
   [CLogicLayer_VSLobby] sub_A713A0 fields=?
 OPCODE 9171
@@ -782,19 +809,19 @@ OPCODE 9171
 OPCODE 9177
   [CLogicLayer_VSLobby] sub_A697B0 fields=?
 OPCODE 9181
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9185
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9191
   [CLogicLayer_VSLobby] sub_A72240 fields=?
 OPCODE 9195
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9199
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9201
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9211
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9230
   [CLogicLayer_VSLobby] sub_A64E90 fields=?
 OPCODE 9233
@@ -832,10 +859,10 @@ OPCODE 9271
 OPCODE 9273
   [CLogicLayer_VSLobby] sub_A63410 fields=?
 OPCODE 9301
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9303
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+  [Dispatch_sub_A28430] sub_5ECE70 fields=?
   [Dispatch_sub_A28430] sub_A3DC90 fields=?
 OPCODE 9310
   [CLogicLayer_VSLobby] sub_A63EB0 fields=?
@@ -878,46 +905,28 @@ OPCODE 9351
 OPCODE 9352
   [CLogicLayer_VSLobby] sub_A625E0 fields=?
 OPCODE 9363
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9365
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9366
-  [CLogicLayer_VSLobby] sub_A72240 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
+OPCODE 9450
+  [Dispatch_sub_A28430] sub_5ECE70 fields=?
 OPCODE 9500
   [Dispatch_sub_A28430] sub_A40E70 fields=?
 OPCODE 9502
   [Dispatch_sub_A28430] sub_A40CC0 fields=?
-OPCODE 9532
-  [Dispatch_sub_A28430] sub_A3DE30 fields=?
-OPCODE 10019
-  [Dispatch_sub_A28430] sub_A2E430 fields=?
 OPCODE 10022
   [Dispatch_sub_A28430] sub_A2EEA0 fields=?
 OPCODE 10023
   [Dispatch_sub_A28430] sub_A2EFA0 fields=?
-OPCODE 10033
-  [Dispatch_sub_A28430] sub_A2E430 fields=?
-OPCODE 10147
-  [Dispatch_sub_A28430] sub_A382A0 fields=?
-OPCODE 10149
-  [Dispatch_sub_A28430] sub_A383B0 fields=?
-OPCODE 11019
-  [Dispatch_sub_A28430] None fields=?
-OPCODE 11049
-  [Dispatch_sub_A28430] sub_A2F0A0 fields=?
-OPCODE 11512
-  [CLogicLayer_Game] sub_A38620 fields=?
-OPCODE 11514
-  [CLogicLayer_Game] sub_A38700 fields=?
 OPCODE 12002
-  [CLogicLayer_VSLobby] None fields=?
-OPCODE 13001
-  [CLogicLayer_Game] sub_A25270 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 15008
   [CLogicLayer_VSLobby] sub_A6F3E0 fields=?
 OPCODE 15010
-  [CLogicLayer_VSLobby] sub_A6FAA0 fields=?
-  [Dispatch_sub_A28430] None fields=?
+  [CLogicLayer_VSLobby] sub_A70070 fields=?
+  [Dispatch_sub_A28430] sub_5ECE70 fields=?
 OPCODE 15012
   [CLogicLayer_VSLobby] sub_A6FAA0 fields=?
 OPCODE 15014
@@ -926,37 +935,25 @@ OPCODE 15016
   [CLogicLayer_VSLobby] sub_A6EBF0 fields=?
 OPCODE 15021
   [CLogicLayer_VSLobby] sub_A701B0 fields=?
-OPCODE 15279
-  [Dispatch_sub_A28430] sub_A29FD0 fields=?
-OPCODE 15306
-  [Dispatch_sub_A28430] sub_A2BBA0 fields=?
-OPCODE 15316
-  [Dispatch_sub_A28430] sub_A2E1F0 fields=?
 OPCODE 15402
   [CLogicLayer_VSLobby] sub_A723B0 fields=?
-OPCODE 16268
-  [Dispatch_sub_A28430] sub_A2C910 fields=?
-OPCODE 16311
-  [Dispatch_sub_A28430] sub_A2C910 fields=?
-OPCODE 16406
-  [Dispatch_sub_A28430] sub_A2C910 fields=?
 OPCODE 20005
   [CLogicLayer_Game] sub_A27E80 fields=i32,i32
-  [RecvGame_sub_A4BE60 (CLogicLayer_Game-lobby/logic)] sub_A4CDC0 fields=i32
+  [RecvGame_sub_A4BE60] sub_A4CDC0 fields=i32
 OPCODE 20006
   [CLogicLayer_Game] sub_A27F70 fields=i32,i32,i32
 OPCODE 32100
-  [CLogicLayer_VSLobby] sub_A701B0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A29BD0 fields=?
 OPCODE 32102
-  [CLogicLayer_VSLobby] sub_A701B0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 32106
-  [CLogicLayer_VSLobby] sub_A701B0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 32108
-  [CLogicLayer_VSLobby] None fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 32110
-  [CLogicLayer_VSLobby] sub_A723B0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 32112
-  [CLogicLayer_VSLobby] sub_A723B0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 32114
-  [CLogicLayer_VSLobby] sub_A723B0 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?

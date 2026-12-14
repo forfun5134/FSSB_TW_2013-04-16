@@ -183,7 +183,7 @@ def lookup(handler):
     return byaddr.get(a) if a else None
 
 AUTH=['00A25300','00989D30','00979E30','00A4BE60','00A60CD0','00A28430']
-disp=json.load(open('analysis/recv_dispatch_full.json'))
+disp=json.load(open('analysis/recv_dispatch_v2.json'))
 out={}
 for daddr,d in disp.items():
     if daddr not in AUTH: continue

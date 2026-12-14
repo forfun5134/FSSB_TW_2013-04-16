@@ -1,0 +1,4235 @@
+{
+ "00A25300": {
+  "label": "CLogicLayer_Game",
+  "fn": "CLogicLayer_Game::sub_A25300",
+  "vtable": "0x10B00D4",
+  "switch_var": [
+   "v32"
+  ],
+  "entries": [
+   {
+    "opcode": 1001,
+    "case": 0,
+    "base": 1001,
+    "handler": "sub_A1B370",
+    "detail": "call"
+   },
+   {
+    "opcode": 1003,
+    "case": 2,
+    "base": 1001,
+    "handler": "sub_A245B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1004,
+    "case": 3,
+    "base": 1001,
+    "handler": "sub_A24A60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1007,
+    "case": 6,
+    "base": 1001,
+    "handler": "sub_A1C150",
+    "detail": "call"
+   },
+   {
+    "opcode": 1008,
+    "case": 7,
+    "base": 1001,
+    "handler": "sub_A1D820",
+    "detail": "call"
+   },
+   {
+    "opcode": 1009,
+    "case": 8,
+    "base": 1001,
+    "handler": "sub_A24DB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1011,
+    "case": 10,
+    "base": 1001,
+    "handler": "sub_A1E4E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1012,
+    "case": 11,
+    "base": 1001,
+    "handler": "sub_A20270",
+    "detail": "call"
+   },
+   {
+    "opcode": 1013,
+    "case": 12,
+    "base": 1001,
+    "handler": "sub_A1B970",
+    "detail": "call"
+   },
+   {
+    "opcode": 1015,
+    "case": 14,
+    "base": 1001,
+    "handler": "sub_A25100",
+    "detail": "call"
+   },
+   {
+    "opcode": 1016,
+    "case": 15,
+    "base": 1001,
+    "handler": "sub_A1F000",
+    "detail": "call"
+   },
+   {
+    "opcode": 1017,
+    "case": 16,
+    "base": 1001,
+    "handler": "sub_A1EA60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1018,
+    "case": 17,
+    "base": 1001,
+    "handler": "sub_A1FA00",
+    "detail": "call"
+   },
+   {
+    "opcode": 1019,
+    "case": 18,
+    "base": 1001,
+    "handler": "sub_A1FEE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1020,
+    "case": 19,
+    "base": 1001,
+    "handler": "sub_A20610",
+    "detail": "call"
+   },
+   {
+    "opcode": 1021,
+    "case": 20,
+    "base": 1001,
+    "handler": "sub_A20AF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1022,
+    "case": 21,
+    "base": 1001,
+    "handler": "sub_A20EE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1023,
+    "case": 22,
+    "base": 1001,
+    "handler": "sub_A21270",
+    "detail": "call"
+   },
+   {
+    "opcode": 1024,
+    "case": 23,
+    "base": 1001,
+    "handler": "sub_A215E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1025,
+    "case": 24,
+    "base": 1001,
+    "handler": "sub_A21CB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1026,
+    "case": 25,
+    "base": 1001,
+    "handler": "sub_A22300",
+    "detail": "call"
+   },
+   {
+    "opcode": 1027,
+    "case": 26,
+    "base": 1001,
+    "handler": "sub_A22860",
+    "detail": "call"
+   },
+   {
+    "opcode": 1028,
+    "case": 27,
+    "base": 1001,
+    "handler": "sub_A1B640",
+    "detail": "call"
+   },
+   {
+    "opcode": 1029,
+    "case": 28,
+    "base": 1001,
+    "handler": "sub_A1D3A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1030,
+    "case": 29,
+    "base": 1001,
+    "handler": "sub_A1C4F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1031,
+    "case": 30,
+    "base": 1001,
+    "handler": "sub_A23BE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1032,
+    "case": 31,
+    "base": 1001,
+    "handler": "sub_A23EA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1033,
+    "case": 32,
+    "base": 1001,
+    "handler": "sub_A240E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1034,
+    "case": 33,
+    "base": 1001,
+    "handler": "sub_A1C7D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1035,
+    "case": 34,
+    "base": 1001,
+    "handler": "sub_A1AFB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1038,
+    "case": 37,
+    "base": 1001,
+    "handler": "sub_A1D1A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1039,
+    "case": 38,
+    "base": 1001,
+    "handler": "sub_A22560",
+    "detail": "call"
+   },
+   {
+    "opcode": 1040,
+    "case": 39,
+    "base": 1001,
+    "handler": "sub_A21950",
+    "detail": "call"
+   },
+   {
+    "opcode": 1041,
+    "case": 40,
+    "base": 1001,
+    "handler": "sub_A1BCA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1042,
+    "case": 41,
+    "base": 1001,
+    "handler": "sub_A1DD10",
+    "detail": "call"
+   },
+   {
+    "opcode": 1043,
+    "case": 42,
+    "base": 1001,
+    "handler": "sub_A21FA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1044,
+    "case": 43,
+    "base": 1001,
+    "handler": "sub_A1E0C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1045,
+    "case": 44,
+    "base": 1001,
+    "handler": "sub_A1DE50",
+    "detail": "call"
+   },
+   {
+    "opcode": 1046,
+    "case": 45,
+    "base": 1001,
+    "handler": "sub_A38F80",
+    "detail": "call"
+   },
+   {
+    "opcode": 1047,
+    "case": 46,
+    "base": 1001,
+    "handler": "sub_A41090",
+    "detail": "call"
+   },
+   {
+    "opcode": 1060,
+    "case": 59,
+    "base": 1001,
+    "handler": "sub_A1D010",
+    "detail": "call"
+   },
+   {
+    "opcode": 1101,
+    "case": 100,
+    "base": 1001,
+    "handler": "sub_A30320",
+    "detail": "call"
+   },
+   {
+    "opcode": 1102,
+    "case": 101,
+    "base": 1001,
+    "handler": "sub_A30B50",
+    "detail": "call"
+   },
+   {
+    "opcode": 1103,
+    "case": 102,
+    "base": 1001,
+    "handler": "sub_A30BF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1231,
+    "case": 230,
+    "base": 1001,
+    "handler": "sub_A39030",
+    "detail": "call"
+   },
+   {
+    "opcode": 1241,
+    "case": 240,
+    "base": 1001,
+    "handler": "sub_A394C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1242,
+    "case": 241,
+    "base": 1001,
+    "handler": "sub_A1F390",
+    "detail": "call"
+   },
+   {
+    "opcode": 1300,
+    "case": 1300,
+    "base": 0,
+    "handler": "CLogicLayer_Game::sub_A1CBE0",
+    "detail": "vcall+244 slot61 -> sub_A1CBE0(if==)"
+   },
+   {
+    "opcode": 1305,
+    "case": 1305,
+    "base": 0,
+    "handler": "sub_A391E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 5011,
+    "case": 5011,
+    "base": 0,
+    "handler": "sub_A38620",
+    "detail": "call"
+   },
+   {
+    "opcode": 5013,
+    "case": 5013,
+    "base": 0,
+    "handler": "sub_A38700",
+    "detail": "call"
+   },
+   {
+    "opcode": 6500,
+    "case": 6500,
+    "base": 0,
+    "handler": "sub_A25270",
+    "detail": "call"
+   },
+   {
+    "opcode": 6501,
+    "case": 0,
+    "base": 6501,
+    "handler": "sub_A25200",
+    "detail": "call"
+   },
+   {
+    "opcode": 6600,
+    "case": 99,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A31CB0",
+    "detail": "vcall+368 slot92 -> sub_A31CB0"
+   },
+   {
+    "opcode": 6601,
+    "case": 100,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A32A90",
+    "detail": "vcall+372 slot93 -> sub_A32A90"
+   },
+   {
+    "opcode": 6602,
+    "case": 101,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A35060",
+    "detail": "vcall+376 slot94 -> sub_A35060"
+   },
+   {
+    "opcode": 6603,
+    "case": 102,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A35800",
+    "detail": "vcall+384 slot96 -> sub_A35800"
+   },
+   {
+    "opcode": 6604,
+    "case": 103,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A35DF0",
+    "detail": "vcall+388 slot97 -> sub_A35DF0"
+   },
+   {
+    "opcode": 6605,
+    "case": 104,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A361A0",
+    "detail": "vcall+392 slot98 -> sub_A361A0"
+   },
+   {
+    "opcode": 6606,
+    "case": 105,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A368B0",
+    "detail": "vcall+408 slot102 -> sub_A368B0"
+   },
+   {
+    "opcode": 6607,
+    "case": 106,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A37120",
+    "detail": "vcall+420 slot105 -> sub_A37120"
+   },
+   {
+    "opcode": 6608,
+    "case": 107,
+    "base": 6501,
+    "handler": "sub_A371B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6609,
+    "case": 108,
+    "base": 6501,
+    "handler": "sub_A37510",
+    "detail": "call"
+   },
+   {
+    "opcode": 6610,
+    "case": 109,
+    "base": 6501,
+    "handler": "sub_A360C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6611,
+    "case": 110,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A34AC0",
+    "detail": "vcall+380 slot95 -> sub_A34AC0"
+   },
+   {
+    "opcode": 6612,
+    "case": 111,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A363B0",
+    "detail": "vcall+428 slot107 -> sub_A363B0"
+   },
+   {
+    "opcode": 6614,
+    "case": 113,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A36C90",
+    "detail": "vcall+416 slot104 -> sub_A36C90"
+   },
+   {
+    "opcode": 6615,
+    "case": 114,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A36AB0",
+    "detail": "vcall+412 slot103 -> sub_A36AB0"
+   },
+   {
+    "opcode": 6616,
+    "case": 115,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A36680",
+    "detail": "vcall+400 slot100 -> sub_A36680"
+   },
+   {
+    "opcode": 6617,
+    "case": 116,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A36280",
+    "detail": "vcall+396 slot99 -> sub_A36280"
+   },
+   {
+    "opcode": 6618,
+    "case": 117,
+    "base": 6501,
+    "handler": "sub_A36E80",
+    "detail": "call"
+   },
+   {
+    "opcode": 6619,
+    "case": 118,
+    "base": 6501,
+    "handler": "sub_A31C90",
+    "detail": "call"
+   },
+   {
+    "opcode": 6625,
+    "case": 124,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A36570",
+    "detail": "vcall+424 slot106 -> sub_A36570"
+   },
+   {
+    "opcode": 6629,
+    "case": 128,
+    "base": 6501,
+    "handler": "sub_A364C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6630,
+    "case": 129,
+    "base": 6501,
+    "handler": "sub_A36F70",
+    "detail": "call"
+   },
+   {
+    "opcode": 6631,
+    "case": 130,
+    "base": 6501,
+    "handler": "CLogicLayer_Game::sub_A367C0",
+    "detail": "vcall+404 slot101 -> sub_A367C0"
+   },
+   {
+    "opcode": 6640,
+    "case": 139,
+    "base": 6501,
+    "handler": "sub_A37200",
+    "detail": "call"
+   },
+   {
+    "opcode": 6661,
+    "case": 160,
+    "base": 6501,
+    "handler": "sub_A29E20",
+    "detail": "call"
+   },
+   {
+    "opcode": 6706,
+    "case": 205,
+    "base": 6501,
+    "handler": "sub_C6F260",
+    "detail": "call"
+   },
+   {
+    "opcode": 6707,
+    "case": 206,
+    "base": 6501,
+    "handler": "sub_A31A50",
+    "detail": "call"
+   },
+   {
+    "opcode": 6708,
+    "case": 207,
+    "base": 6501,
+    "handler": "sub_A3A220",
+    "detail": "call"
+   },
+   {
+    "opcode": 20005,
+    "case": 20005,
+    "base": 0,
+    "handler": "sub_A27E80",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 20006,
+    "case": 20006,
+    "base": 0,
+    "handler": "sub_A27F70",
+    "detail": "call(if==)"
+   }
+  ]
+ },
+ "00989D30": {
+  "label": "CLogicLayer_GamePractice",
+  "fn": "CLogicLayer_GamePractice::sub_989D30",
+  "vtable": "0x10AD484",
+  "switch_var": [
+   "a2"
+  ],
+  "entries": [
+   {
+    "opcode": 1001,
+    "case": 1001,
+    "base": 0,
+    "handler": "sub_A1B370",
+    "detail": "call"
+   },
+   {
+    "opcode": 1003,
+    "case": 1003,
+    "base": 0,
+    "handler": "sub_A245B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1004,
+    "case": 1004,
+    "base": 0,
+    "handler": "sub_A24A60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1007,
+    "case": 1007,
+    "base": 0,
+    "handler": "sub_A1C150",
+    "detail": "call"
+   },
+   {
+    "opcode": 1008,
+    "case": 1008,
+    "base": 0,
+    "handler": "sub_A1D820",
+    "detail": "call"
+   },
+   {
+    "opcode": 1009,
+    "case": 1009,
+    "base": 0,
+    "handler": "sub_A24DB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1011,
+    "case": 1011,
+    "base": 0,
+    "handler": "sub_A1E4E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1012,
+    "case": 1012,
+    "base": 0,
+    "handler": "sub_A20270",
+    "detail": "call"
+   },
+   {
+    "opcode": 1013,
+    "case": 1013,
+    "base": 0,
+    "handler": "sub_A1B970",
+    "detail": "call"
+   },
+   {
+    "opcode": 1015,
+    "case": 1015,
+    "base": 0,
+    "handler": "sub_A25100",
+    "detail": "call"
+   },
+   {
+    "opcode": 1016,
+    "case": 1016,
+    "base": 0,
+    "handler": "sub_A1F000",
+    "detail": "call"
+   },
+   {
+    "opcode": 1017,
+    "case": 1017,
+    "base": 0,
+    "handler": "sub_A1EA60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1018,
+    "case": 1018,
+    "base": 0,
+    "handler": "sub_A1FA00",
+    "detail": "call"
+   },
+   {
+    "opcode": 1019,
+    "case": 1019,
+    "base": 0,
+    "handler": "sub_A1FEE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1020,
+    "case": 1020,
+    "base": 0,
+    "handler": "sub_A20610",
+    "detail": "call"
+   },
+   {
+    "opcode": 1021,
+    "case": 1021,
+    "base": 0,
+    "handler": "sub_A20AF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1022,
+    "case": 1022,
+    "base": 0,
+    "handler": "sub_A20EE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1023,
+    "case": 1023,
+    "base": 0,
+    "handler": "sub_A21270",
+    "detail": "call"
+   },
+   {
+    "opcode": 1024,
+    "case": 1024,
+    "base": 0,
+    "handler": "sub_A215E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1025,
+    "case": 1025,
+    "base": 0,
+    "handler": "sub_A21CB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1026,
+    "case": 1026,
+    "base": 0,
+    "handler": "sub_A22300",
+    "detail": "call"
+   },
+   {
+    "opcode": 1027,
+    "case": 1027,
+    "base": 0,
+    "handler": "sub_A22860",
+    "detail": "call"
+   },
+   {
+    "opcode": 1028,
+    "case": 1028,
+    "base": 0,
+    "handler": "sub_A1B640",
+    "detail": "call"
+   },
+   {
+    "opcode": 1029,
+    "case": 1029,
+    "base": 0,
+    "handler": "sub_A1D3A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1030,
+    "case": 1030,
+    "base": 0,
+    "handler": "sub_A1C4F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1031,
+    "case": 1031,
+    "base": 0,
+    "handler": "sub_A23BE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1032,
+    "case": 1032,
+    "base": 0,
+    "handler": "sub_A23EA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1033,
+    "case": 1033,
+    "base": 0,
+    "handler": "sub_A240E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1034,
+    "case": 1034,
+    "base": 0,
+    "handler": "sub_A1C7D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1035,
+    "case": 1035,
+    "base": 0,
+    "handler": "sub_A1AFB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1038,
+    "case": 1038,
+    "base": 0,
+    "handler": "sub_A1D1A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1039,
+    "case": 1039,
+    "base": 0,
+    "handler": "sub_A22560",
+    "detail": "call"
+   },
+   {
+    "opcode": 1040,
+    "case": 1040,
+    "base": 0,
+    "handler": "sub_A21950",
+    "detail": "call"
+   },
+   {
+    "opcode": 1041,
+    "case": 1041,
+    "base": 0,
+    "handler": "sub_A1BCA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1042,
+    "case": 1042,
+    "base": 0,
+    "handler": "sub_A1DD10",
+    "detail": "call"
+   },
+   {
+    "opcode": 1043,
+    "case": 1043,
+    "base": 0,
+    "handler": "sub_A21FA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1044,
+    "case": 1044,
+    "base": 0,
+    "handler": "sub_A1E0C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1101,
+    "case": 1101,
+    "base": 0,
+    "handler": "sub_A30320",
+    "detail": "call"
+   },
+   {
+    "opcode": 1102,
+    "case": 1102,
+    "base": 0,
+    "handler": "sub_A30B50",
+    "detail": "call"
+   },
+   {
+    "opcode": 1103,
+    "case": 1103,
+    "base": 0,
+    "handler": "sub_A30BF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1231,
+    "case": 1231,
+    "base": 0,
+    "handler": "sub_A39030",
+    "detail": "call"
+   },
+   {
+    "opcode": 1241,
+    "case": 1241,
+    "base": 0,
+    "handler": "sub_A394C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1242,
+    "case": 1242,
+    "base": 0,
+    "handler": "sub_A1F390",
+    "detail": "call"
+   },
+   {
+    "opcode": 1300,
+    "case": 1300,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_989B00",
+    "detail": "vcall+244 slot61 -> sub_989B00"
+   },
+   {
+    "opcode": 1305,
+    "case": 1305,
+    "base": 0,
+    "handler": "sub_A391E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6500,
+    "case": 6500,
+    "base": 0,
+    "handler": "sub_A25270",
+    "detail": "call"
+   },
+   {
+    "opcode": 6501,
+    "case": 6501,
+    "base": 0,
+    "handler": "sub_A25200",
+    "detail": "call"
+   },
+   {
+    "opcode": 6601,
+    "case": 6601,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_9A0FE0",
+    "detail": "vcall+372 slot93 -> sub_9A0FE0"
+   },
+   {
+    "opcode": 6602,
+    "case": 6602,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_9A2600",
+    "detail": "vcall+376 slot94 -> sub_9A2600"
+   },
+   {
+    "opcode": 6603,
+    "case": 6603,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_99FB30",
+    "detail": "vcall+384 slot96 -> sub_99FB30"
+   },
+   {
+    "opcode": 6604,
+    "case": 6604,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_9A2840",
+    "detail": "vcall+388 slot97 -> sub_9A2840"
+   },
+   {
+    "opcode": 6605,
+    "case": 6605,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_9A28F0",
+    "detail": "vcall+392 slot98 -> sub_9A28F0"
+   },
+   {
+    "opcode": 6606,
+    "case": 6606,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_9A2990",
+    "detail": "vcall+408 slot102 -> sub_9A2990"
+   },
+   {
+    "opcode": 6607,
+    "case": 6607,
+    "base": 0,
+    "handler": "CLogicLayer_GamePractice::sub_99FDD0",
+    "detail": "vcall+420 slot105 -> sub_99FDD0"
+   },
+   {
+    "opcode": 6608,
+    "case": 6608,
+    "base": 0,
+    "handler": "sub_A371B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6609,
+    "case": 6609,
+    "base": 0,
+    "handler": "sub_A37510",
+    "detail": "call"
+   },
+   {
+    "opcode": 6706,
+    "case": 6706,
+    "base": 0,
+    "handler": "sub_C6F260",
+    "detail": "call"
+   },
+   {
+    "opcode": 6707,
+    "case": 6707,
+    "base": 0,
+    "handler": "sub_A31A50",
+    "detail": "call"
+   }
+  ]
+ },
+ "00979E30": {
+  "label": "CLogicLayer_GamePlayGround",
+  "fn": "CLogicLayer_GamePlayGround::sub_979E30",
+  "vtable": "0x10ACF9C",
+  "switch_var": [
+   "a2"
+  ],
+  "entries": [
+   {
+    "opcode": 1001,
+    "case": 1001,
+    "base": 0,
+    "handler": "sub_A1B370",
+    "detail": "call"
+   },
+   {
+    "opcode": 1003,
+    "case": 1003,
+    "base": 0,
+    "handler": "sub_A245B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1004,
+    "case": 1004,
+    "base": 0,
+    "handler": "sub_A24A60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1007,
+    "case": 1007,
+    "base": 0,
+    "handler": "sub_A1C150",
+    "detail": "call"
+   },
+   {
+    "opcode": 1008,
+    "case": 1008,
+    "base": 0,
+    "handler": "sub_A1D820",
+    "detail": "call"
+   },
+   {
+    "opcode": 1009,
+    "case": 1009,
+    "base": 0,
+    "handler": "sub_A24DB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1011,
+    "case": 1011,
+    "base": 0,
+    "handler": "sub_A1E4E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1012,
+    "case": 1012,
+    "base": 0,
+    "handler": "sub_A20270",
+    "detail": "call"
+   },
+   {
+    "opcode": 1013,
+    "case": 1013,
+    "base": 0,
+    "handler": "sub_A1B970",
+    "detail": "call"
+   },
+   {
+    "opcode": 1015,
+    "case": 1015,
+    "base": 0,
+    "handler": "sub_A25100",
+    "detail": "call"
+   },
+   {
+    "opcode": 1016,
+    "case": 1016,
+    "base": 0,
+    "handler": "sub_A1F000",
+    "detail": "call"
+   },
+   {
+    "opcode": 1017,
+    "case": 1017,
+    "base": 0,
+    "handler": "sub_A1EA60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1018,
+    "case": 1018,
+    "base": 0,
+    "handler": "sub_A1FA00",
+    "detail": "call"
+   },
+   {
+    "opcode": 1019,
+    "case": 1019,
+    "base": 0,
+    "handler": "sub_A1FEE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1020,
+    "case": 1020,
+    "base": 0,
+    "handler": "sub_A20610",
+    "detail": "call"
+   },
+   {
+    "opcode": 1021,
+    "case": 1021,
+    "base": 0,
+    "handler": "sub_A20AF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1022,
+    "case": 1022,
+    "base": 0,
+    "handler": "sub_A20EE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1023,
+    "case": 1023,
+    "base": 0,
+    "handler": "sub_A21270",
+    "detail": "call"
+   },
+   {
+    "opcode": 1024,
+    "case": 1024,
+    "base": 0,
+    "handler": "sub_A215E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1025,
+    "case": 1025,
+    "base": 0,
+    "handler": "sub_A21CB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1026,
+    "case": 1026,
+    "base": 0,
+    "handler": "sub_A22300",
+    "detail": "call"
+   },
+   {
+    "opcode": 1027,
+    "case": 1027,
+    "base": 0,
+    "handler": "sub_A22860",
+    "detail": "call"
+   },
+   {
+    "opcode": 1028,
+    "case": 1028,
+    "base": 0,
+    "handler": "sub_A1B640",
+    "detail": "call"
+   },
+   {
+    "opcode": 1029,
+    "case": 1029,
+    "base": 0,
+    "handler": "sub_A1D3A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1030,
+    "case": 1030,
+    "base": 0,
+    "handler": "sub_A1C4F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1031,
+    "case": 1031,
+    "base": 0,
+    "handler": "sub_A23BE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1032,
+    "case": 1032,
+    "base": 0,
+    "handler": "sub_A23EA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1033,
+    "case": 1033,
+    "base": 0,
+    "handler": "sub_A240E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1034,
+    "case": 1034,
+    "base": 0,
+    "handler": "sub_A1C7D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1035,
+    "case": 1035,
+    "base": 0,
+    "handler": "sub_A1AFB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1038,
+    "case": 1038,
+    "base": 0,
+    "handler": "sub_A1D1A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1039,
+    "case": 1039,
+    "base": 0,
+    "handler": "sub_A22560",
+    "detail": "call"
+   },
+   {
+    "opcode": 1040,
+    "case": 1040,
+    "base": 0,
+    "handler": "sub_A21950",
+    "detail": "call"
+   },
+   {
+    "opcode": 1041,
+    "case": 1041,
+    "base": 0,
+    "handler": "sub_A1BCA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1042,
+    "case": 1042,
+    "base": 0,
+    "handler": "sub_A1DD10",
+    "detail": "call"
+   },
+   {
+    "opcode": 1043,
+    "case": 1043,
+    "base": 0,
+    "handler": "sub_A21FA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1044,
+    "case": 1044,
+    "base": 0,
+    "handler": "sub_A1E0C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1045,
+    "case": 1045,
+    "base": 0,
+    "handler": "sub_A1DE50",
+    "detail": "call"
+   },
+   {
+    "opcode": 1046,
+    "case": 1046,
+    "base": 0,
+    "handler": "sub_A38F80",
+    "detail": "call"
+   },
+   {
+    "opcode": 1101,
+    "case": 1101,
+    "base": 0,
+    "handler": "sub_97EB90",
+    "detail": "call"
+   },
+   {
+    "opcode": 1102,
+    "case": 1102,
+    "base": 0,
+    "handler": "sub_A30B50",
+    "detail": "call"
+   },
+   {
+    "opcode": 1103,
+    "case": 1103,
+    "base": 0,
+    "handler": "sub_97F360",
+    "detail": "call"
+   },
+   {
+    "opcode": 1231,
+    "case": 1231,
+    "base": 0,
+    "handler": "sub_A39030",
+    "detail": "call"
+   },
+   {
+    "opcode": 1241,
+    "case": 1241,
+    "base": 0,
+    "handler": "sub_A394C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1242,
+    "case": 1242,
+    "base": 0,
+    "handler": "sub_A1F390",
+    "detail": "call"
+   },
+   {
+    "opcode": 1305,
+    "case": 1305,
+    "base": 0,
+    "handler": "sub_A391E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6500,
+    "case": 6500,
+    "base": 0,
+    "handler": "sub_A25270",
+    "detail": "call"
+   },
+   {
+    "opcode": 6501,
+    "case": 6501,
+    "base": 0,
+    "handler": "sub_A25200",
+    "detail": "call"
+   },
+   {
+    "opcode": 6601,
+    "case": 6601,
+    "base": 0,
+    "handler": "CLogicLayer_GamePlayGround::sub_97FB00",
+    "detail": "vcall+372 slot93 -> sub_97FB00"
+   },
+   {
+    "opcode": 6602,
+    "case": 6602,
+    "base": 0,
+    "handler": "CLogicLayer_GamePlayGround::sub_981250",
+    "detail": "vcall+376 slot94 -> sub_981250"
+   },
+   {
+    "opcode": 6603,
+    "case": 6603,
+    "base": 0,
+    "handler": "CLogicLayer_Game::sub_A35800",
+    "detail": "vcall+384 slot96 -> sub_A35800"
+   },
+   {
+    "opcode": 6604,
+    "case": 6604,
+    "base": 0,
+    "handler": "CLogicLayer_Game::sub_A35DF0",
+    "detail": "vcall+388 slot97 -> sub_A35DF0"
+   },
+   {
+    "opcode": 6605,
+    "case": 6605,
+    "base": 0,
+    "handler": "CLogicLayer_Game::sub_A361A0",
+    "detail": "vcall+392 slot98 -> sub_A361A0"
+   },
+   {
+    "opcode": 6606,
+    "case": 6606,
+    "base": 0,
+    "handler": "CLogicLayer_Game::sub_A368B0",
+    "detail": "vcall+408 slot102 -> sub_A368B0"
+   },
+   {
+    "opcode": 6607,
+    "case": 6607,
+    "base": 0,
+    "handler": "CLogicLayer_Game::sub_A37120",
+    "detail": "vcall+420 slot105 -> sub_A37120"
+   },
+   {
+    "opcode": 6608,
+    "case": 6608,
+    "base": 0,
+    "handler": "sub_A371B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6609,
+    "case": 6609,
+    "base": 0,
+    "handler": "sub_A37510",
+    "detail": "call"
+   },
+   {
+    "opcode": 6620,
+    "case": 6620,
+    "base": 0,
+    "handler": "sub_981F00",
+    "detail": "call"
+   },
+   {
+    "opcode": 6621,
+    "case": 6621,
+    "base": 0,
+    "handler": "sub_981850",
+    "detail": "call"
+   },
+   {
+    "opcode": 6622,
+    "case": 6622,
+    "base": 0,
+    "handler": "sub_9817C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6632,
+    "case": 6632,
+    "base": 0,
+    "handler": "sub_981F70",
+    "detail": "call"
+   },
+   {
+    "opcode": 6633,
+    "case": 6633,
+    "base": 0,
+    "handler": "sub_932D70",
+    "detail": "call"
+   },
+   {
+    "opcode": 6706,
+    "case": 6706,
+    "base": 0,
+    "handler": "sub_C6F260",
+    "detail": "call"
+   }
+  ]
+ },
+ "00A4BE60": {
+  "label": "RecvGame_sub_A4BE60",
+  "fn": "sub_A4BE60",
+  "vtable": null,
+  "switch_var": [
+   "v2"
+  ],
+  "entries": [
+   {
+    "opcode": 1000,
+    "case": 1000,
+    "base": 0,
+    "handler": "sub_A4E430",
+    "detail": "call"
+   },
+   {
+    "opcode": 1001,
+    "case": 1001,
+    "base": 0,
+    "handler": "sub_A4E620",
+    "detail": "call"
+   },
+   {
+    "opcode": 1003,
+    "case": 1003,
+    "base": 0,
+    "handler": "sub_A4ECB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1004,
+    "case": 1004,
+    "base": 0,
+    "handler": "sub_A4F3E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1007,
+    "case": 1007,
+    "base": 0,
+    "handler": "sub_A4F950",
+    "detail": "call"
+   },
+   {
+    "opcode": 1008,
+    "case": 1008,
+    "base": 0,
+    "handler": "sub_A50180",
+    "detail": "call"
+   },
+   {
+    "opcode": 1009,
+    "case": 1009,
+    "base": 0,
+    "handler": "sub_A50C40",
+    "detail": "call"
+   },
+   {
+    "opcode": 1011,
+    "case": 1011,
+    "base": 0,
+    "handler": "sub_A512D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1012,
+    "case": 1012,
+    "base": 0,
+    "handler": "sub_A52810",
+    "detail": "call"
+   },
+   {
+    "opcode": 1013,
+    "case": 1013,
+    "base": 0,
+    "handler": "sub_A56980",
+    "detail": "call"
+   },
+   {
+    "opcode": 1015,
+    "case": 1015,
+    "base": 0,
+    "handler": "sub_A57590",
+    "detail": "call"
+   },
+   {
+    "opcode": 1016,
+    "case": 1016,
+    "base": 0,
+    "handler": "sub_A55C20",
+    "detail": "call"
+   },
+   {
+    "opcode": 1017,
+    "case": 1017,
+    "base": 0,
+    "handler": "sub_A56210",
+    "detail": "call"
+   },
+   {
+    "opcode": 1018,
+    "case": 1018,
+    "base": 0,
+    "handler": "sub_A51AC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1019,
+    "case": 1019,
+    "base": 0,
+    "handler": "sub_A52CC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1020,
+    "case": 1020,
+    "base": 0,
+    "handler": "sub_A52FA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1021,
+    "case": 1021,
+    "base": 0,
+    "handler": "sub_A556D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1022,
+    "case": 1022,
+    "base": 0,
+    "handler": "sub_A53220",
+    "detail": "call"
+   },
+   {
+    "opcode": 1023,
+    "case": 1023,
+    "base": 0,
+    "handler": "sub_A534A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1024,
+    "case": 1024,
+    "base": 0,
+    "handler": "sub_A536E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1025,
+    "case": 1025,
+    "base": 0,
+    "handler": "sub_A53B60",
+    "detail": "call"
+   },
+   {
+    "opcode": 1026,
+    "case": 1026,
+    "base": 0,
+    "handler": "sub_A54090",
+    "detail": "call"
+   },
+   {
+    "opcode": 1027,
+    "case": 1027,
+    "base": 0,
+    "handler": "sub_A542D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1028,
+    "case": 1028,
+    "base": 0,
+    "handler": "sub_A4E9A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1031,
+    "case": 1031,
+    "base": 0,
+    "handler": "sub_A54CB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1032,
+    "case": 1032,
+    "base": 0,
+    "handler": "sub_A54FB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1033,
+    "case": 1033,
+    "base": 0,
+    "handler": "sub_A55090",
+    "detail": "call"
+   },
+   {
+    "opcode": 1034,
+    "case": 1034,
+    "base": 0,
+    "handler": "sub_A55450",
+    "detail": "call"
+   },
+   {
+    "opcode": 1035,
+    "case": 1035,
+    "base": 0,
+    "handler": "sub_A55250",
+    "detail": "call"
+   },
+   {
+    "opcode": 1038,
+    "case": 1038,
+    "base": 0,
+    "handler": "sub_A4CB90",
+    "detail": "call"
+   },
+   {
+    "opcode": 1039,
+    "case": 1039,
+    "base": 0,
+    "handler": "sub_A4C790",
+    "detail": "call"
+   },
+   {
+    "opcode": 1040,
+    "case": 1040,
+    "base": 0,
+    "handler": "sub_A53920",
+    "detail": "call"
+   },
+   {
+    "opcode": 1041,
+    "case": 1041,
+    "base": 0,
+    "handler": "sub_A57020",
+    "detail": "call"
+   },
+   {
+    "opcode": 1042,
+    "case": 1042,
+    "base": 0,
+    "handler": "sub_A54550",
+    "detail": "call"
+   },
+   {
+    "opcode": 1043,
+    "case": 1043,
+    "base": 0,
+    "handler": "sub_A53E50",
+    "detail": "call"
+   },
+   {
+    "opcode": 1044,
+    "case": 1044,
+    "base": 0,
+    "handler": "sub_A54A30",
+    "detail": "call"
+   },
+   {
+    "opcode": 1045,
+    "case": 1045,
+    "base": 0,
+    "handler": "sub_A547D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1046,
+    "case": 1046,
+    "base": 0,
+    "handler": "sub_A54900",
+    "detail": "call"
+   },
+   {
+    "opcode": 1047,
+    "case": 1047,
+    "base": 0,
+    "handler": "sub_A59970",
+    "detail": "call"
+   },
+   {
+    "opcode": 1060,
+    "case": 1060,
+    "base": 0,
+    "handler": "sub_A55330",
+    "detail": "call"
+   },
+   {
+    "opcode": 1101,
+    "case": 1101,
+    "base": 0,
+    "handler": "sub_A4DA90",
+    "detail": "call"
+   },
+   {
+    "opcode": 1102,
+    "case": 1102,
+    "base": 0,
+    "handler": "sub_A4E2A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1103,
+    "case": 1103,
+    "base": 0,
+    "handler": "sub_A4DEE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1200,
+    "case": 1200,
+    "base": 0,
+    "handler": "sub_A572F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1230,
+    "case": 1230,
+    "base": 0,
+    "handler": "sub_A4CEE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1240,
+    "case": 1240,
+    "base": 0,
+    "handler": "sub_A4D080",
+    "detail": "call"
+   },
+   {
+    "opcode": 1242,
+    "case": 1242,
+    "base": 0,
+    "handler": "sub_A4D190",
+    "detail": "call"
+   },
+   {
+    "opcode": 1243,
+    "case": 1243,
+    "base": 0,
+    "handler": "sub_A4D450",
+    "detail": "call"
+   },
+   {
+    "opcode": 1244,
+    "case": 1244,
+    "base": 0,
+    "handler": "sub_A4C900",
+    "detail": "call"
+   },
+   {
+    "opcode": 1245,
+    "case": 1245,
+    "base": 0,
+    "handler": "sub_A4CA70",
+    "detail": "call"
+   },
+   {
+    "opcode": 1300,
+    "case": 1300,
+    "base": 0,
+    "handler": "sub_A4D770",
+    "detail": "call"
+   },
+   {
+    "opcode": 1301,
+    "case": 1301,
+    "base": 0,
+    "handler": "sub_A487C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 1304,
+    "case": 1304,
+    "base": 0,
+    "handler": "sub_A4CFA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 5014,
+    "case": 5014,
+    "base": 0,
+    "handler": "sub_A58DE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 5015,
+    "case": 5015,
+    "base": 0,
+    "handler": "sub_A58E00",
+    "detail": "call"
+   },
+   {
+    "opcode": 6612,
+    "case": 6612,
+    "base": 0,
+    "handler": "sub_A48700",
+    "detail": "call"
+   },
+   {
+    "opcode": 6613,
+    "case": 6613,
+    "base": 0,
+    "handler": "sub_A487A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6619,
+    "case": 6619,
+    "base": 0,
+    "handler": "sub_A485D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6620,
+    "case": 6620,
+    "base": 0,
+    "handler": "sub_A57FF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6621,
+    "case": 6621,
+    "base": 0,
+    "handler": "sub_A58460",
+    "detail": "call"
+   },
+   {
+    "opcode": 6622,
+    "case": 6622,
+    "base": 0,
+    "handler": "sub_A58580",
+    "detail": "call"
+   },
+   {
+    "opcode": 6625,
+    "case": 6625,
+    "base": 0,
+    "handler": "sub_A48660",
+    "detail": "call"
+   },
+   {
+    "opcode": 6627,
+    "case": 6627,
+    "base": 0,
+    "handler": "sub_A4CAA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6628,
+    "case": 6628,
+    "base": 0,
+    "handler": "sub_A4CAD0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6632,
+    "case": 6632,
+    "base": 0,
+    "handler": "sub_A58360",
+    "detail": "call"
+   },
+   {
+    "opcode": 6633,
+    "case": 6633,
+    "base": 0,
+    "handler": "sub_A580D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6660,
+    "case": 6660,
+    "base": 0,
+    "handler": "sub_A4C9B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6702,
+    "case": 6702,
+    "base": 0,
+    "handler": "sub_A481F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6703,
+    "case": 6703,
+    "base": 0,
+    "handler": "sub_A47FA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6704,
+    "case": 6704,
+    "base": 0,
+    "handler": "sub_A480B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6705,
+    "case": 6705,
+    "base": 0,
+    "handler": "sub_A48180",
+    "detail": "call"
+   },
+   {
+    "opcode": 20005,
+    "case": 20005,
+    "base": 0,
+    "handler": "sub_A4CDC0",
+    "detail": "call"
+   }
+  ]
+ },
+ "00A60CD0": {
+  "label": "CLogicLayer_VSLobby",
+  "fn": "sub_A60CD0",
+  "vtable": null,
+  "switch_var": [
+   "v8"
+  ],
+  "entries": [
+   {
+    "opcode": 1024,
+    "case": 1024,
+    "base": 0,
+    "handler": "sub_A71AC0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 4014,
+    "case": 4014,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172(if==)"
+   },
+   {
+    "opcode": 5002,
+    "case": 5002,
+    "base": 0,
+    "handler": "sub_A68840",
+    "detail": "call"
+   },
+   {
+    "opcode": 5032,
+    "case": 5032,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 5034,
+    "case": 5034,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 5046,
+    "case": 5046,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 5051,
+    "case": 5051,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 5314,
+    "case": 5314,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 5317,
+    "case": 5317,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 5552,
+    "case": 5552,
+    "base": 0,
+    "handler": "sub_A68700",
+    "detail": "call"
+   },
+   {
+    "opcode": 5562,
+    "case": 5562,
+    "base": 0,
+    "handler": "sub_A687F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6007,
+    "case": 6007,
+    "base": 0,
+    "handler": "sub_A6C920",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6009,
+    "case": 6009,
+    "base": 0,
+    "handler": "sub_A72440",
+    "detail": "call"
+   },
+   {
+    "opcode": 6017,
+    "case": 6017,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6025,
+    "case": 6025,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6026,
+    "case": 6026,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6030,
+    "case": 6030,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6033,
+    "case": 6033,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6039,
+    "case": 6039,
+    "base": 0,
+    "handler": "sub_A6C560",
+    "detail": "call"
+   },
+   {
+    "opcode": 6041,
+    "case": 6041,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6047,
+    "case": 6047,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6054,
+    "case": 6054,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6055,
+    "case": 6055,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6056,
+    "case": 6056,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6057,
+    "case": 6057,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6076,
+    "case": 6076,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6077,
+    "case": 6077,
+    "base": 0,
+    "handler": "sub_A65CA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6082,
+    "case": 6082,
+    "base": 0,
+    "handler": "sub_A72F90",
+    "detail": "call"
+   },
+   {
+    "opcode": 6084,
+    "case": 6084,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6110,
+    "case": 6110,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6122,
+    "case": 6122,
+    "base": 0,
+    "handler": "sub_A71A60",
+    "detail": "call"
+   },
+   {
+    "opcode": 6132,
+    "case": 6132,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6140,
+    "case": 6140,
+    "base": 0,
+    "handler": "sub_A65D30",
+    "detail": "call"
+   },
+   {
+    "opcode": 6142,
+    "case": 6142,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6144,
+    "case": 6144,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6146,
+    "case": 6146,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6171,
+    "case": 6171,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6186,
+    "case": 6186,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6222,
+    "case": 6222,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6300,
+    "case": 6300,
+    "base": 0,
+    "handler": "sub_A72440",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6301,
+    "case": 6301,
+    "base": 0,
+    "handler": "sub_A73C50",
+    "detail": "call"
+   },
+   {
+    "opcode": 6302,
+    "case": 6302,
+    "base": 0,
+    "handler": "sub_A73E00",
+    "detail": "call"
+   },
+   {
+    "opcode": 6311,
+    "case": 6311,
+    "base": 0,
+    "handler": "sub_A65C40",
+    "detail": "call"
+   },
+   {
+    "opcode": 6331,
+    "case": 6331,
+    "base": 0,
+    "handler": "sub_A66810",
+    "detail": "call"
+   },
+   {
+    "opcode": 6336,
+    "case": 6336,
+    "base": 0,
+    "handler": "sub_A665F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6340,
+    "case": 6340,
+    "base": 0,
+    "handler": "sub_A665A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6344,
+    "case": 6344,
+    "base": 0,
+    "handler": "sub_A672D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6346,
+    "case": 6346,
+    "base": 0,
+    "handler": "sub_A679D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6348,
+    "case": 6348,
+    "base": 0,
+    "handler": "sub_A670C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6350,
+    "case": 6350,
+    "base": 0,
+    "handler": "sub_A677C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6381,
+    "case": 6381,
+    "base": 0,
+    "handler": "sub_A67EC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6383,
+    "case": 6383,
+    "base": 0,
+    "handler": "sub_A68290",
+    "detail": "call"
+   },
+   {
+    "opcode": 6390,
+    "case": 6390,
+    "base": 0,
+    "handler": "sub_A68380",
+    "detail": "call"
+   },
+   {
+    "opcode": 6392,
+    "case": 6392,
+    "base": 0,
+    "handler": "sub_A685E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6753,
+    "case": 6753,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6757,
+    "case": 6757,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6758,
+    "case": 6758,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6760,
+    "case": 6760,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6762,
+    "case": 6762,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6763,
+    "case": 6763,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6803,
+    "case": 6803,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6807,
+    "case": 6807,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6827,
+    "case": 6827,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 6828,
+    "case": 6828,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7018,
+    "case": 7018,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7025,
+    "case": 7025,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7092,
+    "case": 7092,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7094,
+    "case": 7094,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7095,
+    "case": 7095,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7097,
+    "case": 7097,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7108,
+    "case": 7108,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7112,
+    "case": 7112,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7301,
+    "case": 7301,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7304,
+    "case": 7304,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 7420,
+    "case": 7420,
+    "base": 0,
+    "handler": "sub_A6C3C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 7422,
+    "case": 7422,
+    "base": 0,
+    "handler": "sub_A6C490",
+    "detail": "call"
+   },
+   {
+    "opcode": 8006,
+    "case": 8006,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8008,
+    "case": 8008,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8010,
+    "case": 8010,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8014,
+    "case": 8014,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8017,
+    "case": 8017,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8020,
+    "case": 8020,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8024,
+    "case": 8024,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8028,
+    "case": 8028,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8066,
+    "case": 8066,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8072,
+    "case": 8072,
+    "base": 0,
+    "handler": "sub_A74120",
+    "detail": "call"
+   },
+   {
+    "opcode": 8304,
+    "case": 8304,
+    "base": 0,
+    "handler": "sub_A73FE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 8306,
+    "case": 8306,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8309,
+    "case": 8309,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8362,
+    "case": 8362,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8363,
+    "case": 8363,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8365,
+    "case": 8365,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8367,
+    "case": 8367,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8370,
+    "case": 8370,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8372,
+    "case": 8372,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8373,
+    "case": 8373,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8375,
+    "case": 8375,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8377,
+    "case": 8377,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8378,
+    "case": 8378,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8381,
+    "case": 8381,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8385,
+    "case": 8385,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8387,
+    "case": 8387,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8388,
+    "case": 8388,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8390,
+    "case": 8390,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8392,
+    "case": 8392,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8394,
+    "case": 8394,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8395,
+    "case": 8395,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8397,
+    "case": 8397,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8398,
+    "case": 8398,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8399,
+    "case": 8399,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8400,
+    "case": 8400,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8401,
+    "case": 8401,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8403,
+    "case": 8403,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8404,
+    "case": 8404,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8407,
+    "case": 8407,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8410,
+    "case": 8410,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8413,
+    "case": 8413,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8414,
+    "case": 8414,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8417,
+    "case": 8417,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8418,
+    "case": 8418,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8419,
+    "case": 8419,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8421,
+    "case": 8421,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8422,
+    "case": 8422,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8424,
+    "case": 8424,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8426,
+    "case": 8426,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8430,
+    "case": 8430,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8431,
+    "case": 8431,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8432,
+    "case": 8432,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8450,
+    "case": 8450,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8496,
+    "case": 8496,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8551,
+    "case": 8551,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8610,
+    "case": 8610,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8613,
+    "case": 8613,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8614,
+    "case": 8614,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8615,
+    "case": 8615,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8701,
+    "case": 8701,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8703,
+    "case": 8703,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8711,
+    "case": 8711,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8713,
+    "case": 8713,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8725,
+    "case": 8725,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8727,
+    "case": 8727,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 8760,
+    "case": 8760,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9101,
+    "case": 9101,
+    "base": 0,
+    "handler": "sub_A65B80",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 9111,
+    "case": 9111,
+    "base": 0,
+    "handler": "sub_A6A040",
+    "detail": "call"
+   },
+   {
+    "opcode": 9120,
+    "case": 9120,
+    "base": 0,
+    "handler": "sub_A69E60",
+    "detail": "call"
+   },
+   {
+    "opcode": 9132,
+    "case": 9132,
+    "base": 0,
+    "handler": "sub_A6C9E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9135,
+    "case": 9135,
+    "base": 0,
+    "handler": "sub_A6D4D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9136,
+    "case": 9136,
+    "base": 0,
+    "handler": "sub_A6D750",
+    "detail": "call"
+   },
+   {
+    "opcode": 9141,
+    "case": 9141,
+    "base": 0,
+    "handler": "sub_A6E4D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9142,
+    "case": 9142,
+    "base": 0,
+    "handler": "sub_A71950",
+    "detail": "call"
+   },
+   {
+    "opcode": 9143,
+    "case": 9143,
+    "base": 0,
+    "handler": "sub_A71550",
+    "detail": "call"
+   },
+   {
+    "opcode": 9147,
+    "case": 9147,
+    "base": 0,
+    "handler": "sub_A6E770",
+    "detail": "call"
+   },
+   {
+    "opcode": 9157,
+    "case": 9157,
+    "base": 0,
+    "handler": "sub_A68BA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9158,
+    "case": 9158,
+    "base": 0,
+    "handler": "sub_A68E50",
+    "detail": "call"
+   },
+   {
+    "opcode": 9161,
+    "case": 9161,
+    "base": 0,
+    "handler": "sub_A713A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9171,
+    "case": 9171,
+    "base": 0,
+    "handler": "sub_A695A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9177,
+    "case": 9177,
+    "base": 0,
+    "handler": "sub_A697B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9181,
+    "case": 9181,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9185,
+    "case": 9185,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9191,
+    "case": 9191,
+    "base": 0,
+    "handler": "sub_A72240",
+    "detail": "call"
+   },
+   {
+    "opcode": 9195,
+    "case": 9195,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9199,
+    "case": 9199,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9201,
+    "case": 9201,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9211,
+    "case": 9211,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9230,
+    "case": 9230,
+    "base": 0,
+    "handler": "sub_A64E90",
+    "detail": "call"
+   },
+   {
+    "opcode": 9233,
+    "case": 9233,
+    "base": 0,
+    "handler": "sub_A64710",
+    "detail": "call"
+   },
+   {
+    "opcode": 9235,
+    "case": 9235,
+    "base": 0,
+    "handler": "sub_A65900",
+    "detail": "call"
+   },
+   {
+    "opcode": 9237,
+    "case": 9237,
+    "base": 0,
+    "handler": "sub_A65600",
+    "detail": "call"
+   },
+   {
+    "opcode": 9239,
+    "case": 9239,
+    "base": 0,
+    "handler": "sub_A65220",
+    "detail": "call"
+   },
+   {
+    "opcode": 9240,
+    "case": 9240,
+    "base": 0,
+    "handler": "sub_A65470",
+    "detail": "call"
+   },
+   {
+    "opcode": 9242,
+    "case": 9242,
+    "base": 0,
+    "handler": "sub_A64670",
+    "detail": "call"
+   },
+   {
+    "opcode": 9250,
+    "case": 9250,
+    "base": 0,
+    "handler": "sub_A652C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9254,
+    "case": 9254,
+    "base": 0,
+    "handler": "sub_A64480",
+    "detail": "call"
+   },
+   {
+    "opcode": 9256,
+    "case": 9256,
+    "base": 0,
+    "handler": "sub_A65B60",
+    "detail": "call"
+   },
+   {
+    "opcode": 9259,
+    "case": 9259,
+    "base": 0,
+    "handler": "sub_A642D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9261,
+    "case": 9261,
+    "base": 0,
+    "handler": "sub_A62C20",
+    "detail": "call"
+   },
+   {
+    "opcode": 9263,
+    "case": 9263,
+    "base": 0,
+    "handler": "sub_A62DB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9265,
+    "case": 9265,
+    "base": 0,
+    "handler": "sub_A62D50",
+    "detail": "call"
+   },
+   {
+    "opcode": 9267,
+    "case": 9267,
+    "base": 0,
+    "handler": "sub_A6DB20",
+    "detail": "call"
+   },
+   {
+    "opcode": 9269,
+    "case": 9269,
+    "base": 0,
+    "handler": "sub_A62B70",
+    "detail": "call"
+   },
+   {
+    "opcode": 9271,
+    "case": 9271,
+    "base": 0,
+    "handler": "sub_A63450",
+    "detail": "call"
+   },
+   {
+    "opcode": 9273,
+    "case": 9273,
+    "base": 0,
+    "handler": "sub_A63410",
+    "detail": "call"
+   },
+   {
+    "opcode": 9301,
+    "case": 9301,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9303,
+    "case": 9303,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9310,
+    "case": 9310,
+    "base": 0,
+    "handler": "sub_A63EB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9311,
+    "case": 9311,
+    "base": 0,
+    "handler": "sub_A64160",
+    "detail": "call"
+   },
+   {
+    "opcode": 9312,
+    "case": 9312,
+    "base": 0,
+    "handler": "sub_A63D90",
+    "detail": "call"
+   },
+   {
+    "opcode": 9313,
+    "case": 9313,
+    "base": 0,
+    "handler": "sub_A64010",
+    "detail": "call"
+   },
+   {
+    "opcode": 9314,
+    "case": 9314,
+    "base": 0,
+    "handler": "sub_A63F70",
+    "detail": "call"
+   },
+   {
+    "opcode": 9316,
+    "case": 9316,
+    "base": 0,
+    "handler": "sub_A63880",
+    "detail": "call"
+   },
+   {
+    "opcode": 9317,
+    "case": 9317,
+    "base": 0,
+    "handler": "sub_A63930",
+    "detail": "call"
+   },
+   {
+    "opcode": 9318,
+    "case": 9318,
+    "base": 0,
+    "handler": "sub_A635B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9322,
+    "case": 9322,
+    "base": 0,
+    "handler": "sub_A6D930",
+    "detail": "call"
+   },
+   {
+    "opcode": 9326,
+    "case": 9326,
+    "base": 0,
+    "handler": "sub_A6DC20",
+    "detail": "call"
+   },
+   {
+    "opcode": 9327,
+    "case": 9327,
+    "base": 0,
+    "handler": "sub_A6D6C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9330,
+    "case": 9330,
+    "base": 0,
+    "handler": "sub_A62EB0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9332,
+    "case": 9332,
+    "base": 0,
+    "handler": "sub_A63340",
+    "detail": "call"
+   },
+   {
+    "opcode": 9334,
+    "case": 9334,
+    "base": 0,
+    "handler": "sub_A62F60",
+    "detail": "call"
+   },
+   {
+    "opcode": 9338,
+    "case": 9338,
+    "base": 0,
+    "handler": "sub_A6DD90",
+    "detail": "call"
+   },
+   {
+    "opcode": 9346,
+    "case": 9346,
+    "base": 0,
+    "handler": "sub_A639D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9348,
+    "case": 9348,
+    "base": 0,
+    "handler": "sub_A63C70",
+    "detail": "call"
+   },
+   {
+    "opcode": 9350,
+    "case": 9350,
+    "base": 0,
+    "handler": "sub_A62A40",
+    "detail": "call"
+   },
+   {
+    "opcode": 9351,
+    "case": 9351,
+    "base": 0,
+    "handler": "sub_A62AC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9352,
+    "case": 9352,
+    "base": 0,
+    "handler": "sub_A625E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 9363,
+    "case": 9363,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9365,
+    "case": 9365,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 9366,
+    "case": 9366,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 12002,
+    "case": 12002,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172(if==)"
+   },
+   {
+    "opcode": 15008,
+    "case": 15008,
+    "base": 0,
+    "handler": "sub_A6F3E0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 15010,
+    "case": 15010,
+    "base": 0,
+    "handler": "sub_A70070",
+    "detail": "call via goto LABEL_96"
+   },
+   {
+    "opcode": 15012,
+    "case": 15012,
+    "base": 0,
+    "handler": "sub_A6FAA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 15014,
+    "case": 15014,
+    "base": 0,
+    "handler": "sub_A6EDE0",
+    "detail": "call"
+   },
+   {
+    "opcode": 15016,
+    "case": 15016,
+    "base": 0,
+    "handler": "sub_A6EBF0",
+    "detail": "call"
+   },
+   {
+    "opcode": 15021,
+    "case": 15021,
+    "base": 0,
+    "handler": "sub_A701B0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 15402,
+    "case": 15402,
+    "base": 0,
+    "handler": "sub_A723B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 32100,
+    "case": 32100,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 32102,
+    "case": 32102,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 32106,
+    "case": 32106,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 32108,
+    "case": 32108,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 32110,
+    "case": 32110,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 32112,
+    "case": 32112,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   },
+   {
+    "opcode": 32114,
+    "case": 32114,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133"
+   }
+  ]
+ },
+ "00A28430": {
+  "label": "Dispatch_sub_A28430",
+  "fn": "sub_A28430",
+  "vtable": null,
+  "switch_var": [
+   "v21",
+   "v14"
+  ],
+  "entries": [
+   {
+    "opcode": 1004,
+    "case": 1004,
+    "base": 0,
+    "handler": "sub_A37FD0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 1024,
+    "case": 1024,
+    "base": 0,
+    "handler": "sub_A2A170",
+    "detail": "call"
+   },
+   {
+    "opcode": 1501,
+    "case": 1501,
+    "base": 0,
+    "handler": "sub_A3D920",
+    "detail": "call"
+   },
+   {
+    "opcode": 3008,
+    "case": 3008,
+    "base": 0,
+    "handler": "sub_A2D5E0",
+    "detail": "call"
+   },
+   {
+    "opcode": 3012,
+    "case": 3012,
+    "base": 0,
+    "handler": "vcall+280",
+    "detail": "vcall+280",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2D540",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0780",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A2D540"
+    }
+   },
+   {
+    "opcode": 3514,
+    "case": 3514,
+    "base": 0,
+    "handler": "sub_5ECE70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 3515,
+    "case": 3515,
+    "base": 0,
+    "handler": "sub_A3DE30",
+    "detail": "call"
+   },
+   {
+    "opcode": 4002,
+    "case": 4002,
+    "base": 0,
+    "handler": "vcall+332",
+    "detail": "vcall+332",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_9850E0",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::sub_9850E0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_982FE0"
+    }
+   },
+   {
+    "opcode": 4016,
+    "case": 4016,
+    "base": 0,
+    "handler": "sub_A2E430",
+    "detail": "call"
+   },
+   {
+    "opcode": 4018,
+    "case": 4018,
+    "base": 0,
+    "handler": "sub_A2E2F0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 4130,
+    "case": 4130,
+    "base": 0,
+    "handler": "sub_A382A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 4132,
+    "case": 4132,
+    "base": 0,
+    "handler": "sub_A383B0",
+    "detail": "call"
+   },
+   {
+    "opcode": 5002,
+    "case": 5002,
+    "base": 0,
+    "handler": "vcall+264",
+    "detail": "vcall+264",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2ED20",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0DA0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_97C940"
+    }
+   },
+   {
+    "opcode": 5032,
+    "case": 5032,
+    "base": 0,
+    "handler": "sub_A2F0A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 5042,
+    "case": 5042,
+    "base": 0,
+    "handler": "sub_A2ACC0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 5046,
+    "case": 5046,
+    "base": 0,
+    "handler": "sub_A2AD80",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 5202,
+    "case": 5202,
+    "base": 0,
+    "handler": "vcall+284",
+    "detail": "vcall+284(if==)",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2ED80",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0E00",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_97C9A0"
+    }
+   },
+   {
+    "opcode": 5552,
+    "case": 5552,
+    "base": 0,
+    "handler": "sub_A37EE0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 5562,
+    "case": 5562,
+    "base": 0,
+    "handler": "sub_A2F1A0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6017,
+    "case": 0,
+    "base": 6017,
+    "handler": "vcall+328",
+    "detail": "vcall+328",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_9850D0",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::sub_9850D0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_982800"
+    }
+   },
+   {
+    "opcode": 6030,
+    "case": 13,
+    "base": 6017,
+    "handler": "vcall+336",
+    "detail": "vcall+336",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_9850F0",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::sub_9850F0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_9822F0"
+    }
+   },
+   {
+    "opcode": 6036,
+    "case": 6036,
+    "base": 0,
+    "handler": "vcall+432",
+    "detail": "vcall+432(if==)",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::unknown_libname_408",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::unknown_libname_408",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_984A30"
+    }
+   },
+   {
+    "opcode": 6059,
+    "case": 42,
+    "base": 6017,
+    "handler": "sub_A2FC10",
+    "detail": "call"
+   },
+   {
+    "opcode": 6060,
+    "case": 43,
+    "base": 6017,
+    "handler": "vcall+300",
+    "detail": "vcall+300",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2FC90",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::sub_A2FC90",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A2FC90"
+    }
+   },
+   {
+    "opcode": 6082,
+    "case": 65,
+    "base": 6017,
+    "handler": "sub_A2A0A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6084,
+    "case": 67,
+    "base": 6017,
+    "handler": "sub_A3D320",
+    "detail": "call"
+   },
+   {
+    "opcode": 6086,
+    "case": 69,
+    "base": 6017,
+    "handler": "sub_58BC10",
+    "detail": "call"
+   },
+   {
+    "opcode": 6110,
+    "case": 93,
+    "base": 6017,
+    "handler": "sub_A2A7F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6172,
+    "case": 155,
+    "base": 6017,
+    "handler": "vcall+292",
+    "detail": "vcall+292",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2EE40",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0EC0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_97CA60"
+    }
+   },
+   {
+    "opcode": 6199,
+    "case": 0,
+    "base": 6199,
+    "handler": "sub_A3DFC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6220,
+    "case": 203,
+    "base": 6017,
+    "handler": "sub_A3D3C0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6222,
+    "case": 23,
+    "base": 6199,
+    "handler": "sub_5FBBC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6314,
+    "case": 6314,
+    "base": 0,
+    "handler": "sub_A3E550",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6315,
+    "case": 6315,
+    "base": 0,
+    "handler": "sub_A3E790",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6340,
+    "case": 6340,
+    "base": 0,
+    "handler": "vcall+288",
+    "detail": "vcall+288(if==)",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2EDE0",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0E60",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_GamePlayGround::sub_97CA00"
+    }
+   },
+   {
+    "opcode": 6381,
+    "case": 182,
+    "base": 6199,
+    "handler": "sub_A2F3D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6383,
+    "case": 184,
+    "base": 6199,
+    "handler": "sub_A2F4D0",
+    "detail": "call"
+   },
+   {
+    "opcode": 6390,
+    "case": 191,
+    "base": 6199,
+    "handler": "sub_A2F650",
+    "detail": "call"
+   },
+   {
+    "opcode": 6392,
+    "case": 6392,
+    "base": 0,
+    "handler": "sub_A2F910",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6758,
+    "case": 6758,
+    "base": 0,
+    "handler": "sub_5ECE70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 6760,
+    "case": 6760,
+    "base": 0,
+    "handler": "sub_5ECE70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 7013,
+    "case": 7013,
+    "base": 0,
+    "handler": "sub_A2C910",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 7019,
+    "case": 0,
+    "base": 7019,
+    "handler": "sub_A2DBC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 7043,
+    "case": 24,
+    "base": 7019,
+    "handler": "vcall+276",
+    "detail": "vcall+276",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2E5E0",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0930",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A2E5E0"
+    }
+   },
+   {
+    "opcode": 7052,
+    "case": 33,
+    "base": 7019,
+    "handler": "vcall+272",
+    "detail": "vcall+272",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A2E090",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0800",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A2E090"
+    }
+   },
+   {
+    "opcode": 7063,
+    "case": 44,
+    "base": 7019,
+    "handler": "sub_A2D2A0",
+    "detail": "call"
+   },
+   {
+    "opcode": 7071,
+    "case": 52,
+    "base": 7019,
+    "handler": "sub_A2A940",
+    "detail": "call"
+   },
+   {
+    "opcode": 7073,
+    "case": 7073,
+    "base": 0,
+    "handler": "sub_A29DC0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 7075,
+    "case": 7075,
+    "base": 0,
+    "handler": "sub_A29FD0",
+    "detail": "call"
+   },
+   {
+    "opcode": 7102,
+    "case": 7102,
+    "base": 0,
+    "handler": "sub_A2BBA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 7112,
+    "case": 7112,
+    "base": 0,
+    "handler": "sub_A2E1F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 8006,
+    "case": 8006,
+    "base": 0,
+    "handler": "sub_A2D860",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 8014,
+    "case": 8014,
+    "base": 0,
+    "handler": "sub_A3DF30",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 8017,
+    "case": 8017,
+    "base": 0,
+    "handler": "sub_A3DEF0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 8058,
+    "case": 8058,
+    "base": 0,
+    "handler": "sub_A2AE10",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 8064,
+    "case": 8064,
+    "base": 0,
+    "handler": "sub_A2C910",
+    "detail": "call"
+   },
+   {
+    "opcode": 8107,
+    "case": 8107,
+    "base": 0,
+    "handler": "sub_A2C910",
+    "detail": "call"
+   },
+   {
+    "opcode": 8202,
+    "case": 8202,
+    "base": 0,
+    "handler": "vcall+304",
+    "detail": "vcall+304",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_978AD0",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A4BE0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_978AD0"
+    }
+   },
+   {
+    "opcode": 8204,
+    "case": 0,
+    "base": 8204,
+    "handler": "vcall+312",
+    "detail": "vcall+312",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_978AF0",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A7590",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_978AF0"
+    }
+   },
+   {
+    "opcode": 8206,
+    "case": 2,
+    "base": 8204,
+    "handler": "vcall+316",
+    "detail": "vcall+316",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_978B00",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A7750",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_978B00"
+    }
+   },
+   {
+    "opcode": 8252,
+    "case": 48,
+    "base": 8204,
+    "handler": "vcall+308",
+    "detail": "vcall+308",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_978AE0",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A4DD0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_978AE0"
+    }
+   },
+   {
+    "opcode": 8264,
+    "case": 60,
+    "base": 8204,
+    "handler": "vcall+320",
+    "detail": "vcall+320",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_978B10",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_99F700",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_978B10"
+    }
+   },
+   {
+    "opcode": 8280,
+    "case": 76,
+    "base": 8204,
+    "handler": "sub_A2C910",
+    "detail": "call"
+   },
+   {
+    "opcode": 8306,
+    "case": 102,
+    "base": 8204,
+    "handler": "sub_A2A6F0",
+    "detail": "call"
+   },
+   {
+    "opcode": 8405,
+    "case": 201,
+    "base": 8204,
+    "handler": "sub_A2C910",
+    "detail": "call"
+   },
+   {
+    "opcode": 8431,
+    "case": 227,
+    "base": 8204,
+    "handler": "sub_601100",
+    "detail": "call"
+   },
+   {
+    "opcode": 8432,
+    "case": 8432,
+    "base": 0,
+    "handler": "sub_A3DA70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 8433,
+    "case": 229,
+    "base": 8204,
+    "handler": "sub_A29B20",
+    "detail": "call"
+   },
+   {
+    "opcode": 8450,
+    "case": 246,
+    "base": 8204,
+    "handler": "vcall+236",
+    "detail": "vcall+236",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A38DF0",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::sub_A38DF0",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A38DF0"
+    }
+   },
+   {
+    "opcode": 8501,
+    "case": 8501,
+    "base": 0,
+    "handler": "sub_A380E0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 8715,
+    "case": 8715,
+    "base": 0,
+    "handler": "vcall+340",
+    "detail": "vcall+340",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A29D60",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_9A0F80",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A29D60"
+    }
+   },
+   {
+    "opcode": 8803,
+    "case": 8803,
+    "base": 0,
+    "handler": "vcall+324",
+    "detail": "vcall+324",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_978B20",
+     "CLogicLayer_GamePractice": "CLogicLayer_GamePractice::sub_99F910",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_978B20"
+    }
+   },
+   {
+    "opcode": 8805,
+    "case": 8805,
+    "base": 0,
+    "handler": "sub_A3DEF0",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 9158,
+    "case": 9158,
+    "base": 0,
+    "handler": "vcall+268",
+    "detail": "vcall+268",
+    "handler_resolved": {
+     "CLogicLayer_Game": "CLogicLayer_Game::sub_A3D700",
+     "CLogicLayer_GamePractice": "CLogicLayer_Game::sub_A3D700",
+     "CLogicLayer_GamePlayGround": "CLogicLayer_Game::sub_A3D700"
+    }
+   },
+   {
+    "opcode": 9303,
+    "case": 9303,
+    "base": 0,
+    "handler": "sub_5ECE70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 9303,
+    "case": 9303,
+    "base": 0,
+    "handler": "sub_A3DC90",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 9450,
+    "case": 9450,
+    "base": 0,
+    "handler": "sub_5ECE70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 9500,
+    "case": 9500,
+    "base": 0,
+    "handler": "sub_A40E70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 9502,
+    "case": 9502,
+    "base": 0,
+    "handler": "sub_A40CC0",
+    "detail": "call"
+   },
+   {
+    "opcode": 10022,
+    "case": 10022,
+    "base": 0,
+    "handler": "sub_A2EEA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 10023,
+    "case": 10023,
+    "base": 0,
+    "handler": "sub_A2EFA0",
+    "detail": "call"
+   },
+   {
+    "opcode": 15010,
+    "case": 15010,
+    "base": 0,
+    "handler": "sub_5ECE70",
+    "detail": "call(if==)"
+   },
+   {
+    "opcode": 32100,
+    "case": 32100,
+    "base": 0,
+    "handler": "sub_A29BD0",
+    "detail": "call(if==)"
+   }
+  ]
+ }
+}

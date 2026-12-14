@@ -241,24 +241,46 @@ Each logic layer's virtual table slot **63** (byte offset `+0xFC`, i.e.
 pump calls `(*(...*this + 252))(this, opcode, decomposer)`, where `opcode =
 sub_C6EFF0(decomposer)`.
 
-| Layer / function | Dispatcher VA | Label | Cases |
-|---|---|---|---|
-| Game | `sub_A25300` | `CLogicLayer_Game` | 83 |
-| Practice | `sub_989D30` | `CLogicLayer_GamePractice` | 58 |
-| PlayGround | `sub_979E30` | `CLogicLayer_GamePlayGround` | 63 |
-| Game lobby/logic | `sub_A4BE60` | `RecvGame` | 72 |
-| VSLobby | `sub_A60CD0` | `CLogicLayer_VSLobby` | 222 |
-| — | `sub_A64710` | dispatch | 204 |
-| — | `sub_A65600` | dispatch | 203 |
-| — | `sub_A28430` | dispatch (`v21 -= 6199`) | 81 |
+| Layer / function | Dispatcher VA | Label | Cases | Handler style |
+|---|---|---|---|---|
+| Game | `sub_A25300` | `CLogicLayer_Game` | 83 | 66 direct + 17 virtual (`*this + 160..428`) |
+| Practice | `sub_989D30` | `CLogicLayer_GamePractice` | 58 | 50 direct + 8 virtual |
+| PlayGround | `sub_979E30` | `CLogicLayer_GamePlayGround` | 63 | 56 direct + 7 virtual |
+| Game lobby/logic | `sub_A4BE60` | `RecvGame` | 72 | 72 direct |
+| VSLobby | `sub_A60CD0` | `CLogicLayer_VSLobby` | 222 | 90 direct + 1 goto + 131 `goto LABEL_133` relay |
+| — | `sub_A28430` | shared layer dispatch | 83 | 62 direct + 21 virtual, two-stage |
+
+**Excluded** (not packet dispatchers): `sub_A64710` and `sub_A65600` — these are
+VL mini-game message switches (`T_MSG_VL_MINIGAME_014` …), switching on a
+`u16` sub-type word, not on the packet opcode.
 
 `sub_A25300` structure: switch on opcode with cases `100–139`, `160`, `205–207`,
 `6500/6501`, then a `v32 -= 6501` sub-switch (`6501+`), `1305/5011/5013`, a
 `v32 -= 1001` sub-switch (`1001–1047`), `1300`, `20005/20006`. The three game layers
 share the same `1001+` switch body.
 
-Resolved tables (including relative-offset bases and virtual-call handlers):
-`analysis/recv_dispatch_full.json`.
+Virtual-call handlers: `(*(...)(*this + OFF))(this, a3)` resolves through the class
+vtable in the PE (slot = `OFF/4`):
+
+* Game vtable `0x10B00D4`, Practice `0x10AD484`, PlayGround `0x10ACF9C`.
+* Slot 63 (`+0xFC`) is the receive dispatcher itself.
+* Slots 92–107 (`+368..+428`) are the layer's handler methods used by `6600–6631`
+  (e.g. Game `6600` → slot 92 → `sub_A31CB0`, `6601` → slot 93 → `sub_A32A90`, …).
+
+`sub_A28430` is the shared layer-agnostic pump, called from the Game / Practice /
+PlayGround update VMs. It is a **two-stage dispatcher**: stage 1 switches on the
+opcode (`v21`), stage 2 (`LABEL_59`) re-dispatches on the same opcode (`v14`) with
+its own `v14 -= 6204/6199`-style relative bases and equality trees. Its virtual
+calls are on the layer object, so they resolve per layer via the three vtables above
+(recorded in `handler_resolved`).
+
+`CLogicLayer_VSLobby` has no dedicated PE vtable symbol in the dump's type table —
+its `LABEL_133` relay gets a manager object via factory id 62 and forwards
+`(*(*v7 + 172))(v7, opcode, Src, len)`. 131 VSLobby opcodes go through this relay;
+the remaining 91 are direct calls.
+
+Resolved tables (relative bases, virtual-call resolution, two-stage, goto relays):
+`analysis/recv_dispatch_v2.json` (supersedes `recv_dispatch_full.json`).
 
 Decoded-packet routing example: `sub_9898B0` (`v10 = sub_C6EFF0(...); call slot252`).
 
@@ -271,17 +293,20 @@ argument.
 Cross-check against send table (normalized by byte width, since a 4-byte read may be
 `i32` or `f32` depending on destination type):
 
-* **66 opcodes match exactly** in field sequence.
-* **5 differ**: `1101`, `1103`, `6501`, `6704`, `6708`.
+* **75 opcodes match exactly** in field sequence (378 recv opcodes, 241 entries with
+  resolved fields).
+* **6 differ**: `1101`, `1103`, `6501`, `6601`, `6704`, `6708`.
   * `1101/1103`: Game's handler and the lobby handler are two different packet
     shapes sharing an opcode number (the send handler for 1101 contains a loop over a
     variable-length array, so its field list is context-dependent).
   * `6501`: one trailing `u8` vs `u8,u8` — a boolean encoded differently per layer.
-  * `6704`/`6708`: lobby/game layer-specific shapes; `6708` send was an empty-field
-    false attribution in an oversized function.
-* 5 recv-only opcodes with fields: `1200`, `6707`, `7806`, `13001`, `20006`.
+  * `6601`: the send side emits 12 ints; the recv layer handlers read 8 (per-layer
+    trim of a variable-length sub-record).
+  * `6704`/`6708`: layer-specific shapes; `6708` send was an empty-field false
+    attribution in an oversized function.
+* 4 recv-only opcodes with fields: `1200`, `6616`, `6707`, `20006`.
 * Remaining recv opcodes have no field reads in the extracted handlers (dispatch-only
-  / delegate handlers).
+  / relay handlers).
 
 ---
 
@@ -317,8 +342,9 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 | `parse_pak.py` | — | `.pak` parser (see §1); magic `0x4E464750`, `ICUS` trailer |
 | `cipher_sim.py` | — | Round-trip crypto model; `python3 analysis/cipher_sim.py` prints ALL OK |
 | `extract_final.py` | `packets_final.json`, `opcode_literals.txt` | send handlers, recv reader fields, dispatch switches (raw) |
-| `extract_dispatch_full.py` | `recv_dispatch_full.json` | resolved per-layer recv switches |
-| `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merges float mode) |
+| `extract_dispatch_full.py` | `recv_dispatch_full.json` | resolved per-layer recv switches (v1 — superseded) |
+| `extract_dispatch_v2.py` | `recv_dispatch_v2.json` | **authoritative** recv dispatch: per-case bodies, relative bases, vtable vcall resolution, goto relays, two-stage (`sub_A28430`) |
+| `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merged float mode, consumes v2 dispatch) |
 | `harness/funcs.txt` | — | decompiled cipher function bodies (reference only) |
 
 ### Pitfalls (learned the hard way)
@@ -338,3 +364,23 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
   and handler adjacency.
 * `sub_A15760` (send 6708) is spurious: it is a giant function whose first
   composer constructor is 20005; treat 6708 send as empty/unknown.
+* Dispatch v1 (`extract_dispatch_full.py`) had four defects fixed in v2:
+  1. its per-case scan did not stop at `break`/`return` at the same brace depth,
+     so a case with no direct call inherited the *next* case's handler (e.g. `6501`
+     got `sub_A25200`, `6500` got `sub_A25270`, `1101` got `sub_A30320` via
+     bleed-through);
+  2. it never parsed virtual-call handlers `(*(...)(*this + OFF))(...)` (regex did
+     not handle the nested cast parens), leaving ~35 game-layer cases as `None`;
+  3. it carried a relative base across sibling switches, inventing phantom opcodes:
+     `7806` (=1305+6501), `11512` (=5011+6501), `11514` (=5013+6501) and
+     `13001` (=6500+6501). Real opcodes are literal `1305`, `5011`, `5013`, `6500`
+     in a `switch (v32)` with base 0;
+  4. it treated `sub_A64710`/`sub_A65600` (VL mini-game message switches) as opcode
+     dispatchers.
+* In a case body, the dispatch handler is the **first** statement-level call
+  (`sub_XXX(...)` or `(*(...)(*this+OFF))(...)`). Later calls in the body are
+  forwarding to factory/helper objects (e.g. `(*(*v82+160))(v82, 3, ...)`) and must
+  not be taken as the handler.
+* Stacked `case A: case B: goto LABEL_X;` labels share one body; the label body must
+  be followed (VSLobby: 131 opcodes share `LABEL_133`, which relays via
+  `(*(*v7 + 172))(v7, opcode, Src, len)`).
