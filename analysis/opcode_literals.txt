@@ -246,7 +246,7 @@ OPCODE 6704
 OPCODE 6705
   sub_A37830 [00A37830] fields=u8
 OPCODE 6708
-  CLogicLayer_Game::sub_A15760 [00A15760] fields=
+  CLogicLayer_Game::sub_A15760 [00A15760] fields=i32,i32,u8,u8,i32,i32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32,i32,i32,i32,i32,i32,f32,f32,f32,f32,f32,f32,i32,i32,i32,i32,f32,i32,i32
 OPCODE 20005
   CLogicLayer_Game::sub_A15760 [00A15760] fields=i32
   sub_A4CDC0 [00A4CDC0] fields=i32,i32

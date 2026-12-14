@@ -11,8 +11,8 @@ Validated artifacts:
 |---|---|---|
 | `parse_pak.py` | `.pak` container parser | 811/811 files, 46,369 entries, 0 errors |
 | `cipher_sim.py` | Wire crypto round-trip model | 4/4 trials, both directions OK |
-| `packet_codec.py` | End-to-end codec (cipher frame + logic packet + field schemas) | self-test OK (400 cipher round-trips, 360 schemas) |
-| `opcode_literals.txt` / `packets_final.json` | Send opcode → field table | 146 handlers / 106 opcodes |
+| `packet_codec.py` | End-to-end codec (cipher frame + logic packet + field schemas) | self-test OK (400 cipher round-trips, 361 schemas) |
+| `opcode_literals.txt` / `packets_final.json` | Send opcode → field table | 146 handlers / 106 opcodes (83 with fields) |
 | `recv_dispatch_v2.json` | Per-layer receive dispatch tables | 6 dispatchers, 0 unresolved |
 | `recv_fields.json` / `recv_fields.txt` | Recv opcode → field table | 378 opcodes, 85 with resolved fields |
 
@@ -118,6 +118,76 @@ Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
   below. Attribute by transport + payload shape, not by opcode number alone.
 * Example (opcode `6357`, fn `sub_44C5E0`): payload is one `i32` (`&v7`..`&v8`
   = 4 bytes).
+* **Receive side (same connection, `sub_C6E6A0` pump).** Only 4 functions call
+  the decrypt/dequeue pump `sub_C6E6A0(op, len, payload)`:
+  * `CInterfaceLayer::sub_5E77E0` (`this+148` gate) — calls the UI handler
+    `sub_5ECE70(this, op, payload, len)` (55-case switch) and then the layer's
+    `+172` virtual with the same `(op, payload, len)`;
+  * `sub_A4BD30` — drain loop only (discards);
+  * `CLogicLayer_VSLobby::sub_A5E4E0` → `sub_A60CD0(this, dt)` — **222 TCP-frame
+    opcodes**;
+  * Game/Practice/PlayGround update VMs (`sub_979240`, `sub_986C80`,
+    `sub_A15760`) → `sub_A28430(this, dt)` — **82 TCP-frame opcodes** (shared
+    two-stage dispatcher).
+
+  These two dispatchers (`sub_A60CD0` / `sub_A28430`, 273 distinct opcodes,
+  range 1004–32114) are therefore **TCP-frame dispatchers, not logic-packet
+  dispatchers**: their handlers receive a raw `(Src, len)` pointer (they never
+  call the `sub_C6Fxxx` reader helpers — `recv_fields` resolves 0 fields for
+  them). Their opcode sets are **disjoint from the TCP send opcodes above**
+  (410 send ∩ 273 recv = 0), but often adjacent: 188 send opcodes have
+  `op±1` in the receive set (e.g. 8xxx: send 8001/8003/8005/8007/8009 ↔ recv
+  8006/8008/8010/8014; 6xxx: send 6006/6008/6010 ↔ recv 6007/6009/6017).
+  The 9xxx block is split: observer control `9000–9009` on `dword_11FAA68`
+  (§2A above), `9100–9444` on the main connection.
+* The two TCP-frame dispatchers do **not** share opcode numbers with the
+  logic-packet dispatchers except `1004` and `1024` (2 of 273/107).
+
+#### Two TCP connections (`dword_11FAA60` main, `dword_11FAA68` observer)
+
+There are **two independent TCP coder singletons**, each with its own socket and
+cipher state, created lazily by a distinct wrapper family:
+
+| Connection | Singleton | Ctor | Send / recv / poll wrappers | Target |
+|---|---|---|---|---|
+| **Main (game)** | `dword_11FAA60` | `sub_C6E450` (dtor `sub_C6E540`) | `sub_C6E600` (framed send), `sub_C6E650` (raw send), `sub_C6E6A0` (recv), `sub_C6E6D0` / `sub_C6E5E0` (readiness) | game server, `Option.ini [GAME]` |
+| **Observer / mirror** | `dword_11FAA68` | `sub_C6E730` (dtor `sub_C6E820`) | `sub_C6E8E0` (send), `sub_C6E920` (recv), `sub_C6E950` (readiness), `sub_C6E870` (connect), `sub_C6E8A0` (disconnect) | observer (`CObserverSystem`, singleton `sub_68E9F0`) |
+
+Both use the same frame/cipher code (`sub_C72AF0`, `sub_C72330`, `sub_C72DB0`),
+so wire format is identical — only the opcode vocabulary differs.
+
+**Observer control channel (`dword_11FAA68`, opcodes 9000–9009).** Sent via
+`sub_C6E8E0` / received by the `switch` in `sub_B0B290`:
+
+| Opcode | Dir | Meaning | Evidence |
+|---|---|---|---|
+| `9000` | tx | observer session start (empty payload) | `sub_B0AEE0` |
+| `9002` | tx | attach with two `u32`s (`Src`,`a5`) | `sub_B0B0A0` → `[u32,u32]` (8 B) |
+| `9004` | tx | **tunneled logic packet**: `[u8 flag][u32 tick][logic packet]` (payload len = logicLen+5) | `sub_B0BD80`: `v8=flag; TickCount=GetTickCount(); memcpy(v10, logic); sub_C6E8E0(9004, len+5, &v8)` |
+| `9005` (`0x232D`) | rx | parse `[u8][u32][logic packet]`, `sub_C6EF10` then `sub_B0EA00` ring enqueue | `sub_B0B290` |
+| `9006` (`0x232E`) / `9007` (`0x232F`) | rx | observer-mode flag = 1 / 0 (`this+16`) | `sub_B0B290` |
+| `9008` | rx | request game-layer flag (`+975` on object 1) | `sub_B0B290` default branch |
+| `9009` | tx | observer session stop (empty payload) | `sub_B0BE50` |
+| `9001` (`0x2329`) | rx | read 3 dwords, reply with `sub_C6E600(8061, 8, [u32,u32])` on the main connection | `sub_B0B290` |
+
+The tunneled logic packets (9004/9005) are drained by `sub_B0B960` and if
+`kind == 1` dispatched through the layer's slot-252 dispatcher
+(`sub_A28230`: `v5 = sub_C6EFF0(decomposer); (*(*this+252))(this, v5, decomposer)`).
+
+**Two taps into the observer** (both gated by `dword_11B687C`):
+* **receive tap** — `CLogicLayer_Game::sub_A25300` (Game receive dispatcher)
+  clones the *incoming* decomposer into a composer
+  (`CPacketComposer(sub_C6EFF0(a3))`, `sub_C6F080(a3,..)`/`sub_C6F530`) and
+  calls `sub_B0BD80(observer, 1, v93)` — every received logic packet is forwarded
+  to the observer for logging.
+* **send tap** — `CLogicLayer_Game::sub_A15760` clones the outgoing 6708 packet
+  (field writer `sub_A39B30`, 41 fields, see §5) and calls
+  `sub_B0BD80(observer, 1, v70)`.
+
+`dword_11B687C` gates the observer integration (`sub_68E9F0` → `CObserverSystem`).
+The main server address and port come from `Option.ini [GAME]`; there is a
+separate `dword_11B69B0 == 1` debug/offline mode in `sub_A57890` that feeds the
+local dispatcher (factory id 3) instead of the network path.
 
 ### B. Logic-packet stack (game opcodes 1000–6708, 20005)
 
@@ -130,22 +200,33 @@ Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
   sets `fieldLen = cursor - 5` and `checksum = sum(bytes[1..fieldLen+5]) & 0xFF`;
   buffer base is `this+4`).
 * Delivered either:
-  * **locally** — `sub_A4BDA0(composer)` → `CPacketDecomposer` ctor (recompute
-    checksum) → `sub_A4BE60(op, decomposer)`;
-  * **via the FSGameStartProcessMgr send queue** — `sub_AEEFE0` (queue at
-    `+60`), `sub_AEEE60` (queue at `+168`), `sub_AEEF20`; the queue node is
-    `{0, type=6, Src, Size, Size@1026, 16B pad}` (`sub_AEAFC0`); worker thread
-    `sub_AEF090` pops via `sub_AEACE0` and calls back `sub_A58E70(node[0],
-    node[1], Src, Size, ctx[4])`; for `node[1] == 6` it re-validates with
-    `sub_C6EF10` (5 ≤ total ≤ 0x4000 + checksum) and dispatches via
-    `sub_A4BE60`;
+  * **locally/in-process loopback** — `sub_A4BDA0(composer)` → `CPacketDecomposer`
+    ctor (recompute checksum) → `sub_A4BE60(op, decomposer)` (channels
+    `a5[0..3]` = out-of-band 16-byte context block, all zero here);
+  * **via the FSGameStartProcessMgr send queue** — `sub_AEEE60` (queue at
+    `this+168`, type 6), `sub_AEEFE0` (queue at `this+60`, type 6),
+    `sub_AEEF20` (queue at `this+168`, type 6 when `a2+4 == 0`); node layout
+    `{u32 pad, u32 type, payload[0x1000], u32 size@1026, 16B ctx@1027}` pushed by
+    `sub_AEAFC0` / `FSP2PNetPacketQueue::sub_AEABB0`;
   * **over P2P** — the transport prepends a 1-byte route tag
     (`sub_C6FB40`/`sub_C70CE0`: `0xD1` + logic packet, priority 3, reliability
     3 or 1). On receive `sub_C6FBE0` case 3: `0xD1` (209) → node type 6 (logic
-    packet → `sub_A58E70` re-validate + `sub_A4BE60`), `0xD2` (210) → node type
-    7 (`[u16 op][payload]` → re-sent over the TCP stack via
-    `sub_C6E600(op, len-2, payload)`; `sub_A28000`/`sub_9898B0` handle node
-    types 6/4/7 themselves).
+    packet), `0xD2` (210) → node type 7.
+* Two consumers drain the P2P queue (node layout from `sub_AEACE0`: `[u32 type]
+  [payload@+8][u32 size@1026][16B ctx@1027]`):
+  * **Logic layers** (`CLogicLayer_Game::sub_A28000`, and identically
+    `CLogicLayer_GamePractice::sub_9898B0`) — pop the **game queue**
+    (`sub_808D30() + 42*4`, i.e. the send queue at `FSGameStartProcessMgr+168`).
+    Node type **6** → validate the 5-byte-header logic packet with
+    `sub_C6EF10`, read opcode via `sub_C6EFF0`, dispatch to the layer's
+    virtual slot 63 (`(*this)[63]` = `(*(*this+252))`). Node type **4** →
+    `sub_A31450(this, 0)`. Node type **7** → `[u16 op][rest]` re-sent as a raw
+    cipher frame via `sub_C6E600(op, len-2, rest)` on the main connection.
+  * **Worker thread** `sub_AEF090` — pops the **P2P queue** (`+60`) and invokes
+    the registered callback `node[0](node[0], node[1], payload, size, ctx[16])`;
+  * **P2P event callback** `IFSP2PNetEventHandler::sub_A58E70` — node type **6**
+    → `CPacketDecomposer_0` + `sub_C6EF10` + `sub_A4BE60(decomposer, ctx[0..3])`;
+    other types ignored here.
 * Validation `sub_C6EF10`; accessors `sub_C6EFF0` (opcode), `sub_C6F020`
   (fieldLen+5), `sub_C6F050` (fieldLen); read cursor at `this+16388`.
 
@@ -336,25 +417,49 @@ Examples:
 | 20005 | `i32 (i32 optional)` |
 
 Note: several handlers call `sub_C6F740` (4-byte int) — identical write layout to
-`sub_C6F780`; `sub_C6F780`/`C6F800`/`C6F740` are interchangeable synonyms at wire level.
+`sub_C6F780`; `sub_C6F780`/`C6F800`/`sub_C6F740` are interchangeable synonyms at wire level.
+
+**Field-writer helper (6708).** The composer is sometimes created by the caller
+and handed to a helper that performs all `sub_C6Fxxx` writes:
+`CLogicLayer_Game::sub_A15760` does `CPacketComposer(v70, 6708); sub_A39B30(a1,
+v70); sub_B0BD80(observer, 1, v70)` — i.e. gate `dword_11B687C`, mirror to the
+observer connection (`9004`), and send. `sub_A39B30` writes **41 fields**
+(`i32,i32,u8,u8,i32,i32,f32×17,i32×5,f32×6,i32×4,f32,i32,i32`) — identical
+width sequence to the 6708 recv handler `sub_A3A220`. `extract_final.py` now
+detects this pattern (`writer_helper_fields`) and records 6708 as 41 fields
+(previously 0). `sub_A15760`'s first composer ctor is 20005 — that entry is the
+other call site in the same function and is kept separately.
 
 ---
 
 ## 6. Receive dispatch (server → client)
 
-Each logic layer's virtual table slot **63** (byte offset `+0xFC`, i.e.
-`(*(*this + 252))(this, opcode, decomposer)`) is the per-layer receive dispatcher. The
-pump calls `(*(...*this + 252))(this, opcode, decomposer)`, where `opcode =
+There are **two receive dispatch families**, one per framing stack:
+
+**Logic-packet stack (5-byte checksum header, §2B)** — each logic layer's virtual
+table slot **63** (byte offset `+0xFC`, i.e. `(*(*this + 252))(this, opcode,
+decomposer)`) is the per-layer receive dispatcher. The pump calls
+`(*(...*this + 252))(this, opcode, decomposer)`, where `opcode =
 sub_C6EFF0(decomposer)`.
 
-| Layer / function | Dispatcher VA | Label | Cases | Handler style |
-|---|---|---|---|---|
-| Game | `sub_A25300` | `CLogicLayer_Game` | 83 | 66 direct + 17 virtual (`*this + 160..428`) |
-| Practice | `sub_989D30` | `CLogicLayer_GamePractice` | 58 | 50 direct + 8 virtual |
-| PlayGround | `sub_979E30` | `CLogicLayer_GamePlayGround` | 63 | 56 direct + 7 virtual |
-| Game lobby/logic | `sub_A4BE60` | `RecvGame` | 72 | 72 direct |
-| VSLobby | `sub_A60CD0` | `CLogicLayer_VSLobby` | 222 | 90 direct + 1 goto + 131 `goto LABEL_133` relay |
-| — | `sub_A28430` | shared layer dispatch | 83 | 62 direct + 21 virtual, two-stage |
+| Stack | Layer / function | Dispatcher VA | Label | Cases | Handler style |
+|---|---|---|---|---|---|
+| logic | Game | `sub_A25300` | `CLogicLayer_Game` | 83 | 66 direct + 17 virtual (`*this + 160..428`) |
+| logic | Practice | `sub_989D30` | `CLogicLayer_GamePractice` | 58 | 50 direct + 8 virtual |
+| logic | PlayGround | `sub_979E30` | `CLogicLayer_GamePlayGround` | 63 | 56 direct + 7 virtual |
+| logic | Game lobby/logic | `sub_A4BE60` | `RecvGame` | 72 | 72 direct |
+| **TCP frame** | VSLobby | `sub_A60CD0` | `CLogicLayer_VSLobby` | 222 | 90 direct + 1 goto + 131 `goto LABEL_133` relay |
+| **TCP frame** | — | `sub_A28430` | shared layer dispatch | 82 | 62 direct + 21 virtual, two-stage |
+
+**The last two rows are NOT fed by the logic-packet pump.** `sub_A60CD0` and
+`sub_A28430` are called from the update VMs and call `sub_C6E6A0` directly — they
+consume **raw TCP cipher-frame payloads `(Src, len)`** (no 5-byte header, no
+decomposer). Hence their opcode space (273 distinct opcodes, range 1004–32114)
+is disjoint from the logic-packet opcodes except `1004`/`1024`, and their
+handlers never use the `sub_C6Fxxx` field readers (0 resolved fields in
+`recv_fields.json`). `sub_5ECE70` (55-case UI switch, called from
+`CInterfaceLayer::sub_5E77E0`'s TCP pump with the same raw payload) is the
+layer-agnostic UI consumer of the same TCP frames.
 
 **Excluded** (not packet dispatchers): `sub_A64710` and `sub_A65600` — these are
 VL mini-game message switches (`T_MSG_VL_MINIGAME_014` …), switching on a
@@ -388,7 +493,15 @@ the remaining 91 are direct calls.
 Resolved tables (relative bases, virtual-call resolution, two-stage, goto relays):
 `analysis/recv_dispatch_v2.json` (supersedes `recv_dispatch_full.json`).
 
-Decoded-packet routing example: `sub_9898B0` (`v10 = sub_C6EFF0(...); call slot252`).
+Decoded-packet routing example: `sub_9898B0` / `sub_A28000` — pop the
+FSGameStartProcessMgr P2P queue (`sub_AEACE0(sub_808D30()+42*4, ...)`), node
+type 6 → `sub_C6EF10` + `sub_C6EFF0` + slot 252; node type 7 → relay via
+`sub_C6E600`; node type 4 → `sub_A31450`.
+
+**P2P queue node layout** (`sub_AEACE0` copies `0x101C` bytes = 1055 dwords):
+`+0 type`, `+8 payload[0x1000]`, `+1026 size`, `+1027` 16-byte context block
+(`a5[0..3]`) — the context block becomes `this+16396` of the decomposer in
+`sub_A4BE60`/`sub_A4DEE0` (§4). `sub_AEAFC0` pushes from the send side (type 6).
 
 ### Recv field sequences
 
@@ -400,9 +513,10 @@ Cross-check against send table (normalized by byte width — a 4-byte read may b
 `i32` or `f32` depending on destination type; recv entries for the same opcode
 differ per layer and matching requires at least one layer to agree):
 
-* **106 send opcodes, 378 recv opcodes; 102 opcodes appear on both sides, 80
-  have resolved fields on both sides.**
-* **77 opcodes match exactly** in field-width sequence.
+* **106 send opcodes, 107 logic-packet recv opcodes; 102 operate on both sides,
+  81 have resolved fields on both sides.**
+* **78 opcodes match exactly** in field-width sequence (was 77 before the 6708
+  writer-helper fix).
 * **3 differ**: `6501`, `6601`, `6704` — all verified as legitimate
   counted / looped / optional or per-layer shapes, not extraction bugs:
   * `6501`: host-side sender `sub_A4BB00` writes `i32,i32,f32,f32,f32,i32,u8`
@@ -427,31 +541,50 @@ differ per layer and matching requires at least one layer to agree):
   `sub_A4DEE0` reads one i32 (matching the send side) and calls `sub_C6F3B0`
   only for the out-of-band context block described in §4.
 * Send-only opcodes with fields: `1036`, `6623` (no recv handler bound).
-* Recv-only opcodes with fields: `1200`, `6616`, `6707`, `6708`, `20006` —
-  `6708` has an empty send handler (`sub_A15760` is a spurious attribution: its
-  first composer constructor is 20005).
+* Recv-only opcodes with fields: `1200`, `6616`, `6707`, `20006`.
+  `6708` is no longer recv-only: its send side (`sub_A39B30`, 41 fields via the
+  writer helper) matches the recv handler `sub_A3A220` exactly.
+* Send-only opcodes (any fields): `1036`, `1037`, `6623`, `6662`.
 * Remaining recv opcodes have no field reads in the extracted handlers (dispatch-only
-  / relay handlers).
+  / relay handlers, and all 273 TCP-frame opcodes listed above).
 
 ---
 
 ## 7. Transport façades & sockets
 
-Two socket singletons: `dword_11FAA60` (ctor `0xC6E450`) and `dword_11FAA68`.
-Thin wrappers:
+Two socket singletons: `dword_11FAA60` (ctor `sub_C6E450`, dtor `sub_C6E540` —
+the **main/game** connection) and `dword_11FAA68` (ctor `sub_C6E730`, dtor
+`sub_C6E820` — the **observer** connection; see §2A). Thin wrappers:
 
-| Wrapper | Target | Purpose |
+| Wrapper (`11FAA60`) | Target | Purpose |
 |---|---|---|
-| `sub_C6E590` | `sub_C72710` | send wrapper |
-| `sub_C6E5C0` | `sub_C728F0` | send wrapper |
-| `sub_C6E5E0` | `sub_C71FA0` | queue/poll |
-| `sub_C6E600` | `sub_C72AF0` | send (builds cipher framing) |
-| `sub_C6E650` | `sub_C72940` | raw send (opcode 32118) |
-| `sub_C6E6A0` | `sub_C72330` | receive / pop |
+| `sub_C6E590` | `sub_C72710` | connect |
+| `sub_C6E5C0` | `sub_C728F0` | disconnect |
+| `sub_C6E5E0` | `sub_C71FA0` | reset/ready poll |
+| `sub_C6E600` | `sub_C72AF0` | send (builds 8-byte-header cipher frame) |
+| `sub_C6E650` | `sub_C72940` | raw send (18-byte fixed frame) |
+| `sub_C6E6A0` | `sub_C72330` | receive/pop `(op, len, payload)` |
+| `sub_C6E6D0` | `sub_C72DB0` | socket readiness/event query |
+| `sub_C6E700` | `sub_C72EF0` | peer address |
 
-Secondary connection opcodes (`sub_C6E870`/`C6E8A0`/`C6E8C0`/`C6E8E0`) use the
-9000-range control codes (`9000`, `9002`, `9004`, `9009`) — e.g. `CObserverSystem`
-uses 9000/9002, and a helper sends 9004/9009.
+| Wrapper (`11FAA68`) | Target | Purpose |
+|---|---|---|
+| `sub_C6E870` | `sub_C72710` | connect |
+| `sub_C6E8A0` | `sub_C728F0` | disconnect |
+| `sub_C6E8C0` | `sub_C71FA0` | reset/ready poll |
+| `sub_C6E8E0` | `sub_C72AF0` | send (builds cipher frame) |
+| `sub_C6E920` | `sub_C72330` | receive/pop |
+| `sub_C6E950` | `sub_C72DB0` | socket readiness/event query |
+| `sub_C6E980` | `sub_C72EF0` | peer address |
+
+Observer control codes (9000–9009, §2A): `CObserverSystem` (`sub_68E9F0`,
+`unk_11B14B8`) sends `9000`/`9002`/`9004`/`9009` and receives
+`9001`/`9005`/`9006`/`9007`/`9008` in `CObserverSystem::sub_B0B290`. `9004` and
+`9005` tunnel a whole 5-byte-header logic packet (`[u8 flag][u32 tick][logic
+packet]`), which is re-validated with `sub_C6EF10` and dispatched through the
+layer's slot 252 (`sub_A28230`). Logic packets are mirrored into this tunnel
+from `sub_A25300` (received packets) and `sub_A15760` (outgoing 6708) via
+`sub_B0BD80` when `dword_11B687C` is set.
 
 Thick client: `sub_AEF150` plus `sub_A591D0`/`sub_A51E10` (in `CEntetainClient`) send
 through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a composer.
@@ -467,7 +600,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 | `parse_pak.py` | — | `.pak` parser (see §1); magic `0x4E464750`, `ICUS` trailer |
 | `cipher_sim.py` | — | Round-trip crypto model; `python3 analysis/cipher_sim.py` prints ALL OK |
 | `packet_codec.py` | — | End-to-end codec: cipher frames, logic packets, P2P route tags, schema field pack/unpack; `python3 analysis/packet_codec.py` prints SELFTEST OK |
-| `extract_final.py` | `packets_final.json`, `opcode_literals.txt` | send handlers, recv reader fields, dispatch switches (raw) |
+| `extract_final.py` | `packets_final.json`, `opcode_literals.txt` | send handlers (incl. writer-helper fallback, e.g. 6708 → `sub_A39B30`), recv reader fields, dispatch switches (raw) |
 | `extract_dispatch_full.py` | `recv_dispatch_full.json` | resolved per-layer recv switches (v1 — superseded) |
 | `extract_dispatch_v2.py` | `recv_dispatch_v2.json` | **authoritative** recv dispatch: per-case bodies, relative bases, vtable vcall resolution, goto relays, two-stage (`sub_A28430`) |
 | `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merged float mode, consumes v2 dispatch) |
@@ -511,3 +644,15 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 * Stacked `case A: case B: goto LABEL_X;` labels share one body; the label body must
   be followed (VSLobby: 131 opcodes share `LABEL_133`, which relays via
   `(*(*v7 + 172))(v7, opcode, Src, len)`).
+* `sub_A60CD0` (VSLobby) and `sub_A28430` are **TCP-frame** dispatchers (raw
+  `Src,len` from `sub_C6E6A0`), not logic-packet dispatchers — do not expect
+  `sub_C6Fxxx` field reads or send/recv width matches for their opcodes.
+* Two TCP coder singletons exist (`dword_11FAA60` main via `sub_C6E600`;
+  `dword_11FAA68` observer via `sub_C6E8E0`/`sub_C6E920`). The `9000–9009`
+  opcodes belong to the observer connection, not the main one.
+* Send 6708's composer is constructed in `sub_A15760` but all 41 field writes
+  are in helper `sub_A39B30` — a plain "same-function composer ctor" scan
+  reports 0 fields. Use the writer-helper fallback in `extract_final.py`.
+* The `sub_C6E600` opcode space and the `sub_A60CD0`/`sub_A28430` receive space
+  are disjoint (0 intersection); only `1004`/`1024` overlap with the
+  logic-packet dispatchers.

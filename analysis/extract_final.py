@@ -39,6 +39,36 @@ def fn_sig(mi):
             return m.group(1) if m else '??'
     return '??'
 
+fn_by_name={}
+fn_by_addr={}
+for (mi,end) in spans:
+    nm=fn_sig(mi)
+    fn_by_name.setdefault(nm,(mi,end))
+    fn_by_addr[fn_marker.match(lines[mi]).group(1)]=(mi,end)
+
+def writer_helper_fields(var, after_line, end):
+    """If a composer var is passed to a helper that performs all the field writes
+    (composer constructed at the call site), return the helper's write sequence."""
+    calls=[]
+    for k in range(after_line, min(after_line+12, end)):
+        for m in re.finditer(r'\b(sub_[0-9A-Fa-f]{6})\s*\(([^;]*?)\)\s*;', lines[k]):
+            args=m.group(2)
+            if re.search(r'\b'+re.escape(var)+r'\b', args):
+                calls.append(m.group(1))
+    for fn in calls:
+        sp=fn_by_name.get(fn)
+        if not sp:
+            continue
+        mi,end2=sp
+        # helper must not construct a composer itself, and must write via WR helpers
+        body=lines[mi:end2]
+        if any(ctor0.search(l) for l in body):
+            continue
+        flds=collect_writes(mi,end2,None)  # var unknown inside helper; accept any WR call
+        if len(flds)>=3:
+            return flds
+    return []
+
 def is_quant_if(line):
     return ('dword_11B6A68' in line or 'dword_11B696C' in line) and 'if' in line and '==' in line or \
            (('if ( dword_11B6A68' in line or 'if ( dword_11B696C' in line))
@@ -75,7 +105,7 @@ def collect_writes(mi,end,var):
                 continue
         for m in call_re.finditer(l):
             fn=m.group(1); args=m.group(2)
-            if fn in WR and re.search(r'\b'+re.escape(var)+r'\b',args):
+            if fn in WR and (var is None or re.search(r'\b'+re.escape(var)+r'\b',args)):
                 fields.append(WR[fn])
         j+=1
     # dedupe consecutive duplicates caused by float-mode not caught (i16 followed by f32)
@@ -112,6 +142,8 @@ for (mi,end) in spans:
             if key in seen_send: continue
             seen_send.add(key)
             flds=collect_writes(mi,end,var)
+            if not flds:
+                flds=writer_helper_fields(var, j, end)
             send_results.append({'dir':'send','opcode':op,'fn':name,'addr':addr,'fields':flds})
     # ---- RECV handler field reads ----
     recv_vars=set()
