@@ -27,7 +27,7 @@ import re, json, collections
 SRC = "FreeStyleU_DEVM.exe.c"
 fn_marker = re.compile(r'^//----- \(([0-9A-Fa-f]+)\)')
 # local declaration with an [esp+XXh] offset
-decl_re = re.compile(r'\b(\w+)\s*;\s*//\s*\[esp\+([0-9A-Fa-f]+)h\]')
+decl_re = re.compile(r'\b(\w+)(?:\s*\[\s*(\d+)\s*\])?\s*;\s*//\s*\[esp\+([0-9A-Fa-f]+)h\]')
 call_re = re.compile(
     r'\bsub_C6E600\(\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*([^,]+?)\s*,\s*([^;]+?)\)\s*;')
 
@@ -54,7 +54,7 @@ def addr_of(name, esp_offsets):
     return esp_offsets.get(m.group(1))
 
 
-def term_offset(t, esp_offsets, decl_types):
+def term_offset(t, esp_offsets, decl_types, array_names):
     """Evaluate a pointer term to an esp-relative offset, or None.
 
     Handles `&local`, `&local[N]`, `(cast)&local + N`, `(cast)&local[N] + M`.
@@ -68,6 +68,11 @@ def term_offset(t, esp_offsets, decl_types):
         if not m:
             break
         t = m.group(1).strip()
+    # A bare local name is a stack address only when Hex-Rays declared it as
+    # an inline array; a pointer local instead contains a runtime address.
+    m = re.fullmatch(r'([A-Za-z_]\w*)', t)
+    if m and m.group(1) in array_names:
+        return esp_offsets.get(m.group(1))
     # &local[N] or &local + N
     m = re.match(r'^&\s*([A-Za-z_]\w*)\s*\[\s*(\d+)\s*\]\s*(.*)$', t)
     if m:
@@ -95,19 +100,21 @@ def term_offset(t, esp_offsets, decl_types):
     return None
 
 
-def eval_size(expr, esp_offsets, decl_types):
+def eval_size(expr, esp_offsets, decl_types, array_names):
     e = expr.strip()
     if e == '0':
         return 0, 'zero'
-    if re.fullmatch(r'\d+', e):
-        return int(e), 'literal'
-    if re.fullmatch(r'0x[0-9A-Fa-f]+', e):
-        return int(e, 16), 'literal'
+    # Hex-Rays preserves C integer suffixes in some call arguments (e.g. 4u).
+    # They do not change the numeric value for these non-negative lengths.
+    if re.fullmatch(r'\d+[uUlL]*', e):
+        return int(re.sub(r'[uUlL]+$', '', e)), 'literal'
+    if re.fullmatch(r'0x[0-9A-Fa-f]+[uUlL]*', e):
+        return int(re.sub(r'[uUlL]+$', '', e), 16), 'literal'
     # difference of two terms; split at a top-level ' - '
     if '-' in e and not e.startswith('-'):
         parts = e.split('-', 1)
-        a = term_offset(parts[0], esp_offsets, decl_types)
-        b = term_offset(parts[1], esp_offsets, decl_types)
+        a = term_offset(parts[0], esp_offsets, decl_types, array_names)
+        b = term_offset(parts[1], esp_offsets, decl_types, array_names)
         if a is not None and b is not None:
             return a - b, 'addr_diff'
         if a is None or b is None:
@@ -132,9 +139,12 @@ for (mi, end) in spans:
     # esp offsets of declared locals (collect whole function)
     esp = {}
     dtypes = {}
+    array_names = set()
     for j in range(mi, end):
         for dm in decl_re.finditer(lines[j]):
-            esp[dm.group(1)] = int(dm.group(2), 16)
+            esp[dm.group(1)] = int(dm.group(3), 16)
+            if dm.group(2) is not None:
+                array_names.add(dm.group(1))
             # infer element size from the declared type
             head = lines[j].split(dm.group(1) + ';')[0]
             if 'char' in head or '_BYTE' in head:
@@ -149,7 +159,7 @@ for (mi, end) in spans:
         for m in call_re.finditer(lines[j]):
             op = int(m.group(1), 0)
             size_expr = m.group(2)
-            size, src_kind = eval_size(size_expr, esp, dtypes)
+            size, src_kind = eval_size(size_expr, esp, dtypes, array_names)
             records.append({
                 'opcode': op,
                 'fn': fn,

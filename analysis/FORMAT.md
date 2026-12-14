@@ -107,14 +107,14 @@ Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
 
 * Payload size is the 2nd argument; the payload buffer is a hand-packed local
   array whose end is a pointer variable advanced by `memcpy`/`+=`.
-* **Payload sizes** are statically resolved for 391 of 946 sites (216 opcodes):
-  the size expression is either the literal `0` (196 sites / 117 opcodes →
-  **empty payload**) or a difference of two `&local` stack addresses
-  (`(char *)&v8 - (char *)&v7`, resolved from the `[esp+...]` declaration
-  offsets: 195 sites). Resolved non-zero sizes seen: `4` (177), `2` (12),
-  `8` (3), `15` (2), `19` (1). The remaining 554 sites (194 opcodes) compute
-  the size from a runtime pointer (`(char *)&local - ptr`), e.g. a hand-packed
-  buffer of fields; these are marked `null` / `dynamic_ptr` in the JSON.
+* **Payload sizes** are statically resolved for 800 of 946 sites: 196 literal-zero
+  payloads, 603 differences whose stack bases are recovered from Hex-Rays local
+  declarations (including inline-array base addresses), and one suffixed literal
+  `4u`. Nonzero resolved sizes range from 1 to 2049 bytes. The remaining 146 sites
+  (39 opcodes) end at runtime pointer/cursor values, e.g. `(char *)&local - ptr`;
+  these remain `null` / `dynamic_ptr` in the JSON. The extractor treats a bare
+  local name as a stack address only when Hex-Rays declared it as an inline array;
+  pointer locals are not guessed as array bases.
 * At least 6 of these opcode numbers (`1003`, `1023`, `1031`, `6501`, `6703`,
   `6705`) are **also** used by the logic-packet stack — see the overlay note
   below. Attribute by transport + payload shape, not by opcode number alone.

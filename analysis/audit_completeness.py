@@ -35,6 +35,7 @@ assert len(dispatch) == 6
 assert all(isinstance(d.get("entries"), list) for d in dispatch.values())
 assert all(e.get("handler") for d in dispatch.values() for e in d["entries"]), "dispatch entry has no handler"
 assert all(isinstance(r.get("opcode"), int) and "size" in r for r in tcp)
+assert all(r["size"] is None or (type(r["size"]) is int and 0 <= r["size"] <= 0xFFFF) for r in tcp)
 assert all(isinstance(r.get("cases"), list) for r in ui["ui_family"])
 
 send_handlers = len(send["send"])
@@ -56,16 +57,23 @@ assert {6300, 9450, 10022, 10023} <= json_relay
 assert [e["handler"] for e in recv_vsl if e["opcode"] == 6300] == ["vcall+172"], "spurious/conflicting 6300 handler"
 assert ui["vslobby_relay"]["id_62_relay_verified"] is True
 assert ui["vslobby_coverage"]["relay_uncovered"] == [7095]
+vslobby_layer = next(r for r in ui["ui_family"] if r["fn"] == "sub_A879E0")
+assert 7095 not in vslobby_layer["cases"]
+assert 7095 not in ui["helpers"]["5EB290"]["cases"]
+assert 7095 not in ui["helpers"]["5ECE70"]["cases"]
 assert len(ui["ui_family"]) == 108
 
 unknown_size = [r for r in tcp if r.get("size") is None]
+unknown_size_ops = {r["opcode"] for r in unknown_size}
 resolved_size = len(tcp) - len(unknown_size)
+assert (len(tcp), resolved_size, len(unknown_size), len(unknown_size_ops)) == (946, 800, 146, 39)
 no_fields = recv_records - recv_known
 print("CATALOG CONSISTENCY: PASS")
 print(f"send catalog: {send_handlers} handlers / {send_ops} opcodes")
 print(f"recv field catalog: {recv_ops} opcodes / {recv_records} handler records / {recv_known} records with extracted fields")
 print(f"dispatch catalog: {len(dispatch)} dispatchers / {sum(map(lambda d: len(d['entries']), dispatch.values()))} entries / 0 null handlers")
 print(f"VSLobby: {len(recv_vsl)} entries; {len(json_relay)} relay entries in v2; {len(relay_unparsed_by_v2)} source-scanned relay opcodes absent from v2: {sorted(relay_unparsed_by_v2)}")
-print(f"TCP send-size catalog: {len(tcp)} sites / {resolved_size} statically sized / {len(unknown_size)} dynamic or unresolved")
+print(f"TCP send-size catalog: {len(tcp)} sites / {resolved_size} statically sized / {len(unknown_size)} dynamic or unresolved across {len(unknown_size_ops)} opcodes")
 print(f"UI slot-43 catalog: {len(ui['ui_family'])} unique handler bodies; relay cases uncovered by three UI sets: {ui['vslobby_coverage']['relay_uncovered']}")
-print("OPEN GAPS: server-side protocol/behavior equivalence; dynamic TCP payload sizes; fieldless or opaque receive handlers; VSLobby relay/UI case 7095; runtime-dependent/configuration-dependent branches; live server captures.")
+print("7095 classification: relayed to VSLobby, absent from its switch and both shared helper case sets; client frontend takes no opcode-specific action (server-side intent unknown).")
+print("OPEN GAPS: server-side protocol/behavior equivalence; dynamic TCP payload sizes; fieldless or opaque receive handlers; runtime-dependent/configuration-dependent branches; live server captures.")
