@@ -214,7 +214,7 @@ OPCODE 1103
   [CLogicLayer_Game] sub_A30BF0 fields=i32,i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
   [CLogicLayer_GamePractice] sub_A30BF0 fields=i32,i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
   [CLogicLayer_GamePlayGround] sub_97F360 fields=i32,i32,i32,i32,bytes,i32,i32,i32,i32,i32,i32,bytes,i32,i32,i32,i32
-  [RecvGame_sub_A4BE60] sub_A4DEE0 fields=i32,guid
+  [RecvGame_sub_A4BE60] sub_A4DEE0 fields=i32
 OPCODE 1200
   [RecvGame_sub_A4BE60] sub_A572F0 fields=i32,i32,i32,i32,i32,i32,i32,i32,i32,i32
 OPCODE 1230

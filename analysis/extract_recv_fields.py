@@ -14,7 +14,9 @@ Read helpers:
   C6F2C0        -> 4-byte raw; type depends on destination declaration:
                    float* -> f32, else i32
   C6F080        -> bytes (memcpy with Size arg)
-  C6F380/C6F3B0 -> guid (16 bytes)
+  C6F380/C6F3B0 -> NOT payload fields: copy the 16-byte out-of-band context
+                   block at this+16396 (sub_C6F3B0 never advances the read
+                   cursor this+16388); ignored by the extractor
 
 Float mode: `if (dword_11B696C/11B6A68)` reads i16 half-floats, its `else` reads
 plain f32 through C6F2C0. We parse ONLY the else branch when present (mapping
@@ -104,7 +106,7 @@ def brace_block_end(start,end):
 
 BASE={'sub_C6F0E0':'u8','sub_C6F320':'u8','sub_C6F140':'i16',
       'sub_C6F1A0':'i32','sub_C6F200':'i32','sub_C6F260':'i32','sub_C6F2C0':'i32',
-      'sub_C6F080':'bytes','sub_C6F380':'guid','sub_C6F3B0':'guid'}
+      'sub_C6F080':'bytes'}
 
 def read_type(fn, arg, vtypes, ptypes, else_mode):
     t=BASE[fn]

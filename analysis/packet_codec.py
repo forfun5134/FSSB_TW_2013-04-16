@@ -40,14 +40,20 @@ Encryption (analysis/cipher_sim.py; FORMAT.md section 3) is asymmetric:
 
 Field schemas come from analysis/packets_final.json (send) and
 analysis/recv_fields.json (recv).  Schema tokens produced by the extractor:
-  u8, i8, i16, i32, u32, f32, f32|i16, guid, bytes
+  u8, i8, i16, i32, u32, f32, f32|i16, bytes
 `bytes` is a raw memcpy blob (sub_C6F530 / sub_C6F080).  Its length comes
 from the handler, not from the token: 6633 and 6704 are fixed 15-byte
 blobs (0xF), whereas 1101 writes an i32 count word right before the blob
 (the count is its own `i32` field in the extracted schema).  Use
 ('bytes', N) for a fixed-size blob, or plain 'bytes' with explicit
-blob_lengths (encode) / lengths (decode).  `guid` is always 16 bytes
-(sub_C6F380 / sub_C6F3B0).
+blob_lengths (encode) / lengths (decode).
+
+`guid` is kept as a schema token for completeness (16 raw bytes), but the
+16-byte block at CPacketComposer/Decomposer this+16396 is NOT a payload
+field: sub_C6F3B0 is a plain memcpy from there that never advances the
+payload cursor (sub_C6F380, its writer, has no callers) -- it carries the
+out-of-band delivery context, so the recv-field extractor ignores it and
+no current schema contains `guid`.
 """
 
 import struct
@@ -394,7 +400,8 @@ def pack_fields(schema, values, quantized=False, blob_lengths=None):
 
     'bytes' tokens take their length from `blob_lengths` when given, else
     from len(value); ('bytes', N) tokens require len(value) == N.
-    'guid' is 16 raw bytes.
+    'guid' is 16 raw bytes (out-of-band context; not emitted by the current
+    extractor, kept for completeness).
     """
     out = bytearray()
     it = iter(values)

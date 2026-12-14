@@ -236,7 +236,13 @@ checks `dec_ctr == K ^ tag` and rejects on mismatch.
 * 5-byte header: `[checksum][u16 opcode][u16 fieldLen]`, checksum = `sub_C6F4C0`.
 * Validation: `sub_C6EF10`.
 * Cursor: `this+16388` (u16). Data begins at `this+4`.
-* GUID / 16-byte block stored at `this+16396` (`sub_C6F380` write, `sub_C6F3B0` read).
+* **Out-of-band 16-byte context block** at `this+16396` (`sub_C6F3B0` read,
+  `sub_C6F380` write — `sub_C6F380` has no callers in the dump). Unlike the
+  field readers, `sub_C6F3B0` is a plain `memcpy` from `this+16396` that does
+  **not** advance the payload cursor `this+16388`; the block lives outside the
+  5-byte-header payload stream and is filled by the delivery context (the
+  `a5[0..3]` dwords passed through `sub_A58E70` → `sub_A4BE60`), not by wire
+  bytes. It is **not** a payload field; the recv field extractor ignores it.
 
 ### Field write API (send side)
 
@@ -248,7 +254,7 @@ checks `dec_ctr == K ^ tag` and rejects on mismatch.
 | `sub_C6F6C0` / `sub_C6F700` / `sub_C6F7C0` / `sub_C6F740` | 4 | int (ptr / ptr / ptr / value) |
 | `sub_C6F880` / `sub_C6F840` | 4 | float (value / float*) |
 | `sub_C6F530` | n | raw bytes (ptr, size) |
-| `sub_C6F380` | 16 | GUID block write |
+| `sub_C6F380` | 16 | out-of-band context block write (not payload; no callers) |
 
 ### Field read API (recv side)
 
@@ -259,7 +265,7 @@ checks `dec_ctr == K ^ tag` and rejects on mismatch.
 | `sub_C6F1A0` / `sub_C6F200` / `sub_C6F260` | 4 | DWORD |
 | `sub_C6F2C0` | 4 | DWORD (also carries float when destination is float*) |
 | `sub_C6F080` | n | memcpy bytes (ptr, size) |
-| `sub_C6F380` / `sub_C6F3B0` | 16 | GUID write / read |
+| `sub_C6F380` / `sub_C6F3B0` | 16 | out-of-band context block write / read (**not** payload; no cursor advance) |
 
 ### Float packing (`m_Udpsizepacking`, `dword_11B696C`; `m_Onemanteam`, `dword_11B6A68`)
 
@@ -360,12 +366,9 @@ differ per layer and matching requires at least one layer to agree):
 
 * **106 send opcodes, 378 recv opcodes; 102 opcodes appear on both sides, 80
   have resolved fields on both sides.**
-* **76 opcodes match exactly** in field-width sequence.
-* **4 differ**: `1103`, `6501`, `6601`, `6704` — all verified as legitimate
+* **77 opcodes match exactly** in field-width sequence.
+* **3 differ**: `6501`, `6601`, `6704` — all verified as legitimate
   counted / looped / optional or per-layer shapes, not extraction bugs:
-  * `1103`: send emits one int; the Game handler reads a 16-field record with two
-    counted blobs, the lobby handler reads `[i32, guid]` (two different packet
-    shapes sharing an opcode number — the lobby one carries a GUID).
   * `6501`: one trailing `u8` vs `u8,u8` — a boolean encoded differently per layer.
   * `6601`: the send side emits 12 ints; the recv layer handlers read 8 (per-layer
     trim of a variable-length sub-record).
@@ -374,6 +377,9 @@ differ per layer and matching requires at least one layer to agree):
     (`sub_A378D0` only appends `i32 + 0xF bytes` when a flag is set).
 * `1101` matches after the `sub_C6F740` fix (12 fields on both sides: two
   count-prefixed blobs and plain ints/floats).
+* `1103` also matches after dropping the false `guid` field: the lobby handler
+  `sub_A4DEE0` reads one i32 (matching the send side) and calls `sub_C6F3B0`
+  only for the out-of-band context block described in §4.
 * Send-only opcodes with fields: `1036`, `6623` (no recv handler bound).
 * Recv-only opcodes with fields: `1200`, `6616`, `6707`, `6708`, `20006` —
   `6708` has an empty send handler (`sub_A15760` is a spurious attribution: its

@@ -2306,8 +2306,7 @@
 "layer": "RecvGame_sub_A4BE60",
 "handler": "sub_A4DEE0",
 "fields": [
-"i32",
-"guid"
+"i32"
 ]
 }
 ],
