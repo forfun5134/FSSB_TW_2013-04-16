@@ -18,7 +18,7 @@ call_re=re.compile(r'\b(sub_[0-9A-Fa-f]{6})\s*\(\s*([^;]*?)\)\s*;')
 
 WR={'sub_C6F680':'u8','sub_C6F8C0':'u8','sub_C6F640':'u8p',
     'sub_C6F5C0':'i16','sub_C6F580':'i16p','sub_C6F600':'i16p',
-    'sub_C6F780':'i32','sub_C6F800':'i32','sub_C6F6C0':'i32p','sub_C6F700':'i32p','sub_C6F7C0':'i32p',
+    'sub_C6F780':'i32','sub_C6F800':'i32','sub_C6F740':'i32','sub_C6F6C0':'i32p','sub_C6F700':'i32p','sub_C6F7C0':'i32p',
     'sub_C6F840':'f32p','sub_C6F880':'f32','sub_C6F530':'bytes'}
 RD={'sub_C6F0E0':'u8','sub_C6F320':'u8','sub_C6F140':'i16',
     'sub_C6F1A0':'i32','sub_C6F200':'i32','sub_C6F260':'i32','sub_C6F2C0':'i32',

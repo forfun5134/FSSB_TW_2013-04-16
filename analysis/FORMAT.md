@@ -11,9 +11,10 @@ Validated artifacts:
 |---|---|---|
 | `parse_pak.py` | `.pak` container parser | 811/811 files, 46,369 entries, 0 errors |
 | `cipher_sim.py` | Wire crypto round-trip model | 4/4 trials, both directions OK |
+| `packet_codec.py` | End-to-end codec (cipher frame + logic packet + field schemas) | self-test OK (400 cipher round-trips, 360 schemas) |
 | `opcode_literals.txt` / `packets_final.json` | Send opcode → field table | 146 handlers / 106 opcodes |
-| `recv_dispatch_full.json` | Per-layer receive dispatch tables | 8 dispatchers |
-| `recv_fields.json` / `recv_fields.txt` | Recv opcode → field table | 383 opcodes, 218 with fields |
+| `recv_dispatch_v2.json` | Per-layer receive dispatch tables | 6 dispatchers, 0 unresolved |
+| `recv_fields.json` / `recv_fields.txt` | Recv opcode → field table | 378 opcodes, 85 with resolved fields |
 
 ---
 
@@ -61,23 +62,72 @@ read 16B + name at pos; payload is [offset, end); pos = end`.
 
 ## 2. Wire protocol stack
 
-Client↔server traffic is layered:
+The client speaks **two different framing stacks** that share one cipher:
+
+### A. TCP cipher-frame stack (opcodes 3xxx, 4xxx, 5xxx, 6xxx, 7xxx, 8xxx, 9xxx, 15xxx, 20xxx, 321xx)
 
 ```
-[ 8-byte cipher header ][ payload ]
-        ⇧ payload is the "logic packet":
-        [ 1B checksum ][ u16 opcode ][ u16 len ] + fields      (5-byte header)
+[ 8-byte cipher header ][ raw field bytes ]
+   plaintext before crypto:  bytes 0..3 = 0
+                             u16 @4  = opcode
+                             u16 @6  = len(payload)
+                             payload @8
 ```
 
-* **8-byte cipher header** — created/destroyed by the transport crypto in §3.
-* **Logic packet** — `CPacketComposer` (see §4). Header is 5 bytes:
-  * byte 0: checksum = (sum of bytes `1..len-1`) mod 256 (`sub_C6F4C0`)
-  * bytes 1–2: `u16 opcode`
-  * bytes 3–4: `u16 fieldLen` (= total packet length − 5)
-  * validated by `sub_C6EF10`; accessors `sub_C6EFF0` (opcode), `sub_C6F020`
-    (fieldLen+5), `sub_C6F050` (fieldLen); cursor at `this+16388`, data at `this+4`.
-* **Send façade:** `sub_C72AF0` builds the 8-byte outer header + logic packet and hands
-  it to `sub_C78BA0` (encrypt). Raw variant `sub_C72940` (opcode 0x12B/299 path).
+* Built by `sub_C72AF0(this, op, len, payload, &err)` (memset zero gap, stores
+  opcode at `+4` and len at `+6`, `memcpy(payload, buf+8, len)`, total `len+8`),
+  then `sub_C78BA0(this+32860, buf, total)` encrypts the **whole** frame from
+  offset 0 (§3). It is sent via `sub_C79280` (WSASend).
+* Raw (unframed, no len word) variant `sub_C72940`: 18-byte fixed frame,
+  `WORD@4 = opcode`, `WORD@6 = 10` (len), `WORD@8 = sub`, `DWORD@10`, `DWORD@14`.
+* Receive: `sub_C72330` peeks the length (`sub_C78660`), copies out `declen-8`
+  bytes, decrypts via `sub_C78740` (payload XOR, header permutation), and
+  returns `(opcode, declen-8, payload)` to `sub_C6E6A0`. **The payload is raw
+  field bytes read from offset 0 by the handler** (e.g. `sub_A60CD0` VSLobby,
+  `sub_5ECE70`, `sub_A28430` call `(*(*this+172))(this, op, Src, len)` with
+  `Src` = payload base). There is **no** 5-byte checksum header in this stack.
+* Handshake: server opcode **11** (`len >= 16`) carries the two key words.
+  `CTCPClient::ProcessCoderPacket` computes `skey = u32@payload[3] ^ 0x453ab2f9`,
+  `ckey = u32@payload[7] ^ 0x177eea12` (`sub_5C8D60`), calls
+  `CTCPPacketCoder::InitializeInstance(this+32860, skey, ckey)` and replies
+  with opcode **12** (empty payload). Before that, opcode **10** is sent on
+  connect and a `sub_C72940` ping uses `sub=0x12B/299`.
+
+### B. Logic-packet stack (game opcodes 1000–6708, 20005)
+
+```
+[ 1B checksum ][ u16 opcode ][ u16 len ][ field bytes ]     (5-byte header)
+```
+
+* `CPacketComposer` (`sub_C6F480(this, op)` zeroes `WORD@16388 = 5` cursor,
+  writes checksum byte 0, opcode at +5, len at +7; writers append; `sub_C6F4C0`
+  sets `fieldLen = cursor - 5` and `checksum = sum(bytes[1..fieldLen+5]) & 0xFF`;
+  buffer base is `this+4`).
+* Delivered either:
+  * **locally** — `sub_A4BDA0(composer)` → `CPacketDecomposer` ctor (recompute
+    checksum) → `sub_A4BE60(op, decomposer)`;
+  * **via the FSGameStartProcessMgr send queue** — `sub_AEEFE0` (queue at
+    `+60`), `sub_AEEE60` (queue at `+168`), `sub_AEEF20`; the queue node is
+    `{0, type=6, Src, Size, Size@1026, 16B pad}` (`sub_AEAFC0`); worker thread
+    `sub_AEF090` pops via `sub_AEACE0` and calls back `sub_A58E70(node[0],
+    node[1], Src, Size, ctx[4])`; for `node[1] == 6` it re-validates with
+    `sub_C6EF10` (5 ≤ total ≤ 0x4000 + checksum) and dispatches via
+    `sub_A4BE60`;
+  * **over P2P** — the transport prepends a 1-byte route tag
+    (`sub_C6FB40`/`sub_C70CE0`: `0xD1` + logic packet, priority 3, reliability
+    3 or 1). On receive `sub_C6FBE0` case 3: `0xD1` (209) → node type 6 (logic
+    packet → `sub_A58E70` re-validate + `sub_A4BE60`), `0xD2` (210) → node type
+    7 (`[u16 op][payload]` → re-sent over the TCP stack via
+    `sub_C6E600(op, len-2, payload)`; `sub_A28000`/`sub_9898B0` handle node
+    types 6/4/7 themselves).
+* Validation `sub_C6EF10`; accessors `sub_C6EFF0` (opcode), `sub_C6F020`
+  (fieldLen+5), `sub_C6F050` (fieldLen); read cursor at `this+16388`.
+
+`analysis/packet_codec.py` implements both stacks end-to-end:
+`encode_tcp_frame`/`decode_tcp_frame` (cipher frame §3),
+`build_logic_packet`/`parse_logic_packet`, `encode_p2p_payload`/
+`decode_p2p_payload`, `derive_keys`, and schema-driven `pack_fields`/
+`unpack_fields` using the extracted send/recv field tables.
 
 ### Configuration (shipped)
 
@@ -130,9 +180,23 @@ Order of operations after each packet (for the relevant direction):
 
 ### Keys / handshake
 
-* Key holders `sub_C73420` / `sub_C73480`, ctor `sub_C782E0`.
-* Handshake packet opcode **11** (`bytes[3..6] = skey`, `bytes[7..10] = v6`).
-* Default seed `sub_5C8D60`: `*a1 = 0x453ab2f9`, `*a2 = 0x177eea12`.
+* Key holders `sub_C73420(this, skey)` / `sub_C73480(this, ckey)`, ctor
+  `sub_C782E0` (constant shift/mask table), initializer
+  `CTCPPacketCoder::InitializeInstance(this, skey, ckey)`.
+  Exact byte offsets: `sub_C73420` (`_DWORD *this`) stores `skey` at byte 60
+  (`*(this+15)`); `sub_C73480` (`int this`) stores `ckey` at byte 52 and computes
+  `K = *(this+60) ^ *(this+52) = skey ^ ckey` at byte 84, then
+  `A = K ^ 0xAAAAAAAA` (byte 140), `B = K ^ 0x55555555` (byte 144), and the
+  keystream seeds from the ctor's constants: `E92=A>>5, E94=A>>9, E100=A>>17,
+  E104=(A<<11)|(ckey>>21), D116=B>>3, D118=B>>7, D120=B>>2,
+  D132=(B<<27)|(skey>>5)`, finally `enc_ctr=(K&0xFFF)^0xCCC` (byte 140) and
+  `dec_ctr=K&0xFFF` (byte 144).
+* Handshake packet opcode **11** (`len >= 16`):
+  `skey = u32le(payload[3:7]) ^ 0x453ab2f9`,
+  `ckey = u32le(payload[7:11]) ^ 0x177eea12` — the two masks returned by
+  `sub_5C8D60`; `CTCPClient::ProcessCoderPacket` then calls
+  `InitializeInstance(this+32860, skey, ckey)` and replies with opcode **12**
+  (empty payload). `analysis/packet_codec.py::derive_keys()` implements this.
 * Length peek `sub_C78660`:
   `len = WORD(this+118) ^ (buf[(a3+2)&0x7FFF] | (buf[(a3+4)&0x7FFF] << 8))`.
 
@@ -290,21 +354,30 @@ Decoded-packet routing example: `sub_9898B0` (`v10 = sub_C6EFF0(...); call slot2
 `recv_handlers` are the same per-layer functions, taking the reader as their first
 argument.
 
-Cross-check against send table (normalized by byte width, since a 4-byte read may be
-`i32` or `f32` depending on destination type):
+Cross-check against send table (normalized by byte width — a 4-byte read may be
+`i32` or `f32` depending on destination type; recv entries for the same opcode
+differ per layer and matching requires at least one layer to agree):
 
-* **75 opcodes match exactly** in field sequence (378 recv opcodes, 241 entries with
-  resolved fields).
-* **6 differ**: `1101`, `1103`, `6501`, `6601`, `6704`, `6708`.
-  * `1101/1103`: Game's handler and the lobby handler are two different packet
-    shapes sharing an opcode number (the send handler for 1101 contains a loop over a
-    variable-length array, so its field list is context-dependent).
+* **106 send opcodes, 378 recv opcodes; 102 opcodes appear on both sides, 80
+  have resolved fields on both sides.**
+* **76 opcodes match exactly** in field-width sequence.
+* **4 differ**: `1103`, `6501`, `6601`, `6704` — all verified as legitimate
+  counted / looped / optional or per-layer shapes, not extraction bugs:
+  * `1103`: send emits one int; the Game handler reads a 16-field record with two
+    counted blobs, the lobby handler reads `[i32, guid]` (two different packet
+    shapes sharing an opcode number — the lobby one carries a GUID).
   * `6501`: one trailing `u8` vs `u8,u8` — a boolean encoded differently per layer.
   * `6601`: the send side emits 12 ints; the recv layer handlers read 8 (per-layer
     trim of a variable-length sub-record).
-  * `6704`/`6708`: layer-specific shapes; `6708` send was an empty-field false
-    attribution in an oversized function.
-* 4 recv-only opcodes with fields: `1200`, `6616`, `6707`, `20006`.
+  * `6704`: send `[u8,u8,u8,i32,bytes(0xF)]` vs recv `[u8,u8,u8]` — the lobby
+    handler reads only the fixed prefix; the 15-byte blob is optional
+    (`sub_A378D0` only appends `i32 + 0xF bytes` when a flag is set).
+* `1101` matches after the `sub_C6F740` fix (12 fields on both sides: two
+  count-prefixed blobs and plain ints/floats).
+* Send-only opcodes with fields: `1036`, `6623` (no recv handler bound).
+* Recv-only opcodes with fields: `1200`, `6616`, `6707`, `6708`, `20006` —
+  `6708` has an empty send handler (`sub_A15760` is a spurious attribution: its
+  first composer constructor is 20005).
 * Remaining recv opcodes have no field reads in the extracted handlers (dispatch-only
   / relay handlers).
 
@@ -341,6 +414,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 |---|---|---|
 | `parse_pak.py` | — | `.pak` parser (see §1); magic `0x4E464750`, `ICUS` trailer |
 | `cipher_sim.py` | — | Round-trip crypto model; `python3 analysis/cipher_sim.py` prints ALL OK |
+| `packet_codec.py` | — | End-to-end codec: cipher frames, logic packets, P2P route tags, schema field pack/unpack; `python3 analysis/packet_codec.py` prints SELFTEST OK |
 | `extract_final.py` | `packets_final.json`, `opcode_literals.txt` | send handlers, recv reader fields, dispatch switches (raw) |
 | `extract_dispatch_full.py` | `recv_dispatch_full.json` | resolved per-layer recv switches (v1 — superseded) |
 | `extract_dispatch_v2.py` | `recv_dispatch_v2.json` | **authoritative** recv dispatch: per-case bodies, relative bases, vtable vcall resolution, goto relays, two-stage (`sub_A28430`) |

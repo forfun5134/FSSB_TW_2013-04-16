@@ -119,7 +119,7 @@ OPCODE 1047
 OPCODE 1060
   sub_A1CF10 [00A1CF10] fields=u8,u8,u8,f32
 OPCODE 1101
-  ?? [00A30000] fields=i32,bytes,i32,i32,i32,i32,f32,i32,bytes,i32
+  ?? [00A30000] fields=i32,i32,bytes,i32,i32,i32,i32,f32,i32,i32,bytes,i32
 OPCODE 1102
   sub_A30250 [00A30250] fields=i32
 OPCODE 1103
