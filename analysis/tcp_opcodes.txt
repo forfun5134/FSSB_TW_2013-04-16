@@ -1,28 +1,28 @@
 # TCP cipher-frame stack: sub_C6E600(op, size, buf) call sites
-# 946 call sites, 410 distinct opcodes, 800 sizes resolved
+# 946 call sites, 410 distinct opcodes, 818 sizes resolved
 
 OPCODE 2  (sizes: 0)  n=1
   CInterfaceLayer_Game::sub_693B40 [00693B40] size=0 (0) v142
-OPCODE 1003  (sizes: ?)  n=9
-  sub_5F5330 [005F5330] size=? ((_BYTE *)v9 - v13) v13
-  sub_623490 [00623490] size=? ((_BYTE *)v9 - v13) v13
-  sub_636F30 [00636F30] size=? ((_BYTE *)v10 - v14) v14
-  sub_648340 [00648340] size=? ((_BYTE *)v10 - v14) v14
-  sub_6883D0 [006883D0] size=? ((_BYTE *)v9 - v13) v13
-  sub_6ADE60 [006ADE60] size=? ((_BYTE *)v10 - v14) v14
-  sub_7117B0 [007117B0] size=? ((_BYTE *)v9 - v13) v13
-  sub_730360 [00730360] size=? ((_BYTE *)v10 - v14) v14
-  sub_A735D0 [00A735D0] size=? ((_BYTE *)v9 - v13) v13
-OPCODE 1023  (sizes: ?)  n=9
-  sub_5F5330 [005F5330] size=? ((_BYTE *)v9 + 21 - v13) v13
-  sub_623490 [00623490] size=? ((_BYTE *)v9 + 21 - v13) v13
-  sub_636F30 [00636F30] size=? ((_BYTE *)v10 + 2 - v14) v14
-  sub_648340 [00648340] size=? ((_BYTE *)v10 + 2 - v14) v14
-  sub_6883D0 [006883D0] size=? ((_BYTE *)v9 + 21 - v13) v13
-  sub_6ADE60 [006ADE60] size=? ((_BYTE *)v10 + 2 - v14) v14
-  sub_7117B0 [007117B0] size=? ((_BYTE *)v9 + 21 - v13) v13
-  sub_730360 [00730360] size=? ((_BYTE *)v10 + 2 - v14) v14
-  sub_A735D0 [00A735D0] size=? ((_BYTE *)v9 + 21 - v13) v13
+OPCODE 1003  (sizes: 176,226,246)  n=9
+  sub_5F5330 [005F5330] size=246 ((_BYTE *)v9 - v13) v13
+  sub_623490 [00623490] size=246 ((_BYTE *)v9 - v13) v13
+  sub_636F30 [00636F30] size=226 ((_BYTE *)v10 - v14) v14
+  sub_648340 [00648340] size=226 ((_BYTE *)v10 - v14) v14
+  sub_6883D0 [006883D0] size=176 ((_BYTE *)v9 - v13) v13
+  sub_6ADE60 [006ADE60] size=226 ((_BYTE *)v10 - v14) v14
+  sub_7117B0 [007117B0] size=246 ((_BYTE *)v9 - v13) v13
+  sub_730360 [00730360] size=226 ((_BYTE *)v10 - v14) v14
+  sub_A735D0 [00A735D0] size=246 ((_BYTE *)v9 - v13) v13
+OPCODE 1023  (sizes: 160,230,232)  n=9
+  sub_5F5330 [005F5330] size=230 ((_BYTE *)v9 + 21 - v13) v13
+  sub_623490 [00623490] size=230 ((_BYTE *)v9 + 21 - v13) v13
+  sub_636F30 [00636F30] size=232 ((_BYTE *)v10 + 2 - v14) v14
+  sub_648340 [00648340] size=232 ((_BYTE *)v10 + 2 - v14) v14
+  sub_6883D0 [006883D0] size=160 ((_BYTE *)v9 + 21 - v13) v13
+  sub_6ADE60 [006ADE60] size=232 ((_BYTE *)v10 + 2 - v14) v14
+  sub_7117B0 [007117B0] size=230 ((_BYTE *)v9 + 21 - v13) v13
+  sub_730360 [00730360] size=232 ((_BYTE *)v10 + 2 - v14) v14
+  sub_A735D0 [00A735D0] size=230 ((_BYTE *)v9 + 21 - v13) v13
 OPCODE 1031  (sizes: 172)  n=3
   sub_5FC500 [005FC500] size=172 ((char *)&v9 - (char *)v8) v8
   sub_620B10 [00620B10] size=172 ((char *)&v9 - (char *)v8) v8

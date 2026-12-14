@@ -111,15 +111,17 @@ opcode sends. Opcode buckets below cover the 946 literal sites only:
 
 * Payload size is the 2nd argument; the payload buffer is a hand-packed local
   array whose end is a pointer variable advanced by `memcpy`/`+=`.
-* **Payload sizes** are statically resolved for 800 of 946 sites: 196 literal-zero
-  payloads, 603 differences whose stack bases are recovered from Hex-Rays local
-  declarations (including inline-array base addresses), and one suffixed literal
-  `4u`. Nonzero resolved sizes range from 1 to 2049 bytes. The remaining 146 sites
-  (39 opcodes) end at runtime pointer/cursor values, e.g. `(char *)&local - ptr`;
-  these remain `null` / `dynamic_ptr` in the JSON. The two P2P route-7 sends in
-  `tcp_dynamic_opcodes.json` also have runtime lengths (`incoming length - 2`). The extractor treats a bare
-  local name as a stack address only when Hex-Rays declared it as an inline array;
-  pointer locals are not guessed as array bases.
+* **Payload sizes** are fixed-size resolved for 818 of 946 literal-opcode sites:
+  196 literal-zero payloads, 603 stack-address differences (including inline-array
+  bases), 18 cursor sizes recovered from straight-line stack-pointer arithmetic,
+  and one suffixed literal `4u`. Nonzero resolved sizes range from 1 to 2049 bytes.
+  Another 70 sites have a variable size but conservative branch-derived bounds
+  recorded as `size_bounds` (opcodes 6038, 6330, 6343, 6345); their `size` remains
+  null because the exact branch-selected length is not a single constant. The 58
+  remaining literal sites have no recovered bounds and retain `null` / `dynamic_ptr`.
+  The two P2P route-7 sends in `tcp_dynamic_opcodes.json` also have runtime lengths
+  (`incoming length - 2`). A bare local name is used as a stack address only when
+  declared as an inline array; pointer locals are not guessed as array bases.
 * `tcp_wrapper_sends.json` records 12 literal caller sites to `sub_647D60` /
   `sub_836BF0`. Both wrappers send exactly 4 bytes (`&v4 - &v3`), and the call
   sites enumerate their opcodes; they are wrapper invocations, not extra direct

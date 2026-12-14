@@ -125,6 +125,98 @@ def term_offset(t, esp_offsets, decl_types, array_names):
     return None
 
 
+def infer_straight_line_cursor_size(lines, fn_start, call_line, opcode, expr, esp_offsets):
+    """Resolve fixed cursor increments in the small 1003/1023 address-report template.
+
+    This deliberately handles only the verified `endpoint - stack_array` form:
+    a cursor initialized to a local array, then advanced by literal byte counts
+    inside the opcode's own a2 branch. Any conditional/loop-derived increment
+    or unrecognized assignment leaves the original size unknown.
+    """
+    m = re.fullmatch(r'\(?_BYTE\s*\*\s*\)?\s*(v\d+)\s*(?:\+\s*(\d+))?\s*-\s*(v\d+)', expr.strip())
+    if not m or opcode not in (1003, 1023):
+        return None
+    cursor, tail, base = m.group(1), int(m.group(2) or 0), m.group(3)
+    prefix = lines[fn_start:call_line]
+    if opcode == 1003:
+        candidates = [i for i,l in enumerate(prefix) if re.search(r'\bif\s*\(\s*a2\s*!=\s*0\s*\)', l)]
+        if not candidates:
+            return None
+        branch_start = candidates[-1] + 1
+    else:
+        candidates = [i for i,l in enumerate(prefix) if re.match(r'^\s*else\s*$', l)]
+        if not candidates:
+            return None
+        branch_start = candidates[-1] + 1
+    branch = prefix[branch_start:]
+    # The endpoint must have a unique earlier initialization from a declared
+    # stack local; don't infer arbitrary pointer aliases.
+    init_re = re.compile(r'^\s*' + re.escape(cursor) + r'\s*=\s*&?\s*(v\d+)\s*;')
+    inits = [(i, init_re.match(l).group(1)) for i,l in enumerate(prefix[:branch_start]) if init_re.match(l)]
+    if not inits:
+        return None
+    start_local = inits[-1][1]
+    # The cursor initializer and subtraction base must both be stack locals.
+    if start_local not in esp_offsets or base not in esp_offsets:
+        return None
+    updates = 0
+    for l in branch:
+        stripped = l.strip()
+        if re.search(r'\b' + re.escape(cursor) + r'\s*=\s*\(char\s*\*\)\s*' + re.escape(cursor) + r'\s*\+', stripped):
+            mm = re.search(r'\+\s*(\d+)\s*;', stripped)
+            if not mm:
+                return None
+            updates += int(mm.group(1))
+        elif re.search(r'\b' + re.escape(cursor) + r'\s*\+=\s*\d+\s*;', stripped):
+            updates += int(re.search(r'\+=\s*(\d+)', stripped).group(1))
+        elif re.match(r'^' + re.escape(cursor) + r'\s*(?:\+\+|--|=)', stripped):
+            return None
+    return esp_offsets[start_local] - esp_offsets[base] + updates + tail
+
+
+def infer_conditional_size_bounds(fn_start, fn_end, lines, opcode, expr, esp_offsets):
+    """Infer verified lower/upper bounds for two conditional cursor templates.
+
+    These are bounds, not an exact size: the JSON keeps `size: null` and records
+    the branch-dependent interval separately. Anything not matching the exact
+    templates (including uncertain pointer aliases) stays unbounded/unknown.
+    """
+    body = '\n'.join(lines[fn_start:fn_end])
+    if expr.strip() == 'v7 - (bool *)&v9' and opcode in (6330, 6343, 6345):
+        required = ('v6 = (bool *)&v9;', 'memcpy(v6,', 'v7 = v6 + 15;',
+                    'if ( v5 == 1 )', '*v7++ = v8 != 0;')
+        if not all(x in body for x in required):
+            return None
+        if esp_offsets.get('v10') != esp_offsets.get('v9', -100) + 1:
+            return None
+        if opcode == 6330:
+            if 'case 1:' not in body or 'sub_C6E600(6330' not in body:
+                return None
+            minimum = 16  # case 1 chooses v10, one byte after v9
+        else:
+            expected_case = 2 if opcode == 6343 else 4
+            if f'case {expected_case}:' not in body or f'sub_C6E600({opcode}' not in body:
+                return None
+            minimum = 15
+        return {'min': minimum, 'max': minimum + 1,
+                'condition': '15-byte fixed block; +1-byte field iff v5 == 1; opcode 6330 starts one byte later'}
+
+    if expr.strip() == 'v6 - (char *)&v7' and opcode == 6038:
+        required = ('v5 = &v8;', 'memcpy(v5, Destination, 0xFu);',
+                    'v6 = (char *)v5 + 15;', 'v6 += 4;')
+        if not all(x in body for x in required):
+            return None
+        d8 = esp_offsets.get('v8'); d9 = esp_offsets.get('v9'); d7 = esp_offsets.get('v7')
+        if None in (d8, d9, d7) or (d8 - d7, d9 - d7) != (2, 6):
+            return None
+        if 'v5 = (int *)&v9;' not in body:
+            return None
+        # Default starts at v8+15; alternate starts at v9+15 and may append 4.
+        return {'min': 17, 'max': 25,
+                'condition': '17-byte default; alternate v9 base adds 4 bytes, and Src-specific branch may append another 4'}
+    return None
+
+
 def eval_size(expr, esp_offsets, decl_types, array_names):
     e = expr.strip()
     if e == '0':
@@ -190,6 +282,14 @@ for (mi, end) in spans:
                 continue
             op_expr, size_expr, buf_expr = args[:3]
             size, src_kind = eval_size(size_expr, esp, dtypes, array_names)
+            op_value = int(re.sub(r'[uUlL]+$', '', op_expr), 0) if LITERAL_RE.fullmatch(op_expr) else -1
+            if size is None:
+                cursor_size = infer_straight_line_cursor_size(lines, mi, j, op_value, size_expr, esp)
+                if cursor_size is not None and 0 <= cursor_size <= 0xFFFF:
+                    size, src_kind = cursor_size, 'cursor_stack'
+            size_bounds = None
+            if size is None:
+                size_bounds = infer_conditional_size_bounds(mi, end, lines, op_value, size_expr, esp)
             rec = {
                 'fn': fn,
                 'addr': addr,
@@ -199,6 +299,8 @@ for (mi, end) in spans:
                 'size_expr': size_expr,
                 'buf_expr': buf_expr,
             }
+            if size_bounds is not None:
+                rec['size_bounds'] = size_bounds
             if LITERAL_RE.fullmatch(op_expr):
                 opcode = int(re.sub(r'[uUlL]+$', '', op_expr), 0)
                 records.append({'opcode': opcode, **rec})

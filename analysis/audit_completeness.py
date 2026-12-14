@@ -4,6 +4,7 @@
 Run from the repository root: python3 analysis/audit_completeness.py
 This is a consistency/regression audit, not proof of equivalence to the server.
 """
+import collections
 import hashlib
 import json
 import re
@@ -78,7 +79,12 @@ assert len(ui["ui_family"]) == 108
 unknown_size = [r for r in tcp if r.get("size") is None]
 unknown_size_ops = {r["opcode"] for r in unknown_size}
 resolved_size = len(tcp) - len(unknown_size)
-assert (len(tcp), resolved_size, len(unknown_size), len(unknown_size_ops)) == (946, 800, 146, 39)
+assert (len(tcp), resolved_size, len(unknown_size), len(unknown_size_ops)) == (946, 818, 128, 37)
+assert sum(r["size_src"] == "cursor_stack" for r in tcp) == 18
+bounded_sizes = [r for r in unknown_size if r.get("size_bounds")]
+assert len(bounded_sizes) == 70 and sum(not r.get("size_bounds") for r in unknown_size) == 58
+assert collections.Counter((r["opcode"], r["size_bounds"]["min"], r["size_bounds"]["max"]) for r in bounded_sizes) == collections.Counter({(6330, 16, 17): 18, (6343, 15, 16): 18, (6345, 15, 16): 18, (6038, 17, 25): 16})
+assert collections.Counter((r["opcode"], r["size"]) for r in tcp if r["size_src"] == "cursor_stack") == collections.Counter({(1003, 246): 4, (1003, 226): 4, (1003, 176): 1, (1023, 230): 4, (1023, 232): 4, (1023, 160): 1})
 assert any(r["opcode"] == 1031 and r["fn"] == "sub_5FC500" and r["size"] == 172 and r["size_src"] == "addr_diff" for r in tcp), "inline-array stack-offset resolution regression"
 no_fields = recv_records - recv_known
 print("CATALOG CONSISTENCY: PASS")
@@ -86,7 +92,8 @@ print(f"send catalog: {send_handlers} handlers / {send_ops} opcodes")
 print(f"recv field catalog: {recv_ops} opcodes / {recv_records} handler records / {recv_known} records with extracted fields")
 print(f"dispatch catalog: {len(dispatch)} dispatchers / {sum(map(lambda d: len(d['entries']), dispatch.values()))} entries / 0 null handlers")
 print(f"VSLobby: {len(recv_vsl)} entries; {len(json_relay)} relay entries in v2; {len(relay_unparsed_by_v2)} source-scanned relay opcodes absent from v2: {sorted(relay_unparsed_by_v2)}")
-print(f"TCP send-size catalog: {len(tcp)} literal-opcode sites / {resolved_size} statically sized / {len(unknown_size)} dynamic-size sites across {len(unknown_size_ops)} opcodes")
+print(f"TCP send-size catalog: {len(tcp)} literal-opcode sites / {resolved_size} fixed sizes / {len(unknown_size)} conditional-or-unresolved")
+print(f"  conditional bounds: {len(bounded_sizes)} records; fully unbounded: {sum(not r.get('size_bounds') for r in unknown_size)} across {len(unknown_size_ops)} opcodes")
 print(f"TCP dynamic opcodes: {len(dynamic_tcp)} calls (2 wrapper opcode parameters + 2 P2P route-7 relays); {len(wrapper_sends)} literal wrapper callers resolved")
 print(f"UI slot-43 catalog: {len(ui['ui_family'])} unique handler bodies; relay cases uncovered by three UI sets: {ui['vslobby_coverage']['relay_uncovered']}")
 print("7095 classification: relayed to VSLobby, absent from its switch and both shared helper case sets; client frontend takes no opcode-specific action (server-side intent unknown).")
