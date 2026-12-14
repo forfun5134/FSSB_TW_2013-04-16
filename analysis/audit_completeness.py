@@ -67,6 +67,7 @@ unknown_size = [r for r in tcp if r.get("size") is None]
 unknown_size_ops = {r["opcode"] for r in unknown_size}
 resolved_size = len(tcp) - len(unknown_size)
 assert (len(tcp), resolved_size, len(unknown_size), len(unknown_size_ops)) == (946, 800, 146, 39)
+assert any(r["opcode"] == 1031 and r["fn"] == "sub_5FC500" and r["size"] == 172 and r["size_src"] == "addr_diff" for r in tcp), "inline-array stack-offset resolution regression"
 no_fields = recv_records - recv_known
 print("CATALOG CONSISTENCY: PASS")
 print(f"send catalog: {send_handlers} handlers / {send_ops} opcodes")
