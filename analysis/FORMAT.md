@@ -123,6 +123,16 @@ The client speaks **two different framing stacks** that share one cipher:
 * Validation `sub_C6EF10`; accessors `sub_C6EFF0` (opcode), `sub_C6F020`
   (fieldLen+5), `sub_C6F050` (fieldLen); read cursor at `this+16388`.
 
+**Opcode numbers are not a strict partition between the two stacks.** At least
+`1003`, `1023`, `1031`, `6501`, `6703`, `6705` are sent on *both*: as a composer
+logic packet (e.g. 6501 via `sub_A4BB00` → `sub_A57890`) and as a raw cipher
+frame (`sub_C6E600(6501, 0, ...)` in `sub_65E530`, empty payload; 6703 in
+`sub_865AD0` with `[i32]`; 6705 in `sub_868BF0` with a ≤20-byte string). A
+capture/disassembler must attribute by transport and payload shape, not by
+opcode number alone. `sub_C6E600` has 410 distinct literal opcodes across 946
+call sites (ranges 2, 1xxx, 3xxx–9xxx, 10xxx, 12xxx, 15xxx, 20xxx, 32xxx,
+40xxx), almost all outside the composer send table.
+
 `analysis/packet_codec.py` implements both stacks end-to-end:
 `encode_tcp_frame`/`decode_tcp_frame` (cipher frame §3),
 `build_logic_packet`/`parse_logic_packet`, `encode_p2p_payload`/
@@ -369,12 +379,22 @@ differ per layer and matching requires at least one layer to agree):
 * **77 opcodes match exactly** in field-width sequence.
 * **3 differ**: `6501`, `6601`, `6704` — all verified as legitimate
   counted / looped / optional or per-layer shapes, not extraction bugs:
-  * `6501`: one trailing `u8` vs `u8,u8` — a boolean encoded differently per layer.
-  * `6601`: the send side emits 12 ints; the recv layer handlers read 8 (per-layer
-    trim of a variable-length sub-record).
-  * `6704`: send `[u8,u8,u8,i32,bytes(0xF)]` vs recv `[u8,u8,u8]` — the lobby
-    handler reads only the fixed prefix; the 15-byte blob is optional
-    (`sub_A378D0` only appends `i32 + 0xF bytes` when a flag is set).
+  * `6501`: host-side sender `sub_A4BB00` writes `i32,i32,f32,f32,f32,i32,u8`
+    (25 B); the three game-layer receivers `sub_A25200` read `i32×5,u8,u8`
+    (22 B) — the sender has one extra 4-byte field before the trailing bytes
+    (22 of 25 bytes consumed); shapes differ for the same opcode number.
+    (Compare `6500` recv `sub_A25270` = `i32×6`.)
+  * `6601`: counted array on both sides. Header is `i32×3` with the 3rd word
+    being the record count (`Src`), then 5 dwords per record on the receiver
+    (`sub_A32A90`). The sender `sub_A468A0` writes the same 3-word header and
+    then 5 dwords per record, but with branchy alternative `sub_C6F780` sites
+    (selected-value vs 0, counter variants, `dword_11B6A6C`-gated extra word);
+    the extractor collects each syntactic write site, so it lists 12 vs 8 —
+    the wire layout matches (3 + 5 per record).
+  * `6704`: send `[u8,u8,u8,i32,bytes(0xF)]` vs lobby recv `[u8,u8,u8]` — the
+    receiver reads only the 3-byte prefix; the 4-byte word + 15-byte blob are
+    conditional (`sub_A378D0` appends `i32 + 0xF bytes` only when a flag is
+    set; `sub_A37AD0` always appends them).
 * `1101` matches after the `sub_C6F740` fix (12 fields on both sides: two
   count-prefixed blobs and plain ints/floats).
 * `1103` also matches after dropping the false `guid` field: the lobby handler
