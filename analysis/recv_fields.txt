@@ -386,7 +386,7 @@ OPCODE 6222
   [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_5FBBC0 fields=?
 OPCODE 6300
-  [CLogicLayer_VSLobby] sub_A72440 fields=?
+  [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 6301
   [CLogicLayer_VSLobby] sub_A73C50 fields=?
 OPCODE 6302
@@ -911,14 +911,17 @@ OPCODE 9365
 OPCODE 9366
   [CLogicLayer_VSLobby] vcall+172 fields=?
 OPCODE 9450
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_5ECE70 fields=?
 OPCODE 9500
   [Dispatch_sub_A28430] sub_A40E70 fields=?
 OPCODE 9502
   [Dispatch_sub_A28430] sub_A40CC0 fields=?
 OPCODE 10022
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A2EEA0 fields=?
 OPCODE 10023
+  [CLogicLayer_VSLobby] vcall+172 fields=?
   [Dispatch_sub_A28430] sub_A2EFA0 fields=?
 OPCODE 12002
   [CLogicLayer_VSLobby] vcall+172 fields=?

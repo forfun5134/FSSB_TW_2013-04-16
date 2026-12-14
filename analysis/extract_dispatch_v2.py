@@ -335,6 +335,49 @@ def parse_if_eq(addr, target_var, vtable_va):
             res.append({'opcode':val,'case':val,'base':0,'handler':h,'detail':(detail or '')+'(if==)'})
     return res
 
+def parse_goto_condition_eq(addr, variable, label):
+    """Recover equality-guarded goto edges missed by the case/if-only parser.
+
+    Hex-Rays often lowers a relay edge to `if (v8 == N) goto LABEL_X;` with
+    the condition split over adjacent lines. Keep these entries explicitly
+    labelled as conditional relays; this does not expand relational ranges.
+    """
+    mi, end = spans[addr]
+    result = []
+    num = r'(0x[0-9A-Fa-f]+|\d+)'
+    for i in range(mi, end):
+        if 'goto ' + label not in lines[i]:
+            continue
+        cond = []
+        j = i
+        while j >= mi and i - j < 12:
+            text = strip_comment(lines[j])
+            cond.append(text)
+            if re.search(r'\bif\s*\(', text):
+                break
+            if j < i and (';' in text or 'goto ' in text or text.strip() == '}'):
+                cond = []
+                break
+            j -= 1
+        joined = ' '.join(cond)
+        pattern = re.compile(r'\b' + re.escape(variable) + r'\s*==\s*' + num)
+        for m in pattern.finditer(joined):
+            op = int(m.group(1), 0)
+            result.append({'opcode': op, 'case': op, 'base': 0,
+                           'handler': 'vcall+172',
+                           'detail': 'vcall+172 via goto ' + label + ' (if==)'})
+        # Include bounded, exclusive/inclusive unsigned-word ranges expressed
+        # as `v8 > N && (unsigned __int16)v8 <= M`.
+        range_re = re.compile(r'\bv8\s*>\s*(0x[0-9A-Fa-f]+|\d+)u?\s*&&\s*\(unsigned __int16\)v8\s*<=\s*(0x[0-9A-Fa-f]+|\d+)u?')
+        for m in range_re.finditer(joined):
+            lo, hi = int(m.group(1), 0) + 1, int(m.group(2), 0)
+            for op in range(lo, hi + 1):
+                result.append({'opcode': op, 'case': op, 'base': 0,
+                               'handler': 'vcall+172',
+                               'detail': 'vcall+172 via goto ' + label + ' (if-range)'})
+    return result
+
+
 def resolve_vcall_multi(handler, vtables):
     """For a 'vcall+OFF' symbolic handler, resolve through each (name,vtable) pair."""
     if not handler or not str(handler).startswith('vcall+'):
@@ -373,6 +416,20 @@ for addr,(label,cls) in DISPATCH.items():
         tv=None; extra=[]
     entries=parse_dispatcher(addr,tv,vtable_va)
     entries+=parse_if_eq(addr,tv,vtable_va)
+    if addr=='00A60CD0':
+        goto_edges=parse_goto_condition_eq(addr, tv, 'LABEL_133')
+        goto_ops={e['opcode'] for e in goto_edges}
+        # The generic short-window if parser can bleed into a later switch
+        # body. If the exact same equality guards a goto to LABEL_133, that
+        # immediate edge is authoritative; discard its spurious direct-call
+        # candidate (notably opcode 6300) and label the edge explicitly.
+        entries=[e for e in entries if not (
+            e.get('opcode') in goto_ops and e.get('handler') != 'vcall+172'
+            and '(if==)' in (e.get('detail') or ''))]
+        for e in entries:
+            if e.get('opcode') in goto_ops and e.get('handler')=='vcall+172':
+                e['detail']='vcall+172 via goto LABEL_133 (if==)'
+        entries+=goto_edges
     for ev in extra:
         entries+=parse_dispatcher(addr,ev,vtable_va)
         entries+=parse_if_eq(addr,ev,vtable_va)

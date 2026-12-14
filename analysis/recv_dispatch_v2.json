@@ -1991,7 +1991,7 @@
     "case": 4014,
     "base": 0,
     "handler": "vcall+172",
-    "detail": "vcall+172(if==)"
+    "detail": "vcall+172 via goto LABEL_133 (if==)"
    },
    {
     "opcode": 5002,
@@ -2256,8 +2256,8 @@
     "opcode": 6300,
     "case": 6300,
     "base": 0,
-    "handler": "sub_A72440",
-    "detail": "call(if==)"
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133 (if==)"
    },
    {
     "opcode": 6301,
@@ -3429,11 +3429,32 @@
     "detail": "vcall+172 via goto LABEL_133"
    },
    {
+    "opcode": 9450,
+    "case": 9450,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133 (if==)"
+   },
+   {
+    "opcode": 10022,
+    "case": 10022,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133 (if-range)"
+   },
+   {
+    "opcode": 10023,
+    "case": 10023,
+    "base": 0,
+    "handler": "vcall+172",
+    "detail": "vcall+172 via goto LABEL_133 (if-range)"
+   },
+   {
     "opcode": 12002,
     "case": 12002,
     "base": 0,
     "handler": "vcall+172",
-    "detail": "vcall+172(if==)"
+    "detail": "vcall+172 via goto LABEL_133 (if==)"
    },
    {
     "opcode": 15008,

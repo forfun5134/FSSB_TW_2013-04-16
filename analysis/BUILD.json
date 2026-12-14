@@ -1,0 +1,13 @@
+{
+  "target": "FreeStyleU_DEVM.exe (TW 2013-04-16)",
+  "identity_inputs": {
+    "FreeStyleU_DEVM.exe": {
+      "size": 14745600,
+      "sha256": "c3c13963c663e24457997b9e83cb1d7ccc79eb4d300f93193cd9a08341813914"
+    },
+    "FreeStyleU_DEVM.exe.c": {
+      "size": 55966173,
+      "sha256": "31fe86e78ea5666f9753a4a823184c578bb3be5828ba790b7d5ec599a1e2f40b"
+    }
+  }
+}

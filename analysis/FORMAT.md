@@ -14,7 +14,9 @@ Validated artifacts:
 | `packet_codec.py` | End-to-end codec (cipher frame + logic packet + field schemas) | self-test OK (400 cipher round-trips, 361 schemas) |
 | `opcode_literals.txt` / `packets_final.json` | Send opcode → field table | 146 handlers / 106 opcodes (83 with fields) |
 | `recv_dispatch_v2.json` | Per-layer receive dispatch tables | 6 dispatchers, 0 unresolved |
-| `recv_fields.json` / `recv_fields.txt` | Recv opcode → field table | 378 opcodes, 85 with resolved fields |
+| `recv_fields.json` / `recv_fields.txt` | Recv opcode → field table | 378 opcodes; 584 handler records, 241 with extracted fields (343 `null`/no extracted field sequence; see `AUDIT.md`) |
+| `BUILD.json` | Target-build identity | Pins PE + Hex-Rays dump SHA-256; `audit_completeness.py` fails on mismatch |
+| `audit_completeness.py` / `AUDIT.md` | Catalog consistency + uncertainty census | Internal checks pass; external/server behavior and listed static-analysis gaps remain unverified |
 
 ---
 
@@ -124,7 +126,7 @@ Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
     `sub_5ECE70(this, op, payload, len)` (61 tested opcodes) and then the layer's
     `+172` virtual with the same `(op, payload, len)`;
   * `sub_A4BD30` — drain loop only (discards);
-  * `CLogicLayer_VSLobby::sub_A5E4E0` → `sub_A60CD0(this, dt)` — **222 TCP-frame
+  * `CLogicLayer_VSLobby::sub_A5E4E0` → `sub_A60CD0(this, dt)` — **225 distinct TCP-frame
     opcodes**;
   * Game/Practice/PlayGround update VMs (`sub_979240`, `sub_986C80`,
     `sub_A15760`) → `sub_A28430(this, dt)` — **82 TCP-frame opcodes** (shared
@@ -448,7 +450,7 @@ sub_C6EFF0(decomposer)`.
 | logic | Practice | `sub_989D30` | `CLogicLayer_GamePractice` | 58 | 50 direct + 8 virtual |
 | logic | PlayGround | `sub_979E30` | `CLogicLayer_GamePlayGround` | 63 | 56 direct + 7 virtual |
 | logic | Game lobby/logic | `sub_A4BE60` | `RecvGame` | 72 | 72 direct |
-| **TCP frame** | VSLobby | `sub_A60CD0` | `CLogicLayer_VSLobby` | 222 | 90 direct + 1 goto + 131 `goto LABEL_133` relay |
+| **TCP frame** | VSLobby | `sub_A60CD0` | `CLogicLayer_VSLobby` | 225 | 89 direct + 1 helper goto + 135 `LABEL_133` relay |
 | **TCP frame** | — | `sub_A28430` | shared layer dispatch | 82 | 62 direct + 21 virtual, two-stage |
 
 **The last two rows are NOT fed by the logic-packet pump.** `sub_A60CD0` and
@@ -490,11 +492,13 @@ calls are on the layer object, so they resolve per layer via the three vtables a
 `CSystemWin32Imp` slot 11 (`+44`), then requests registry id 62 through
 `CResourceSysWin32Imp` slot 11 (`+44`). The returned object is
 `CInterfaceLayer_VSLobby`; its slot 43 (`+172`) receives `(opcode, Src, len)`.
-The current source scan finds 135 relay opcodes: the 131 listed in
-`recv_dispatch_v2.json` plus four additional `if (v8 == N) goto LABEL_133`
-paths (`6300`, `9450`, `10022`, `10023`) that v2's case-oriented relay parser
-did not capture. Treat 135 as the broader source-derived count, not a replacement
-for v2's handler table. Other switch paths in the function dispatch directly or take other branches.
+Cross-checking the source control-flow guards against the v2 catalog exposed
+four missed `if`/range-to-goto paths (`6300`, `9450`, `10022`, `10023`). The
+v2 extractor now records these edges explicitly and the audit confirms the full
+135-opcode relay set matches the source scan. `6300` was also a false direct-call
+match caused by the old short-window `if` parser spilling into a later switch;
+that false entry is removed. Other switch paths in the function dispatch directly
+or take other branches.
 
 Resolved tables (relative bases, virtual-call resolution, two-stage, goto relays):
 `analysis/recv_dispatch_v2.json` (supersedes `recv_dispatch_full.json`).
@@ -629,6 +633,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 | `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merged float mode, consumes v2 dispatch) |
 | `extract_tcp_ops.py` | `tcp_opcodes.json`, `tcp_opcodes.txt` | TCP cipher-frame send catalog: `sub_C6E600` call sites, static payload sizes from `[esp+..]` offsets (946 sites / 410 opcodes) |
 | `extract_ui_dispatch.py` | `ui_dispatch.json` | CInterfaceLayer slot-43 dispatcher family, shared UI helper cases, VSLobby `LABEL_133` relay and coverage cross-check |
+| `audit_completeness.py` | — | Cross-catalog consistency checks and explicit counts of unresolved/dynamic areas; see `AUDIT.md` for scope and limits |
 | `harness/funcs.txt` | — | decompiled cipher function bodies (reference only) |
 
 ### Pitfalls (learned the hard way)
@@ -668,7 +673,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
   forwarding to factory/helper objects (e.g. `(*(*v82+160))(v82, 3, ...)`) and must
   not be taken as the handler.
 * Stacked `case A: case B: goto LABEL_X;` labels share one body; the label body must
-  be followed (VSLobby: 131 opcodes share `LABEL_133`, which relays via
+  be followed (VSLobby: 135 opcodes reach `LABEL_133`, which relays via
   `(*(*v7 + 172))(v7, opcode, Src, len)`).
 * `sub_A60CD0` (VSLobby) and `sub_A28430` are **TCP-frame** dispatchers (raw
   `Src,len` from `sub_C6E6A0`), not logic-packet dispatchers — do not expect

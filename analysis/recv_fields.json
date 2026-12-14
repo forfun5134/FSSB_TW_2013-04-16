@@ -3721,7 +3721,7 @@
 "6300": [
 {
 "layer": "CLogicLayer_VSLobby",
-"handler": "sub_A72440",
+"handler": "vcall+172",
 "fields": null
 }
 ],
@@ -4984,6 +4984,42 @@
 "fields": null
 }
 ],
+"9450": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "vcall+172",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_5ECE70",
+"fields": null
+}
+],
+"10022": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "vcall+172",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2EEA0",
+"fields": null
+}
+],
+"10023": [
+{
+"layer": "CLogicLayer_VSLobby",
+"handler": "vcall+172",
+"fields": null
+},
+{
+"layer": "Dispatch_sub_A28430",
+"handler": "sub_A2EFA0",
+"fields": null
+}
+],
 "12002": [
 {
 "layer": "CLogicLayer_VSLobby",
@@ -5414,13 +5450,6 @@
 "fields": null
 }
 ],
-"9450": [
-{
-"layer": "Dispatch_sub_A28430",
-"handler": "sub_5ECE70",
-"fields": null
-}
-],
 "9500": [
 {
 "layer": "Dispatch_sub_A28430",
@@ -5432,20 +5461,6 @@
 {
 "layer": "Dispatch_sub_A28430",
 "handler": "sub_A40CC0",
-"fields": null
-}
-],
-"10022": [
-{
-"layer": "Dispatch_sub_A28430",
-"handler": "sub_A2EEA0",
-"fields": null
-}
-],
-"10023": [
-{
-"layer": "Dispatch_sub_A28430",
-"handler": "sub_A2EFA0",
 "fields": null
 }
 ]
