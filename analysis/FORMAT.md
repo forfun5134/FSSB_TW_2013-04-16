@@ -98,8 +98,12 @@ The client speaks **two different framing stacks** that share one cipher:
 #### TCP-stack opcode catalog (`analysis/tcp_opcodes.json` / `.txt`)
 
 `sub_C6E600(op, size, buf)` is the only send entry point for this stack.
-Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
-(`analysis/extract_tcp_ops.py`). Opcode buckets:
+Static scan finds **946 calls with literal opcodes / 410 literal opcode values**.
+Four additional calls use runtime opcodes and are recorded separately in
+`tcp_dynamic_opcodes.json`: two caller-supplied-opcode wrappers (resolved below
+at their 12 literal caller sites) and two P2P route-7 forwards (opcode/length
+copied from the incoming relay packet). This avoids silently omitting computed
+opcode sends. Opcode buckets below cover the 946 literal sites only:
 `6000–6999` (175), `8000–8999` (90), `7000–7999` (40), `9000–9999` (35),
 `10000–19999` (19), `3000–3999` (14), `5000–5999` (14), `30000–39999` (7),
 `4000–4999` (7), `1000–1999` (4), `20000–29999` (2), `40000–49999` (2),
@@ -112,9 +116,14 @@ Static scan of the dump finds **946 call sites / 410 distinct literal opcodes**
   declarations (including inline-array base addresses), and one suffixed literal
   `4u`. Nonzero resolved sizes range from 1 to 2049 bytes. The remaining 146 sites
   (39 opcodes) end at runtime pointer/cursor values, e.g. `(char *)&local - ptr`;
-  these remain `null` / `dynamic_ptr` in the JSON. The extractor treats a bare
+  these remain `null` / `dynamic_ptr` in the JSON. The two P2P route-7 sends in
+  `tcp_dynamic_opcodes.json` also have runtime lengths (`incoming length - 2`). The extractor treats a bare
   local name as a stack address only when Hex-Rays declared it as an inline array;
   pointer locals are not guessed as array bases.
+* `tcp_wrapper_sends.json` records 12 literal caller sites to `sub_647D60` /
+  `sub_836BF0`. Both wrappers send exactly 4 bytes (`&v4 - &v3`), and the call
+  sites enumerate their opcodes; they are wrapper invocations, not extra direct
+  `sub_C6E600` call instructions.
 * At least 6 of these opcode numbers (`1003`, `1023`, `1031`, `6501`, `6703`,
   `6705`) are **also** used by the logic-packet stack — see the overlay note
   below. Attribute by transport + payload shape, not by opcode number alone.
@@ -631,7 +640,7 @@ through the `AEAF80` callback `+0x1D4` → `sub_C6E600`. `sub_A57890` sends a co
 | `extract_dispatch_full.py` | `recv_dispatch_full.json` | resolved per-layer recv switches (v1 — superseded) |
 | `extract_dispatch_v2.py` | `recv_dispatch_v2.json` | **authoritative** recv dispatch: per-case bodies, relative bases, vtable vcall resolution, goto relays, two-stage (`sub_A28430`) |
 | `extract_recv_fields.py` | `recv_fields.json`, `recv_fields.txt` | typed recv opcode→field table (merged float mode, consumes v2 dispatch) |
-| `extract_tcp_ops.py` | `tcp_opcodes.json`, `tcp_opcodes.txt` | TCP cipher-frame send catalog: `sub_C6E600` call sites, static payload sizes from `[esp+..]` offsets (946 sites / 410 opcodes) |
+| `extract_tcp_ops.py` | `tcp_opcodes.json`, `tcp_dynamic_opcodes.json`, `tcp_wrapper_sends.json`, `tcp_opcodes.txt` | TCP cipher-frame literal/dynamic-opcode sends, fixed-size wrapper callers, conservative stack-size recovery (946 literal sites / 410 literal opcodes) |
 | `extract_ui_dispatch.py` | `ui_dispatch.json` | CInterfaceLayer slot-43 dispatcher family, shared UI helper cases, VSLobby `LABEL_133` relay and coverage cross-check |
 | `audit_completeness.py` | — | Cross-catalog consistency checks and explicit counts of unresolved/dynamic areas; see `AUDIT.md` for scope and limits |
 | `harness/funcs.txt` | — | decompiled cipher function bodies (reference only) |

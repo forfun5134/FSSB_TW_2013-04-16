@@ -16,11 +16,12 @@ e.g. `(char *)&v8 - (char *)&v7`, and the Hex-Rays locals declare their
 payload size from those offsets.
 
 Outputs:
-  analysis/tcp_opcodes.json : list of {opcode, fn, addr, size, size_src, line}
-  analysis/tcp_opcodes.txt  : opcode -> sorted distinct sizes + call sites
+  analysis/tcp_opcodes.json         : literal-opcode sub_C6E600 call sites
+  analysis/tcp_dynamic_opcodes.json : call sites whose opcode is a runtime value
+  analysis/tcp_wrapper_sends.json   : literal-opcode callers of fixed-size wrappers
+  analysis/tcp_opcodes.txt          : literal opcode -> sizes + source call sites
 
-`size` is None when the size expression could not be resolved statically
-(e.g. a variable).
+A null `size` remains unresolved when the endpoint depends on a runtime cursor.
 """
 import re, json, collections
 
@@ -28,8 +29,32 @@ SRC = "FreeStyleU_DEVM.exe.c"
 fn_marker = re.compile(r'^//----- \(([0-9A-Fa-f]+)\)')
 # local declaration with an [esp+XXh] offset
 decl_re = re.compile(r'\b(\w+)(?:\s*\[\s*(\d+)\s*\])?\s*;\s*//\s*\[esp\+([0-9A-Fa-f]+)h\]')
-call_re = re.compile(
-    r'\bsub_C6E600\(\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*([^,]+?)\s*,\s*([^;]+?)\)\s*;')
+call_re = re.compile(r'\bsub_C6E600\s*\(')
+LITERAL_RE = re.compile(r'(?:0x[0-9A-Fa-f]+|\d+)[uUlL]*\Z')
+WRAPPER_RE = re.compile(r'\b(sub_647D60|sub_836BF0)\s*\(')
+
+
+def split_call_args(line, open_paren):
+    """Split one-line C call arguments; also return the closing-paren index."""
+    args, cur, depth = [], [], 0
+    for pos in range(open_paren, len(line)):
+        ch = line[pos]
+        if ch == '(':
+            depth += 1
+            if depth > 1:
+                cur.append(ch)
+        elif ch == ')':
+            depth -= 1
+            if depth == 0:
+                args.append(''.join(cur).strip())
+                return args, pos
+            cur.append(ch)
+        elif ch == ',' and depth == 1:
+            args.append(''.join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    return [], None
 
 lines = open(SRC, encoding='latin1').read().split('\n')
 N = len(lines)
@@ -124,6 +149,8 @@ def eval_size(expr, esp_offsets, decl_types, array_names):
 
 # A function may contain several calls; parse per-function declarations first.
 records = []
+dynamic_opcode_records = []
+wrapper_send_records = []
 for (mi, end) in spans:
     addr = fn_marker.match(lines[mi]).group(1)
     # function name from the first signature line after the marker
@@ -157,26 +184,66 @@ for (mi, end) in spans:
                 dtypes[dm.group(1)] = 1
     for j in range(mi, end):
         for m in call_re.finditer(lines[j]):
-            op = int(m.group(1), 0)
-            size_expr = m.group(2)
+            args, close_pos = split_call_args(lines[j], m.start() + m.group(0).rfind('('))
+            # Function declarations are not calls and have no trailing semicolon.
+            if close_pos is None or len(args) < 3 or not re.match(r'\s*;', lines[j][close_pos + 1:]):
+                continue
+            op_expr, size_expr, buf_expr = args[:3]
             size, src_kind = eval_size(size_expr, esp, dtypes, array_names)
-            records.append({
-                'opcode': op,
+            rec = {
                 'fn': fn,
                 'addr': addr,
                 'line': j + 1,
                 'size': size,
                 'size_src': src_kind,
-                'size_expr': size_expr.strip(),
-                'buf_expr': m.group(3).strip(),
+                'size_expr': size_expr,
+                'buf_expr': buf_expr,
+            }
+            if LITERAL_RE.fullmatch(op_expr):
+                opcode = int(re.sub(r'[uUlL]+$', '', op_expr), 0)
+                records.append({'opcode': opcode, **rec})
+            else:
+                if fn in ('sub_647D60', 'sub_836BF0'):
+                    kind = 'caller_supplied_opcode'
+                elif addr in ('009898B0', '00A28000') and op_expr == 'v8':
+                    kind = 'p2p_route7_relayed_opcode'
+                else:
+                    kind = 'unclassified_dynamic_opcode'
+                dynamic_opcode_records.append({
+                    **rec, 'opcode': None, 'opcode_expr': op_expr,
+                    'kind': kind,
+                })
+        for wm in WRAPPER_RE.finditer(lines[j]):
+            args, close_pos = split_call_args(lines[j], wm.start() + wm.group(0).rfind('('))
+            if close_pos is None or len(args) < 2 or not re.match(r'\s*;', lines[j][close_pos + 1:]):
+                continue
+            if not LITERAL_RE.fullmatch(args[0]):
+                continue
+            wrapper_send_records.append({
+                'caller_fn': fn,
+                'caller_addr': addr,
+                'line': j + 1,
+                'wrapper': wm.group(1),
+                'opcode': int(re.sub(r'[uUlL]+$', '', args[0]), 0),
+                'payload_arg': args[1],
+                'payload_size': 4,
+                'payload_size_evidence': 'wrapper stack diff: &v4 - &v3 (4 bytes)',
             })
 
 records.sort(key=lambda r: (r['opcode'], r['addr'], r['line']))
+dynamic_opcode_records.sort(key=lambda r: (r['addr'], r['line']))
+wrapper_send_records.sort(key=lambda r: (r['caller_addr'], r['line']))
 
 out_json = 'analysis/tcp_opcodes.json'
+out_dynamic = 'analysis/tcp_dynamic_opcodes.json'
+out_wrappers = 'analysis/tcp_wrapper_sends.json'
 out_txt = 'analysis/tcp_opcodes.txt'
 with open(out_json, 'w') as f:
     json.dump(records, f, indent=1)
+with open(out_dynamic, 'w') as f:
+    json.dump(dynamic_opcode_records, f, indent=1)
+with open(out_wrappers, 'w') as f:
+    json.dump(wrapper_send_records, f, indent=1)
 
 by_op = collections.defaultdict(list)
 for r in records:
@@ -203,5 +270,7 @@ with open(out_txt, 'w') as f:
                        if r['size'] is not None else '?',
                        r['size_expr'], r['buf_expr']))
 
-print("wrote %s: %d call sites, %d distinct opcodes, %d sizes resolved"
+print("wrote %s: %d literal-opcode call sites, %d distinct opcodes, %d sizes resolved"
       % (out_json, len(records), len(by_op), resolved))
+print("wrote %s: %d dynamic-opcode call sites" % (out_dynamic, len(dynamic_opcode_records)))
+print("wrote %s: %d wrapper call sites with literal opcodes" % (out_wrappers, len(wrapper_send_records)))

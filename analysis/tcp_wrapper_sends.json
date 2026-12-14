@@ -1,0 +1,122 @@
+[
+ {
+  "caller_fn": "CInterfaceLayer_ClubLobby::sub_641790",
+  "caller_addr": "00641790",
+  "line": 296931,
+  "wrapper": "sub_647D60",
+  "opcode": 6012,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_ClubLobby::sub_647650",
+  "caller_addr": "00647650",
+  "line": 299020,
+  "wrapper": "sub_647D60",
+  "opcode": 6061,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_ClubLobby::sub_647650",
+  "caller_addr": "00647650",
+  "line": 299024,
+  "wrapper": "sub_647D60",
+  "opcode": 6151,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_ClubLobby::sub_647650",
+  "caller_addr": "00647650",
+  "line": 299028,
+  "wrapper": "sub_647D60",
+  "opcode": 6101,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_ClubLobby::sub_647650",
+  "caller_addr": "00647650",
+  "line": 299054,
+  "wrapper": "sub_647D60",
+  "opcode": 6411,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "sub_649250",
+  "caller_addr": "00649250",
+  "line": 299615,
+  "wrapper": "sub_647D60",
+  "opcode": 6016,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "sub_649250",
+  "caller_addr": "00649250",
+  "line": 299616,
+  "wrapper": "sub_647D60",
+  "opcode": 6006,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_Room::sub_823C60",
+  "caller_addr": "00823C60",
+  "line": 504549,
+  "wrapper": "sub_836BF0",
+  "opcode": 6145,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_Room::sub_82DBC0",
+  "caller_addr": "0082DBC0",
+  "line": 508748,
+  "wrapper": "sub_836BF0",
+  "opcode": 8011,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_Room::sub_82DBC0",
+  "caller_addr": "0082DBC0",
+  "line": 508751,
+  "wrapper": "sub_836BF0",
+  "opcode": 6121,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_Room::sub_82DBC0",
+  "caller_addr": "0082DBC0",
+  "line": 508767,
+  "wrapper": "sub_836BF0",
+  "opcode": 8007,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ },
+ {
+  "caller_fn": "CInterfaceLayer_Room::sub_82DBC0",
+  "caller_addr": "0082DBC0",
+  "line": 508769,
+  "wrapper": "sub_836BF0",
+  "opcode": 4001,
+  "payload_arg": "0",
+  "payload_size": 4,
+  "payload_size_evidence": "wrapper stack diff: &v4 - &v3 (4 bytes)"
+ }
+]

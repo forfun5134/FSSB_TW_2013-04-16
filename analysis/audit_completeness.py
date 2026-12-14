@@ -6,6 +6,7 @@ This is a consistency/regression audit, not proof of equivalence to the server.
 """
 import hashlib
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -27,6 +28,8 @@ recv = load("recv_fields.json")
 dispatch = load("recv_dispatch_v2.json")
 tcp = load("tcp_opcodes.json")
 ui = load("ui_dispatch.json")
+dynamic_tcp = load("tcp_dynamic_opcodes.json")
+wrapper_sends = load("tcp_wrapper_sends.json")
 
 assert set(send) >= {"send", "recv_handlers", "dispatch_switches"}
 assert all(isinstance(r.get("opcode"), int) for r in send["send"])
@@ -36,6 +39,15 @@ assert all(isinstance(d.get("entries"), list) for d in dispatch.values())
 assert all(e.get("handler") for d in dispatch.values() for e in d["entries"]), "dispatch entry has no handler"
 assert all(isinstance(r.get("opcode"), int) and "size" in r for r in tcp)
 assert all(r["size"] is None or (type(r["size"]) is int and 0 <= r["size"] <= 0xFFFF) for r in tcp)
+dump_text = (ROOT.parent / "FreeStyleU_DEVM.exe.c").read_text(encoding="latin1")
+raw_tcp_calls = len(re.findall(r"\bsub_C6E600\s*\(", dump_text)) - 1  # exclude function declaration
+assert raw_tcp_calls == len(tcp) + len(dynamic_tcp) == 950, "direct TCP send-site census mismatch"
+raw_wrapper_calls = sum(len(re.findall(r"\b" + name + r"\s*\(", dump_text)) - 1 for name in ("sub_647D60", "sub_836BF0"))
+assert raw_wrapper_calls == len(wrapper_sends) == 12, "fixed-size wrapper call-site census mismatch"
+assert len(dynamic_tcp) == 4
+assert {r["kind"] for r in dynamic_tcp} == {"caller_supplied_opcode", "p2p_route7_relayed_opcode"}
+assert len([r for r in dynamic_tcp if r["kind"] == "p2p_route7_relayed_opcode"]) == 2
+assert len(wrapper_sends) == 12 and all(r["payload_size"] == 4 for r in wrapper_sends)
 assert all(isinstance(r.get("cases"), list) for r in ui["ui_family"])
 
 send_handlers = len(send["send"])
@@ -74,7 +86,8 @@ print(f"send catalog: {send_handlers} handlers / {send_ops} opcodes")
 print(f"recv field catalog: {recv_ops} opcodes / {recv_records} handler records / {recv_known} records with extracted fields")
 print(f"dispatch catalog: {len(dispatch)} dispatchers / {sum(map(lambda d: len(d['entries']), dispatch.values()))} entries / 0 null handlers")
 print(f"VSLobby: {len(recv_vsl)} entries; {len(json_relay)} relay entries in v2; {len(relay_unparsed_by_v2)} source-scanned relay opcodes absent from v2: {sorted(relay_unparsed_by_v2)}")
-print(f"TCP send-size catalog: {len(tcp)} sites / {resolved_size} statically sized / {len(unknown_size)} dynamic or unresolved across {len(unknown_size_ops)} opcodes")
+print(f"TCP send-size catalog: {len(tcp)} literal-opcode sites / {resolved_size} statically sized / {len(unknown_size)} dynamic-size sites across {len(unknown_size_ops)} opcodes")
+print(f"TCP dynamic opcodes: {len(dynamic_tcp)} calls (2 wrapper opcode parameters + 2 P2P route-7 relays); {len(wrapper_sends)} literal wrapper callers resolved")
 print(f"UI slot-43 catalog: {len(ui['ui_family'])} unique handler bodies; relay cases uncovered by three UI sets: {ui['vslobby_coverage']['relay_uncovered']}")
 print("7095 classification: relayed to VSLobby, absent from its switch and both shared helper case sets; client frontend takes no opcode-specific action (server-side intent unknown).")
 print("OPEN GAPS: server-side protocol/behavior equivalence; dynamic TCP payload sizes; fieldless or opaque receive handlers; runtime-dependent/configuration-dependent branches; live server captures.")

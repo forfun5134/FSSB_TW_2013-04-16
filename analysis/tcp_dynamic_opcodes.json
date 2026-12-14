@@ -1,0 +1,50 @@
+[
+ {
+  "fn": "sub_647D60",
+  "addr": "00647D60",
+  "line": 299152,
+  "size": 4,
+  "size_src": "addr_diff",
+  "size_expr": "(char *)&v4 - (char *)&v3",
+  "buf_expr": "&v3",
+  "opcode": null,
+  "opcode_expr": "a1",
+  "kind": "caller_supplied_opcode"
+ },
+ {
+  "fn": "sub_836BF0",
+  "addr": "00836BF0",
+  "line": 511967,
+  "size": 4,
+  "size_src": "addr_diff",
+  "size_expr": "(char *)&v4 - (char *)&v3",
+  "buf_expr": "&v3",
+  "opcode": null,
+  "opcode_expr": "a1",
+  "kind": "caller_supplied_opcode"
+ },
+ {
+  "fn": "CLogicLayer_GamePractice::sub_9898B0",
+  "addr": "009898B0",
+  "line": 668197,
+  "size": null,
+  "size_src": "dynamic_ptr",
+  "size_expr": "&v5[v15 - 2] - v5",
+  "buf_expr": "v5",
+  "opcode": null,
+  "opcode_expr": "v8",
+  "kind": "p2p_route7_relayed_opcode"
+ },
+ {
+  "fn": "CLogicLayer_Game::sub_A28000",
+  "addr": "00A28000",
+  "line": 743445,
+  "size": null,
+  "size_src": "dynamic_ptr",
+  "size_expr": "&v5[v15 - 2] - v5",
+  "buf_expr": "v5",
+  "opcode": null,
+  "opcode_expr": "v8",
+  "kind": "p2p_route7_relayed_opcode"
+ }
+]
