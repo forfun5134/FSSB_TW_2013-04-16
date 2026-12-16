@@ -207,7 +207,8 @@ the `08` open item.
 | **3002** | see below **[V]** | `sub_709E00` — room list protocol |
 | **5002** | `[u32 type][u8 flag][u32 if type==5][15 B sender][u32 textlen][text NUL]` **[V]** | `sub_819DD0` chat broadcast; type: 3=room, 2=club, 4=team, 9=alarm (sets sprite), 5=extra u32; text sanitized when `dword_11B6A80`; routed to scroll per type (0/1/3 general/room, 2 club, 4 team) |
 | 4002 / 8008 | `[u32 status]` (+tail unused on success) **[V]** | `sub_81AE40`: status 1 → popup `T_MSG_MATCH_060`; status 0 → enter-room UI transitions (gates obj+1893/1894/2016; profile+5708 selects layer 57 vs 2) |
-| 4006 | `[15 B field1][15 B charname]` **[V]** | `sub_8306A0`: second 15 B **must equal profile+4057** (character name) → success path (obj+1893=1, `sub_8123D0`/`sub_8124F0`); mismatch → `T_MSG_MATCH_006` in chat scroll |
+| **8006** (Lobby) | `[u32 code][u32][u32][u32][u32]` **[V]** (M8d) | `CInterfaceLayer_Lobby::sub_6F4690` case `0x1F46` → `sub_721470`: **tournament board** update. code0 → `profile+6604=1`, UI component pushes (cmd5→comp14, cmd1→comp77), `sub_8C1980(CTournamentBoard, code, a2[1], a2[3], a2[2], 1)` buffer config, board +226/+227=1, `profile+4824=0`; negatives → popup `sub_5E9920`: **−1→`T_TOUR_ERROR_01`, −2→02, −3→04, −4→05 (formats `a2[4]` seconds as h:mm), −5→06** (no −6/03/07 in this fn). Server never sends it (not tournament) |
+| 4006 | `[15 B field1][15 B charname]` **[V]** | `sub_8306A0`: second 15 B **must equal profile+4057** (character name) → success path (obj+1893=1; then room state: 0/5 → `sub_8123D0`, 1 → `sub_8124F0`); mismatch → `T_MSG_MATCH_006` in chat scroll. **M8d: first 15 B is read into a local and never used** (dead field — any value OK; we send the room name) |
 | 8060 | `[u32 flag==1][15 B name]` **[V]** | `sub_80F490`: flag==1 → obj+2148 = name, obj+2180=1; else 0 |
 | 8056 | `[u32]` **[V]** | `sub_80F530`: obj+216 = value, obj+1894=1, then UI transition by obj+1228 state |
 | 3052 | (body unused) **[V]** | `sub_80F640`: popup `T_MSG_MATCH_018` auto-close 900 |
@@ -224,7 +225,9 @@ v111 == 0  (list init/reset):
    u32  category code c (v110=1: 0→mode9,1→10,2→11,3→12 | v110=0: 0→mode1,1→2,2→3,3→4)
    if mode ∉ {10 (v110=1) / 2 (v110=0)}: u32 total-count → this+572
    client clears list (sub_7263E0) and rebuilds (sub_715B30/sub_7167F0)
-v111 == 1 or 2  (one room record; 1=add, 2=update — matched by room id):
+v111 == 1 or 2  (one room record — **M8d: client handles 1 and 2 IDENTICALLY**
+   (shared case body at sub_709E00: upsert by room id — match → in-place
+   update, else insert, then list refresh). No behavioral difference; we send 1):
    [entry, packed, 91 + 10·n bytes] where n = player count:
    u32  type/flags
    33 B name-ish blob
@@ -233,6 +236,8 @@ v111 == 1 or 2  (one room record; 1=add, 2=update — matched by room id):
    u32  n = player count (inner loop bound)
    u32, u32, u32, u32, u8, u32, u32, u32, u16, u16
    n × { u32, u16, u32 }   (player slot: id, flags, sub)
+v111 == 3  (list refresh variant — group-scoped, gated dword_11B6904==0)
+v111 == 4  (list refresh variant — group-scoped)
 ```
 
 #### Other list/info S2C packets
@@ -253,17 +258,18 @@ v111 == 1 or 2  (one room record; 1=add, 2=update — matched by room id):
 
 | op | layout | notes |
 |---|---|---|
-| 6025 / 8070 | `[u32 code]` **[P]** | `sub_818590` — status → popup: `T_MSG_MATCH_077`, `T_MSG_NET_012/013/014/025`, `T_MSG_LEAGUE_008-010` |
+| 6025 / 8070 | `[u32 code]` **[V]** (M8d exact) | `sub_818590` (code → `this+2136`): pre-branch **`code ≠ −8 && room state(this+1228)==4` → `T_MSG_MATCH_077`** (chat scroll); then if code≠0: hide `vartexgroup_ping`[0..9] + UI cmds; code table → chat scroll: **−1→`T_MSG_NET_012`, −2→`T_MSG_NET_025`, −3→`T_MSG_LEAGUE_008`, −4→`T_MSG_LEAGUE_009`, −5→`T_MSG_LEAGUE_010`, −6→`T_MSG_NET_013`, −7→`T_MSG_NET_014`, −10→`T_MSG_NET_025`**; code0 → store only (no code branch; still fires the state4 pre-branch); −8/−9/positives → no code message (tail gate `sub_834880==1`). **Our server sends 0 (accept) / −1 (reject → NET_012)** |
 | 6030 | `[u32 n][n × 15 B name]` **[P]** | `sub_816B00` — name list fill |
 | 6033 | `[u32 × ~6]` **[P]** | `sub_819BF0` — stores into room obj (incl. +4752/+4756 region) |
 | 6039, 6142, 6144, 6146, 6171, 6186, 6222 | `[u8 flag][+u16 if flag==1]` **[V]** | `sub_A6C560`/`sub_81B900`: flag 0 → popup `T_MSG_FRIEND_007`; flag 1 → forward raw to layer-32 component |
 | 6041 | `[u32 …]` **[P]** | `sub_81BAC0` |
-| 6047 | `[u32 code]` **[P]** | `sub_819600` → `T_MSG_MATCH_056/024/012` |
+| 6047 | `[u32 code]` **[V]** (M8d exact) | `sub_819600` → chat scroll `textscroll_chat`: **code0 → state(this+1228)==5 ? `T_MSG_MATCH_055` : `T_MSG_MATCH_029`; code1 → state==5 ? `T_MSG_MATCH_056` : `T_MSG_MATCH_024`; code≥2 → `T_MSG_MATCH_012`** (state==4 runs an extra tail after the message) |
 | 8004 | `[u32 cmd][u32 …]` **[P]** | `sub_834150` — room state: cmd0 → obj+260 = 0/1, obj+248 = next u32 |
 | 8010 | `[u32][u32 flag]…` **[P]** | `sub_8350E0` — enter-room transition (plays "RoomIn", `T_MSG_FRIENDLYMATCH_01` when `dword_11B6AFC==1`), `sub_805F10(4)` |
 | 8064 | **empty (body unused)** **[V]** | **game end → result screen** (M6): Logic pump dispatches `8064`/`8107`/`8280`/`8405`/`7013` → `sub_A2C910` "GameENDPacket" (logs `GameEnd Gamemode`, switches to layer 57/2). `8107` = return-to-lobby end (clears profile+4824, the 8007-vs-4001 gate), `8280` = error end + `T_MSG_NET_045`, `8405` = tournament end. Server sends plain `8064` when the match finishes |
 | 8012 | `[u32 code][33 B name]` **[P]** | `sub_836890` → `T_MSG_MATCH_009` / `T_MSG_MATCH_079` |
-| 8014 / 8601 | `[u32 code][u32][u32][u32][u32]` **[P]** | `sub_834A90`/`sub_834B00`: code −1..−6 = error codes (both same shape) |
+| 8014 | `[u32 code][u32 data1][u32][u32][u32]` **[V]** (M8d exact — supersedes the old "error codes" claim) | Room `sub_834A90`→`sub_8429B0` / VSLobby `sub_A8A130`→`sub_AB4410`: **pure state machine, NO messages, negatives are no-ops. `code0 && data1==0` → accept** (Room: `this+2180=1`, `sub_805F10(this,1)` = **room state 4→1**, widget enable if `profile+4760==2 && state≠0`; VSLobby: state1068=3 + tick); `code0 && data1≠0` → **packet is a NO-OP** (only pre-resets `this+2144=0`, `button_challenge=0`); `code1 && data1==0` → cleanup (`sub_805F10(this,2)`, chat clear if `profile+5708==1`, …); `code2 && data1==0` → abort path. **Server must send `data1=0`** (fixed M8d — stage id there disabled the accept path) |
+| 8601 | `[u32 code][u32][u32][u32][u32]` **[V]** (M8d exact) | `sub_834B00`: code0 → `sub_8C1980(...,0)` result-buffer config; **−1→`T_TOUR_ERROR_01`, −2→02, −3→04, −4→05 (formats `a2[4]` seconds), −5→06, −6→07** (switch skips 03); VSLobby twin `fn00AAF050` same table. Tournament/result errors only — server never sends it |
 | 8017 | (body unused) **[V]** | `sub_835400` → `sub_842C80` + `sub_5EC450` UI transition |
 | 8024 | `[u32][u32 → obj+1960][33 B name][17 B sub][u32 → obj+212][n × (u16, u16)]` **[P]** | `sub_8132F0` — room record (name/sub/stage pairs), category switch mirrors 3002 |
 | 8050 | `[u32 flag]` **[V]** | `sub_83CF10` → profile+4264 = flag |
@@ -335,7 +341,9 @@ on `6046` cancel / conn-B drain).
    profile+5308/5316)
 9. ready/start: client sends `15301` (empty) per player → broadcast ready
    state (opcode TBD live); host `6022 [0]` → on accept, drive match start
-   (`8014`/`8601` errors on reject) + `8066` conn-B address; server
+   (`6025 [−1]` shows `T_MSG_NET_012` on reject; `8014` itself is a state
+   machine — send `8014 [0][0][0][0][0]`, `data1` must be 0) + `8066`
+   conn-B address; server
    re-pushes `8725`/`8727` before `8014` and arms the match timer
    (`MATCH_SECONDS`)
 10. match: conn-B per `04` (`9001`/`9005`…), inner traffic per `05`;
@@ -357,11 +365,20 @@ on `6046` cancel / conn-B drain).
   forwarded to layer component), `6009` success-branch record count,
   `6011` full field tail, `sub_5F5330` a2 source (which caller sends 1003
   vs 1023 first), order of 1501 vs 1004 (confirm live with PacketLog),
-  exact 6025/6047/8014 code tables (map codes → messages), 15010 reward
-  field semantics (v31/v32 meanings), **4006 first-15B semantics**,
-  3002 `case2` (update) vs `case1` (add) usage per client state,
+  15010 reward field semantics (v31/v32 meanings),
   6009/6011 push timing.
-- Resolved in this revision: `3001`/`3002`/`5002`/`6007` layouts, ready
+- Resolved in this revision: **M8d round**: exact code tables —
+  `6025`/`8070` (state4 pre-branch `MATCH_077` + −1..−10 → NET/LEAGUE
+  messages), `6047` (0/1/≥2 × state5 → MATCH_055/029/056/024/012),
+  **conn-A `8006`** newly documented (Lobby tournament board,
+  `sub_721470`, −1..−5 → `T_TOUR_ERROR_01/02/04/05/06` with `a2[4]`
+  seconds on −4), `8601` (−1..−6 → `T_TOUR_ERROR_01/02/04/05/06/07`),
+  `8014` = pure state machine (`code0 && data1==0` accept, room state
+  4→1 via `sub_805F10`; negatives no-op — **server bug fixed**: stage id
+  in `data1` disabled the accept path), `4006` first-15B = read-but-unused,
+  `3002` cmd1/cmd2 = client-identical upsert (+cmd3/4 refresh variants),
+  M4's "8014 → sub_8C1980 / T_TOUR" misattribution corrected (=8006/8601);
+  `3001`/`3002`/`5002`/`6007` layouts, ready
   (`15301`), start (`6022`), room create (`8019`), conn-B address
   (`8066`/`8072`), match-start S2C first pass;
   **M3 round**: `8005` join-by-id, `4005` join-by-name, `3005` create
@@ -369,7 +386,9 @@ on `6046` cancel / conn-B drain).
   entry-ack semantics, `5001`/`5031` send paths vs `5002` broadcast;
   **M4 round**: `8066` exact 34 B layout + type0 = arm conn-B
   (`sub_709670` → `profile+6744`, sys20/sys24/host/port), `8014`
-  (code 0 accept → `sub_8C1980`; −1..−6 = `T_TOUR_ERROR_*`),
+  (M8d correction: state machine `sub_8429B0`, accept = code0 && data1==0;
+  the `sub_8C1980` + `T_TOUR_ERROR_*` path found here belongs to conn-A
+  `8006`/`8601`, not 8014),
   `8024` fixed **82 B** (5×(u16 stage, u16 stage+10) pairs — not n×),
   `8070` observer-go (`sub_B0DE60`), conn-B relay + dedupe design,
   match-start send order `6025→[3002]→8014→8024→8066→8070` (live

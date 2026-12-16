@@ -140,6 +140,7 @@ describe("M4 match + connection B", () => {
         const p8014 = await expectOp(c, 8014);
         expect(p8014.length).toBe(20);
         expect(u32(p8014, 0)).toBe(0); // accept
+        expect(u32(p8014, 4)).toBe(0); // data[1] gate: nonzero ⇒ client no-op (sub_8429B0)
         const p8024 = await expectOp(c, 8024);
         expect(p8024.length).toBe(82);
         expect(u32(p8024, 4)).toBe(roomId);

@@ -42,11 +42,21 @@ known ops → info, else warn), display defs seeded from client paks
   layouts cross-verified, half-float mode flags (`11B696C`/`11B6A68`),
   event-6 receive path + `sub_A57890` relay (conn-B shared transport),
   relay-translations `1230→1231`/`1240→1241`, `1245` clock reset
-  (`05` §3.7).
+  (`05` §3.7);
+  **M8d** open-item closure round (`09` §6) — exact `6025`/`6047` code
+  tables, conn-A `8006` tournament board newly decoded (`sub_721470`),
+  `8601` T_TOUR table, **`8014` = pure state machine: accept requires
+  `code0 && data1==0` → room state 4→1 — server fix: match-start now
+  sends `data1=0`** (the stage id there made the packet a no-op),
+  `4006` first-15B = dead field, `3002` cmd1/cmd2 client-identical,
+  M4's `8014→sub_8C1980` attribution corrected (=8006/8601);
+  `tools/out/*.json` + `docs/06` regenerated (post-re-clone, zero diff).
 `bun test` 57/57 green, `tsc --noEmit` (TypeScript 7.1.1-rc) clean.
 Next: M8 live — client acceptance runs (M1–M7b) + inner histogram
 confirmation of the score/time/movement chains (1000-band counts),
-remaining shop-band actions (`6069`/`6073`/buy — safe-ignored).
+remaining shop-band actions (`6069`/`6073`/buy — safe-ignored);
+offline leftovers: `3004` stride, `6009`/`6011` tails, `15010`
+v31/v32, `sub_5F5330` a2.
 
 ## 1. Goal and scope
 
@@ -249,6 +259,7 @@ logic would reject; full anti-cheat is out of scope.
 | **M8a score-chain RE** ✅ | inner `6702` goal → `fn00A481F0` world apply → `6603` score sync → layer slot384 display; `6708` snapshot layout; `8006` notice + dispatcher labels closed (`05` §3.5) | score opcodes identified offline with layouts + relay/dedupe test — **met** (57 tests; live histogram confirmation = M8) |
 | **M8b band map** ✅ | 6501-band: every case → opcode → handler across 3 layer vtables (`05` §3.6); `6604` time sync → layer+776; leads `6064`/`6065`/`8404` closed | inner gameplay band has a named handler map + time chain — **met** (docs-only, 57 tests) |
 | **M8c movement band** ✅ | `1000`–`1245`: 55 opcodes composer × handler cross-verified (`05` §3.7) — payload layouts, f16/f32 mode flags, event-6 → `sub_A4BE60` → `sub_A57890` relay on the conn-B transport, translations `1230→1231`/`1240→1241`, `1245` = clock reset | movement/act band fully laid out for the relay — **met** (docs-only, 57 tests; live histogram must show 1000-band counts) |
+| **M8d open-item closure** ✅ | exact code tables `6025`/`8070`, `6047`, `8601`; conn-A `8006` decoded (tournament board); **`8014` state machine + server `data1=0` fix** (accept gate); `4006` first-15B dead; `3002` cmd1≡cmd2; `tools/out` + `06` regenerated (`09` §6) | remaining open list = live-confirmable + deep-stride items only — **met** (server fix + docs; 57 tests green) |
 
 Each milestone updates `06-packet-catalog.md` status column (planned) and
 adds handler tests.
@@ -261,8 +272,10 @@ adds handler tests.
 3. **Live oracle:** the client logs `PacketLog%i.csv` and
    `*_DecodePacket_returns_Fail.log` — run the real client against the dev
    server and diff.
-4. **Cross-ref:** `tools/out/opcode_index.json` + `06` regenerate whenever a
-   new dispatcher is decoded; keep generated docs in sync.
+4. **Cross-ref:** `tools/out/funcs.json` + `vtables.json` (regenerate with
+   `tools/parse_c.py` + `tools/dump_vtables.py`) and `06` (via
+   `tools/gen_catalog.py`) whenever a new dispatcher is decoded; keep
+   generated docs in sync.
 
 ## 9. Open items to resolve during implementation
 

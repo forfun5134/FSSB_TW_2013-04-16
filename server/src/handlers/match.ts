@@ -108,8 +108,12 @@ export function startMatch(room: WorldRoom): void {
     const conn = user?.conn;
     if (!conn || conn.closed) continue;
     sendMatchConfig(conn, room);
-    const stage = room.stageIds[0] ?? 0;
-    conn.send(8014, build8014(0, stage, 0, 0, 0));
+    // 8014 data[1] MUST be 0: both conn-A handlers (Room sub_8429B0,
+    // VSLobby sub_AB4410) gate the accept path on code==0 && data[1]==0 —
+    // that path flips room state (this+1228: 4 → 1, sub_805F10) which the
+    // rest of the match-start UI depends on. Any nonzero data[1] makes the
+    // packet a no-op (M8d RE; stage id has no consumer here).
+    conn.send(8014, build8014(0, 0, 0, 0, 0));
     conn.send(8024, build8024(room.stageIds, room.id, room.name));
     conn.send(8066, build8066(0, ids.sys20, ids.sys24, cfg.gameHost, cfg.connBPort, 0));
     conn.send(8070, build8070(0));
