@@ -125,7 +125,10 @@ From `tools/out/compose_ops.json` (constant opcodes) — built by
 ```
 
 Gameplay examples: **6708** emitted when `obj+975` set by S2C 9008; movement/combat
-packets are in the 1000–1245 band (host-authoritative over P2P).
+packets are in the 1000–1245 band — full layouts + topology in §3.7 (M8c): composed
+by the game layers, looped back locally under host-role or sent over the FSP2P net
+interface, received via event 6 into `sub_A4BE60`, relayed by `sub_A57890` — sharing
+the conn-B transport with the inner band.
 
 ### 3.5 Score chain (M8a RE — relay-only on the server)
 
@@ -188,6 +191,112 @@ LABEL_171 = unknown-opcode skip.
 (`finishMatch` log) should show 6702/6603/6708 as the dominant gameplay
 opcodes; use it to confirm this chain (M8 live acceptance).
 
+### 3.7 Movement band 1000–1245 payload layouts (M8c — composer × handler cross-verified)
+
+55 opcodes composed by `CLogicLayer_Game`/`GamePlayGround` vtable methods
+(`fn00A1Axxx`–`fn00A4xxxx`; GamePractice overrides in `fn0099xxxx`) and dispatched
+by `sub_A4BE60` (case list §3.3). Method: ordered writer sequence per composer vs
+ordered reader sequence per handler, split on the half-float mode branches — both
+sides match on every opcode once per-branch code duplication is accounted for
+(33/55 union-exact; remainder verified by body reads: 1000/1001/1028).
+
+**Wire primitives** (read cursor `this+4097`, data at `+4`): `sub_C6F080` raw-n,
+`sub_C6F0E0`/`sub_C6F320` u8, `sub_C6F140` u16, `sub_C6F1A0`/`sub_C6F260` u32,
+`sub_C6F2C0` f32; writers (§1): `C6F680/640/8C0` u8, `C6F580/5C0/600` u16,
+`C6F6C0–C6F800` u32, `C6F840/880` f32, `C6F530` raw (length-prefixed).
+
+**Half-float mode** — coordinate fields are dual-encoded; no direct writer for the
+flags exists in the decompile (bulk config copy presumed; live capture fixes the
+active mode — the server must parse BOTH variants):
+
+| flag | opcodes | effect |
+|---|---|---|
+| `dword_11B696C` | 1001, 1018, 1021 | ≠0 → coords as u16 f16 (encode `sub_9A7F70`), else f32 (decode `sub_A424B0` = f16→f32) |
+| `dword_11B6A68` | 1003–1017, 1019/1020, 1022–1028, 1031, 1033/1034, 1040–1044, 1242 | same pattern |
+| `dword_11B6A6C` | 1037 (and 6708 tail) | special gates |
+| `dword_11B6CF0` | 1101 | first blob length (`v2 = CF0−1`, 0 → empty) |
+
+**Path** (all three layers): compose → `sub_A1A8D0` (§2) — host-role
+(`profile+4740 & 0x2F` or `dword_11B69B0==1`) → local loopback `sub_A4BDA0` →
+`sub_A4BE60`; else finalize → `sub_AEEFE0(FSGameStartProcessMgr, net-if vtable+28)`.
+Receive: `IFSP2PNetEventHandler::sub_A58E70` event 6 (4-dword context `a5[0..3]`)
+→ `sub_A4BE60` → per-opcode handler → most end in out-router `sub_A57890` (§4):
+role → local `vtable+252` dispatch (66xx inner packets continue into the
+`sub_A25300` stage, §3.6), else network `sub_AEEE60`. The same event path carries
+the inner band (6702 etc. dispatch here too) → movement band shares the conn-B
+transport, so server relay = the existing M4 path (M8 histogram must show
+1000-band counts to confirm).
+
+**Payload table** — `coords{f32×N | u16×N}` = flag==0 / flag≠0 variants; other
+fields fixed. `R` = handler relays via `sub_A57890`. Offsets are byte offsets on
+the entity/world object. "compose-only" = no `sub_A4BE60` case (client emits but
+this dispatcher never consumes — consumer elsewhere or server-side).
+
+| op | payload | handler | apply / notes |
+|---|---|---|---|
+| 1000 | `[u32 id][u32 state][f32 x][f32 y][f32 z]` | sub_A4E430 | entity+300 = xyz, entity+4 = state; state≠0 → world+188 = id; **no relay** |
+| 1001 | `[u8 id][u8 a][u8 b] coords{3}` (96C) | sub_A4E620 | entity+312←+316, +316←a; pos+300 (y forced 0); R |
+| 1003 | `[u8×5] coords{8} [u8]` | sub_A4ECB0 | state stores 88…144; R |
+| 1004 | `[u8×3] coords{2}` | sub_A4F3E0 | entity-table lookup; R |
+| 1007 | `[u8×3] coords{3} [u32][u8×5]` | sub_A4F950 | stores 92…136; R |
+| 1008 | `[u8×7] coords{8} [u8]` | sub_A50180 | stores 80…128; R |
+| 1009 | `[u8×5] coords{2}` | sub_A50C40 | world+188; calls sub_477F30/487D10/57B2B0; R |
+| 1011 | `[u8×4] coords{5}` | sub_A512D0 | stores 80…184; R |
+| 1012 | `[u8×4] coords{2} [u8]` | sub_A52810 | world+188; R |
+| 1013 | `[u8×4] coords{2}` | sub_A56980 | sub_A46070; stores incl. +1712; R |
+| 1015 | `[u8×3] coords{2}` | sub_A57590 | entity-only; R |
+| 1016 | `[u8×4] coords{3} [u32][u8×2]` | sub_A55C20 | stores 80…140; sub_5542E0/5DE810; R |
+| 1017 | `[u8×4] coords{8} [u8]` | sub_A56210 | stores 108…140; R |
+| 1018 | `[u8×4] coords{9}` (96C) | sub_A51AC0 | stores 120…232; R |
+| 1019 | `[u8×3] coords{2} [u8×2]` | sub_A52CC0 | R |
+| 1020 | `[u8×3] coords{3} [u8]` | sub_A52FA0 | R |
+| 1021 | `[u8×4] coords{5}` (96C) | sub_A556D0 | world+128; R |
+| 1022 | `[u8×4] coords{3}` | sub_A53220 | R |
+| 1023 | `[u8×3] coords{3}` | sub_A534A0 | R |
+| 1024 | `[u8×3] coords{3}` | sub_A536E0 | R |
+| 1025 | `[u8×4] coords{2}` | sub_A53B60 | R |
+| 1026 | `[u8×3] coords{3}` | sub_A54090 | R |
+| 1027 | `[u8×3] coords{4}` | sub_A542D0 | R |
+| 1028 | `[u8×3] coords{2}` (A68) | sub_A4E9A0 | entity+312/+316, pos+300; R |
+| 1029 | `[u32×3][f32×3]` | — | compose-only |
+| 1030 | `[u32×2][f32×6]` | — | compose-only |
+| 1031 | `[u8×3] coords{2} [u8×2][u32×2]` | sub_A54CB0 | R |
+| 1032 | `[u8×2]` | sub_A54FB0 | R |
+| 1033 | `[u8] coords{3}` | sub_A55090 | R |
+| 1034 | `[u8×3] coords{3} [u8]` | sub_A55450 | R |
+| 1035 | `[u8×2]` | sub_A55250 | R |
+| 1036 | `[u32][f32×6]` | — | compose-only |
+| 1037 | special: raw state packet (`dword_11B6084=4` path, no field writers in window) | — | compose-only (A6C gate) |
+| 1038 | `[u8×3][f32×3]` | sub_A4CB90 | R |
+| 1039 | `[u8×3][f32×3]` | sub_A4C790 | R |
+| 1040 | `[u8×3] coords{3}` | sub_A53920 | R |
+| 1041 | `[u8×3] coords{2}` | sub_A57020 | R |
+| 1042 | `[u8×4] coords{3}` | sub_A54550 | R |
+| 1043 | `[u8×4] coords{2}` | sub_A53E50 | R |
+| 1044 | `[u8×4] coords{3}` | sub_A54A30 | R |
+| 1045 | `[u8×2]` | sub_A547D0 | R |
+| 1046 | `[u8×2]` | sub_A54900 | R |
+| 1047 | `[u8×2]` | sub_A59970 | R |
+| 1060 | `[u8×3][f32]` | sub_A55330 | R |
+| 1101 | **variable**: `[u32 a][u32 n0][raw n0][u32×4][f32][u32 cnt] cnt×{[u32 n][raw n]}[u32 z]`; `n0 = dword_11B6CF0 ? CF0−1 : 0`; raw = length-prefixed blobs (`dword_11B6D14[60]` triples) | sub_A4DA90 | sub_A5ABF0/4719A0/B333C0; R |
+| 1102 | `[u32]` | sub_A4E2A0 | world+340; R |
+| 1103 | `[u32]` | sub_A4DEE0 | sub_A5B520/A5B550; this+20/+188; R |
+| 1200 | handler reads `[u32×4][f32×6]` — **no client composer found** (inbound-only, likely server-originated) | sub_A572F0 | world+1552; R |
+| 1230 | `[u8]` | sub_A4CEE0 | **relay-translation: re-emits opcode 1231** `[u8]`; R |
+| 1231 | `[u8]` — composed only inside the 1230 handler | — | outbound form of 1230 |
+| 1240 | `[u8×3]` | sub_A4D080 | **relay-translation: re-emits opcode 1241** `[u8×3]`; R |
+| 1241 | `[u8×3]` — composed only inside the 1240 handler | — | outbound form of 1240 |
+| 1242 | `[u8×3] coords{2} [u32][u8×2]` | sub_A4D190 | R |
+| 1243 | `[u8×3]` | sub_A4D450 | entity stores 92…136; **no relay** |
+| 1244 | `[u8×2]` | sub_A4C900 | world+64 store; **no relay** |
+| 1245 | `[]` (opcode only) | sub_A4CA70 | **world+192 = 0 (clock reset)**; if world+264==1 → sub_A59150; **no relay** |
+
+Same-pattern sibling: case 1304 → `sub_A4CFA0` re-emits **1305** (`[u8×2]`
+translation, outside this band). Server stance: relay-only — the movement band
+rides the same conn-B pipe as the inner band (M4 relay + hash dedupe + histogram
+already cover it); no field interpretation needed server-side unless live capture
+shows the server must originate any of these (candidates: 1200).
+
 ## 4. Out-router `sub_A57890` (line ~756xxx)
 
 ```
@@ -209,6 +318,11 @@ channels. Always disambiguate by channel; `06-packet-catalog.md` tags each entry
 
 1. Per-opcode payload layouts for the 1000–1245 band (movement/act) — extract from the
    `00A1xxxx` composers + `sub_A4BE60` handler targets.
+   **RESOLVED (M8c):** full table in §3.7 — payload layouts, half-float mode flags
+   (`dword_11B696C`/`11B6A68`), compose/loopback/relay path, handler apply effects,
+   compose-only orphans (1029/1030/1036/1037) and relay-translations (1230→1231,
+   1240→1241). Open remainder: which half-float mode is active in the live build
+   (no flag writer in the decompile) — fixed by M8 capture.
 2. Exact vtable slot mapping for the `v32 −= 6501` band (slots 368–428 → functions).
    **RESOLVED (M8b):** full case → opcode → per-layer handler table in §3.6.
    Method: scan `.rdata` for the function pointer, walk back to the vtable start

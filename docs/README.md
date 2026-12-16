@@ -18,7 +18,7 @@ Source material:
 | [02-transport.md](02-transport.md) | TCP framing, handshake (pkt 10/11/12), packet checksum, CTCPPacketCoder crypto, heartbeat | verified (objdump) |
 | [03-protocol-A.md](03-protocol-A.md) | Connection A (InterLayer): C2S/S2C mechanics, login flow, key opcodes | verified core, tables generated |
 | [04-protocol-B.md](04-protocol-B.md) | Connection B (game session): opcodes 9000–9009, inner-packet relay | verified |
-| [05-game-protocol.md](05-game-protocol.md) | Inner game opcodes (P2P/relay), dispatchers, routing, score/time chains (§3.5), 6501-band handler map (§3.6) | verified structure, catalog generated |
+| [05-game-protocol.md](05-game-protocol.md) | Inner game opcodes (P2P/relay), dispatchers, routing, score/time chains (§3.5), 6501-band handler map (§3.6), movement band 1000–1245 layouts (§3.7) | verified structure, catalog generated |
 | [06-packet-catalog.md](06-packet-catalog.md) | Generated master catalog: 410 C2S / 953 S2C / 107 inner opcodes → senders/handlers | generated (`tools/gen_catalog.py`) |
 | [07-assets.md](07-assets.md) | `PGFN` `.pak` format (parser verified), DFile/DFileGPack loaders, encodings (Big5/CP949/XOR-FF) | verified |
 | [08-server-design.md](08-server-design.md) | Design for the TypeScript 7.1 + Bun 1.4.5 + SQLite server | M0–M8a implemented in `server/` (57 tests green) |

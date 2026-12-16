@@ -37,11 +37,16 @@ known ops → info, else warn), display defs seeded from client paks
   snapshot (scores = first two u32); inner `8006` notice + `fn00A60CD0`
   LABEL_133/171 closed; layouts in `05` §3.5;
   **M8b** 6501-band handler map (all cases → opcodes → per-layer handlers,
-  `05` §3.6) + `6604` time sync + leads `6064`/`6065`/`8404` closed.
+  `05` §3.6) + `6604` time sync + leads `6064`/`6065`/`8404` closed;
+  **M8c** movement band `1000`–`1245` — all 55 composer × handler payload
+  layouts cross-verified, half-float mode flags (`11B696C`/`11B6A68`),
+  event-6 receive path + `sub_A57890` relay (conn-B shared transport),
+  relay-translations `1230→1231`/`1240→1241`, `1245` clock reset
+  (`05` §3.7).
 `bun test` 57/57 green, `tsc --noEmit` (TypeScript 7.1.1-rc) clean.
 Next: M8 live — client acceptance runs (M1–M7b) + inner histogram
-confirmation of the score/time chains, remaining shop-band actions
-(`6069`/`6073`/buy — safe-ignored).
+confirmation of the score/time/movement chains (1000-band counts),
+remaining shop-band actions (`6069`/`6073`/buy — safe-ignored).
 
 ## 1. Goal and scope
 
@@ -243,6 +248,7 @@ logic would reject; full anti-cheat is out of scope.
 | **M7b match config + timer** ✅ | `8725`/`8727` pushed on room enter + match start (duration via `MATCH_SECONDS`), owner `8724`/`8726` rebroadcast, server timer → S2C `8064` | client shows the configured clock and a normal match ends by itself — **met** (56 tests; duration values live-confirmable via M8 capture) |
 | **M8a score-chain RE** ✅ | inner `6702` goal → `fn00A481F0` world apply → `6603` score sync → layer slot384 display; `6708` snapshot layout; `8006` notice + dispatcher labels closed (`05` §3.5) | score opcodes identified offline with layouts + relay/dedupe test — **met** (57 tests; live histogram confirmation = M8) |
 | **M8b band map** ✅ | 6501-band: every case → opcode → handler across 3 layer vtables (`05` §3.6); `6604` time sync → layer+776; leads `6064`/`6065`/`8404` closed | inner gameplay band has a named handler map + time chain — **met** (docs-only, 57 tests) |
+| **M8c movement band** ✅ | `1000`–`1245`: 55 opcodes composer × handler cross-verified (`05` §3.7) — payload layouts, f16/f32 mode flags, event-6 → `sub_A4BE60` → `sub_A57890` relay on the conn-B transport, translations `1230→1231`/`1240→1241`, `1245` = clock reset | movement/act band fully laid out for the relay — **met** (docs-only, 57 tests; live histogram must show 1000-band counts) |
 
 Each milestone updates `06-packet-catalog.md` status column (planned) and
 adds handler tests.
