@@ -1,0 +1,432 @@
+# 09 — Core message body layouts (hand-decoded)
+
+Hand-transcribed from client handler/builder bodies in `FreeStyleU_DEVM.exe.c`
+(this is the phase requested after `01`–`08`: decode the *reply* bodies so the
+server knows exactly what to send). Confidence legend:
+
+- **[V]** verified: read end-to-end from decompiled code, offsets consistent.
+- **[P]** provisional: key fields read, tail/semantics partially inferred.
+- **[?]** open: behavior known, exact body pending.
+
+Every layout is the **conn-A frame body** (after the 8-byte header, no inner
+header). Offsets are bytes from body start. All multi-byte fields LE.
+
+---
+
+## 1. Login & session bootstrap
+
+### C2S 15001 — credentials (unchanged from `03` §5.1) [V]
+197 B: magic `"A187FC0631150D53"`@0, u32s@53/78/82, id string@86 (41 B),
+password@127 (33 B, plaintext), strings@57/@160.
+
+### S2C 1501 — auth result [V] (`sub_72DF40`, line ≈396100)
+```
+u32 @0   (unused by handler)
+u32 @4   status: 0 → success (sets UI flag); ≠0 → popup T_MSG_NET_048 + disconnect (sub_C6E5C0)
+```
+
+### S2C 1004 — session bootstrap (the big one) [V] (`sub_72AF20`)
+```
+u32 @0   status
+status ≠ 0 → error popup, no further parsing:
+   -50 → next 128 B (offset 4) = server-supplied message string
+   -51 → T_MSG_NET_044 | -31 → T_MSG_NET_048 | -11 → T_MSG_NET_005
+   -3  → T_MSG_NET_008 | -2 → T_MSG_NET_003 + disconnect + obj+440=1
+   any other → T_MSG_NET_004
+status = 0 → session setup (parse continues at offset 4):
+   21 B  @4    token (NUL-padded) → profile+5602 (stage token, getter sub_5A7E70)
+   u32   @25   → sub_B25CB0: profile dword@108 = v if 1≤v≤3 else 0
+   u32   @29   → sub_5B86A0: profile dword@6012 = v if v<4
+   u8    @33   → profile+3857 (if 0<v<100)
+   u8    @34   → profile+3858 (if 0<v<3)
+   u32   @35   count N
+   N × { u32 key, u32 value }  → sub_5A3000: profile dword[1887+2·key] = value
+        (key<10; key==9 triggers 10-slot percentage renormalization)
+   37 B  @…    → profile+1527
+   u8    @…    → boolean switch (==1) into sub_603800() state
+   (side effects: profile+328=1 via sub_5A7FB0; MD5-of-id-string computed via
+    CMD5Checksum::possible_ctor_or_dtor_1 → sub_9F3D30 stores session record
+    when mode∈{1,3}: +20 md5string, +48 profile+3857, +52 profile+3858,
+    +56 profile+3812; profile+6706 read into sub_9F1E60)
+   loading text T_MSG_LOAD_004, progress 100.0 → proceeds to lobby.
+```
+**Server rule:** after successful 1501, send 1004 with status 0 and a 21-byte
+token (random, ≤20 chars + NUL); token is echoed by the client in C2S 1003/1023
+(offset 205..225/229) — validate it there.
+
+### C2S 3407 / S2C 3408 — **file verification**, not accounts [V]
+(`sub_72BBB0`; initial send at line 395491; MD5 = `CMD5Checksum` file mode
+line 679935: `cwd + record-as-path`, read 1 KB chunks, hex via `"%02x"` →
+**lowercase standard MD5**)
+```
+C2S 3407:  u32 cursor  (initial 0 after connect when update flag obj-dword190≠0
+                        and global dword_11B6918≠0; else client sends 15001)
+S2C 3408:  u32 @0  status (read into scratch, unused)
+           u32 @4  count
+           count × { 51 B file path (NUL-padded) , 33 B md5-hex (32+NUL) }
+client:    MD5 local file (cwd+path) vs hex; mismatch → T_MSG_NET_005 popup, abort
+           all match → cursor += count → resend 3407 [cursor]
+count = 0 → sub_72BAC0() swaps staged updates (FSBox.exe_→FSBox.exe,
+           FSLauncher.exe_→FSLauncher.exe, interface.dll_→interface.dll),
+           message T_MSG_NET_031, reopen login popup (ui_pop_login).
+```
+**Server rule:** reply `3408 [0][0]` to every 3407 (no files to verify) →
+client proceeds to the login popup → normal 15001 login.
+
+### S2C 20001 → C2S 20002 — error.log upload [V] (`sub_72C230`)
+20001: body ignored; client reads local `error.log` and sends
+**20002** with ≤2049 B of its text (then deletes the file).
+
+### Channel notices [V]
+- **S2C 1502** `[u32 param]` → formats `T_MSG_ENTH_012` with param, queues it
+  (`sub_602DA0`).
+- **S2C 1503** (body unused) → popup `T_MSG_ENTH_013` + client replies
+  **C2S 1504 empty** (`sub_602ED0`/`sub_602FC0`).
+- **S2C 7114** `[48 B skipped][4 × 31 B strings]` → strings stored at
+  profile+3928+31·i (`sub_72C5F0`). 12 leading u32s are walked but unused.
+- **S2C 5555** → forwarded verbatim to Channel handler `sub_622A10`.
+
+---
+
+## 2. Stage handshake (Process_EnterChannel, `sub_5F5330`) [V]
+
+Buffer prefix **P (205 B)** — built from profile (base = profile):
+
+```
+off   len  source
+0     41   profile+1416  login id (NUL-padded)
+41     4   profile+3860  u32 (cmdline case6)
+45    21   profile+3864  (cmdline case7)
+66     4   profile+4052  u32
+70    15   profile+4057  character name
+85    33   profile+1457  password (plaintext)
+118   33   profile+3613  string
+151   37   profile+1527  string (set by S2C 1004!)
+188   17   "A187FC0631150D53\0"
+```
+then:
+- **C2S 1003** (a2≠0, first stage connect) = `P` + **16 B local IP string**
+  (from `inet_ntoa(getsockname)`, NUL-padded) + **u32 = profile+5600 (byte)**
+  + **21 B token = profile+5602** → total **246 B**.
+- **C2S 1023** (a2==0, follow-up) = `P` + u32 + 21 B token → total **230 B**.
+
+Callers send 1003 then 1023 per `03` §2. Server validates: id/password/token
+(= the 1004 token) and binds the connection as that account's stage session.
+
+**M3 implementation notes** (decoded from `sub_A245B0`-adjacent paths):
+- Field offsets: magic@188, loginId@0, charName@70 (15 B), password@85;
+  token@225 (1003) / @209 (1023).
+- Reply = **S2C 1004 status 0** (full 77 B session body, existing token) — the
+  logic pump `sub_A37FD0` treats 1004 as the entry ack: `0` = ok,
+  `-18`/`-19` = entry refused (`T_MSG_ENTH_001/002` + disconnect); other
+  codes are no-ops there but parsed by the lobby `1004` handler, so errors
+  use the short `[u32 code]` form (M3 rejects with `-11`).
+- Auth order: token → session lookup, fallback id+password verify.
+
+### Other stage C2S (in-game progression, all [V] from builders)
+
+| op | layout | builder / trigger |
+|---|---|---|
+| 15003 | small/unclear **[?]** | keybind (`a3==260 && a4=='s'`) — dev/screenshot path, low priority |
+| 15007 | `[u16 id][u32 arg][u32 layer62+2264]` (10 B packed) | `sub_A6F920` |
+| 15011 | `[u16 id][u32 arg][u32 layer62+2264]` (10 B packed) | `sub_A6FEF0` |
+| 15013 | `[u32]` | `sub_A6F310` |
+| 15017 | `[u16][u32]` (6 B packed) | `sub_A700C0` |
+| 15018 | `[u16][u32][u32(float bits)]` (10 B) | debug chat `"%d %d %f"` → quest set |
+| 15019 | `[u32]` | debug chat `"clear %d"` |
+| 15020 | `[u32][u16][u32]` (approx) | debug chat `"add %d %d %d"` — whitelist admin only |
+
+---
+
+## 3. Connection-B address delivery
+
+### S2C 8066 — full conn-B setup [V] (Lobby `sub_709670`, Tournament `sub_8ADB50`)
+```
+u32 @0   type (Lobby: switch decides apply; known-good path applies)
+u32 @4   → observer obj dword[5]   (= C2S 9002 field 1, sys+20)
+u32 @8   → observer obj dword[6]   (= C2S 9002 field 2, sys+24)
+16 B @12 IP string (NUL-terminated) → observer obj+32 (host)
+u16 @28  port                      → observer obj+48
+u32 @30  (read, applied in Tournament variant)
+side: profile+6744 = 1 (conn-B enabled)
+```
+### S2C 8072 — host/port refresh only [V] (Room `sub_83CFA0`)
+```
+16 B @0  IP string → observer obj+32
+u16 @16  port      → observer obj+48
+side: profile+6745 = 1 (6744 NOT set)
+```
+**Server rule:** before match loading completes, send 8066 with
+`[type][sys20][sys24][ip][port][…]`; client then dials conn-B and sends
+9000/9002 per `04` §2. Port comes from *this packet*, not config — resolves
+the `08` open item.
+
+---
+
+## 4. Lobby / room core opcodes
+
+### C2S (client → server)
+
+| op | layout | evidence / meaning |
+|---|---|---|
+| 3001 | `[u32=1][u32 filter 0..3][u32 param][u32 page]` (16 B; default path degrades to `[u32=1][u32 page]` 8 B) **[P]** | builders `sub_713560`/`sub_713B10`/line 386814 — room-list request: filter via button state (remap 9→11/10→12 when `button_Filter_new`==4), param = selection (a2=9) or current page (a2=10..12), page/direction a4 ∈ {−1,0,1} normalized to 1 |
+| 3003 | variants: `[]` \| `[u32=2]` \| `[u32=0][u32 arg]` **[V]** | `sub_60A9C0`, `sub_60AD60`, `sub_830260` — list refresh / mode request |
+| 3005 | create-room variants: `[u32 0][u32 0][33 B name][17 B][u32][u32][+u8 gate][u32 -1][u32 -1]` (`sub_7121C0`) or `[u32 1][u32 channel][33 B name][17 B][u32×4]` (`sub_7125E0`, 74 B) **[V]** | both carry name+17 B → legacy **room create** (M3 treats as alias of 8019) |
+| 3007 | `[u32 src][u32 f][u32 id(-1 or ≥0)][u32 a3][u32 a4]` = 20 B **[V]** | `sub_648920` + `sub_7127C0` — list/detail **query** (f=1 ⇔ id=-1); also fired by the 200-tick refresh path `sub_712E00` — answer with a 3002 burst (or one record for f=0,id≥0) |
+| **8005** | `[u32 0][u32 roomId]` (8 B) **[V]** | `sub_712AE0` else-branch — **the room-list join opcode** (row double-click). `a2==-1` variant sends **`[u32 1]` = quick-join** (M6 fix: quickjoin/quickstart buttons — NOT leave-room; leave is `8007`); packed `[u32 1][u8][u32][u32][u8]` (14 B) form when `dword_11B6A84≠0` (channel-layer `sub_645C50` sends `[u32 0][u32][u32]`) |
+| **8007** | `[u32 0]` (4 B) **[V]** | `sub_8124F0`/`sub_5E10A0`/`sub_AAE220` — **LEAVE room** (M6 RE: fired by room-back button only when in-room state via `sub_808DB0`; the not-in-room path sends `4001` instead). Server: remove player, `8008 [0]` ack to leaver, record/list refresh |
+| **8019** | `[33 B room name][17 B sub][u8 flags@50][u16 stageCount][stageCount×u16 stage ids][+u32 if profile-slot==2]` **[P]** | `sub_712400` — **room create** (template form reuses the 3002 record blobs) |
+| 8001 | `[u32 param][u32 direction]` (8 B) **[P]** | list pagination (a2=5→param; a2=6→page of mode-6 list) |
+| 8009 | `[u32 3]` **[V]** | `button_cancelfind` — cancel matchmaking/find |
+| 8013 | `[u32]` **[V]** | `sub_8119E0` |
+| 8027 | `[u32 3]` (approx) **[P]** | `button_autoteamselect` — auto team select |
+| **15301** | **empty** **[V]** | `button_Ready` / `button_ReadyCancel` → `sub_812190` — **ready toggle** (server flips state) |
+| **6022** | `[u32 0]` **[V]** | `button_gamestart` → `sub_812240(1)` — **start request** |
+| 6046 | `[u32 0]` **[V]** | `sub_812240(0)` — cancel start |
+| 7093 | `[u32 1]` **[P]** | automatch start (cancel path also observed with `[u32]`) |
+| 8053 / 8057 | **empty** **[V]** | misc buttons (8057 = recommend-mentor) |
+| 8063 | **empty** **[V]** | sent from Loading while profile+6744 (conn-B armed) — conn-B staged confirm |
+| 8061 | `[fields of S2C 9001 after first dword]` **[P]** | emitted while processing 9001 — conn-B handshake relay |
+| 4001 | `[u32 (roomState==5)][u32 0]` **[V]** | senders `sub_8123D0` (fires right after 4006 success) and `sub_5E0FA0` — room-enter complete / state confirm |
+| 4003 | `[15 B name]` **or** `[u32 code∈{0,1,2}][15 B name]` **[V]** | `sub_6B2D10` (Invite), `sub_82DBC0` — join/invite accept |
+| 4005 | `[15 B player name]` **[V]** | `sub_830090` — **join that player's room** (callers pass char names from friend/user lists, self-check vs profile+4057; NOT a password) |
+| 5001 | `[u32 chatType][u32 len][text len+1 B]`; optional 15 B block between type and len when caller passes one **[V]** | `sub_5E8D70` — chat send (text sanitized to 1024) |
+| 5031 | `[15 B charname@4057][101 B text][u32 target]` = 120 B **[V]** | `sub_5E8BC0` — whisper |
+| 5033 | `[u32]` **[V]** | `sub_5E9060` |
+| 15004 / 15009 / 15015 | `[]` / `[u16][u32]` / `[u32]` **[V]** | `03` §5.4 |
+| **6061** | `[u32 kind]` (kind 0 = MyItemShop `button_item`, 1 = ItemShop `button_myitem`) **[V]** | MyItem/inventory request → **M7a server answer:** `6062` ack + `6066` empty list (see S2C rows) |
+| **6101** | **empty** **[V]** | `button_skill` / `button_myskill` → skill panel request → **M7a server answer:** `6102 [u32 0]` |
+| **8724** | `[u8 want]` **[V]** (M7b) | `sub_5EE370` @258045 — owner match-config toggle: `(profile+5308 + want + 2) % 2` → 0 = time system / 1 = score system; gated `profile+6864 == 1` (room owner). **M7b server:** rebroadcasts `8725` + `8727` to the room |
+| **8726** | `[u8 periods]` **[V]** (M7b) | `sub_5EE4D0` @258067 → `sub_5EE620` — owner score-periods ±1 (client clamps `1..3`, or `4..6` when `profile+4760 == 2` half-court) before send; owner + score-system only. **M7b server:** stores `room.periods` (clamped 1..6) + rebroadcasts `8727` |
+
+### S2C (server → client)
+
+| op | layout | handler behavior |
+|---|---|---|
+| 3004 | `[u32 type][…]` **[V]** | `sub_5FFB60`: type ∈ {0,1,4,10,11} forwarded raw to room-list component; {2,3,5..9,12,13} ignored; 14 → forwarded only if profile+5708==1. Tail layout = component-internal (**[?]** next decode target) |
+| **3002** | see below **[V]** | `sub_709E00` — room list protocol |
+| **5002** | `[u32 type][u8 flag][u32 if type==5][15 B sender][u32 textlen][text NUL]` **[V]** | `sub_819DD0` chat broadcast; type: 3=room, 2=club, 4=team, 9=alarm (sets sprite), 5=extra u32; text sanitized when `dword_11B6A80`; routed to scroll per type (0/1/3 general/room, 2 club, 4 team) |
+| 4002 / 8008 | `[u32 status]` (+tail unused on success) **[V]** | `sub_81AE40`: status 1 → popup `T_MSG_MATCH_060`; status 0 → enter-room UI transitions (gates obj+1893/1894/2016; profile+5708 selects layer 57 vs 2) |
+| 4006 | `[15 B field1][15 B charname]` **[V]** | `sub_8306A0`: second 15 B **must equal profile+4057** (character name) → success path (obj+1893=1, `sub_8123D0`/`sub_8124F0`); mismatch → `T_MSG_MATCH_006` in chat scroll |
+| 8060 | `[u32 flag==1][15 B name]` **[V]** | `sub_80F490`: flag==1 → obj+2148 = name, obj+2180=1; else 0 |
+| 8056 | `[u32]` **[V]** | `sub_80F530`: obj+216 = value, obj+1894=1, then UI transition by obj+1228 state |
+| 3052 | (body unused) **[V]** | `sub_80F640`: popup `T_MSG_MATCH_018` auto-close 900 |
+| 5061 | opaque forward **[V]** | `sub_80F3E0`: raw body → layer-17 component as type 10 |
+| 5002 | chat broadcast **[?]** | `sub_819DD0` — string-heavy, exact fields pending |
+| 1501 (Lobby/Room/Channel) | same as Login variant semantics **[V]** | `sub_723EA0` / `sub_841350` / `sub_625F30` (bodies not re-read; Login variant is normative) |
+
+#### S2C 3002 — room list protocol (exact) [V] (`sub_709E00`)
+
+```
+u32 @0   v110  group flag (0 → list at this+368, 1 → list at this+392)
+u32 @4   v111  command
+v111 == 0  (list init/reset):
+   u32  category code c (v110=1: 0→mode9,1→10,2→11,3→12 | v110=0: 0→mode1,1→2,2→3,3→4)
+   if mode ∉ {10 (v110=1) / 2 (v110=0)}: u32 total-count → this+572
+   client clears list (sub_7263E0) and rebuilds (sub_715B30/sub_7167F0)
+v111 == 1 or 2  (one room record; 1=add, 2=update — matched by room id):
+   [entry, packed, 91 + 10·n bytes] where n = player count:
+   u32  type/flags
+   33 B name-ish blob
+   17 B sub blob
+   u32  ROOM ID      ← match key (client compares record[16] dword idx)
+   u32  n = player count (inner loop bound)
+   u32, u32, u32, u32, u8, u32, u32, u32, u16, u16
+   n × { u32, u16, u32 }   (player slot: id, flags, sub)
+```
+
+#### Other list/info S2C packets
+
+| op | layout | notes |
+|---|---|---|
+| 3006 (Lobby) | `[u32 code][u32 a][u32 b]` **[P]** | `sub_707E00`: code0+b0 → profile+4824=1 + UI enter; code1+b0 → other UI path |
+| 3008 (Lobby) | `[u32][u32][u32 v51][u32 v50]` **[P]** | `sub_7083E0`: v51==1 && v50==-1 → … |
+| 6007 (Channel) | `[u32 v16][u32 n][n × 78 B]` **[V]** | `sub_6181C0`→`sub_6321D0` CHANNEL list; entry = `u32 + 41 B + 4×u32 + u16 + 3×u8 + 3×u32`; feeds `scroll_channel_list` |
+| 6009 (Channel) | `[u32 status]` + data **[P]** | `sub_61FB00` league result: status −32..−38 → `T_MSG_LEAGUE_016..020/012` popups; success branch parses 15 B@4, 16 B@19, u32@35, u32@39, then 201 B (0xC9) records |
+| 6011 (Lobby) | `[u32==1][u32][u32][u32][u32][15 B charname][u32 level→+4236][u32][u32][u32][u32…]` **[P]** | `sub_70D5E0` user-info sync into profile (+4057 name, +4236 Lv, +4436, +4248/4252, +1416+3912 …) |
+| 6013 (Channel) | `[u32==1]` **[V]** | `sub_6215D0`: ==1 → popup `T_MSG_CHAR_002` |
+| 6017 (Room) | `[u32][u32][15 B][17 B…]` **[P]** | `sub_813C60` — same 15/17 B blob pattern as 3002 records |
+| 6021 (Room) | `[u32 status]` **[V]** | `sub_80E3B0`: −4/−5 → `T_MSG_PRACTICEROOM_ERR_02`, −6 → … practice-room errors |
+| 6077 (Channel) | `[u32@0][u32 SP@4][u32 BP@8]` **[V]** | `sub_6216D0` → profile SP/BP display (`text_userinfo_sp/bp`) |
+
+#### Room status / match-start S2C (M4 relevant)
+
+| op | layout | notes |
+|---|---|---|
+| 6025 / 8070 | `[u32 code]` **[P]** | `sub_818590` — status → popup: `T_MSG_MATCH_077`, `T_MSG_NET_012/013/014/025`, `T_MSG_LEAGUE_008-010` |
+| 6030 | `[u32 n][n × 15 B name]` **[P]** | `sub_816B00` — name list fill |
+| 6033 | `[u32 × ~6]` **[P]** | `sub_819BF0` — stores into room obj (incl. +4752/+4756 region) |
+| 6039, 6142, 6144, 6146, 6171, 6186, 6222 | `[u8 flag][+u16 if flag==1]` **[V]** | `sub_A6C560`/`sub_81B900`: flag 0 → popup `T_MSG_FRIEND_007`; flag 1 → forward raw to layer-32 component |
+| 6041 | `[u32 …]` **[P]** | `sub_81BAC0` |
+| 6047 | `[u32 code]` **[P]** | `sub_819600` → `T_MSG_MATCH_056/024/012` |
+| 8004 | `[u32 cmd][u32 …]` **[P]** | `sub_834150` — room state: cmd0 → obj+260 = 0/1, obj+248 = next u32 |
+| 8010 | `[u32][u32 flag]…` **[P]** | `sub_8350E0` — enter-room transition (plays "RoomIn", `T_MSG_FRIENDLYMATCH_01` when `dword_11B6AFC==1`), `sub_805F10(4)` |
+| 8064 | **empty (body unused)** **[V]** | **game end → result screen** (M6): Logic pump dispatches `8064`/`8107`/`8280`/`8405`/`7013` → `sub_A2C910` "GameENDPacket" (logs `GameEnd Gamemode`, switches to layer 57/2). `8107` = return-to-lobby end (clears profile+4824, the 8007-vs-4001 gate), `8280` = error end + `T_MSG_NET_045`, `8405` = tournament end. Server sends plain `8064` when the match finishes |
+| 8012 | `[u32 code][33 B name]` **[P]** | `sub_836890` → `T_MSG_MATCH_009` / `T_MSG_MATCH_079` |
+| 8014 / 8601 | `[u32 code][u32][u32][u32][u32]` **[P]** | `sub_834A90`/`sub_834B00`: code −1..−6 = error codes (both same shape) |
+| 8017 | (body unused) **[V]** | `sub_835400` → `sub_842C80` + `sub_5EC450` UI transition |
+| 8024 | `[u32][u32 → obj+1960][33 B name][17 B sub][u32 → obj+212][n × (u16, u16)]` **[P]** | `sub_8132F0` — room record (name/sub/stage pairs), category switch mirrors 3002 |
+| 8050 | `[u32 flag]` **[V]** | `sub_83CF10` → profile+4264 = flag |
+| 8703 | `[u16 ==0 …]` **[?]** | `sub_80F370` |
+| **8725** | `[u8 system]` **[V]** (M7b) | `sub_5EE440` @258053 (interface dispatcher `005ECE70` case `0x2215`) — profile+5308 = match system (0 = `T_MSG_TIMESYSTEM`, 1 = `T_MSG_SCORESYSTEM`); room UI refresh `(*this)[31]`. **M7b server:** pushed on room enter + match start, and on owner `8724` |
+| **8727** | `[u8 a][u32 b]` — u32 **unaligned @1**, 5 B total **[V]** (M7b) | `sub_5EE6F0` @258131 (case `0x2217`) — time system: `a` → profile+5312, `b` → profile+5316 = **match duration seconds** (game init `fn00A452F0` @756105 sets HUD clock `this+192 = b`, halved on half-court `profile+4760 == 2`); score system: `a` → profile+5320 (periods), `b` → profile+5324 (target; profile+5328 = `b/2` derived). System 2 → fixed 180 s; mode-bits `profile+4740` ∈ {260,288}→180, {516,544}→240, {1028,1056}→300, `&1/&2`→300, `profile+4752`∈{6,7}→300. **M7b server:** `MATCH_SECONDS` (default 300) / `SCORE_TARGET`×`SCORE_PERIODS` |
+| 9301 | `[u32 code]` **[V]** | `sub_5FCCF0` → `T_MSG_SWEARREPORT_01/03/04/05` |
+| **6062** | `[u32 status]` — 0 ⇒ open shop panels (layers 16/14/61); −2 ⇒ `T_MSG_NET_033`; other ⇒ `T_MSG_NET_029` **[V]** | `sub_6D3520` @358270 — shop open-ack (ItemShop + MyItemShop switch 0x17AE). **M7a answer:** `[u32 0]` |
+| **6066** | `[u32 mode][u32 totalCount][u32 scrollPos][u32 n]` + `n ×` record (`u32 code, u32 nameKey, u32, u16, u32, u32 status` + conditional 1–3×u32 / 1×u32, then `4×u32`, `k × 3×u32`, `u8` …) — variable length **[V]** | `sub_749330` @410105 — MyItemShop inventory list (switch 0x17B2); nameKey resolved client-side via `sub_5E9BF0`. **M7a answer:** header only, all zero (16 B ⇒ 1 empty page); records need live verify |
+| **6102** | `[u32 status]` — 0 ⇒ open skill panel (branch on layer `+5168`: 1 → layer 20, 2 → layer 27) **[V]** | `sub_6D3960` @358383 — skill panel ack (ItemShop switch 0x17D6). **M7a answer:** `[u32 0]` |
+| 6064 | `[u32 status]` **[V]** (M8b) | case `0x17B0` in **both** shop dispatchers → `sub_6DB4E0`: status 0 → open commands to components 1/61/19 (+57/2 via profile+5708), clears layer +161/+148; other status → no-op. Server currently never sends it (shop opens via 6062); if ever needed: `[u32 0]` |
+| 8404 | two u32 result params **[?]** (M8b) | `Process_TournamentGameResult` = `fn005F9BC0` @263647 (case `0x20D4` in `fn005EB290`) → result store + component 2/62 popup via `sub_5FFDD0`; family 8403/8405 (tournament end). Server never sends tournament packets — ignore stance unchanged |
+
+#### Stage-logic S2C (dispatcher `00A60CD0`, 210 cases — in-game layer)
+
+| op | layout | notes |
+|---|---|---|
+| 15010 / 15012 | `[u32 status==0][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]` **[P]** | `sub_A6FAA0`/`sub_A72340` — mission/quest reward grant (id 1/2/4 accumulate profile +624/+625/+626). **M5 server answer:** 14 B all-zero (`status=0`, `n=0`) → client applies nothing |
+| 15014 | `[u32 n][n × {u16, u32, u16, u16 m, m × (28 B sub-record …)}]` **[P]** *(M5 fix: header is a **dword** count — `v43 = *a2`, `Src = a2+1` (+4 B); `u16` reading it also works for n<65536)* | `sub_A6EDE0` — NPC quest list (gated by `dword_11B680C`, the stage-gate flag). **M5 server answer:** `[u32 0]` (4 B, empty list) |
+| 15016 | `[u32 id][u16 x]` **[P]** | `sub_A6EBF0` — single quest update; `id` looked up via `sub_5CA900`, miss ⇒ no-op. **M5 server answer:** `[u32 0][u16 0]` (6 B, guaranteed miss) |
+
+**M5 reply pairing (implemented, `server/src/handlers/quest.ts`):**
+C2S `15007`→`15010`, `15011`→`15012`, `15013`→`15014`, `15017`→`15016`.
+Gated/debug C2S `15004`/`15009`/`15015` (stage-gate flag) and
+`15018`–`15020` (debug chat `"%d %d %f"`) are safely ignored with an
+info log — their reply opcodes (`15008`/`15021`) are not RE-verified yet.
+
+**M7a shop reply pairing (implemented, `server/src/handlers/shop.ts`):**
+C2S `6061` → `6062 [u32 0]` + `6066` empty header (16 B), C2S `6101` →
+`6102 [u32 0]`. Remaining shop-band C2S (`6065`, `6069` undress → `6070`
+event stream, `6073` local refresh, `6078`–`6099`, `6103`–`6175` …) stay
+on the catalog-aware ignore fallback — their reply opcodes/layouts are
+not RE-verified yet. **M8b close for `6065`:** no `case 0x17B1` exists in
+any S2C dispatcher — `6065` is C2S-only (ack `12 B zeros` / command
+`[action][arg][0]`) and needs no dedicated reply; ignore+log stands
+(revisit only if a live client stalls waiting for a shop update).
+
+**M7b match config + timer (implemented, `server/src/handlers/match.ts`):**
+duration source found — C2S `8724`/`8726` are the owner controls
+(`sub_5EE370`/`sub_5EE4D0`), S2C `8725`/`8727` carry system + duration
+(`sub_5EE440`/`sub_5EE6F0`, dispatcher `005ECE70` cases `0x2215`/`0x2217`),
+consumed by game init `fn00A452F0` → HUD clock. **No client C2S sets the
+time duration** (only the system toggle + score periods), so the server
+originates `8725`/`8727`: pushed right after the enter-room `8010` cue
+(creator + joiner) and re-pushed at match start; owner `8724` flips the
+system (full pair rebroadcast), `8726` changes periods (only `8727`).
+The server arms a match timer in `startMatch` (`MATCH_SECONDS`, default
+300 s, `0` disables; score system uses `SCORE_CAP_SECONDS` as a safety
+cap) → `finishMatch` → S2C `8064` empty + `3002` status=0 (timer cleared
+on `6046` cancel / conn-B drain).
+| 15402 | ? **[?]** | `sub_A723B0` |
+| 9xxx family | relayed gameplay inner | dispatched by `00A60CD0` — see `05` inner catalog; decode per need |
+
+---
+
+## 5. Happy-path server script (what to send, in order)
+
+1. accept → pkt10 → (pkt11) → pkt12 → encrypted (`02` §5)
+2. `1501 [0][0]` on valid 15001 (or error code)
+3. `1004 [0][token21][u32][u32][u8][u8][N=0…][37 B][u8]` — N=0 acceptable
+4. if client sends `3407 [cur]` → `3408 [0][0]`
+5. channel/lobby: `1502 [param]` / `1503` (+ack 1504) as notices; room list
+   via `3002`/`3004` families (entry format pending)
+6. on stage connect: validate `1003`/`1023` (token == step-3 token)
+7. before loading ends: `8066 [type][sys20][sys24][ip][port][u32…]`
+8. room flow: `4002 [0]` → `4006 [15B?][charname]` → expect `4001`;
+   room state via `8004`/`8024`, enter-room cue `8010` → **`8725 [0]` +
+   `8727 time [0][MATCH_SECONDS]`** (M7b match config, room UI reads
+   profile+5308/5316)
+9. ready/start: client sends `15301` (empty) per player → broadcast ready
+   state (opcode TBD live); host `6022 [0]` → on accept, drive match start
+   (`8014`/`8601` errors on reject) + `8066` conn-B address; server
+   re-pushes `8725`/`8727` before `8014` and arms the match timer
+   (`MATCH_SECONDS`)
+10. match: conn-B per `04` (`9001`/`9005`…), inner traffic per `05`;
+    on finish (timer expiry, or all conn-B closed) → **`8064` empty**
+    (result screen) + `3002` status=0 broadcast
+11. leave room: client `8007 [0]` → server `8008 [0]` ack + `3002`
+    record (room alive) or full channel list refresh (room dissolved)
+12. `20001` → receive `20002` (log intake, optional)
+
+---
+
+## 6. Open items (updated from `08` §9)
+
+- ~~conn-B port~~ — **resolved**: delivered in S2C 8066/8072.
+- ~~3408 MD5~~ — **resolved**: standard lowercase MD5 of the local file
+  (cwd + record path); record layout is (51 B path, 33 B hex).
+- Stage 1003/1023 exact token check — **resolved** (profile+5602 from 1004).
+- Still open: `3004` component-internal entry stride (the type switch
+  forwarded to layer component), `6009` success-branch record count,
+  `6011` full field tail, `sub_5F5330` a2 source (which caller sends 1003
+  vs 1023 first), order of 1501 vs 1004 (confirm live with PacketLog),
+  exact 6025/6047/8014 code tables (map codes → messages), 15010 reward
+  field semantics (v31/v32 meanings), **4006 first-15B semantics**,
+  3002 `case2` (update) vs `case1` (add) usage per client state,
+  6009/6011 push timing.
+- Resolved in this revision: `3001`/`3002`/`5002`/`6007` layouts, ready
+  (`15301`), start (`6022`), room create (`8019`), conn-B address
+  (`8066`/`8072`), match-start S2C first pass;
+  **M3 round**: `8005` join-by-id, `4005` join-by-name, `3005` create
+  variants, `3007` = query (not leave), stage handshake offsets + `1004`
+  entry-ack semantics, `5001`/`5031` send paths vs `5002` broadcast;
+  **M4 round**: `8066` exact 34 B layout + type0 = arm conn-B
+  (`sub_709670` → `profile+6744`, sys20/sys24/host/port), `8014`
+  (code 0 accept → `sub_8C1980`; −1..−6 = `T_TOUR_ERROR_*`),
+  `8024` fixed **82 B** (5×(u16 stage, u16 stage+10) pairs — not n×),
+  `8070` observer-go (`sub_B0DE60`), conn-B relay + dedupe design,
+  match-start send order `6025→[3002]→8014→8024→8066→8070` (live
+  PacketLog may still adjust);
+  **M5 round**: quest family pairing + exact reply layouts
+  (`15007/15011`→`15010/15012` reward-empty 14 B, `15013`→`15014`
+  `[u32 0]`, `15017`→`15016` `[u32 0][u16 0]`), `15014` header = dword
+  count, gated/debug quest C2S (`15004`/`15009`/`15015`/`15018`–`20`)
+  identified and safely ignored with log, catalog-aware C2S ignore
+  logging (`proto/catalog.ts`,410 known conn-A ops), item/skill display
+  defs seeded from `item_text.pak`/`text_data.pak` TSVs (Big5 →
+  `seed_defs.sql`,6416 items /81 unique skills);
+  **M6 round**: **leave-room = C2S `8007 [u32 0]`** (4 identical
+  composers `sub_8124F0`/`sub_5E10A0`/`sub_AAE220`/`sub_8043B0`, fired
+  by room-back when in-room — the old `8005 [u32 1]` candidate is
+  **quick-join**, not leave), server acks leaver with `8008 [0]`
+  (`sub_81AE40` exit transitions) + record/list refresh;
+  `8005` mode1 = quick-join (first open room else create);
+  **match end = S2C `8064` empty** (`sub_A2C910` "GameENDPacket";
+  variants `8107`/`8280`/`8405`/`7013` decoded) — sent when the match
+  finishes;
+  **M7a round**: shop open pairs — C2S `6061 [u32 kind]` → `6062 [u32 0]`
+  (open-ack, `sub_6D3520`) + `6066` empty inventory header
+  (`sub_749330`, `[mode][totalCount][scroll][n]` — records variable-len,
+  deferred to live verify); C2S `6101` (empty) → `6102 [u32 0]` (skill
+  panel ack, `sub_6D3960`); **`8066` extra@30 resolved** = `profile+4756`,
+  whose source is the first u32 of S2C `6041` (`sub_6F74F0`) — our server
+  sends no `6041`, so extra stays 0 (verified default); **`9001`/`8061`
+  closed as server-originated by design** (client echoes S2C 9001
+  payload[4..] as C2S 8061 on conn-A, `sub_B0B290` @847766 — our server
+  never sends 9001, so 8061 remains ignored).
+  **M7b round**: match-duration source found — `8724`/`8726` owner
+  controls (`sub_5EE370`/`sub_5EE4D0`, gates profile+6864==1 + score
+  system), `8725 [u8]` system / `8727 [u8][u32@+1]` duration
+  (`sub_5EE440`/`sub_5EE6F0` via dispatcher `005ECE70` cases
+  `0x2215`/`0x2217`) → profile+5308/+5316 → game init `fn00A452F0`
+  (time: `this+192 = duration`, halved on half-court; score: clock off +
+  target at `this+268`; system2/mode-bits → fixed 180/240/300). Server
+  pushes the pair on room enter + match start, rebroadcasts on owner
+  changes, and arms a match timer (`MATCH_SECONDS` default 300) →
+  `finishMatch` → **S2C `8064`** (server-side timer — the client never
+  ends a normal match itself; only load-fail `profile+7280==1` forces a
+  local (0,0,0) end).
+  **M8b round**: 6501-band fully mapped — every case → opcode → handler
+  across the Game/GamePlayGround/GamePractice vtables (PE `.rdata` scan,
+  slot = 4×index; full table in `05` §3.6); highlights: **`6604` time sync**
+  `[u32]` → layer+776 (sent with world+192 remaining by `fn00A57C60`/
+  `fn00A590B0`), `6600`/`6607`/`6608`/`6611` state pings → +128, `6640` =
+  inner→conn-A bridge (`sub_C6E600`), `6661` = UI notice popup, `6707` =
+  physics snapshot (25×f32, no scores). Leads closed: **`6064`** = shop-open
+  commands (status 0), **`6065`** = C2S-only ack/command (no S2C case),
+  **`8404`** = `Process_TournamentGameResult`.
+  Still open: **score-chain live confirmation** — offline RE identified the
+  full chain (`6702` goal → world `fn00A481F0` applies `+208/+212` → `6603`
+  score sync → layer slot384 `sub_A35800`/`sub_99FB30` → display `+752/+756`,
+  plus `6708` state snapshot with scores first; layouts in `05` §3.5) —
+  confirm via the inner histogram on a live match (M8), remaining shop-band
+  actions (`6069` undress → `6070`, `6073`, buy flows — safe-ignored
+  with log), `15008`/`15021` formats, leaver layer-switch confirmation
+  on a live client.

@@ -1,0 +1,297 @@
+/**
+ * Lobby/channel/room builders & parsers — docs/09 §4/§5, RE'd2026-12-16:
+ *  - 6007 user list: [u32 v16][u32 count][count×78B]      (sub_6321D0)
+ *  - 3002 room list: [u32 listSel][u32 case] + payload     (sub_709E00)
+ *      case0: [u32 subtype]  (reset/filter)
+ *      case1/2: 91B record + n×10B subentries (one room per message)
+ *  - 4002 status: [u32 status]                             (sub_81AE40)
+ *  - 4006 join cue: [15B field1][15B ownCharName]          (sub_8306A0)
+ *  - 8010 room-enter: [u32 roomId][33B name][31B]          (sub_8350E0)
+ *  - 5002 chat: [u32 type][u8 flag][15B sender][u32 len][text NUL]
+ *      (type==5 inserts an extra u32 before the sender block)
+ *  - 6025 start result: [u32 code]
+ * C2S: 6006 [u32][u32][u8]; 3001 [u32 listSel][u32 state]…;
+ *      8019 [33B][17B][u8][u16 n][u8][n×u16][u32?]; 8005 [u32 0][u32 roomId];
+ *      4003 [u32][15B name]; 4005 [15B name]; 15301 empty; 6022/6046 [u32 0];
+ *      5001 [u32 type][u32 len][text len+1] (+optional15B block);
+ *      5031 [15B charname][101B text][u32 target];
+ *      1003/1023 stage handshake = P(205B) + … (docs/09 §2).
+ */
+
+export const STAGE_MAGIC = "A187FC0631150D53";
+
+// ---------- byte helpers ----------
+
+function u32(b: Uint8Array, off: number): number {
+  if (off + 4 > b.length) return 0;
+  return (b[off]! | (b[off + 1]! << 8) | (b[off + 2]! << 16) | (b[off + 3]! << 24)) >>> 0;
+}
+
+function putU32(b: Uint8Array, off: number, v: number): void {
+  b[off] = v & 0xff;
+  b[off + 1] = (v >>> 8) & 0xff;
+  b[off + 2] = (v >>> 16) & 0xff;
+  b[off + 3] = (v >>> 24) & 0xff;
+}
+
+function putU16(b: Uint8Array, off: number, v: number): void {
+  b[off] = v & 0xff;
+  b[off + 1] = (v >>> 8) & 0xff;
+}
+
+function cstr(b: Uint8Array, off: number, len: number): string {
+  const s = b.subarray(off, Math.min(off + len, b.length));
+  const end = s.indexOf(0);
+  return new TextDecoder("latin1").decode(end === -1 ? s : s.subarray(0, end));
+}
+
+function fixed(s: string, len: number): Uint8Array {
+  const out = new Uint8Array(len);
+  out.set(new TextEncoder().encode(s.slice(0, len)));
+  return out;
+}
+
+// ---------- S2C builders ----------
+
+export interface User78 {
+  id: number;
+  name: string;
+}
+
+/** S2C 6007 — channel user list (sub_6321D0). v16 echoed from C2S 6006 u1. */
+export function build6007(v16: number, users: User78[]): Uint8Array {
+  const out = new Uint8Array(8 + 78 * users.length);
+  putU32(out, 0, v16 >>> 0);
+  putU32(out, 4, users.length);
+  let o = 8;
+  for (const u of users) {
+    putU32(out, o, u.id >>> 0);
+    out.set(fixed(u.name, 41), o + 4);
+    // remaining fields (4×u32, u16, 3×u8, 3×u32) stay zero
+    o += 78;
+  }
+  return out;
+}
+
+/** S2C 3002 case0 — reset/filter (sub_709E00). */
+export function build3002Reset(listSel: number, subtype: number): Uint8Array {
+  const out = new Uint8Array(12);
+  putU32(out, 0, listSel >>> 0);
+  putU32(out, 4, 0);
+  putU32(out, 8, subtype >>> 0);
+  return out;
+}
+
+export interface RoomRecord {
+  id: number;
+  name: string;
+  players: { accountId: number; slot: number }[]; // n ≤ …,10B each
+  maxPlayers?: number;
+  status?: number;
+}
+
+/**
+ * S2C 3002 case1 — one room record (sub_709E00 parse: 91 + 10n from @8).
+ * Stream fields: [u32 type][33B name][17B][u32 id][u32 subcount][u32 max?]
+ * [u32 status][u32][u8][u32][u32][u32][u16][u16] + n×{u32,u16,u32}.
+ */
+export function build3002Room(listSel: number, room: RoomRecord): Uint8Array {
+  const n = room.players.length;
+  const out = new Uint8Array(8 + 91 + 10 * n);
+  putU32(out, 0, listSel >>> 0);
+  putU32(out, 4, 1); // case1
+  let r = 8;
+  putU32(out, r, 0); // record type
+  out.set(fixed(room.name, 33), r + 4);
+  // 17B blob @r+37 stays zero
+  putU32(out, r + 54, room.id >>> 0);
+  putU32(out, r + 58, n);
+  putU32(out, r + 62, room.maxPlayers ?? 8);
+  putU32(out, r + 66, room.status ?? 0);
+  // u32@70, u8@74, u32@75/79/83, u16@87/89 stay zero
+  let s = r + 91;
+  for (const p of room.players) {
+    putU32(out, s, p.accountId >>> 0);
+    putU16(out, s + 4, p.slot & 0xffff);
+    putU32(out, s + 6, 0);
+    s += 10;
+  }
+  return out;
+}
+
+/** S2C 4002/8008 — status envelope (sub_81AE40). */
+export function buildStatus(status: number): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, status >>> 0);
+  return out;
+}
+
+/** S2C 4006 — join cue; second15B must equal the client's char name (sub_8306A0). */
+export function build4006(field1: string, ownCharName: string): Uint8Array {
+  const out = new Uint8Array(30);
+  out.set(fixed(field1, 15), 0);
+  out.set(fixed(ownCharName, 15), 15);
+  return out;
+}
+
+/** S2C 8010 — room-enter cue [u32 roomId][33B name][31B] (sub_8350E0). */
+export function build8010(roomId: number, roomName: string): Uint8Array {
+  const out = new Uint8Array(68);
+  putU32(out, 0, roomId >>> 0);
+  out.set(fixed(roomName, 33), 4);
+  // 31B tail zero
+  return out;
+}
+
+/** S2C 5002 — chat broadcast (sub_819DD0). type: 0/1/3 general, 2 club, 3 room, 4 team, 9 alarm. */
+export function build5002(type: number, sender: string, text: string): Uint8Array {
+  const tb = new TextEncoder().encode(text.slice(0, 1023));
+  const out = new Uint8Array(4 + 1 + 15 + 4 + tb.length + 1);
+  putU32(out, 0, type >>> 0);
+  out[4] = 0; // flag
+  out.set(fixed(sender, 15), 5);
+  putU32(out, 20, tb.length + 1); // textlen includes NUL
+  out.set(tb, 24);
+  out[24 + tb.length] = 0;
+  return out;
+}
+
+/** S2C 6025 — match-start result [u32 code] (docs/09 §5; 0 = accept). */
+export function build6025(code: number): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, code | 0);
+  return out;
+}
+
+// ---------- C2S parsers ----------
+
+export interface Req6006 {
+  u1: number;
+  u2: number;
+  type: number;
+}
+
+export function parse6006(body: Uint8Array): Req6006 {
+  return { u1: u32(body, 0), u2: u32(body, 4), type: body.length > 8 ? body[8]! : 0 };
+}
+
+export interface Req3001 {
+  listSel: number;
+  state: number;
+}
+
+export function parse3001(body: Uint8Array): Req3001 {
+  return { listSel: u32(body, 0), state: u32(body, 4) };
+}
+
+export interface Req8019 {
+  name: string;
+  flag: number; // @50
+  stageIds: number[];
+  tail: number; // optional u32 (a6, often -1)
+}
+
+export function parse8019(body: Uint8Array): Req8019 {
+  const n = body.length >= 53 ? body[51]! | (body[52]! << 8) : 0;
+  const maxN = Math.max(0, Math.floor((body.length - 54) / 2));
+  const cnt = Math.min(n, maxN);
+  const stageIds: number[] = [];
+  for (let i = 0; i < cnt; i++) {
+    const o = 54 + 2 * i;
+    stageIds.push(body[o]! | (body[o + 1]! << 8));
+  }
+  let tail = 0;
+  const tailOff = 54 + 2 * cnt;
+  if (body.length >= tailOff + 4) tail = u32(body, tailOff);
+  return {
+    name: cstr(body, 0, 33),
+    flag: body.length > 50 ? body[50]! : 0,
+    stageIds,
+    tail,
+  };
+}
+
+/** C2S 8005 — join by room id: simple [u32 0][u32 roomId] (sub_712AE0 else-branch). */
+export interface Req8005 {
+  /** 0 = join by id, 1 = quick-join (M6 RE of sub_712AE0). */
+  mode: number;
+  roomId: number;
+}
+
+/**
+ * C2S 8005 — sub_712AE0 (M6-corrected):
+ *  - mode0 join: `[u32 0][u32 roomId]` (8 B); ≥12 B `[u32 x][u32 id][u32 y]`
+ *    channel variant (sub_645C50 sends x=0 → same first branch).
+ *  - mode1 quick-join: `[u32 1]` (4 B, plain) or `[u32 1][10 B packed]`
+ *    (dword_11B6A84≠0: `[u8 ch][u32][u32][u8 a3]`).
+ *  NOTE: mode1 is quick-join (quickjoin/quickstart buttons) — NOT leave-room;
+ *  leave-room is C2S 8007 `[u32 0]` (sub_8124F0/sub_5E10A0).
+ */
+export function parse8005(body: Uint8Array): Req8005 | null {
+  if (body.length >= 4) {
+    const mode = u32(body, 0);
+    if (mode === 0 && body.length >= 8) return { mode: 0, roomId: u32(body, 4) };
+    if (mode === 1) return { mode: 1, roomId: 0 };
+    if (body.length >= 12) return { mode: 0, roomId: u32(body, 4) };
+  }
+  return null;
+}
+
+/** C2S 4003 — [u32 state][15B player name] (invite/join-by-name, sub_825E40). */
+export function parse4003(body: Uint8Array): { state: number; name: string } {
+  return { state: u32(body, 0), name: cstr(body, 4, 15) };
+}
+
+/** C2S 4005 — [15B player name] (join that player's room, sub_830090). */
+export function parse4005(body: Uint8Array): string {
+  return cstr(body, 0, 15);
+}
+
+export interface Req5001 {
+  chatType: number;
+  text: string;
+}
+
+/** C2S 5001 — [u32 type][u32 len][text len+1]; optional15B block between (sub_5E8D70). */
+export function parse5001(body: Uint8Array): Req5001 {
+  const chatType = u32(body, 0);
+  // layout A: type, len, text
+  const lenA = u32(body, 4);
+  if (8 + lenA <= body.length && lenA <= 1025) {
+    const text = cstr(body, 8, lenA);
+    if (body.length === 8 + lenA || body.length === 9 + lenA) return { chatType, text };
+  }
+  // layout B: type,15B block, len, text
+  const lenB = u32(body, 19);
+  if (23 + lenB <= body.length && lenB <= 1025) {
+    return { chatType, text: cstr(body, 23, lenB) };
+  }
+  // fallback: everything after the type as text
+  return { chatType, text: cstr(body, 4, body.length - 4) };
+}
+
+/** C2S 5031 — whisper [15B charname][101B text][u32 target] (sub_5E8BC0). */
+export function parse5031(body: Uint8Array): { name: string; text: string; target: number } {
+  return { name: cstr(body, 0, 15), text: cstr(body, 15, 101), target: u32(body, 116) };
+}
+
+export interface StageHandshake {
+  loginId: string;
+  charName: string;
+  password: string;
+  token: string;
+}
+
+/** Parse C2S 1003 (246 B) / 1023 (230 B) — docs/09 §2 prefix P(205). */
+export function parseStageHandshake(op: number, body: Uint8Array): StageHandshake {
+  if (body.length < 205) throw new Error(`${op} too short: ${body.length}`);
+  const magic = cstr(body, 188, 16);
+  if (magic !== STAGE_MAGIC) throw new Error(`${op} bad magic ${JSON.stringify(magic)}`);
+  const tokenOff = op === 1003 ? 225 : 209; // P+16B IP+u32 / P+u32
+  return {
+    loginId: cstr(body, 0, 41),
+    charName: cstr(body, 70, 15),
+    password: cstr(body, 85, 33),
+    token: tokenOff + 21 <= body.length ? cstr(body, tokenOff, 21) : "",
+  };
+}
