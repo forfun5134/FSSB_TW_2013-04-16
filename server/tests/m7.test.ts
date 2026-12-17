@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "../src/config";
 import { startServer } from "../src/index";
-import { buildInventoryEmpty, buildShopOpenAck } from "../src/proto/shop";
+import {
+  build6066Inventory,
+  build6114Equipped,
+  build6116Pool,
+  build6118Status,
+  buildInventoryEmpty,
+  buildShopOpenAck,
+} from "../src/proto/shop";
 import { STAGE_MAGIC } from "../src/proto/lobby";
 import { connectAndHandshake, type TestClient } from "./helpers/net";
 
@@ -32,6 +39,21 @@ function testPort(): number {
   return 45000 + Math.floor(Math.random() * 3000);
 }
 
+/** C2S 8036 create body (73 B — layout RE sub_664730). */
+function make8036(name: string): Uint8Array {
+  const b = new Uint8Array(73);
+  const dv = new DataView(b.buffer);
+  dv.setUint32(0, 2, true); // cmd = create
+  b.set(fixed(name, 15), 8);
+  const app = [11, 22, 33, 44, 55, 66, 77, 88, 99];
+  for (let i = 0; i < 9; i++) dv.setUint32(23 + i * 4, app[i]!, true);
+  dv.setUint32(59, 0, true);
+  dv.setUint32(63, 0x3ba9e9, true);
+  dv.setUint32(67, 302, true);
+  dv.setUint16(71, 0, true);
+  return b;
+}
+
 describe("shop builders (docs/09 §3.1)", () => {
   test("open-ack: 4 B status 0 (6062 / 6102)", () => {
     const b = buildShopOpenAck();
@@ -46,6 +68,47 @@ describe("shop builders (docs/09 §3.1)", () => {
     expect(u32(b, 4)).toBe(0); // totalCount
     expect(u32(b, 8)).toBe(0); // scrollPos
     expect(u32(b, 12)).toBe(0); // n records
+  });
+
+  test("6066 REAL records: 16 + 39/row, kind echo, code@4, type=-1", () => {
+    const b = build6066Inventory(1, [{ code: 100401 }, { code: 310001 }]);
+    expect(b.length).toBe(16 + 78);
+    expect(u32(b, 0)).toBe(1); // mode = 6061 kind [I]
+    expect(u32(b, 4)).toBe(2); // totalCount
+    expect(u32(b, 12)).toBe(2); // n
+    // record 0 @16
+    expect(u32(b, 16)).toBe(0); // rec0
+    expect(u32(b, 20)).toBe(100401); // item code
+    expect(u32(b, 30)).toBe(0); // category @60
+    expect(u32(b, 34)).toBe(0); // tag 0
+    expect(u32(b, 38)).toBe(0xffffffff); // type @84 = -1 (info hidden)
+    expect(u32(b, 50)).toBe(0); // k = 0
+    expect(b[54]).toBe(0); // state u8
+    // record 1 @55
+    expect(u32(b, 59)).toBe(310001);
+  });
+
+  test("6114/6116/6118 skill builders", () => {
+    const eq = build6114Equipped([{ kind: 2, no: 0 }]);
+    expect(eq.length).toBe(20); // 4 + 16
+    expect(u32(eq, 0)).toBe(1);
+    expect(u32(eq, 4)).toBe(2); // kind
+    expect(u32(eq, 8)).toBe(0); // skill_no
+    expect(u32(eq, 16)).toBe(0); // k = 0
+
+    const pool = build6116Pool(2, [{ kind: 2, no: 1 }]);
+    expect(pool.length).toBe(34); // 18 header + 16
+    expect(u32(pool, 0)).toBe(2); // totalOwned
+    expect(u32(pool, 4)).toBe(0); // nCounts
+    expect(u32(pool, 14)).toBe(1); // m
+    expect(u32(pool, 18)).toBe(2); // kind
+    expect(u32(pool, 22)).toBe(1); // skill_no
+
+    const res = build6118Status(2, 1);
+    expect(res.length).toBe(12);
+    expect(u32(res, 0)).toBe(0); // status silent success
+    expect(u32(res, 4)).toBe(2);
+    expect(u32(res, 8)).toBe(1);
   });
 });
 
@@ -123,4 +186,72 @@ describe("shop C2S → safe replies (integration)", () => {
       server.close();
     }
   });
+
+  test("inventory/skill fill: create char → 6066 has 4 items, 6113/6115 lists, 6117 ack", async () => {
+    const port = testPort();
+    const cfg = loadConfig({
+      SERVER_HOST: "127.0.0.1",
+      LOGIN_PORT: String(port),
+      STAGE_PORTS: String(port + 1),
+      CONNB_PORT: String(port + 2),
+      DB_PATH: join(mkdtempSync(join(tmpdir(), "fssb-m7b-")), "m7b.db"),
+      LOG_LEVEL: "error",
+    });
+    const server = startServer(cfg);
+    let c: TestClient | null = null;
+    try {
+      c = await connectAndHandshake(port);
+      c.write(c.codec.encodeC2S(15001, make15001("m7b_user", "pw")));
+      expect((await c.reader.readEncrypted(c.codec)).op).toBe(1501);
+      expect((await c.reader.readEncrypted(c.codec)).op).toBe(1004);
+
+      // bind a character (starter loadout granted at create)
+      c.write(c.codec.encodeC2S(8036, make8036("Stocker")));
+      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 0)).toBeGreaterThan(0);
+
+      // 6061 → 6062 + 6066 with the 4 DERIVED starter items
+      c.write(c.codec.encodeC2S(6061, new Uint8Array([0, 0, 0, 0])));
+      const a1 = await c.reader.readEncrypted(c.codec);
+      expect(a1.op).toBe(6062);
+      const inv = await c.reader.readEncrypted(c.codec);
+      expect(inv.op).toBe(6066);
+      expect(inv.payload.length).toBe(16 + 4 * 39);
+      expect(u32(inv.payload, 0)).toBe(0); // mode = kind
+      expect(u32(inv.payload, 4)).toBe(4); // totalCount
+      expect(u32(inv.payload, 12)).toBe(4); // n
+      expect(u32(inv.payload, 20)).toBe(100401); // first item code
+      expect(u32(inv.payload, 16 + 39 * 3 + 4)).toBe(510301); // last item code
+
+      // 6113 → 6116 pool (owned=2, pool = skill 1 unequipped)
+      c.write(c.codec.encodeC2S(6113, new Uint8Array([0, 0, 0, 0])));
+      const pool = await c.reader.readEncrypted(c.codec);
+      expect(pool.op).toBe(6116);
+      expect(pool.payload.length).toBe(18 + 16);
+      expect(u32(pool.payload, 0)).toBe(2); // totalOwned
+      expect(u32(pool.payload, 14)).toBe(1); // m
+      expect(u32(pool.payload, 18)).toBe(2); // kind
+      expect(u32(pool.payload, 22)).toBe(1); // skill_no 1
+
+      // 6115 → 6114 equipped (skill 0)
+      c.write(c.codec.encodeC2S(6115, new Uint8Array([0, 0, 0, 0])));
+      const eq = await c.reader.readEncrypted(c.codec);
+      expect(eq.op).toBe(6114);
+      expect(eq.payload.length).toBe(20);
+      expect(u32(eq.payload, 0)).toBe(1);
+      expect(u32(eq.payload, 4)).toBe(2); // kind
+      expect(u32(eq.payload, 8)).toBe(0); // skill_no 0
+
+      // 6117 action → 6118 silent success
+      c.write(c.codec.encodeC2S(6117, new Uint8Array([2, 0, 0, 0, 1, 0, 0, 0])));
+      const act = await c.reader.readEncrypted(c.codec);
+      expect(act.op).toBe(6118);
+      expect(act.payload.length).toBe(12);
+      expect(u32(act.payload, 0)).toBe(0);
+      expect(u32(act.payload, 4)).toBe(2);
+      expect(u32(act.payload, 8)).toBe(1);
+    } finally {
+      c?.end();
+      server.close();
+    }
+  }, 15000);
 });

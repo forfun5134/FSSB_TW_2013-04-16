@@ -33,7 +33,7 @@ export function startServer(config: Config = loadConfig()): RunningServer {
   registerLobbyHandlers({ db });
   registerMatchHandlers({ db, config });
   registerQuestHandlers({ db });
-  registerShopHandlers();
+  registerShopHandlers({ db });
   registerCharHandlers({ db });
 
   const servers: import("bun").TCPSocketListener<unknown>[] = [];

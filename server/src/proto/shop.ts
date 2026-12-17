@@ -8,19 +8,53 @@
  *   other        ⇒ error popup T_MSG_NET_029.
  *   Our success answer: status 0 — 4 B.
  *
- * - S2C 6066 (sub_749330 @410105, MyItemShop switch 0x17B2):
- *     [u32 mode][u32 totalCount][u32 scrollPos][u32 n]
- *     + n × record (u32 code, u32 nameKey, u32, u16, u32, u32 status,
- *       conditional 1–3×u32, 4×u32, k × 3×u32, u8 …)   — variable length!
- *   n = 0 ⇒ header only; client builds 1 empty page ((0-1)/15+1) — 16 B.
- *   Records are NOT built yet (needs live layout verification); the empty
- *   list is the minimal safe answer that parses without error.
+ * - S2C 6066 (sub_749330 @410105, MyItemShop switch 0x17B2) — REAL records
+ *   since the inventory wave (2026-12-17):
+ *     [u32 mode][u32 totalCount][u32 scrollPos][u32 n] + n × record
+ *   record (variable): [u32 rec0][u32 itemCode][u32@52][u16@56][u32@60
+ *   category][u32 tag] (+3×u32 if tag 1/-2 = timed | +1×u32 if tag 2 =
+ *   stack count@80) [u32 type@84][u32@88][u32 badge@244][u32 k@248]
+ *   + k×(u32 key, u32 value, u32 extra) + [u8 state@252].
+ *   Semantics pinned from the renderer (sub_74C330): itemCode → u{code}.png
+ *   sprite + name lookup sub_5E9BF0; @60 category (0 = plain → badge
+ *   switch @244 case0 hides extras); tag 1/-2 → time text (payload@68:
+ *   -1 permanent), tag 2 → stack count @80; type@84 = info-panel group
+ *   (-1 = hidden, 0/20/957/4100–4200 = special text tables); k-rows =
+ *   stat lines (T_INFO_DATA_065+); state@252 ∈ 0..3 badge flag.
+ *   Header: mode = 6061 kind echoed [I], totalCount = real item count
+ *   (page math (n-1)/15+1), scrollPos = 0 (top).
+ *   CONFLICT [V]: CInterfaceLayer_Item's case 0x17B2 (sub_AF63A0 @838949)
+ *   parses a DIFFERENT record (u32,u32,u32,u32,tag … k×2u32, no u8) — but
+ *   the Item layer never sends 6061 (senders = MySkillShop/SkillShop/
+ *   RandomCard/SpecialClothes/CoachCard shops → MyItemShop view), so the
+ *   MyItemShop shape is the one our replies must satisfy.
  *
- * - S2C 6102 (sub_6D3960 @358383, ItemShop switch 0x17D6):
- *     [u32 status]
- *   status == 0 ⇒ client opens the skill panel (branch on layer +5168:
- *   1 → layer 20, 2 → layer 27); nonzero ⇒ other popups.
- *   Our answer: status 0 — 4 B (same bytes as 6062).
+ * - S2C 6102 (sub_6D3960 @358383; verified again sub_70BE00/sub_859B60/
+ *   sub_75F650): [u32 status] ONLY — all readers branch on *a2 == 0 and
+ *   drive UI commands; there is NO skill list in 6102.
+ *   status == 0 ⇒ client opens the skill panel; ours: status 0 — 4 B.
+ *
+ * - S2C 6114 (sub_75F860 @419304, MySkillShop switch 0x17E2) — fills
+ *   scroll_myskill_unequip_list (= currently-EQUIPPED skills [I]):
+ *     [u32 n] + n × [u32 kind][u32 skillNo][u32 stored][u32 k][k×(u32,u32)]
+ *   kind/skillNo → sub_5EA1A0/5EA480 (kind==1 → "training" table by no,
+ *   else "skill" table key "no+kind" — both loaded from skillshop.txt);
+ *   k-pairs → sub_5F69D0 (text key, signed value) = stat lines (no source
+ *   → k = 0 honest).
+ *
+ * - S2C 6116 (sub_762260 @420177, MySkillShop switch 0x17E4) — fills
+ *   scroll_myskill_equip_list (= equip POOL [I]):
+ *     [u32 totalOwned][u32 nCounts][nCounts×u32][3×u16][u32 m][m × record]
+ *   record = [u32 kind][u32 skillNo][u32][u32 k][k×(u32,u32)].
+ *   totalOwned feeds page math (total-1)/20+1 and the 20/20 "equip full"
+ *   check (T_MSG_ITEM_072); nCounts/3×u16 = slot/point widgets (0 = no
+ *   skill-point economy modeled — honest).
+ *
+ * - S2C 6118 (sub_763580 @420543, MySkillShop switch 0x17E6) — equip/unequip
+ *   ACTION result: [u32 status][u32 kind][u32 skillNo] (12 B; -3 adds a
+ *   u32 tail for the T_MSG_ITEM_012 name pair; -2/-4 = error popups
+ *   T_MSG_ITEM_111/055/072; status 0 = default → silent no-op).
+ *   Reply to C2S 6117 ([u32 kind][u32 skillNo] = the acted record's qword).
  */
 
 function putU32(b: Uint8Array, off: number, v: number): void {
@@ -44,6 +78,105 @@ export function buildInventoryEmpty(): Uint8Array {
   putU32(out, 4, 0); // totalCount ⇒ 1 empty page
   putU32(out, 8, 0); // scrollPos
   putU32(out, 12, 0); // n = 0 records
+  return out;
+}
+
+export interface InvItemRow {
+  code: number; // itemshop.txt code (client resolves name/icon)
+}
+
+/**
+ * S2C 6066 with REAL records (inventory wave).  Record = 39 B fixed shape:
+ * [u32 0][code][u32 0 @52][u16 0 @56][u32 0 @60 category][u32 tag 0]
+ * [u32 0xFFFFFFFF type @84 = info panel hidden][u32 0 @88][u32 0 badge]
+ * [u32 0 k][u8 0 state].  tag/type/badge/k zeros are the renderer's clean
+ * plain-item path (badge switch case0, no time/stack text, no stat lines);
+ * @52/@56 semantics UNVERIFIED-0 (renderer never reads them).
+ */
+export function build6066Inventory(
+  kind: number,
+  items: readonly InvItemRow[],
+  scrollPos = 0,
+): Uint8Array {
+  const n = items.length;
+  const out = new Uint8Array(16 + n * 39);
+  putU32(out, 0, kind >>> 0); // mode = 6061 kind echoed [I]
+  putU32(out, 4, n); // totalCount → page math (n-1)/15+1
+  putU32(out, 8, scrollPos >>> 0); // scroll restore (0 = top)
+  putU32(out, 12, n);
+  let o = 16;
+  for (const it of items) {
+    putU32(out, o, 0); // rec0 — renderer never reads it [I]
+    putU32(out, o + 4, it.code >>> 0);
+    putU32(out, o + 8, 0); // @52 UNVERIFIED-0
+    out[o + 12] = 0; // @56 u16 UNVERIFIED-0
+    out[o + 13] = 0;
+    putU32(out, o + 14, 0); // @60 category 0 = plain (badge switch case0)
+    putU32(out, o + 18, 0); // tag 0 = no time/stack payload
+    putU32(out, o + 22, 0xffffffff); // type@84 = -1 → info panel hidden
+    putU32(out, o + 26, 0); // @88 unused by renderer [I]
+    putU32(out, o + 30, 0); // badge switch @244 → case0
+    putU32(out, o + 34, 0); // k = 0 stat lines (no source)
+    out[o + 38] = 0; // state@252 = plain (no equipped badge)
+    o += 39;
+  }
+  return out;
+}
+
+export interface SkillListRow {
+  kind: number; // skillshop.txt Kind
+  no: number; // skillshop.txt SkillNo
+}
+
+/** S2C 6114 — equipped-skills list (scroll_myskill_unequip_list). */
+export function build6114Equipped(rows: readonly SkillListRow[]): Uint8Array {
+  const out = new Uint8Array(4 + rows.length * 16);
+  putU32(out, 0, rows.length);
+  let o = 4;
+  for (const r of rows) {
+    putU32(out, o, r.kind >>> 0);
+    putU32(out, o + 4, r.no >>> 0);
+    putU32(out, o + 8, 0); // stored field — renderer never reads it [I]
+    putU32(out, o + 12, 0); // k = 0 stat pairs (no source)
+    o += 16;
+  }
+  return out;
+}
+
+/**
+ * S2C 6116 — equip-pool list (scroll_myskill_equip_list):
+ * [u32 totalOwned][u32 0 counts][3×u16 0][u32 m] = 18 B header
+ * + m × 16 B records.
+ */
+export function build6116Pool(totalOwned: number, rows: readonly SkillListRow[]): Uint8Array {
+  const out = new Uint8Array(18 + rows.length * 16);
+  putU32(out, 0, totalOwned); // page math + 20/20 full check
+  putU32(out, 4, 0); // nCounts = 0 (no skill-point economy modeled)
+  // 3 × u16 slot widgets = 0,0,0 @8/@10/@12
+  out[8] = 0;
+  out[9] = 0;
+  out[10] = 0;
+  out[11] = 0;
+  out[12] = 0;
+  out[13] = 0;
+  putU32(out, 14, rows.length); // m
+  let o = 18;
+  for (const r of rows) {
+    putU32(out, o, r.kind >>> 0);
+    putU32(out, o + 4, r.no >>> 0);
+    putU32(out, o + 8, 0); // stored field [I]
+    putU32(out, o + 12, 0); // k = 0 stat pairs (no source)
+    o += 16;
+  }
+  return out;
+}
+
+/** S2C 6118 — equip/unequip action result (status 0 = silent success). */
+export function build6118Status(kind: number, no: number, status = 0): Uint8Array {
+  const out = new Uint8Array(12);
+  putU32(out, 0, status >>> 0);
+  putU32(out, 4, kind >>> 0);
+  putU32(out, 8, no >>> 0);
   return out;
 }
 

@@ -92,12 +92,15 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 
 | Op | Dir | Meaning | Data source | Status |
 |---|---|---|---|---|
-| 6061→6062+6066 | C2S/S2C | open shop → ack + empty item list | ASSET available (`item_text.pak` itemshop.txt → `item_defs`, 6416 rows) — list fill = **open** (client-side catalog driven per live-verify note) | shipped empty |
+| 6061→6062+6066 | C2S/S2C | open shop → ack + **real item list** | REAL-DB (`character_items`, migration 004; codes from `item_defs`, DERIVED basic starters 100401/310001/400001/510301 [I]); client resolves names/icons from itemshop.txt by code | shipped REAL (inventory wave 2026-12-17) |
 | 6063→6064 | C2S/S2C | goback → `[u32 0]` | HONEST-0 | shipped |
 | 6067→6068 | C2S/S2C | info tab → `[u32 5]` (provably inert) | constant [V] | shipped |
 | 6069→6070 | C2S/S2C | undress → `[-1]` empty stream | HONEST-0 (no equipment model) | shipped |
 | 6073 | C2S | local toggle (no server data) | none | no-reply [V] |
-| 6101→6102 | C2S/S2C | skill panel → `[u32 0]` | ASSET (`skillshop.txt` → `skill_defs`) ready; fill **open** | shipped empty |
+| 6101→6102 | C2S/S2C | skill panel open-ack → `[u32 0]` | **status-only packet — no list exists in 6102** (4 readers verified) | shipped correct |
+| 6113→6116 | C2S/S2C | equip-pool list (skill panel open) | REAL-DB (`character_skills` equipped=0 + owned count; kind/skill_no REAL from skillshop.txt, starter set DERIVED) [I pairing] | shipped REAL |
+| 6115→6114 | C2S/S2C | equipped-skill list (refresh) | REAL-DB (`character_skills` equipped=1) [I pairing] | shipped REAL |
+| 6117→6118 | C2S/S2C | equip/unequip action → silent success | REAL-REQ echo (kind/skill_no); **mutation not modeled** [I] — refresh round-trip keeps state consistent | shipped (no-op) |
 | 6076/6077 | S2C | equipment pushes | no equipment model — skipped | documented |
 
 ## 6. Match / conn-B / relay
@@ -119,7 +122,11 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 |---|---|---|
 | 1004 `count N` | 0 | no server config pairs defined yet — HONEST-0; when config exists, fill with real k/v (RE: `profile[1887+2·key]`) |
 | 3408 | empty | no file manifest served (client accepts; docs/09 §1) |
-| 6066/6070/6102 lists | empty | no inventory/equipment/skill state model yet — **asset sources exist** (`item_defs`, `skill_defs`); fill = open work, not derivable-by-magic |
+| 6066 record fields @52/@56, rec0, @88 | 0 | UNVERIFIED-0 — renderer (`sub_74C330`) never reads them; the Item-layer variant reads rec0 as v6[0] (semantics open) |
+| 6066 type@84 = −1, k = 0, state = 0 | −1/0 | type-id mapping (0/20/957/4100–4200 special tables) not derivable from assets → −1 = info panel hidden (render-verified clean path); no stat-line source → k=0; unequipped bag item → state 0 [I] |
+| 6116 nCounts/3×u16 = 0 | 0 | no skill-point/slot economy modeled (honest); totalOwned/m/records REAL from `character_skills` |
+| 6070 = `[u32 −1]` | terminator | honest: no equip/use action can emit a real event yet (event stream parser `sub_74B5C0` re'd: mode/u32 TLV until −1) |
+| 6102 = `[u32 0]` | status | correct-by-design: packet carries NO list (4 readers verified) |
 | 15016 | id 0 | quest update has no content source — HONEST-0 no-op (15010/15012/15014 now REAL via migration 003) |
 | 8037 status0 `?` fields ×3 | 0 | UNVERIFIED-0 — `sub_665170` only stores them; semantics open (flagged in `proto/char.ts`) |
 | 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
@@ -169,8 +176,13 @@ is a review failure.
    from the client 15011 today) [I].
 5. **6011 field semantics** beyond name/level/points/money (feature list
    ids; @39/@43/@47/@59/@63/@67/@73 UNVERIFIED-0).
-6. **Inventory/skill lists** — fill from `item_defs`/`skill_defs` once the
-   per-character item model is decided (schema already has `items`/`skills`).
+6. **Inventory/skill lists** — ✅ DONE (inventory wave 2026-12-17): migration
+   004 `character_items`/`character_skills` (DERIVED starters, granted at
+   create + backfill), 6066 real records (39 B shape, renderer-verified
+   semantics), 6113→6116 / 6115→6114 real lists, 6117→6118 no-op ack.
+   Remaining here: equip/unequip MUTATION (6117 changes lists — needs the
+   equip-slot model), 6066 @52/@56/@88 field semantics, Item-layer 6066
+   variant (dormant), item use/consume events for 6070.
 7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — requires the
    Lv16+ rule (`T_MSG_CHAR_046`) and special-char assets.
 8. **UNVERIFIED-0 fields** listed in §7 — each needs one decompile pass.

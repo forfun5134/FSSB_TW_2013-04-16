@@ -152,6 +152,27 @@ export function findCharacterByName(db: Db, name: string): CharacterRow | null {
   return (db.query("SELECT * FROM characters WHERE name = ?").get(name) as CharacterRow | null) ?? null;
 }
 
+/** DERIVED starter loadout (migration 004 header documents the choice). */
+export function grantStarterLoadout(db: Db, charId: number): void {
+  const items = [
+    [100401, 0],
+    [310001, 1],
+    [400001, 2],
+    [510301, 3],
+  ] as const;
+  for (const [code, sort] of items) {
+    db.query(
+      "INSERT OR IGNORE INTO character_items (char_id, item_code, amount, sort) VALUES (?,?,1,?)",
+    ).run(charId, code, sort);
+  }
+  db.query(
+    "INSERT OR IGNORE INTO character_skills (char_id, kind, skill_no, equipped) VALUES (?,?,?,1)",
+  ).run(charId, 2, 0); // 投籃假動作 equipped
+  db.query(
+    "INSERT OR IGNORE INTO character_skills (char_id, kind, skill_no, equipped) VALUES (?,?,?,0)",
+  ).run(charId, 2, 1); // 後仰跳投 pool
+}
+
 export function createCharacter(
   db: Db,
   accountId: number,
@@ -163,7 +184,9 @@ export function createCharacter(
   db.query(
     "INSERT INTO characters(account_id, name, slot, level, appearance, stats) VALUES(?,?,?,?,?,?)",
   ).run(accountId, name, slot, 1, JSON.stringify({ typeId, ...appearance }), "{}");
-  return findCharacterByName(db, name)!;
+  const row = findCharacterByName(db, name)!;
+  grantStarterLoadout(db, row.id);
+  return row;
 }
 
 /** Character-name banned-word check (curse.pak curse.txt → banned_words). */
