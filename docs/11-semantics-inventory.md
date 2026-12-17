@@ -130,7 +130,8 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 3408 | empty | no file manifest served (client accepts; docs/09 §1) |
 | 6066 record fields @52/@56, rec0, @88 | 0 | RE'd 2026-12-17 (renderer `sub_74C330` full read audit): **rec0 = item INSTANCE id** (click `button_itemlock` → cmd28 lock carries rec0 = our `character_items` rowid; feed gate `rec0 ∈ (−10,0)` = synthetic negatives) — REAL-DB shipped; **@52/@88 = never read on this path** [V]; **@56 = item-lock flag** (read `*((_WORD*)v162+32)` @411725 → button badge case1 `dword_11B68FC` → `button_itemlock_%d` vs `button_sell_%d`) — shipped 0 (badge 0 → dead branch, visually identical) |
 | 6066 type@84 = −1, k = 0, state = 0 | −1/0 | type-id mapping (0/20/957/4100–4200 special tables) not derivable from assets → −1 = info panel hidden (render-verified clean path); no stat-line source → k=0 (type0 stat rows read v162[j+27]/[j+39] but only for 3001401/3001411/957/4100..4200 types); unequipped bag item → state 0 [I]; Item-layer variant (`sub_AF63A0`, 188 B) reads only rec0/name/type-0 rows — docs/06:662 conflict stands (our reply = MyItem shape, only sent in reply to 6061) |
-| 6116 nCounts/3×u16 = 0 | 0 | no skill-point/slot economy modeled (honest); totalOwned/m/records REAL from `character_skills` |
+| 6084 skill points | not sent | **RE'd 2026-12-17** = `[u32 remaining][u32 spent]` → profile+4440/4444 (+ vartexture digits; docs/09) — no skill-point economy/source → not sent (digits show 00 = honest) |
+| 6116 nCounts/3×i16 | (m,0,0)/(−1,−1,−1) | **RE'd 2026-12-17** (reader @420253 + render @419964): 3 catCounts segment rows cumulatively (sum covers m; tab mapping [V]); 3×i16 = per-category hours as "%d小時" with **−1 = blank** → all −1 = no hour text (no hour economy). totalOwned/m/records REAL from `character_skills` |
 | 6070 = `[u32 −1]` | terminator | honest: no equip/use action can emit a real event yet (event stream parser `sub_74B5C0` re'd: mode/u32 TLV until −1) |
 | 6102 = `[u32 0]` | status | correct-by-design: packet carries NO list (4 readers verified) |
 | 15016 | id 0 | quest update has no content source — HONEST-0 no-op (15010/15012/15014 now REAL via migration 003) |
@@ -227,5 +228,5 @@ is a review failure.
    ✅ closed this pass: 1004 (stage blob RE'd + entry-byte fix), 6011 head,
    8037 status0, 6066 rec0/@52/@56/@88, 8044, 8052 (stride fix + gates),
    8054 (reader+reply shipped), 8717 u16@4 (team key verified), 8051 reply.
-   Still open in §7: 6069 state0, 6116 nCounts, 6070 `-1` tail, 15016 id,
+   Still open in §7: 6069 state0, 6070 `-1` tail, 15016 id,
    6009 sub/v101, 6201 appearance, PCBang band (§6), group→team filter [I].

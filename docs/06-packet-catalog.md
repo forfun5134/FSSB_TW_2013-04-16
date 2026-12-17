@@ -666,7 +666,7 @@ inner packets (P2P event 6 / connection B 9005).
 | **6077** | base → `sub_5F5110` · Lobby 0x6F4690 → `sub_71A0B0` · Channel 0x617160 → `sub_6216D0` · Logic sub_A60CD0 → `sub_A65CA0` · UI:Channel:: → `sub_6216D0` · UI:ClubList:: → `sub_639750` · UI:ClubLobby:: → `sub_64E670` · UI:CoachCardShop:: → `sub_8DD700` (+11 more) |
 | **6080** | Channel 0x617160 → `sub_621A30` · UI:Channel:: → `sub_621A30` · UI:CreateChar_2:: · UI:CreateChar_Special2:: · UI:Item:: → `sub_AF6220` · UI:ItemShop:: → `sub_6D5020` · UI:SpecialTeamList:: |
 | **6082** | Channel 0x617160 → `sub_620760` · Logic sub_A60CD0 → `sub_A72F90` · UI:Channel:: → `sub_620760` · UI:IDCheck:: → `sub_6AE650` |
-| **6084** | base · Lobby 0x6F4690 · Room 0x80D250 · Logic sub_A60CD0 · UI:Lobby:: · UI:MySkillShop:: · UI:Room:: · UI:SkillShop:: |
+| **6084** | **SKILL-POINT update (broadcast): `[u32 remaining][u32 spent]` → `profile+4440/4444`, total client-computed to `profile+4448`** — dispatch `case 0x17C4` → vtable slot49/196: base `sub_5EC880` @257310 (+106 layers), Lobby `sub_6F66E0` @373359, MySkillShop `sub_763AE0` @420693 — each writes the fields + `vartexture_skillpoint0/1` = remaining/10, %10 (2-digit). PopupSkillBag @462913: total = 4440+4444 @462840; confirm `4440 = 4448 − v15, 4444 = v15` (v15 = Σ bag-item costs) @463736. **base · Lobby 0x6F4690 · Room 0x80D250 · Logic sub_A60CD0 · UI:Lobby:: · UI:MySkillShop:: · UI:Room:: · UI:SkillShop::** |
 | **6087** | Room 0x80D250 → `sub_823BA0` · UI:Room:: → `sub_823BA0` |
 | **6090** | Room 0x80D250 → `sub_823C00` · UI:Room:: → `sub_823C00` |
 | **6094** | UI:ItemShop:: → `sub_6DCC60` · UI:SpecialClothesShop:: → `sub_46A010` |

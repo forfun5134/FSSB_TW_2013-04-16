@@ -104,12 +104,15 @@ describe("shop builders (docs/09 §3.1)", () => {
     expect(u32(eq, 16)).toBe(0); // k = 0
 
     const pool = build6116Pool(2, [{ kind: 2, no: 1 }]);
-    expect(pool.length).toBe(34); // 18 header + 16
+    expect(pool.length).toBe(46); // 30 header + 16
     expect(u32(pool, 0)).toBe(2); // totalOwned
-    expect(u32(pool, 4)).toBe(0); // nCounts
-    expect(u32(pool, 14)).toBe(1); // m
-    expect(u32(pool, 18)).toBe(2); // kind
-    expect(u32(pool, 22)).toBe(1); // skill_no
+    expect(u32(pool, 4)).toBe(3); // nCounts = three category counts
+    expect(u32(pool, 8)).toBe(1); // cat0 count = m (sum covers m)
+    expect(pool[20]).toBe(0xff); // 3×i16 hours = −1 = blank (RE @419964)
+    expect(pool[24]).toBe(0xff);
+    expect(u32(pool, 26)).toBe(1); // m
+    expect(u32(pool, 30)).toBe(2); // kind
+    expect(u32(pool, 34)).toBe(1); // skill_no
 
     const res = build6118Status(2, 1);
     expect(res.length).toBe(12);
@@ -233,11 +236,12 @@ describe("shop C2S → safe replies (integration)", () => {
       c.write(c.codec.encodeC2S(6113, new Uint8Array([0, 0, 0, 0])));
       const pool = await c.reader.readEncrypted(c.codec);
       expect(pool.op).toBe(6116);
-      expect(pool.payload.length).toBe(18 + 16);
+      expect(pool.payload.length).toBe(30 + 16);
       expect(u32(pool.payload, 0)).toBe(2); // totalOwned
-      expect(u32(pool.payload, 14)).toBe(1); // m
-      expect(u32(pool.payload, 18)).toBe(2); // kind
-      expect(u32(pool.payload, 22)).toBe(1); // skill_no 1
+      expect(u32(pool.payload, 4)).toBe(3); // nCounts
+      expect(u32(pool.payload, 26)).toBe(1); // m
+      expect(u32(pool.payload, 30)).toBe(2); // kind
+      expect(u32(pool.payload, 34)).toBe(1); // skill_no 1
 
       // 6115 → 6114 equipped (skill 0)
       c.write(c.codec.encodeC2S(6115, new Uint8Array([0, 0, 0, 0])));

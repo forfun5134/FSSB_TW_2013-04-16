@@ -161,22 +161,33 @@ export function build6114Equipped(rows: readonly SkillListRow[]): Uint8Array {
 
 /**
  * S2C 6116 — equip-pool list (scroll_myskill_equip_list):
- * [u32 totalOwned][u32 0 counts][3×u16 0][u32 m] = 18 B header
- * + m × 16 B records.
+ * [u32 totalOwned][u32 nCounts][nCounts×u32 counts][3×i16 hours][u32 m]
+ * + m × 16 B records.  RE'd 2026-12-17 from reader `sub_762260` @420253
+ * + render decision @419964 (MySkillShop layer):
+ *   - counts (3 = the three category slots) segment the rows cumulatively;
+ *     the render loop maps each row index to cat 0/1/2 and **sum must cover
+ *     m** (cat tab mapping — myskill/gameskill/ActionSlot — [V]);
+ *   - 3×i16 = per-category display hours as `T_INFO_DATA_300` "%d小時"
+ *     with the **−1 = blank** sentinel (`word == −1` hides the widget);
+ *     all −1 ⇒ no hour text anywhere (no hour economy modeled).
  */
 export function build6116Pool(totalOwned: number, rows: readonly SkillListRow[]): Uint8Array {
-  const out = new Uint8Array(18 + rows.length * 16);
+  const m = rows.length;
+  const out = new Uint8Array(30 + m * 16); // 4+4+12+6+4 header
   putU32(out, 0, totalOwned); // page math + 20/20 full check
-  putU32(out, 4, 0); // nCounts = 0 (no skill-point economy modeled)
-  // 3 × u16 slot widgets = 0,0,0 @8/@10/@12
-  out[8] = 0;
-  out[9] = 0;
-  out[10] = 0;
-  out[11] = 0;
-  out[12] = 0;
-  out[13] = 0;
-  putU32(out, 14, rows.length); // m
-  let o = 18;
+  putU32(out, 4, 3); // nCounts = three category counts
+  putU32(out, 8, m); // cat0 holds the whole homogeneous pool [V tab]
+  putU32(out, 12, 0);
+  putU32(out, 16, 0);
+  // 3 × i16 hours @20/@22/@24 = −1 = blank (no "%d小時" render)
+  out[20] = 0xff;
+  out[21] = 0xff;
+  out[22] = 0xff;
+  out[23] = 0xff;
+  out[24] = 0xff;
+  out[25] = 0xff;
+  putU32(out, 26, m); // record count
+  let o = 30;
   for (const r of rows) {
     putU32(out, o, r.kind >>> 0);
     putU32(out, o + 4, r.no >>> 0);
