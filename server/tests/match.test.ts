@@ -87,6 +87,7 @@ async function setUpRoom(c1: TestClient, c2: TestClient): Promise<number> {
   await expectOp(c1, 6007);
   c2.write(c2.codec.encodeC2S(6006, new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 0])));
   await expectOp(c2, 6007);
+  await expectOp(c1, 6007); // channel sync: c2's entry broadcast to c1
 
   const create = new Uint8Array(54);
   create.set(fixed("M4Room", 33), 0);

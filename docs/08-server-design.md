@@ -297,8 +297,9 @@ Superseded in part by `09-message-bodies.md` (hand-decoded bodies):
 - ~~Stage linking~~ — resolved: token = profile+5602, delivered in S2C 1004,
   echoed in C2S 1003/1023 (offsets in `09` §2).
 - ~~3408 MD5~~ — resolved: standard lowercase MD5 of local file (cwd+path).
-- Still open (live): 5002 chat fields, channel
-  user-list packets, 1501-vs-1004 ordering (confirm with live PacketLog);
-  `3001`/`3002`/`3004` formats now closed (`09` §4, M8d/M8e).
+- Still open (live): 1501-vs-1004 ordering (confirm with live PacketLog);
+  `3001`/`3002`/`3004`/`5002` formats closed (`09` §4, M8d/M8e); channel
+  user-list sync implemented (full-6007 broadcast on enter/leave — `09`
+  6007 row; live-verify tab/v16 echo behavior).
 - Whether P2P (RakNet) negotiation needs server participation beyond address
   exchange (`05` §3 routing flags `11B69B0`/`11B687C` decide loopback vs P2P).

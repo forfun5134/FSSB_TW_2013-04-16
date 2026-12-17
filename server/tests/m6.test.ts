@@ -117,6 +117,7 @@ describe("M6 room lifecycle", () => {
       await login(c2, "m6bob", "pw-b");
       await enterChannel(c1);
       await enterChannel(c2);
+      await expectOp(c1, 6007); // channel sync: c2's entry broadcast to c1
 
       const roomId = await createRoom(c1, "M6Room");
       await expectOp(c2, 3002); // bob sees the room
@@ -187,6 +188,7 @@ describe("M6 room lifecycle", () => {
       await login(c2, "m6q2", "pw-b");
       await enterChannel(c1);
       await enterChannel(c2);
+      await expectOp(c1, 6007); // channel sync: c2's entry broadcast to c1
 
       const roomId = await createRoom(c1, "M6Quick");
       await expectOp(c2, 3002);

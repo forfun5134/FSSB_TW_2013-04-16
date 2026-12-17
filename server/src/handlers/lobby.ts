@@ -144,8 +144,12 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     if (!world.channels.has(ch)) ch = world.channels.keys().next().value ?? 1;
     world.joinChannel(accountId, ch);
     const u = world.users.get(accountId)!;
+    u.listV16 = req.u1; // 6007 v16 (channel tab) echoed on future broadcasts
     log.debug(`${conn.remote} 6006 enter channel ${ch} (u1=${req.u1} type=${req.type})`);
     sendUserList(conn, req.u1, ch);
+    // channel user-list sync: others already in ch learn about the joiner
+    // (full 6007 replacement — sub_6321D0 clears+refills; docs/08 §9)
+    world.broadcastUserList(ch, accountId);
   });
 
   // enter-channel confirmation / status

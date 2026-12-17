@@ -141,6 +141,9 @@ describe("M3 lobby/room/stage over TCP", () => {
       expect(u32(list2, 4)).toBe(2); // alice + bob
       expect(cstr(list2, 12, 41)).toBe("m3alice");
       expect(cstr(list2, 12 + 78, 41)).toBe("m3bob");
+      const sync1 = await expectOp(c1, 6007); // channel sync: bob's entry → alice
+      expect(u32(sync1, 4)).toBe(2);
+      expect(cstr(sync1, 12 + 78, 41)).toBe("m3bob");
 
       c2.write(c2.codec.encodeC2S(3001, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])));
       await expectOp(c2, 3002); // reset

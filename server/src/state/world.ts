@@ -4,7 +4,7 @@
  */
 
 import type { Connection } from "../net/connection";
-import { build3002Room, build6017Type3, type RoomRecord } from "../proto/lobby";
+import { build3002Room, build6007, build6017Type3, type RoomRecord } from "../proto/lobby";
 
 export interface WorldUser {
   accountId: number;
@@ -13,6 +13,8 @@ export interface WorldUser {
   roomId: number; // 0 = none
   conn: Connection | null;
   listSel: number; // last 3001/3004 list selector (for 3002 broadcasts)
+  /** Last C2S 6006 u1 (6007 v16 = channel tab) — echoed on broadcasts. */
+  listV16: number;
 }
 
 export interface RoomPlayer {
@@ -68,7 +70,7 @@ export class World {
   bind(accountId: number, name: string, conn: Connection): WorldUser {
     let u = this.users.get(accountId);
     if (!u) {
-      u = { accountId, name, channel: 0, roomId: 0, conn, listSel: 0 };
+      u = { accountId, name, channel: 0, roomId: 0, conn, listSel: 0, listV16: 0 };
       this.users.set(accountId, u);
     } else {
       u.name = name || u.name;
@@ -102,8 +104,20 @@ export class World {
   leaveChannel(accountId: number): void {
     const u = this.users.get(accountId);
     if (!u || u.channel === 0) return;
-    this.channels.get(u.channel)?.delete(accountId);
+    const ch = u.channel;
+    this.channels.get(ch)?.delete(accountId);
     u.channel = 0;
+    // channel user-list sync (docs/08 §9): remaining members get a full 6007
+    // refresh (sub_6321D0 clears + refills — replacement semantics, safe).
+    this.broadcastUserList(ch, accountId);
+  }
+
+  /** Full 6007 to every connected member of `channelId` except `exceptId`. */
+  broadcastUserList(channelId: number, exceptId: number): void {
+    const members = this.channelUsers(channelId).filter((x) => x.conn && x.accountId !== exceptId);
+    if (members.length === 0) return;
+    const users = this.channelUsers(channelId).map((x) => ({ id: x.accountId, name: x.name }));
+    for (const m of members) m.conn!.send(6007, build6007(m.listV16, users));
   }
 
   channelUsers(channelId: number): WorldUser[] {

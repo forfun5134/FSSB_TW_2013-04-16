@@ -77,6 +77,7 @@ describe("M8a score-chain inner relay", () => {
         c.write(c.codec.encodeC2S(6006, new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 0])));
         await expectOp(c, 6007);
       }
+      await expectOp(c1, 6007); // channel sync: c2's entry broadcast to c1
 
       // create room (M7b: 8010 → 8725 → 8727 → 3002)
       const create = new Uint8Array(54);
