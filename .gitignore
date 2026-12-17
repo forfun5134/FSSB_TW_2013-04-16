@@ -1,3 +1,7 @@
 tools/out/
 server/data/
 *.db
+
+# python tooling
+__pycache__/
+*.pyc

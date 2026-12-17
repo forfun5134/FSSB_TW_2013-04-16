@@ -25,9 +25,10 @@ bun server/tools/smoke.ts             # must print SMOKE PASS 15/15 first
 |---|---|---|
 | 1.1 | enter ID/password | `login ok '<id>' (account N), token issued` |
 | 1.2 | — | watch **order of `1501` vs `1004`** (open item — note which arrives first) |
-| 1.3 | stage reconnect | `[stage-A:100xx] handshake complete — encrypted` (1003 vs 1023 path noted in docs/09 §2) |
-| 1.4 | channel screen opens | `6008 channel-list tab=N → 6009 code0` when tabs/refresh clicked; **channel list renders** (client-side data + our ack). Empty/stale list = report (6009 carries zeros: name="", v101=0) |
-| 1.5 | pick a channel | direct `6006 enter channel …` → `6007` user list; if an **entrance-pass popup** appears, type anything → `6010 entrance entry=E len=21 → 6009 code0` — then either proceeds (pairing right) or a **「點選[創造角色]」popup** appears (that's S2C 6013 status1 = the no-character gate — also a valid outcome; note which happened) |
+| 1.3 | stage reconnect | `[stage-A:100xx] handshake complete — encrypted` (1003 vs 1023 path noted in docs/09 §2); **fresh account (no character) → `stage … (no char) → 6013 create gate [I]`** — the 「點選[創造角色]」popup should appear right after 1004 (timing [I] — if it appears later or not at all, note when) |
+| 1.4 | channel screen opens | `6008 channel-list tab=N → 6009 code0 (name=…)` when tabs/refresh clicked; **channel list renders** (client-side data + our ack). After a character exists the 6009 name field carries the **real character name** (was empty). Empty/stale list = report (v101=0 is a known UNVERIFIED-0) |
+| 1.5 | pick a channel | direct `6006 enter channel …` → `6007` user list; if an **entrance-pass popup** appears, type anything → `6010 entrance entry=E len=21 → 6009 code0 (name=…)` — then either proceeds (pairing right) or a **「點選[創造角色]」popup** appears (6013 status1 — also a valid outcome; note which happened) |
+| 1.6 | **create character** | click 創造角色 → `8036 create '<name>' ok (char N, type T, slot S) → 8037 status0`; duplicate name → popup「這個暱稱已被使用」(`rejected (duplicate name) → 8037 status2 code=-1`); cursed word → `code=-3`; symbol → `code=-4` (banned list = curse.pak, 609 words). Then `8038 announce '<name>' → bound char N → 6011 type1 (real name) [I]` — **verify the client accepts this 6011 reply** (pairing inferred) |
 
 ## 2. Lobby / room / chat
 
@@ -61,7 +62,7 @@ bun server/tools/smoke.ts             # must print SMOKE PASS 15/15 first
 | 4.2 | after any 15010 | follow-up `15015 state-echo (no reply expected)` (auto-send; only when stage-gate `dword_11B680C` is on — **absence is not a failure**) |
 | 4.3 | leave a room | possible `quest C2S 15004 (refresh) → 15014 list-empty` (inferred pairing — note if it fires) |
 | 4.4 | open item/skill shop | 6061 → 6062 + 6066; 6101 → 6102 (catalog opens, M7a) |
-| 4.5 | view own features | `6012 feature query → 6011 type1 n=0 (name=…)` |
+| 4.5 | view own features | `6012 feature query → 6011 type1 n=0 (name=<real char name>)` — name is now db-backed (empty only before a character exists) |
 | 4.6 | back-nav / undress / info tab | `6063 (back) → 6064 status0`, `6069 item-op → 6070 terminator`, `6067 info → 6068 type5` (all RE'd; log lines present = pair confirmed live) |
 
 ## 5. Log-line quick index (grep targets)
@@ -76,6 +77,9 @@ conn-B bound account=          → 9002→9006 binding
 inner opcodes [...]            → end-of-match histogram (capture!)
 match room#N ended             → relay teardown
 quest C2S                      → gated quest family (gate-off = silent)
+8036 create / 8037 status      → character creation (docs/09 §4 char section)
+8038 announce                  → char context bind (reply pairing [I])
+6013 create gate               → no-character push at stage handshake [I]
 plain len ... exceeds max      → platform HTTP probes (benign)
 ```
 
@@ -95,10 +99,19 @@ plain len ... exceeds max      → platform HTTP probes (benign)
    acks (status0 / type5 / terminator); if a shop UI still stalls after
    them, capture which packet the client was waiting on (6078–6099 /
    6103–6175 band remains on ignore+log).
+7. **Character flow [I] items** — (a) 6013 gate push timing (after 1004 vs
+   later); (b) 8038 → 6011 pairing (if the client ignores our 6011, capture
+   what it waits for instead — candidates: 9303 comp63 command, a 6009
+   refresh, or nothing at all); (c) 8037 status0 `?` fields ×3 are
+   UNVERIFIED-0 (docs/11 §7) — if the create screen mis-renders progress,
+   capture the client-side values.
 
 ## 7. M8 pass criteria
 
-Client completes: **login → channel → lobby → room (2 clients) → match
+Client completes: **login → (fresh account: 6013 gate → create character
+via 8036 → 8037 accepted) → channel → lobby → room (2 clients) → match
 start → in-match relay + score → match end → back to lobby**, without hang
 or crash, with §5 log lines present and the §3.5 histogram captured. Any
 deviation = attach the server log excerpt + which checklist row it maps to.
+For accounts that already have a character, the create step is skipped and
+6013 must **not** appear at the handshake.

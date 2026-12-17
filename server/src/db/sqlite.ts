@@ -124,3 +124,51 @@ export function verifyPassword(account: AccountRow, password: string): boolean {
     return false;
   }
 }
+
+// ---------- characters (C2S 8036 create flow — docs/09 §3.2) ----------
+
+export interface CharacterRow {
+  id: number;
+  account_id: number;
+  name: string;
+  slot: number;
+  level: number;
+  appearance: string; // JSON — the verbatim 8036 p[12]+pos params
+  stats: string; // JSON
+  created_at: string;
+}
+
+export function findCharactersByAccount(db: Db, accountId: number): CharacterRow[] {
+  return db
+    .query("SELECT * FROM characters WHERE account_id = ? ORDER BY slot, id")
+    .all(accountId) as CharacterRow[];
+}
+
+export function findCharacterByName(db: Db, name: string): CharacterRow | null {
+  return (db.query("SELECT * FROM characters WHERE name = ?").get(name) as CharacterRow | null) ?? null;
+}
+
+export function createCharacter(
+  db: Db,
+  accountId: number,
+  name: string,
+  slot: number,
+  typeId: number,
+  appearance: Record<string, unknown>,
+): CharacterRow {
+  db.query(
+    "INSERT INTO characters(account_id, name, slot, level, appearance, stats) VALUES(?,?,?,?,?,?)",
+  ).run(accountId, name, slot, 1, JSON.stringify({ typeId, ...appearance }), "{}");
+  return findCharacterByName(db, name)!;
+}
+
+/** Character-name banned-word check (curse.pak curse.txt → banned_words). */
+export function isBannedName(db: Db, name: string): boolean {
+  const rows = db.query("SELECT word FROM banned_words").all() as { word: string }[];
+  const lower = name.toLowerCase();
+  for (const r of rows) {
+    const w = r.word.toLowerCase();
+    if (w && lower.includes(w)) return true;
+  }
+  return false;
+}

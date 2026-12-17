@@ -20,6 +20,8 @@
  *      (RE 2026-12-16 round: channel-list/entrance/feature queries).
  */
 
+import { encodeBig5Fixed } from "./big5";
+
 export const STAGE_MAGIC = "A187FC0631150D53";
 
 // ---------- byte helpers ----------
@@ -44,13 +46,13 @@ function putU16(b: Uint8Array, off: number, v: number): void {
 function cstr(b: Uint8Array, off: number, len: number): string {
   const s = b.subarray(off, Math.min(off + len, b.length));
   const end = s.indexOf(0);
-  return new TextDecoder("latin1").decode(end === -1 ? s : s.subarray(0, end));
+  // Big5/CP950 on the wire (TW client); ASCII decodes identically.
+  return new TextDecoder("big5").decode(end === -1 ? s : s.subarray(0, end));
 }
 
 function fixed(s: string, len: number): Uint8Array {
-  const out = new Uint8Array(len);
-  out.set(new TextEncoder().encode(s.slice(0, len)));
-  return out;
+  // Big5/CP950 byte-exact (TW client); ASCII identical to TextEncoder.
+  return encodeBig5Fixed(s, len);
 }
 
 // ---------- S2C builders ----------

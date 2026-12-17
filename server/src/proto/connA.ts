@@ -18,7 +18,8 @@ export interface Login15001 {
 function cstr(bytes: Uint8Array, off: number, len: number): string {
   const slice = bytes.subarray(off, off + len);
   const end = slice.indexOf(0);
-  return new TextDecoder("latin1").decode(end === -1 ? slice : slice.subarray(0, end));
+  // Big5/CP950 on the wire (TW client); ASCII decodes identically.
+  return new TextDecoder("big5").decode(end === -1 ? slice : slice.subarray(0, end));
 }
 
 /** Parse C2S 15001 (197 B). Throws on bad magic / short body. */

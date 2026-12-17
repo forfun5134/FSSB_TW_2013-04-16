@@ -1,0 +1,153 @@
+# Packet Semantic Inventory — meaning + data source per opcode
+
+**Purpose.** Standing directive: exhaustively determine what every packet
+structure *means* and where its values can really come from, cross-verify
+against the decompile (`FreeStyleU_DEVM.exe.c`) and the shipped assets
+(`*.pak`), and refuse lazy zero-fills — a zero is only acceptable when it
+is the *genuine* value (empty list, new character 0 %) or when the field's
+content is impossible to derive (then it is documented as such).
+
+**Method.** Every row below is anchored to a decompile function (Hex-Rays
+`sub_XXXXXX` / line in `FreeStyleU_DEVM.exe.c`) and/or a pak text table.
+Layouts are asserted by tests in `server/tests/*` (67 green as of `ceb22ea`
++ char batch) and cross-checked against `docs/09-message-bodies.md`.
+
+## Classification legend
+
+| Tag | Meaning |
+|---|---|
+| **REAL-REQ** | value comes verbatim from the client's own request body |
+| **REAL-DB** | value read from SQLite (`characters`, `accounts`, …) |
+| **ASSET** | value mined from a `.pak` text table (server seeds it) |
+| **DERIVED** | computed by the server from REAL/ASSET inputs |
+| **[V]** | semantics verified in the decompile (client behavior known) |
+| **[I]** | pairing/timing inferred — cannot be proven client-side; on the docs/10 live-verify list |
+| **HONEST-0** | zero is the true initial state (empty list, new char, absent flag) |
+| **UNVERIFIED-0** | field shown being *stored* by the client but its meaning is not yet RE'd — currently 0, explicitly flagged, *not* invented content |
+| **NONE-POSSIBLE** | data cannot be derived from client+assets (e.g. other players' accounts) — documented, never faked |
+
+Encoding note: all name/string fields on conn-A are **Big5/CP950** on the
+wire (TW client). Server: `TextDecoder("big5")` decode +
+`server/src/proto/big5.ts` reverse-map encode (ASCII byte-identical).
+
+---
+
+## 1. Login & session
+
+| Op | Dir | Meaning | Data source | Status |
+|---|---|---|---|---|
+| 15001 | C2S | credentials (magic + login id + password) | REAL-REQ | [V] docs/09 §1 |
+| 1501 | S2C | auth result 0/1 | DERIVED (password verify) | [V] |
+| 1004 | S2C | session bootstrap: status, 21 B token, config k/v pairs | REAL-DB (token, account) — `count N` = HONEST-0 (no server config pairs yet) | [V] docs/09 §1; N>0 = future real config |
+| 3407/3408 | C2S/S2C | file-verification cursor → empty ack | HONEST-0 (no file manifest served) | [V] |
+| 20001/20002 | S2C/C2S | error.log upload — discarded | NONE-POSSIBLE (telemetry) | [V] log-only |
+
+## 2. Stage handshake & character context
+
+| Op | Dir | Meaning | Data source | Status |
+|---|---|---|---|---|
+| 1003/1023 | C2S | stage entry: P blob + token/password; `charName @70,15` echoes client profile+4057 | REAL-REQ (validated), **db character overrides** the echoed name | [V] docs/09 §2; override = server-authoritative choice |
+| 6013 | S2C | create-character gate `T_MSG_CHAR_002` (pushed after 1004 when account has no character) | REAL-DB (absence of row) | **[I] push timing — live-verify** |
+| 8036 | C2S | **create character** 73 B: cmd, slot, 15 B name, 12 appearance/type params, pos | REAL-REQ — stored verbatim into `characters.appearance` JSON | [V] sender `sub_664730` |
+| 8037 | S2C | create reply: status 0 = 124 B state (db id, type id, slot, appearance pairs, exp% 0 = genuine new char; three `?` fields = UNVERIFIED-0) / status 2 = −1 dup, −3 banned word, −4 symbol | REAL-DB + REAL-REQ; banned list = **ASSET** (`curse.pak` → `banned_words`, 609 unique) | [V] reader `sub_665170`; field `?`s flagged |
+| 8038 | C2S | announce current char name (15 B) | REAL-REQ | [V] sender `sub_623B20` |
+| 8038 reply | S2C | rebind session → push 6011 with real db name | REAL-DB | **[I] pairing — live-verify** |
+| 6009 | S2C | channel-list reply code0 39 B `[0][15B name][16B sub][u32]` — carries the **real character name** (was empty) | REAL-DB (`conn.charName`) | name slot [V]; pairing 6008/6010→6009 [V]/[I] |
+| 6011 | S2C | char-features type1 87 B: name@20 + level etc. | REAL-DB name; level = characters.level (schema default 1 = genuine start); feature list n = HONEST-0 (no feature model yet — **open**) | [V] layout; semantics of remaining u32s open |
+| 6201 | C2S | alt create (8 B, no name) — special-char flows | not implemented (NONE for main flow) | [V] logged |
+| 8044/8052/8054/8717/8503… | C2S | `CreateChar_Special*` / PCBang create variants | not implemented | [V] catalog-only |
+
+## 3. Channel / lobby
+
+| Op | Dir | Meaning | Data source | Status |
+|---|---|---|---|---|
+| 6006 | C2S | channel select | REAL-REQ; channels = server-defined ids | [V] |
+| 6007 | S2C | user list `[v16][count][78 B ×]` (id + name) | REAL-DB (online users, real char names) | [V] |
+| 6008 | C2S | channel-list tab request `[u32]` | REAL-REQ | [V] |
+| 6010 | C2S | channel entrance `[u32 entryId][17 B pass]` | REAL-REQ (logged) | [V]; 6010→6009 pairing [I] live |
+| 6012 | C2S | char-feature query `[u32 id]` | REAL-REQ | [V] |
+| 6017 | S2C | room member burst t1/t3/t4 (150/23/8 B) | REAL-DB (room state) | [V] |
+| 6025 | S2C | start-accept / NET_012 | DERIVED | [V] |
+| 3001/3002 | C2S/S2C | room-list request / record (91 B + subentries) | REAL-DB (rooms) | [V] |
+| 4001/4002/4003/4005/4006 | C2S/S2C | room status/join family; 4006 = own char name | REAL-DB name | [V] |
+| 5001/5002/5031 | C2S/S2C | ready/state | REAL-DB | [V] |
+| 8005/8007/8010/8019 | C2S/S2C | join/create room, cue, 8019 config | REAL-REQ + REAL-DB | [V] |
+| **channel list content** | — | the *list of channels* itself (names, level gates: `T_MSG_ARENA_001` shows channels are level-gated) | no pak table found → likely server-defined or UI-side | **OPEN — biggest remaining data gap** |
+
+## 4. Quest / mission (all layouts [V], docs/09 §4)
+
+| Op | Dir | Meaning | Data source | Status |
+|---|---|---|---|---|
+| 15007→15010 | C2S/S2C | quest action → reward grant | HONEST-0 rewards (no reward model — **open**) | shipped |
+| 15009→15008 | C2S/S2C | quest state: keys echoed + objectives/rewards tables | keys REAL-REQ; tables HONEST-0 (no active-quest state — **open**) | shipped |
+| 15013/15004→15014 | C2S/S2C | NPC quest list | HONEST-0 count; **ASSET ready**: `mission.pak` quest_title/targetmode/targettype seeded (`quest_titles`62+, `quest_targetmodes` 8, `quest_targettypes` 30+) — record layout RE `sub_A6EDE0` known (`[u32 n][n×{u16,u32,u16,u16 m,m×28 B}]`) but the 28 B row fill is **open** | shipped empty; real fill = next |
+| 15011→15012 | C2S/S2C | reward apply | HONEST-0 | shipped |
+| 15017→15016 | C2S/S2C | quest update | HONEST-0 (id 0 misses lookup) | shipped |
+| 15015 | C2S | state echo after 15010 apply | log-only | shipped |
+
+## 5. Shop / inventory (docs/09 M7a)
+
+| Op | Dir | Meaning | Data source | Status |
+|---|---|---|---|---|
+| 6061→6062+6066 | C2S/S2C | open shop → ack + empty item list | ASSET available (`item_text.pak` itemshop.txt → `item_defs`, 6416 rows) — list fill = **open** (client-side catalog driven per live-verify note) | shipped empty |
+| 6063→6064 | C2S/S2C | goback → `[u32 0]` | HONEST-0 | shipped |
+| 6067→6068 | C2S/S2C | info tab → `[u32 5]` (provably inert) | constant [V] | shipped |
+| 6069→6070 | C2S/S2C | undress → `[-1]` empty stream | HONEST-0 (no equipment model) | shipped |
+| 6073 | C2S | local toggle (no server data) | none | no-reply [V] |
+| 6101→6102 | C2S/S2C | skill panel → `[u32 0]` | ASSET (`skillshop.txt` → `skill_defs`) ready; fill **open** | shipped empty |
+| 6076/6077 | S2C | equipment pushes | no equipment model — skipped | documented |
+
+## 6. Match / conn-B / relay
+
+| Op | Dir | Meaning | Data source | Status |
+|---|---|---|---|---|
+| 8014 | S2C | start result (0 accept, −1..−6 tournament errors, time field) | DERIVED | [V] |
+| 8024 | S2C | match config 82 B (room id, name, stages) | REAL-DB + REAL-REQ | [V] |
+| 8066/8072/8070/8063/8724/8726 | S2C/C2S | conn-B address + session bind | REAL-DB (host/port from config) | [V] |
+| 8725/8727 | S2C | pre-match sync | DERIVED | [V] |
+| 9000/9002/9004/9009 | C2S (B) | connect/one-shot/state/drain | DERIVED | [V] |
+| 9005/9006 | S2C (B) | session replies | DERIVED | [V] |
+| 6500-band + inner | both | gameplay relay (movement/score/time) | client-authoritative — server relays REAL-REQ bytes | [V] docs/05 |
+| 6046 | C2S | match cancel | REAL-REQ | [V] |
+
+## 7. Zero-fill audit (every remaining zero, justified)
+
+| Where | Zero | Why it is honest (or flagged) |
+|---|---|---|
+| 1004 `count N` | 0 | no server config pairs defined yet — HONEST-0; when config exists, fill with real k/v (RE: `profile[1887+2·key]`) |
+| 3408 | empty | no file manifest served (client accepts; docs/09 §1) |
+| 6066/6070/6102 lists | empty | no inventory/equipment/skill state model yet — **asset sources exist** (`item_defs`, `skill_defs`); fill = open work, not derivable-by-magic |
+| 15010/15012/15014/15016 | empty tables | quest state model missing; **defs now seeded** (`quest_*` tables) so real rows are the next step |
+| 8037 status0 `?` fields ×3 | 0 | UNVERIFIED-0 — `sub_665170` only stores them; semantics open (flagged in `proto/char.ts`) |
+| 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
+| 6011 feature n | 0 | no char-feature model — open (name/level are REAL now) |
+| 6009 sub/v101 | 0 | semantics of the 16 B sub-string + trailing u32 not RE'd — UNVERIFIED-0 |
+
+**Rule of thumb going forward:** any new handler must classify every field
+it emits with a tag from this document's legend; a bare `0` without a tag
+is a review failure.
+
+## 8. Pak → server data map (already seeded by `tools/seed_defs.py`)
+
+| Asset | Table | Rows | Feeds |
+|---|---|---|---|
+| `item_text.pak/itemshop.txt` | `item_defs` | 6416 | shop lists (open) |
+| `text_data.pak/skillshop.txt` | `skill_defs` | 141 | skill panel (open) |
+| `curse.pak/curse.txt` | `banned_words` | 609 unique | **8036 −3 check (live)** |
+| `mission.pak/quest_title.txt` | `quest_titles` | 62+ | quest payloads (open) |
+| `mission.pak/quest_targetmode.txt` | `quest_targetmodes` | 8 | quest payloads (open) |
+| `mission.pak/quest_targettype.txt` | `quest_targettypes` | 30+ | quest payloads (open) |
+
+## 9. Open semantic gaps (priority order)
+
+1. **Channel list content** (6009's real record set; level-gate rules from
+   `T_MSG_ARENA_001`) — no pak table located; RE the Channel layer's list
+   construction or capture live.
+2. **6013 push timing / 8038 reply pairing** — [I], docs/10 live rows.
+3. **15014 28 B quest rows** — record layout RE'd; fill from `quest_*` tables.
+4. **6011 field semantics** beyond name/level (feature list ids).
+5. **Inventory/skill lists** — fill from `item_defs`/`skill_defs` once the
+   per-character item model is decided (schema already has `items`/`skills`).
+6. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — requires the
+   Lv16+ rule (`T_MSG_CHAR_046`) and special-char assets.
+7. **UNVERIFIED-0 fields** listed in §7 — each needs one decompile pass.

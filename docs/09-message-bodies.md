@@ -371,6 +371,35 @@ on `6046` cancel / conn-B drain).
 | 15402 | ? **[?]** | `sub_A723B0` |
 | 9xxx family | relayed gameplay inner | dispatched by `00A60CD0` — see `05` inner catalog; decode per need |
 
+### Character creation & context (8036/8037/8038, 6013) — RE 2026-12-16 [V]/[I]
+
+All strings on this path are **Big5/CP950** on the wire (TW client); the
+server codecs decode with `TextDecoder("big5")` and encode with
+`server/src/proto/big5.ts` (reverse-map encoder — ASCII byte-identical).
+
+| Op | Dir | Layout | Evidence |
+|---|---|---|---|
+| **8036** | C2S | **73 B** `[u32 cmd][u32 slot][15B name][12×u32 p][u16 pos]` — cmd 2 = create; `p[0..8]` = appearance params (screen fields `this+208..+244,+460,+456`), `p[9]` = mode flag (`this+248` 5/6→1, 4→2), `p[10]` = raw type selector (`this+452`, e.g. `0x3BA9E9`), `p[11]` = type id 300/302/307/308 (`profile+6684`), `pos` = `this+284` | sender `sub_664730` @311737 — `button_character_top_create`, name from `textinput_charid` (client pre-validates **4..14 bytes**); other cmds: 3 = `sub_664CC0`, 5 = `sub_664DC0`/`sub_664FE0` (logged, not interpreted) |
+| **8037** | S2C | status `u32` first. **status 0 = success, 124 B**: `7×u32` + `12×{u32,u32}` — wire order of the seven: `id, type id, slot, ?, ?, exp%, ?` (client runs `progress = field⑥/100`), then 12 customize pairs (client loads `customize\item\i%4d.xml` per id). **status 2 = error, 8 B** `[u32 2][u32 code]` → popup: **−1** `T_MSG_CHAR_012`「這個暱稱已被使用」, **−2/−5/−7/−3** `T_MSG_CHAR_044`「禁止語詞」, **−4** `T_MSG_CHAR_045`「無法使用特殊符號」, **−6** `T_MSG_CHAR_046`「無Lv16以上角色無法創」, **−10/−11/−22/−110** `T_MSG_ITEM_*` (purchase band). status 1 = char-detail variant (id/type + customize list), status 5 = `[u32]` | reader `sub_665170` @311910 (CreateChar_2 vtable); popup keys read verbatim |
+| **8038** | C2S | **15 B** NUL-padded char name | sender `sub_623B20` @278600, sole caller = `CInterfaceLayer_Channel::sub_618C30` case 4 with `profile+4057` (the stored char name) |
+| **6013** | S2C | `[u32 1]` → popup `T_MSG_CHAR_002`「點選[創造角色]創造新的角色。」; status 0 = no-op | reader `sub_6215D0` @280429 (Channel layer) |
+| 6201 | C2S | **8 B** `[u32 type300-series][u32 selector]` — alt create path (no name; `CreateChar_Special*` + `this+252≠0` branch) | senders `sub_663280`/`sub_671560`/`sub_672A00` — not implemented (special-char flow) |
+
+**Server implementation** (`server/src/handlers/char.ts`, `proto/char.ts`):
+8036 cmd2 → validate (byte length 4..14 → −4 [I], illegal symbol → −4,
+banned word → −3 via `banned_words` seeded from **curse.pak/curse.txt**
+(661 lines → 609 unique), duplicate → −1) → `INSERT characters` with the
+verbatim `p[12]+pos` stored as JSON → **8037 status 0** carrying the real
+db id, type id, slot and appearance params (exp% = 0 is the genuine state
+of a new character; `?` fields are documented zeros, not invented data).
+8038 → rebind session to the db character → **6011 type1 with the real
+name** (pairing **[I]** — the answer receiver lives server-side; live-verify).
+Stage handshake (1003/1023) → if the account has **no** character, push
+**6013 `[u32 1]`** right after 1004 (**[I]** timing, live-verify); if it
+has one, bind `conn.charName` from db (authoritative over the handshake
+blob) so 6009/6011 replies carry the **real** character name instead of
+the login id / empty string.
+
 ---
 
 ## 5. Happy-path server script (what to send, in order)

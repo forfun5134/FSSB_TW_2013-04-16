@@ -13,6 +13,7 @@ import { registerLobbyHandlers } from "./handlers/lobby";
 import { registerMatchHandlers, handleConnBClose } from "./handlers/match";
 import { registerQuestHandlers } from "./handlers/quest";
 import { registerShopHandlers } from "./handlers/shop";
+import { registerCharHandlers } from "./handlers/char";
 import { KNOWN_C2S } from "./proto/catalog";
 import { world } from "./state/world";
 
@@ -33,6 +34,7 @@ export function startServer(config: Config = loadConfig()): RunningServer {
   registerMatchHandlers({ db, config });
   registerQuestHandlers();
   registerShopHandlers();
+  registerCharHandlers({ db });
 
   const servers: import("bun").TCPSocketListener<unknown>[] = [];
   let nextId = 1;

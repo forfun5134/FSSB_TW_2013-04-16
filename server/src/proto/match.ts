@@ -21,6 +21,8 @@
  * [u16 bodyLen LE][body]; total = bodyLen+5, cap 0x4000.
  */
 
+import { encodeBig5Fixed } from "./big5";
+
 function u32(b: Uint8Array, off: number): number {
   if (off + 4 > b.length) return 0;
   return (b[off]! | (b[off + 1]! << 8) | (b[off + 2]! << 16) | (b[off + 3]! << 24)) >>> 0;
@@ -39,9 +41,8 @@ function putU16(b: Uint8Array, off: number, v: number): void {
 }
 
 function fixed(s: string, len: number): Uint8Array {
-  const out = new Uint8Array(len);
-  out.set(new TextEncoder().encode(s.slice(0, len)));
-  return out;
+  // Big5/CP950 byte-exact (TW client); ASCII identical to TextEncoder.
+  return encodeBig5Fixed(s, len);
 }
 
 // ---------- match-start S2C ----------

@@ -33,7 +33,8 @@ import {
   parseStageHandshake,
 } from "../proto/lobby";
 import { build1004, newToken } from "../proto/connA";
-import { verifyPassword, findAccountByLogin, type Db } from "../db/sqlite";
+import { build6013Gate } from "../proto/char";
+import { verifyPassword, findAccountByLogin, findCharactersByAccount, type Db } from "../db/sqlite";
 import { registerConnAHandler } from "./registry";
 import { startMatch, abortMatch, sendMatchConfig } from "./match";
 
@@ -124,14 +125,28 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
       return;
     }
     conn.accountId = accountId;
-    conn.charName = hs.charName || id;
+    // Character context is server-authoritative (docs/09 §3.2): bind the
+    // db character name (profile+4057 = what the client will echo in
+    // C2S 8038); fall back to the handshake blob, then the login id for
+    // world-list display until the character exists.
+    const chars = findCharactersByAccount(db, accountId);
+    const main = chars[0];
+    conn.charName = main?.name ?? (hs.charName || id);
+    if (main) conn.charId = main.id;
     world.bind(accountId, conn.charName, conn);
     // entry-accepted: full 1004 (status 0) with the existing/new token
     const sess2 = sessions.findByAccount(accountId);
     const token = sess2?.token ?? newToken();
     if (!sess2) sessions.create(accountId, id, token, conn);
     conn.send(1004, build1004({ token }));
-    log.info(`${conn.remote} stage ${op} ok account=${accountId} char='${conn.charName}'`);
+    // No character on the account → create gate (T_MSG_CHAR_002).  Push
+    // timing after the stage 1004 is inferred [I] — live-verify docs/10.
+    if (!main) {
+      conn.send(6013, build6013Gate());
+      log.info(`${conn.remote} stage ${op} ok account=${accountId} (no char) → 6013 create gate [I]`);
+    } else {
+      log.info(`${conn.remote} stage ${op} ok account=${accountId} char='${conn.charName}' (db char ${main.id})`);
+    }
   };
   registerConnAHandler(1003, onStageHandshake);
   registerConnAHandler(1023, onStageHandshake);
@@ -159,8 +174,8 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
   registerConnAHandler(6008, (conn, _op, body) => {
     if (requireUser(conn) === null) return;
     const tab = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
-    conn.send(6009, build6009Code0());
-    log.debug(`${conn.remote} 6008 channel-list tab=${tab >>> 0} → 6009 code0`);
+    conn.send(6009, build6009Code0(conn.charId !== undefined ? conn.charName! : ""));
+    log.debug(`${conn.remote} 6008 channel-list tab=${tab >>> 0} → 6009 code0 (name='${conn.charName ?? ""}')`);
   });
 
   // ---- channel entrance (C2S 6010 [u32 entryId][17B pass] ← ChannelEntrance
@@ -169,8 +184,8 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
   registerConnAHandler(6010, (conn, _op, body) => {
     if (requireUser(conn) === null) return;
     const entryId = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
-    conn.send(6009, build6009Code0());
-    log.info(`${conn.remote} 6010 entrance entry=${entryId >>> 0} len=${body.length} → 6009 code0`);
+    conn.send(6009, build6009Code0(conn.charId !== undefined ? conn.charName! : ""));
+    log.info(`${conn.remote} 6010 entrance entry=${entryId >>> 0} len=${body.length} → 6009 code0 (name='${conn.charName ?? ""}')`);
   });
 
   // ---- char-feature query (C2S 6012 [u32 id] ← Item/Shop UIs) → S2C 6011

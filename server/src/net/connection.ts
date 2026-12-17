@@ -47,6 +47,8 @@ export class Connection {
   closed = false;
   /** Bound account (set by login / stage handshake handlers). */
   accountId?: number;
+  /** Bound character (set by C2S 8036 create / 8038 announce / handshake). */
+  charId?: number;
   charName?: string;
 
   constructor(
