@@ -52,6 +52,8 @@ export class Connection {
   charName?: string;
   /** Last requested channel-list tab (C2S 6008 u32) — echoed in 6007. */
   listTab?: number;
+  /** Last NPC id from C2S 15013 — reused by the 15004 quest refresh. */
+  questNpcId?: number;
 
   constructor(
     private readonly socket: SocketLike,

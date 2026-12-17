@@ -217,7 +217,7 @@ the `08` open item.
 | 5001 | `[u32 chatType][u32 len][text len+1 B]`; optional 15 B block between type and len when caller passes one **[V]** | `sub_5E8D70` — chat send (text sanitized to 1024) |
 | 5031 | `[15 B charname@4057][101 B text][u32 target]` = 120 B **[V]** | `sub_5E8BC0` — whisper |
 | 5033 | `[u32]` **[V]** | `sub_5E9060` |
-| 15004 / 15009 / 15015 | `[]` / `[u16][u32]` / `[u32]` **[V]** | `03` §5.4; replies RE'd 2026-12-16: 15004→`15014` list-empty (inferred), 15009→`15008` state (verified), 15015 = no reply (state echo) |
+| 15004 / 15009 / 15015 | `[]` / `[u16][u32]` / `[u32]` **[V]** | `03` §5.4; replies RE'd 2026-12-16: 15004→`15014` (server: refresh of the last 15013 NPC's list), 15009→`15008` state (verified; server: real rows, unknown key → status1), 15015 = no reply (state echo) |
 | **6061** | `[u32 kind]` (kind 0 = MyItemShop `button_item`, 1 = ItemShop `button_myitem`) **[V]** | MyItem/inventory request → **M7a server answer:** `6062` ack + `6066` empty list (see S2C rows) |
 | **6101** | **empty** **[V]** | `button_skill` / `button_myskill` → skill panel request → **M7a server answer:** `6102 [u32 0]` |
 | **8724** | `[u8 want]` **[V]** (M7b) | `sub_5EE370` @258045 — owner match-config toggle: `(profile+5308 + want + 2) % 2` → 0 = time system / 1 = score system; gated `profile+6864 == 1` (room owner). **M7b server:** rebroadcasts `8725` + `8727` to the room |
@@ -318,22 +318,27 @@ v111 == 4  (list refresh variant — group-scoped)
 
 | op | layout | notes |
 |---|---|---|
-| 15008 | `[u32 0][u16 keyA][u32 keyB][u16 v44][u16 n1][n1×(u16,u32,f32,f32)][u16 n2][n2×(u16,u32,u32,u32)]` = **16+12n1+14n2 B** **[V]** (RE 2026-12-16) | recv pump `case 15008` → `sub_A6F3E0`: status0 → quest-key (keyA,keyB) lookup `sub_AD64B0` (miss ⇒ create `CDataMyQuest`, key → +4/+8, v44 → +30); objective rows → `sub_AD4F00` (u16+u32+2×f32); reward rows → `sub_AD4FA0` (u16+3×u32); status≠0 ⇒ reads nothing (inert). **Reply to C2S 15009** (Mission `button_msg_yes`) |
-| 15010 | `[u32 type==0][u16 questId][u32 param]` = **10 B packed** (param read unaligned @6); other types ignored **[V]** (M8e fix) | recv pump `sub_A60CD0` `case 15010` → `sub_A70070` redirect → comp62 `sub_5ECE70` `case 0x3AA2` → **`sub_5F4970`** (NOT `sub_A6FAA0` — M5 attribution corrected; `sub_A72340` does not exist in the export). Gate `dword_11B680C` (stage-gate); type0 → quest-mgr **erase entry (questId, param)** (`sub_AD6340` — vector remove by elem+4/+8 match) + `sub_5F4B70` which, if `comp62+2264 ≠ 0`, **auto-sends C2S `15015 [u32]`** back; then (type or not) shows comp66. **M5 server answer (14 B zeros)** still parses: type0, questId=0, param=0 → erase misses, extra 4 B ignored; expect the 15015 echo |
-| 15012 | `[u32 type==0][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]` **[V]** (M8e full) | recv pump `case 15012` → **`sub_A6FAA0`** directly (sole caller). v30/v31 = quest key `(u16, u32)` looked up via `sub_AD64B0` (elem+4/+8) — **miss ⇒ whole handler aborts (pure no-op)**; v32 is read and **never used** (skip field) — the M8e "v31/v32" answer: v31 = key param stored/erased, v32 = dead. n>0 rows: 14 B each `[u16 type][u32 x][u32 y][u32 amount]` stored via `sub_AD4FA0`; amount>0 accumulates into **profile +3912/+3916/+3920** (dwords `v27[624..626]`, base = profile+1416) for type 1/2/4 — the same +3912/+3916 slots 6011 writes, then quest name → `T_MSG_QUEST_12` popup + comp66 show. **M5 server answer:** 14 B all-zero → lookup (0,0) misses ⇒ nothing applied |
-| 15014 | `[u16 n][n × record]` **[V]** *(RE 2026-12-17 fix: header is a **u16** — reader `_WORD *a2`, `v43 = *a2`, `Src = a2+1` = +2 B; the M5 "dword count" note was wrong; `[u32 0]` only worked because n=0 reads the same low u16)* record = `[u16 a][u32 qkey][u16 b][u16 m][m × (u16,u32,u32,u32) objective rows = 14 B each → CDataNPCQuest vector@+64][u16 k][k × (u16,u32,u32,u32) reward rows = 14 B each → vector@+76]` | `sub_A6EDE0` (gated by `dword_11B680C`): qkey → `sub_AD5040` resolves the **title client-side** from the local `questTitle`/`Text` table (mission.pak) — server only needs real qkeys; n>0 also flips a comp66 UI flag. **Server:** `[u16 0]` empty (2 B) — genuinely honest: no NPC→quest assignment exists in any pak (npc/stage/script/ui_mission probed) and no per-character quest state model exists yet; full `buildQuestNpcList(rows)` shape ready for the quest-state wave. Sub-row field semantics (which u32 = count/param) UNVERIFIED-0 |
+| 15008 | `[u32 0][u16 keyA][u32 keyB@6][u16 v44][u16 n1][n1×(u16,u32,f32,f32)][u16 n2][n2×(u16,u32,u32,u32)]` = **16+14(n1+n2) B** **[V]** (RE 2026-12-16; row math corrected 2026-12-17 — `sub_A6F3E0` reads the objective row as **14 B** (u16+u32+2×f32), the M5-era "12·n1" was wrong) | recv pump `case 15008` → `sub_A6F3E0`: status0 → quest-key (keyA,keyB) lookup `sub_AD64B0` (miss ⇒ create `CDataMyQuest`, key → +4/+8, v44 → +30); objective rows → `sub_AD4F00` (u16+u32+2×f32); reward rows → `sub_AD4FA0` (u16+3×u32); status≠0 ⇒ reads nothing (inert). **Reply to C2S 15009** (Mission `button_msg_yes`). **Server now REAL**: status0 + rows from `quest_objectives`/`quest_rewards` (migration 003; unknown key → status1 inert) |
+| 15010 | `[u32 type==0][u16 questId][u32 param]` = **10 B packed** (param read unaligned @6); other types ignored **[V]** (M8e fix) | recv pump `sub_A60CD0` `case 15010` → `sub_A70070` redirect → comp62 `sub_5ECE70` `case 0x3AA2` → **`sub_5F4970`** (NOT `sub_A6FAA0` — M5 attribution corrected; `sub_A72340` does not exist in the export). Gate `dword_11B680C` (stage-gate); type0 → quest-mgr **erase entry (questId, param)** (`sub_AD6340` — vector remove by elem+4/+8 match) + `sub_5F4B70` which, if `comp62+2264 ≠ 0`, **auto-sends C2S `15015 [u32]`** back; then (type or not) shows comp66. **Server now REAL** (10 B `[u32 0][u16 keyA][u32 keyB]` echoing the accepted key) → client erases the offer entry; expect the 15015 echo |
+| 15012 | `[u32 type==0][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]` **[V]** (M8e full) | recv pump `case 15012` → **`sub_A6FAA0`** directly (sole caller). v30/v31 = quest key `(u16, u32)` looked up via `sub_AD64B0` (elem+4/+8) — **miss ⇒ whole handler aborts (pure no-op)**; v32 is read and **never used** (skip field) — the M8e "v31/v32" answer: v31 = key param stored/erased, v32 = dead. n>0 rows: 14 B each `[u16 type][u32 x][u32 y][u32 amount]` stored via `sub_AD4FA0`; amount>0 accumulates into **profile +3912/+3916/+3920** (dwords `v27[624..626]`, base = profile+1416) for type 1/2/4 — the same +3912/+3916 slots 6011 writes, then quest name → `T_MSG_QUEST_12` popup + comp66 show. **Server now REAL**: status0 + the quest's `quest_rewards` rows (client applies + server persists `characters.points/game_money/trophy` per type1/2/4); unknown/never-accepted/already-completed key → **status1** (client early-error) |
+| 15014 | `[u16 n][n × record]` **[V]** *(RE 2026-12-17 fix: header is a **u16** — reader `_WORD *a2`, `v43 = *a2`, `Src = a2+1` = +2 B; the M5 "dword count" note was wrong; `[u32 0]` only worked because n=0 reads the same low u16)* record = `[u16 a][u32 qkey][u16 b][u16 m][m × (u16,u32,u32,u32) objective rows = 14 B each → CDataNPCQuest vector@+64][u16 k][k × (u16,u32,u32,u32) reward rows = 14 B each → vector@+76]` | `sub_A6EDE0` (gated by `dword_11B680C`): qkey → `sub_AD5040` resolves the **title client-side** from the local `questTitle`/`Text` table (mission.pak) — server only needs real qkeys; n>0 also flips a comp66 UI flag. **Server now REAL** (migration 003): rows = `quest_defs` for the requested NPC (npc_id 0 = global offer — per-NPC assignment is not derivable from assets, documented DERIVED) **minus quests already in `character_quests`**, with m/k rows from `quest_objectives`/`quest_rewards`; empty ⇒ 2 B `[u16 0]`. Sub-row field semantics (which u32 = count/param) UNVERIFIED-0 |
 | 15016 | `[u32 id][u16 x]` **[P]** | `sub_A6EBF0` — single quest update; `id` looked up via `sub_5CA900`, miss ⇒ no-op. **M5 server answer:** `[u32 0][u16 0]` (6 B, guaranteed miss) |
 
-**M5 reply pairing (implemented, `server/src/handlers/quest.ts`; M8e handler
-fns fixed):** C2S `15007`→`15010` (`sub_A6F920` → client `sub_5F4970`),
-`15011`→`15012` (`sub_A6FEF0` → client `sub_A6FAA0`), `15013`→`15014`
-(`sub_A6F310` → `sub_A6EDE0`), `15017`→`15016` (`sub_A700C0` → `sub_A6EBF0`).
-Gated C2S `15004`/`15009`/`15015` (stage-gate flag `dword_11B680C`) and
-debug chat `15018`–`15020` — replies **RE'd 2026-12-16**:
+**Reply pairing (implemented, `server/src/handlers/quest.ts` + migration 003;
+M8e handler fns fixed, quest-state wave 2026-12-17):** C2S `15007`
+`[u16 keyA][u32 keyB][u32]` → `15010 [0][keyA][keyB]` (accept persists
+`character_quests` status0; client erases the offer), `15011` same body →
+`15012` (complete: status0 + `quest_rewards` rows, server adds amounts to
+`characters.points/game_money/trophy`; already-done/never-accepted/unknown →
+status1), `15013` `[u32 npcId]` → `15014` real records (defs minus taken;
+npc remembered for refresh), `15017` → `15016` (no-op by design — no update
+content source). Gated C2S `15004`/`15009`/`15015` (stage-gate flag
+`dword_11B680C`):
 `15004` (empty; fired from the `sub_81AE40` room-state path via
-`sub_5F4750`) → **`15014` list-empty** (pairing inferred — logged);
+`sub_5F4750`) → **`15014`** = re-served list for the last 15013 NPC (pairing inferred — logged);
 `15009` `[u16 keyA][u32 keyB]` (Mission `button_msg_yes` → `sub_5F4A70`)
-→ **`15008` state** (layout row below; key echoed, both tables empty);
+→ **`15008` state** (layout row below; real objective/reward rows, unknown
+key → status1 inert);
 `15015` = fire-and-forget state echo, **no reply** (logged);
 `15021` = pure console echo of `15018`–`15020` (`[cheat] Quest Cheat
 OK/Failed!!`, no state) — never sent by us.
@@ -397,7 +402,9 @@ verbatim `p[12]+pos` stored as JSON → **8037 status 0** carrying the real
 db id, type id, slot and appearance params (exp% = 0 is the genuine state
 of a new character; `?` fields are documented zeros, not invented data).
 8038 → rebind session to the db character → **6011 type1 with the real
-name** (pairing **[I]** — the answer receiver lives server-side; live-verify).
+name, level @35, points @51, game money @55** (all from db; quest-state wave
+2026-12-17 — same path via C2S 6012). Pairing **[I]** — the answer receiver
+lives server-side; live-verify.
 Stage handshake (1003/1023) → if the account has **no** character, push
 **6013 `[u32 1]`** right after 1004 (**[I]** timing, live-verify); if it
 has one, bind `conn.charName` from db (authoritative over the handshake

@@ -248,8 +248,23 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     const accountId = requireUser(conn);
     if (accountId === null) return;
     const u = world.users.get(accountId)!;
-    conn.send(6011, build6011Type1(u.name));
-    log.debug(`${conn.remote} 6012 feature query → 6011 type1 n=0 (name=${u.name})`);
+    // REAL level/points/money → 6011 @35/@51/@55 (sub_70D5E0 → profile
+    // +4236/+3912/+3916); charless → zeros (client is behind the 6013 gate)
+    let level = 0;
+    let points = 0;
+    let money = 0;
+    if (conn.charId !== undefined) {
+      const row = db
+        .query("SELECT level, points, game_money FROM characters WHERE id = ?")
+        .get(conn.charId) as { level: number; points: number; game_money: number } | null;
+      if (row) {
+        level = row.level;
+        points = row.points;
+        money = row.game_money;
+      }
+    }
+    conn.send(6011, build6011Type1(u.name, level, points, money));
+    log.debug(`${conn.remote} 6012 feature query → 6011 type1 (name=${u.name} Lv=${level} pts=${points})`);
   });
 
   // enter-channel confirmation / status

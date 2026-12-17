@@ -136,6 +136,10 @@ export interface CharacterRow {
   appearance: string; // JSON — the verbatim 8036 p[12]+pos params
   stats: string; // JSON
   created_at: string;
+  // migration 003 money counters (6011 @51/@55 → profile+3912/+3916)
+  points: number;
+  game_money: number;
+  trophy: number;
 }
 
 export function findCharactersByAccount(db: Db, accountId: number): CharacterRow[] {

@@ -1,34 +1,40 @@
 /**
- * Quest/mission reply builders (M5) — docs/09 §3 (C2S 15007/15011/15013/15017
- * and gated/debug variants), parsers RE'd from FreeStyleU_DEVM.exe.c:
+ * Quest/mission reply builders — docs/09 §3; parsers RE'd from
+ * FreeStyleU_DEVM.exe.c (C2S bodies confirmed 2026-12-17):
  *
- * - S2C 15010 (client `sub_5F4970` via pump case15010 → `sub_A70070` →
- *   comp62 `sub_5ECE70` case 0x3AA2): `[u32 type==0][u16 questId][u32 param]`
- *   — 10 B packed (param read unaligned @6); other types ignored. Client
- *   erases the (questId,param) entry, **auto-sends C2S 15015 [u32]** (when
- *   comp62+2264≠0) and shows comp66. Our 14 B all-zero answer parses as
- *   type0/id0/param0 (erase misses, trailing 4 B ignored).
- * - S2C 15012 (client `sub_A6FAA0`, recv-pump case 15012):
- *     [u32 status][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]
- *   status != 0 ⇒ client takes early-error path; (v30,v31) lookup miss ⇒
- *   whole handler no-op; n = 0 ⇒ no reward rows applied. Our success-empty
- *   answer: all zeros, 14 B → guaranteed (0,0) miss.
- *   (M8e fix: the M5-era attribution "15010/15012 = sub_A6FAA0/sub_A72340"
- *   was wrong — `sub_A72340` does not exist in the export, and 15010 is
- *   `sub_5F4970`.)
- * - S2C 15014 (sub_A6EDE0 @774982): **[u16 n]** (header is a u16 — the
- *   reader signature is `_WORD *a2`, `v43 = *a2` (u16), `Src = a2 + 1`
- *   (+2 B); the earlier "dword count" note was wrong), then per NPC-quest
- *   record: `[u16 a][u32 qkey][u16 b][u16 m][m × (u16,u32,u32,u32)=14 B
- *   objective rows][u16 k][k × (u16,u32,u32,u32)=14 B reward rows]`.
- *   qkey → client-side `sub_AD5040` resolves the title from the local
- *   questTitle table (mission.pak) — the server only needs the id.
- *   n = 0 ⇒ empty list — 2 B. Content needs the quest-state model (open).
- * - S2C 15016 (sub_A6EBF0 @774921): [u32 questId][u16 x]; questId lookup miss
- *   (sub_5CA900 → 0) ⇒ pure no-op — 6 B with questId = 0.
+ * C2S 15007 (accept, `sub_A6F920` ← Mission `button_msg_accept`):
+ *   `[u16 keyA][u32 keyB][u32 comp62+2264]` = 10 B → S2C 15010.
+ * C2S 15011 (complete/turn-in, `sub_A6FEF0` ← `button_detailinfo_complete`):
+ *   same 10 B body → S2C 15012.
+ * C2S 15009 (query, `sub_5F4A70` ← `button_msg_yes`): `[u16 keyA][u32 keyB]`
+ *   = 6 B → S2C 15008.
+ * C2S 15013 (list, `sub_A6F310` ← CNPC-info case5): `[u32 npcId]` (the
+ *   NPC-info record's first dword) → S2C 15014.
  *
- * All three are the *minimal safe* answers: the client parses them without
- * error and applies nothing (no quest state exists server-side yet).
+ * - S2C 15010 (client `sub_5F4970`): `[u32 type==0][u16 keyA][u32 keyB]`
+ *   = 10 B packed (keyB unaligned @6). Client erases the (keyA,keyB) entry
+ *   from its offer list (sub_AD6340, elem+4/+8 match), **auto-sends C2S
+ *   15015 [u32]** (when comp62+2264≠0) and shows comp66.
+ * - S2C 15012 (client `sub_A6FAA0`): `[u32 status][u16 keyA][u32 keyB]
+ *   [u16 v32][u16 n][n × (u16 rtype, u32 x, u32 y, u32 amount)]` — status≠0
+ *   ⇒ early-error path; (keyA,keyB) lookup miss ⇒ no-op. rtype 1/2/4 with
+ *   amount>0 accumulates into profile+3912/+3916/+3920 (v27[624..626] with
+ *   v27 = profile+1416), then quest erase + `T_MSG_QUEST_12` popup + comp66.
+ * - S2C 15008 (client `sub_A6F3E0`): `[u32 status][u16 keyA][u32 keyB@6]
+ *   [u16 v44][u16 n1][n1 × (u16, u32, f32, f32)=14 B objectives][u16 n2]
+ *   [n2 × (u16, u32, u32, u32)=14 B rewards]` = 16 + 14(n1+n2) B for the
+ *   status0 path (M5's "12·n1" was wrong — sub_A6F3E0 reads 2+4+4+4).
+ *   status≠0 ⇒ handler reads nothing. Miss ⇒ creates CDataMyQuest (key →
+ *   +4/+8, v44 → +30, title via sub_AD5040(qkey)).
+ * - S2C 15014 (sub_A6EDE0): **[u16 n]** header (u16 — `_WORD *a2`,
+ *   `Src = a2 + 1` = +2 B; the M5 "dword" note was wrong), per record:
+ *   `[u16 a][u32 qkey][u16 b][u16 m][m × 14 B objectives][u16 k][k × 14 B
+ *   rewards]`; qkey → client-side title lookup (mission.pak questTitle).
+ * - S2C 15016 (sub_A6EBF0): `[u32 questId][u16 x]`; id 0 ⇒ no-op — 6 B.
+ *
+ * State model: `character_quests` + `quest_defs`/`quest_objectives`/
+ * `quest_rewards` (migration 003; defs = DERIVED config, texts resolve
+ * client-side from mission.pak by id).
  */
 
 function putU16(b: Uint8Array, off: number, v: number): void {
@@ -43,15 +49,47 @@ function putU32(b: Uint8Array, off: number, v: number): void {
   b[off + 3] = (v >>> 24) & 0xff;
 }
 
-/** S2C 15010 / 15012 — quest action ack: success, nothing applied
- *  (15010 = entry-erase no-op, 15012 = reward grant with n=0 → lookup miss). */
-export function buildQuestRewardEmpty(): Uint8Array {
-  const out = new Uint8Array(14);
-  putU32(out, 0, 0); // status = 0 (success)
-  putU16(out, 4, 0); // v30
-  putU32(out, 6, 0); // v31
-  putU16(out, 10, 0); // v32
-  putU16(out, 12, 0); // n = 0 rewards
+/** S2C 15010 — accept ack: `[u32 0][u16 keyA][u32 keyB]` (10 B packed). */
+export function build15010Accepted(keyA: number, keyB: number): Uint8Array {
+  const out = new Uint8Array(10);
+  putU32(out, 0, 0); // type 0 (only type the client reads)
+  putU16(out, 4, keyA & 0xffff);
+  putU32(out, 6, keyB >>> 0); // unaligned @6 — client reads it unaligned
+  return out;
+}
+
+export interface QuestRewardRow {
+  rtype: number; // 1 → profile+3912, 2 → +3916, 4 → +3920 (client apply)
+  x: number;
+  y: number;
+  amount: number; // applied only when > 0
+}
+
+/**
+ * S2C 15012 — quest completion reply.
+ * status 0 + rows: client applies amounts, erases the quest, pops
+ * T_MSG_QUEST_12.  status ≠ 0: early-error path (client reads nothing).
+ */
+export function build15012Rewards(
+  keyA: number,
+  keyB: number,
+  rows: readonly QuestRewardRow[],
+  status = 0,
+): Uint8Array {
+  const out = new Uint8Array(14 + rows.length * 14);
+  putU32(out, 0, status >>> 0);
+  putU16(out, 4, keyA & 0xffff);
+  putU32(out, 6, keyB >>> 0);
+  putU16(out, 10, 0); // v32 — read, never used (skip field)
+  putU16(out, 12, rows.length);
+  let o = 14;
+  for (const r of rows) {
+    putU16(out, o, r.rtype & 0xffff);
+    putU32(out, o + 2, r.x >>> 0);
+    putU32(out, o + 6, r.y >>> 0);
+    putU32(out, o + 10, r.amount >>> 0);
+    o += 14;
+  }
   return out;
 }
 
@@ -108,25 +146,52 @@ export function buildQuestNpcList(rows: readonly QuestNpcRow[]): Uint8Array {
 
 /**
  * S2C 15008 — quest state reply to C2S 15009 [u16 keyA][u32 keyB]
- * (client `sub_A6F3E0`, pump case 15008; RE'd 2026-12-16):
- *   [u32 status==0][u16 keyA][u32 keyB][u16 v44][u16 n1]
- *   [n1 × (u16 v38, u32 v35, f32 v37, f32 v34)]      ← objective rows (12 B)
+ * (client `sub_A6F3E0`, pump case 15008; layout RE-verified 2026-12-17:
+ *   [u32 status==0][u16 keyA][u32 keyB@6][u16 v44][u16 n1]   ← header 14 B
+ *   [n1 × (u16, u32, f32, f32)]  ← objective rows **14 B** (M5's 12 was wrong)
  *   [u16 n2]
- *   [n2 × (u16 v28, u32 v31, u32 v29, u32 v32)]       ← reward rows (14 B)
- * total = 16 + 12·n1 + 14·n2. status≠0 ⇒ handler reads nothing (inert).
+ *   [n2 × (u16, u32, u32, u32)]  ← reward rows 14 B
+ * total = 16 + 14·(n1+n2). status≠0 ⇒ handler reads nothing (inert).
  * Trigger: Mission panel `button_msg_yes` → sub_5F4A70 (mirrors
- * `button_msg_accept` → 15007). Minimal success = 16 B: creates/updates the
- * (keyA,keyB) record with empty tables — mission UI refreshes, no data
- * applied (no quest state exists server-side yet).
+ * `button_msg_accept` → 15007).
  */
-export function build15008State(keyA: number, keyB: number): Uint8Array {
-  const out = new Uint8Array(16);
+export interface QuestObjectiveRow {
+  target: number; // u16 (QTargetType id)
+  value: number; // u32
+  f1: number; // f32 progress pair [I] — 0/0 = honest fresh state
+  f2: number; // f32
+}
+
+export function build15008State(
+  keyA: number,
+  keyB: number,
+  objectives: readonly QuestObjectiveRow[] = [],
+  rewards: readonly QuestRewardRow[] = [],
+): Uint8Array {
+  const out = new Uint8Array(16 + (objectives.length + rewards.length) * 14);
   putU32(out, 0, 0); // status 0
   putU16(out, 4, keyA & 0xffff);
-  putU32(out, 6, keyB >>> 0);
+  putU32(out, 6, keyB >>> 0); // unaligned @6 (client reads unaligned)
   putU16(out, 10, 0); // v44 → stored @elem+30 on record create
-  putU16(out, 12, 0); // n1 = 0 objective rows
-  putU16(out, 14, 0); // n2 = 0 reward rows
+  putU16(out, 12, objectives.length); // n1
+  let o = 14;
+  for (const r of objectives) {
+    putU16(out, o, r.target & 0xffff);
+    putU32(out, o + 2, r.value >>> 0);
+    const dv = new DataView(out.buffer, out.byteOffset);
+    dv.setFloat32(o + 6, r.f1, true);
+    dv.setFloat32(o + 10, r.f2, true);
+    o += 14;
+  }
+  putU16(out, o, rewards.length); // n2
+  o += 2;
+  for (const r of rewards) {
+    putU16(out, o, r.rtype & 0xffff);
+    putU32(out, o + 2, r.x >>> 0);
+    putU32(out, o + 6, r.y >>> 0);
+    putU32(out, o + 10, r.amount >>> 0);
+    o += 14;
+  }
   return out;
 }
 

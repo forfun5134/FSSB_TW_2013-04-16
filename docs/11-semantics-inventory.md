@@ -53,7 +53,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8038 | C2S | announce current char name (15 B) | REAL-REQ | [V] sender `sub_623B20` |
 | 8038 reply | S2C | rebind session → push 6011 with real db name | REAL-DB | **[I] pairing — live-verify** |
 | 6009 | S2C | channel-list reply code0 39 B `[0][15B name][16B sub][u32]` — carries the **real character name** (was empty) | REAL-DB (`conn.charName`) | name slot [V]; pairing 6008/6010→6009 [V]/[I] |
-| 6011 | S2C | char-features type1 87 B: name@20 + level etc. | REAL-DB name; level = characters.level (schema default 1 = genuine start); feature list n = HONEST-0 (no feature model yet — **open**) | [V] layout; semantics of remaining u32s open |
+| 6011 | S2C | char-features type1 87 B: name@20, Lv@35→+4236, points@51→+3912, money@55→+3916 | REAL-DB (name, level, points, money — quest-state wave 2026-12-17; level schema default 1 = genuine start, points default 15000 = T_MSG_ITEM_092 evidence); feature list n = HONEST-0 (no feature model — **open**) | [V] layout; @39/@43/@47/@59/@63/@67/@73 UNVERIFIED-0 |
 | 6201 | C2S | alt create (8 B, no name) — special-char flows | not implemented (NONE for main flow) | [V] logged |
 | 8044/8052/8054/8717/8503… | C2S | `CreateChar_Special*` / PCBang create variants | not implemented | [V] catalog-only |
 
@@ -81,11 +81,11 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 
 | Op | Dir | Meaning | Data source | Status |
 |---|---|---|---|---|
-| 15007→15010 | C2S/S2C | quest action → reward grant | HONEST-0 rewards (no reward model — **open**) | shipped |
-| 15009→15008 | C2S/S2C | quest state: keys echoed + objectives/rewards tables | keys REAL-REQ; tables HONEST-0 (no active-quest state — **open**) | shipped |
-| 15013/15004→15014 | C2S/S2C | NPC quest list | HONEST-0 count; **ASSET ready**: `mission.pak` quest_title/targetmode/targettype seeded (`quest_titles`62+, `quest_targetmodes` 8, `quest_targettypes` 30+) — record layout RE `sub_A6EDE0` known (`[u32 n][n×{u16,u32,u16,u16 m,m×28 B}]`) but the 28 B row fill is **open** | shipped empty; real fill = next |
-| 15011→15012 | C2S/S2C | reward apply | HONEST-0 | shipped |
-| 15017→15016 | C2S/S2C | quest update | HONEST-0 (id 0 misses lookup) | shipped |
+| 15007→15010 | C2S/S2C | quest accept → offer-erase ack | REAL-REQ (key echo) + REAL-DB (`character_quests` insert status0) | shipped REAL (2026-12-17) |
+| 15009→15008 | C2S/S2C | quest state: keys + objectives/rewards tables | keys REAL-REQ; rows REAL-DB (`quest_objectives`/`quest_rewards`; unknown key → status1 inert) | shipped REAL |
+| 15013/15004→15014 | C2S/S2C | NPC quest list | REAL-DB (`quest_defs` − `character_quests`, npc 0 = global DERIVED offer; m/k rows from defs) + **ASSET** titles resolve client-side from `mission.pak` (quest_title/targetmode/targettype seeded) | shipped REAL (2026-12-17); per-NPC assignment DERIVED (no NPC→quest map in any pak) |
+| 15011→15012 | C2S/S2C | reward apply | REAL-DB: status0 + `quest_rewards` rows; server persists amounts → `characters.points/game_money/trophy` (rtype 1/2/4 → +3912/+3916/+3920); error paths → status1 | shipped REAL |
+| 15017→15016 | C2S/S2C | quest update | HONEST-0 (id 0 misses lookup — no update content source exists) | shipped |
 | 15015 | C2S | state echo after 15010 apply | log-only | shipped |
 
 ## 5. Shop / inventory (docs/09 M7a)
@@ -120,7 +120,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 1004 `count N` | 0 | no server config pairs defined yet — HONEST-0; when config exists, fill with real k/v (RE: `profile[1887+2·key]`) |
 | 3408 | empty | no file manifest served (client accepts; docs/09 §1) |
 | 6066/6070/6102 lists | empty | no inventory/equipment/skill state model yet — **asset sources exist** (`item_defs`, `skill_defs`); fill = open work, not derivable-by-magic |
-| 15010/15012/15014/15016 | empty tables | quest state model missing; **defs now seeded** (`quest_*` tables) so real rows are the next step |
+| 15016 | id 0 | quest update has no content source — HONEST-0 no-op (15010/15012/15014 now REAL via migration 003) |
 | 8037 status0 `?` fields ×3 | 0 | UNVERIFIED-0 — `sub_665170` only stores them; semantics open (flagged in `proto/char.ts`) |
 | 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
 | 6011 feature n | 0 | no char-feature model — open (name/level are REAL now) |
@@ -137,9 +137,9 @@ is a review failure.
 | `item_text.pak/itemshop.txt` | `item_defs` | 6416 | shop lists (open) |
 | `text_data.pak/skillshop.txt` | `skill_defs` | 141 | skill panel (open) |
 | `curse.pak/curse.txt` | `banned_words` | 609 unique | **8036 −3 check (live)** |
-| `mission.pak/quest_title.txt` | `quest_titles` | 62+ | quest payloads (open) |
-| `mission.pak/quest_targetmode.txt` | `quest_targetmodes` | 8 | quest payloads (open) |
-| `mission.pak/quest_targettype.txt` | `quest_targettypes` | 30+ | quest payloads (open) |
+| `mission.pak/quest_title.txt` | `quest_titles` | 62+ | client-side qkey→title lookup for 15008/15014 (server sends ids) |
+| `mission.pak/quest_targetmode.txt` | `quest_targetmodes` | 8 | 15014 b_field candidates (mode/place) [I] |
+| `mission.pak/quest_targettype.txt` | `quest_targettypes` | 30+ | 15008/15014 objective `target` ids (text-aligned qkey↔tt mapping) |
 
 ## 9. Open semantic gaps (priority order)
 
@@ -159,13 +159,16 @@ is a review failure.
    `sub_A723B0` = forwarder to `sub_6317E0` (closed). Remaining: league/
    club feature model (when to EMIT −42/−41) + event200 flag source [I].
 3. **6013 push timing / 8038 reply pairing** — [I], docs/10 live rows.
-4. **15014 content** — ✅ LAYOUT closed (2026-12-17): u16 header (M5
-   "dword" was wrong), record `[u16 a][u32 qkey][u16 b][u16 m][m×14 B][u16 k][k×14 B]`,
-   qkey → client-side title lookup. Remaining = **quest-state model**
-   (per-character active/completed + objective progress) before any real
-   rows can be sent — no NPC→quest assignment exists in the paks (probed:
-   npc/stage/script/ui_mission) → assignment would be DERIVED config.
-5. **6011 field semantics** beyond name/level (feature list ids).
+4. **15014 content + quest state** — ✅ DONE (layout 2026-12-17 morning,
+   state + rows 2026-12-17): u16 header, record `[u16 a][u32 qkey][u16 b][u16
+   m][m×14 B][u16 k][k×14 B]`; migration 003 = `character_quests` +
+   `quest_defs`/`quest_objectives`/`quest_rewards` (DERIVED starter set
+   qkey1–8, global npc0 offer — no NPC→quest map exists in any pak, probed
+   npc/stage/script/ui_mission); 15007/15009/15011/15013/15004 all REAL.
+   Remaining here: objective **progress** tracking (completion is trusted
+   from the client 15011 today) [I].
+5. **6011 field semantics** beyond name/level/points/money (feature list
+   ids; @39/@43/@47/@59/@63/@67/@73 UNVERIFIED-0).
 6. **Inventory/skill lists** — fill from `item_defs`/`skill_defs` once the
    per-character item model is decided (schema already has `items`/`skills`).
 7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — requires the

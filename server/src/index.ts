@@ -32,7 +32,7 @@ export function startServer(config: Config = loadConfig()): RunningServer {
   registerLoginHandlers({ db, autoCreate: process.env.AUTO_CREATE !== "0" });
   registerLobbyHandlers({ db });
   registerMatchHandlers({ db, config });
-  registerQuestHandlers();
+  registerQuestHandlers({ db });
   registerShopHandlers();
   registerCharHandlers({ db });
 

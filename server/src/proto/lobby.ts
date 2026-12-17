@@ -252,15 +252,27 @@ export function build6009Code0(name = "", sub = ""): Uint8Array {
 }
 
 /**
- * S2C 6011 type1 n=0 (87 B) — reader sub_70D5E0 offsets re-derived this round:
- * [u32 1][4×u32 dead][15B name@20][u32 Lv@35 + 8×u32][u16 dead@71][u16@73]
- * [u32 n@75][n×u32 id][u32 tail@79][u32 tail@83] → 87 + 4n
- * (docs/09's former "83+4n" total was off by 4). name → profile+4057.
+ * S2C 6011 type1 n=0 (87 B) — reader sub_70D5E0 offsets:
+ * [u32 1][4×u32 dead][15B name@20][u32 Lv@35][u32@39→+4436][u32@43→+4248]
+ * [u32@47→+4252][u32@51→+3912 points][u32@55→+3916 game money][u32@59→+4256]
+ * [u32@63→+4072][u32@67→+4076][u16 dead@71][u16@73→+4268][u32 n@75]
+ * [n×u32 id][u32 tail@79][u32 tail@83] → 87 + 4n.
+ * name → profile+4057, Lv → +4236, money slots → profile+3912/+3916 (the
+ * same counters 15012 reward type1/type2 accumulate). @39/@43/@47/@59/@63/
+ * @67/@73 semantics UNVERIFIED-0 → 0.
  */
-export function build6011Type1(name: string): Uint8Array {
+export function build6011Type1(
+  name: string,
+  level = 0,
+  points = 0,
+  gameMoney = 0,
+): Uint8Array {
   const out = new Uint8Array(87);
   putU32(out, 0, 1); // type == 1 gate
   out.set(fixed(name, 15), 20);
+  putU32(out, 35, level >>> 0); // → profile+4236 (Lv display)
+  putU32(out, 51, points >>> 0); // → profile+3912 (點數)
+  putU32(out, 55, gameMoney >>> 0); // → profile+3916 (遊戲貨幣)
   putU32(out, 75, 0); // n = 0 — empty feature list (unresolved ids skipped)
   return out;
 }

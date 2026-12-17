@@ -12,8 +12,12 @@ start sequence `6025`→`8014`→`8024`→`8066`→`8070`, conn-B listener
 (pkt10-12, `9002` bind via per-player sys ids, `9006`), inner relay
 `9004`→`9005` with checksum + 3 s dedupe (breaks client re-relay loop),
 `match_history` row on match end + room back to waiting; **M5** breadth —
-quest family `15007/15011/15013/15017` answered with verified empty
-layouts (`15010/15012/15014/15016`), all other conn-A C2S either handled
+quest family `15007/15011/15013/15017` answered (`15010/15012/15014/15016`);
+**quest-state wave (2026-12-17)** upgraded them to real state via
+migration `003_queststate.sql` (`character_quests` + `quest_defs`/
+`quest_objectives`/`quest_rewards` DERIVED starter set, money columns
+`points`/`game_money`/`trophy` feeding 6011 @51/@55 and 15012 grants),
+all other conn-A C2S either handled
 or **safely ignored with a catalog-aware log** (`proto/catalog.ts`,410
 known ops → info, else warn), display defs seeded from client paks
 (`tools/seed_defs.py` → `seed_defs.sql`:6416 items /81 skills Big5→UTF-8);

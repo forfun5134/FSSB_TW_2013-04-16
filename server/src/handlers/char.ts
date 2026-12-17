@@ -142,7 +142,10 @@ export function registerCharHandlers({ db }: { db: Db }): void {
     conn.charId = char.id;
     conn.charName = char.name;
     world.bind(conn.accountId, char.name, conn);
-    conn.send(6011, build6011Type1(char.name));
-    log.info(`${conn.remote} 8038 announce '${name}' → bound char ${char.id} → 6011 type1 (real name) [I]`);
+    // REAL level/points/money → 6011 @35/@51/@55 (migration-003 columns)
+    conn.send(6011, build6011Type1(char.name, char.level, char.points, char.game_money));
+    log.info(
+      `${conn.remote} 8038 announce '${name}' → bound char ${char.id} → 6011 type1 (Lv=${char.level} pts=${char.points}) [I]`,
+    );
   });
 }
