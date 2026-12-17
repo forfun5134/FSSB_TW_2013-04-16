@@ -29,6 +29,15 @@ if state(dword_11B5ED8) != 2 and (dword_11B687C==0 or profile+6744==0):
 Also: `CLogicLayer_Game::sub_A28000` P2P event 7 → forwards `[u16 opcode][…]` to
 **connection A** via `sub_C6E600` (server-bound InterLayer message generated from P2P).
 
+Flag sources (verified): `dword_11B69B0` = TestMode — `sub_727290` reads
+`<cwd>\TestCharData.xml` `root/TestMode` (atoi==1 → 1); **file not shipped → 0 in
+retail**, so the loopback branch above fires for host-role only in practice.
+`profile+6744` = armed by S2C **8066 type 0** (`sub_709670` also stores the net-sys
+dest) or after C2S 8065; conn-B then connects one-shot at stage tick (`sub_6EAD60`
+→ `sub_6E9BA0` → `sub_B0B0A0` → C2S **9002 `[sys20][sys24]`**). The alternate
+8072/`+6745` path uses `sub_B0AEE0` + C2S **9000** hello (needs `+6745≠0 ∧ +6744==0`,
+relay-mode, role 0 — not our flow). Full flag table: `01` §4; P2P conclusion: `08` §9.
+
 ## 3. Receive dispatch
 
 ### 3.1 P2P event 6 → `CLogicLayer_Game::sub_A25300` (vtable slot 63)
@@ -344,5 +353,7 @@ channels. Always disambiguate by channel; `06-packet-catalog.md` tags each entry
    authoritative) — **M8a evidence: relay-only suffices for the score chain**
    (`6702`/`6603`/`6708` all client-computed, server relays + histograms + dedupes);
    `dword_11B687C` still read as the "in game" gate.
-4. P2P transport details (FSP2PNet packet ids, channel 1) — needed only if the server
-   must speak P2P; defer.
+4. P2P transport details (FSP2PNet packet ids, channel 1) — **CLOSED: server never
+   speaks P2P** — RakNet peer registration is unreachable in our flow (6025
+   `sub_A023C0` branch needs `profile+6744==0`; our 8066 type0 arms it — reasoning
+   in `08` §9, flag table in `01` §4).

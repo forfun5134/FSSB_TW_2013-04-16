@@ -113,12 +113,12 @@ Connection B and P2P DO carry the full checksummed inner packet inside their pay
 
 | Flag | Meaning (verified usage) |
 |---|---|
-| `dword_11B687C` | non-zero → `CLogicLayer_Game::sub_A25300` relays every inner packet to the server via 9004; also gates several send paths (`sub_A1A8D0`, `006E76A0`…) *(inferred: "server-relay mode" e.g. observer/anti-cheat server)* |
-| `dword_11B69A8` + `sub_A01000(dword_11B5ED8)` | recorder gate → `sub_A022C0` packet recorder; value 1/2 selects modes |
-| `dword_11B69B0` | =1 (set at line 394949) → local dispatch instead of P2P *(inferred: AI/local-game mode)* |
+| `dword_11B687C` | "server-relay mode" (**no decompile writer** — config-set class, like the half-float flags). ≠0 → `CLogicLayer_Game::sub_A25300` re-wraps **every** inner packet it dispatches (fed by both P2P event 6 and conn-B 9005 arrivals — hence our M4 hash-dedupe) via `sub_B0BD80` → C2S **9004 `[u8 flag=1][u32 GetTickCount][inner]`**; also enables `006E76A0` auto-connect (role 0) and — together with `+6744`≠0 — suppresses `sub_A1A8D0` compose sends. Live value → M8 histogram (1000-band inside 9004 ⇒ on) |
+| `dword_11B69A8` + `sub_A01000(dword_11B5ED8)` | recorder gate → `sub_A022C0` (in `sub_A25300` only when `+6744==0`); at S2C 6025-code0 (`sub_818590`) ≠0 → `sub_A00C90(mode 0 if (+4830==0 ∥ +4760≠0 ∥ +6744≠0 ∥ room-state 5) else 1)` and **RakNet peer registration** (`sub_A023C0` over the room-member list) **only when `A01000==1 && +6744==0`** |
+| `dword_11B69B0` | **TestMode**: `sub_727290` sets =1 when `<cwd>\TestCharData.xml` `root/TestMode` atoi==1 — **file not shipped → 0 live**; =1 forces `sub_A1A8D0` loopback, out-router local dispatch (`sub_A57890` mode 3) and `sub_A452F0` state bytes (`+224=1, +228=0, +233=1`) |
 | `dword_11B5ED8` | state object for `sub_A01000` (0/1/2 = states; 2 blocks `sub_A1A8D0` sends) |
-| profile `+6744` | non-zero → connect connection B at match load (`006E76A0`) |
-| profile `+6745` | checked before `sub_B0AEE0` in `006E76A0` |
+| profile `+6744` | "8066/8065 armed". **=1**: S2C **8066 type 0** handler `sub_709670` (`case 0x1F82` — also stores `[2×u32 ids][16B ip][u16 port]` into net-sys, `+4756`←extra) or after C2S **8065** send (`sub_712F50`/`sub_713080`/`sub_8AD9A0`); **=0**: 8066 negative codes (`T_MSG_*` error) or session resets. Gates: skip `006E76A0` auto-connect (needs `+6745≠0 && +6744==0`), skip 6025 peer registration (needs `==0`), suppress compose (with relay-mode ≠0). Our flow: conn-B connect one-shot at stage tick (`sub_6EAD60`→`sub_6E9BA0`→`sub_B0B0A0` → C2S **9002 `[sys20][sys24]`**) |
+| profile `+6745` | "conn-B dest pending": **=1** via S2C **8072** (`case 0x1F88` → `sub_83CFA0` writes net-sys `+32` ip / `+48` port); `006E76A0` connects via `sub_B0AEE0` → C2S **9000** hello + 12×12 slot grid init (`720895` each; purpose unverified — hash/dedupe candidate) when relay-mode ∧ role 0 ∧ `+6745≠0 ∧ +6744==0`; **unused by our flow** (8066/9002 instead) |
 | `byte_11B13CC` | one-shot guard for `sub_728EC0` (login packet sent once) |
 | `dword_11B6918` | non-zero → auto-login path sends 3407 right after connect (instead of showing the login popup) |
 

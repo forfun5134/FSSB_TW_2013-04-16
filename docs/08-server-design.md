@@ -301,5 +301,14 @@ Superseded in part by `09-message-bodies.md` (hand-decoded bodies):
   `3001`/`3002`/`3004`/`5002` formats closed (`09` §4, M8d/M8e); channel
   user-list sync implemented (full-6007 broadcast on enter/leave — `09`
   6007 row; live-verify tab/v16 echo behavior).
-- Whether P2P (RakNet) negotiation needs server participation beyond address
-  exchange (`05` §3 routing flags `11B69B0`/`11B687C` decide loopback vs P2P).
+- ~~Whether P2P (RakNet) negotiation needs server participation beyond address
+  exchange~~ — **RESOLVED**: no P2P component in our server. RakNet peer registration
+  (`sub_A023C0` over the room-member list, inside S2C 6025-code0 `sub_818590`)
+  requires `dword_11B69A8 ≠ 0 && profile+6744 == 0 && sub_A01000(dword_11B5ED8) == 1`;
+  our S2C **8066 type 0** sets `profile+6744 = 1` (`sub_709670`, `case 0x1F82`) and
+  match-net mode goes passive (`sub_A00C90(…, 0)`), so the branch is **structurally
+  unreachable** — address exchange (the 8066 we already send) + conn-B (C2S **9002**
+  `[sys20][sys24]` hello → `9004`/`9005` relay, `04`) is the complete transport.
+  `11B69B0` = TestMode from `<cwd>\TestCharData.xml` (not shipped → 0); `11B687C` =
+  server-relay wrap (`01` §4). Live check at M8: no UDP peer connections from the
+  client (netstat/PacketLog) while in a match.
