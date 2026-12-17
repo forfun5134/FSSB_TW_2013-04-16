@@ -1,0 +1,101 @@
+# M8 Live Verification Checklist — real TW client vs. our server
+
+Run the actual `FreeStyleU_DEVM.exe` client (HackShield + DirectX; **not**
+possible inside the sandbox — this checklist is for the operator's Windows
+machine). Server code + offline suites are green; everything below is what
+only a live client can prove.
+
+## 0. Setup
+
+```bash
+cd server && bun run src/index.ts     # login 10001, stages 10010-12, conn-B 10002
+bun server/tools/smoke.ts             # must print SMOKE PASS 15/15 first
+```
+
+- DB auto-provisions at `server/data/fssb.db`; accounts are auto-created on
+  first login (`handlers/login.ts`), so any ID/password works.
+- Point the client's server address at this machine (same field you used
+  for prior private-server setups; `game.cfg` holds client options).
+- Server console = the observability surface. Platform HTTP health probes
+  hitting the game ports (`plain len 21576 exceeds max`) are **benign**.
+
+## 1. Login stage → channel
+
+| Step | Client action | Pass evidence (server log / client) |
+|---|---|---|
+| 1.1 | enter ID/password | `login ok '<id>' (account N), token issued` |
+| 1.2 | — | watch **order of `1501` vs `1004`** (open item — note which arrives first) |
+| 1.3 | stage reconnect | `[stage-A:100xx] handshake complete — encrypted` (1003 vs 1023 path noted in docs/09 §2) |
+| 1.4 | channel screen opens | `6008 channel-list tab=N → 6009 code0` when tabs/refresh clicked; **channel list renders** (client-side data + our ack). Empty/stale list = report (6009 carries zeros: name="", v101=0) |
+| 1.5 | pick a channel | direct `6006 enter channel …` → `6007` user list; if an **entrance-pass popup** appears, type anything → `6010 entrance entry=E len=21 → 6009 code0` — then either proceeds (pairing right) or a **「點選[創造角色]」popup** appears (that's S2C 6013 status1 = the no-character gate — also a valid outcome; note which happened) |
+
+## 2. Lobby / room / chat
+
+| Step | Action | Pass evidence |
+|---|---|---|
+| 2.1 | create room | `room #N '<name>' created (stages=)`; client gets 8010 + room record 3002 |
+| 2.2 | occupancy | 6017 burst: client `RoomUserList.log` shows `Update User` / `iChief = %d`; second client sees the slot |
+| 2.3 | second client joins | `joined room #N '<name>' slot=1` + 6017 t1 to peers |
+| 2.4 | room chat (type=3) | sender + others see the 5002 line; `5001 … type=3` in log |
+| 2.5 | general chat (type=0) | channel-wide 5002 visibility |
+| 2.6 | ready → start | `ready (room #N)` → `room #N start accepted` |
+
+## 3. Match (conn-B + inner relay)
+
+| Step | Action | Pass evidence |
+|---|---|---|
+| 3.1 | client connects conn-B | `conn-B handshake complete` ×2 → `conn-B bound account=N room#N (relay on)` |
+| 3.2 | — | 9002 → 9006 binding; **9000 hello should NOT appear** (our flow = 8066→6744 one-shot 9002 path, docs/05 §2) |
+| 3.3 | in-match play | 9004/9005 relay both ways; dedupe: identical inner re-relayed within 3 s is dropped |
+| 3.4 | score a goal | **score chain**: 6702 goal → 6603 score sync → 6708 snapshot — client scoreboard updates (offline RE confirmed chain; live visual = the proof) |
+| 3.5 | match ends | `match room#N ended (all conn-B closed); inner opcodes [op:n,…]` — **copy this histogram** (peaks expected: 9039/9024/9007 + a 1000-band cluster) |
+| 3.6 | P2P check | **no peer-directed UDP** should leave the client (8066 type0 sets 6744 → RakNet peer-reg unreachable, docs/08 §9). Watch OS firewall for any UDP from the client during match — present = report |
+| 3.7 | 1200 check | **no 1200 traffic** expected (client never composes it; absent = correct, docs/01 §4) |
+| 3.8 | disconnect mid-match | close one client → `conn-B left (account N)` → match ends when all leave; **no server crash**, no abortMatch expected |
+
+## 4. Quest / mission / shops (new handlers — verify logs fire)
+
+| Step | Action | Pass evidence |
+|---|---|---|
+| 4.1 | accept a mission (if UI reachable) | `button_msg_accept` → `quest C2S 15007 → 15010`; `button_msg_yes` → `15009 key=(A,B) → 15008 state (16 B)` |
+| 4.2 | after any 15010 | follow-up `15015 state-echo (no reply expected)` (auto-send; only when stage-gate `dword_11B680C` is on — **absence is not a failure**) |
+| 4.3 | leave a room | possible `quest C2S 15004 (refresh) → 15014 list-empty` (inferred pairing — note if it fires) |
+| 4.4 | open item/skill shop | 6061 → 6062 + 6066; 6101 → 6102 (catalog opens, M7a) |
+| 4.5 | view own features | `6012 feature query → 6011 type1 n=0 (name=…)` |
+| 4.6 | buy/undress attempts | safe-ignored logs (6069/6073 unanswered = known-open, not a failure) |
+
+## 5. Log-line quick index (grep targets)
+
+```
+login ok                       → auth path
+handshake complete             → stage / conn-B encrypted
+6008 channel-list / 6010 entrance / 6012 feature   → new query replies
+room #N created / joined / start accepted / ready   → room lifecycle
+match start room# → conn-B 127.0.0.1:10002         → 8066 dispatch
+conn-B bound account=          → 9002→9006 binding
+inner opcodes [...]            → end-of-match histogram (capture!)
+match room#N ended             → relay teardown
+quest C2S                      → gated quest family (gate-off = silent)
+plain len ... exceeds max      → platform HTTP probes (benign)
+```
+
+## 6. Known-open items (report, don't panic)
+
+1. **1501 vs 1004 order** — record which the client processes first.
+2. **Channel list content** — 6009 code0 carries zeros; if the screen shows
+   an empty/stale list, that's the known limitation (no channel data model).
+3. **6010 pairing** — 6009-code0 vs 6013-创角 prompt: note which reply the
+   client acts on (log line `6010 entrance …` identifies the moment).
+4. **In-match iChief=1 TeamMemberInfo / equipment avatars (n>0)** — deferred
+   (M8e shipped iChief=0, n=0).
+5. **Leaver layer-switch confirmation**, **half-float mode capture**
+   (byte-for-byte relay — if the client renders half-float, no server code
+   changes), **score-chain visual** (§3.4).
+6. **Shop buy flows** (6069 → 6070, 6073) — safe-ignored pending RE.
+
+## 7. M8 pass criteria
+
+Client completes: **login → channel → lobby → room (2 clients) → match
+start → in-match relay + score → match end → back to lobby**, without hang
+or crash, with §5 log lines present and the §3.5 histogram captured. Any
+deviation = attach the server log excerpt + which checklist row it maps to.

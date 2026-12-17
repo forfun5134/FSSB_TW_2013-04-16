@@ -54,6 +54,30 @@ export function buildQuestNpcListEmpty(): Uint8Array {
   return new Uint8Array(4); // n = 0 records
 }
 
+/**
+ * S2C 15008 — quest state reply to C2S 15009 [u16 keyA][u32 keyB]
+ * (client `sub_A6F3E0`, pump case 15008; RE'd 2026-12-16):
+ *   [u32 status==0][u16 keyA][u32 keyB][u16 v44][u16 n1]
+ *   [n1 × (u16 v38, u32 v35, f32 v37, f32 v34)]      ← objective rows (12 B)
+ *   [u16 n2]
+ *   [n2 × (u16 v28, u32 v31, u32 v29, u32 v32)]       ← reward rows (14 B)
+ * total = 16 + 12·n1 + 14·n2. status≠0 ⇒ handler reads nothing (inert).
+ * Trigger: Mission panel `button_msg_yes` → sub_5F4A70 (mirrors
+ * `button_msg_accept` → 15007). Minimal success = 16 B: creates/updates the
+ * (keyA,keyB) record with empty tables — mission UI refreshes, no data
+ * applied (no quest state exists server-side yet).
+ */
+export function build15008State(keyA: number, keyB: number): Uint8Array {
+  const out = new Uint8Array(16);
+  putU32(out, 0, 0); // status 0
+  putU16(out, 4, keyA & 0xffff);
+  putU32(out, 6, keyB >>> 0);
+  putU16(out, 10, 0); // v44 → stored @elem+30 on record create
+  putU16(out, 12, 0); // n1 = 0 objective rows
+  putU16(out, 14, 0); // n2 = 0 reward rows
+  return out;
+}
+
 /** S2C 15016 — single quest update, id 0 ⇒ lookup miss ⇒ no-op. */
 export function buildQuestUpdateEmpty(): Uint8Array {
   const out = new Uint8Array(6);

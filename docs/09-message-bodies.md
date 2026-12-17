@@ -217,7 +217,7 @@ the `08` open item.
 | 5001 | `[u32 chatType][u32 len][text len+1 B]`; optional 15 B block between type and len when caller passes one **[V]** | `sub_5E8D70` — chat send (text sanitized to 1024) |
 | 5031 | `[15 B charname@4057][101 B text][u32 target]` = 120 B **[V]** | `sub_5E8BC0` — whisper |
 | 5033 | `[u32]` **[V]** | `sub_5E9060` |
-| 15004 / 15009 / 15015 | `[]` / `[u16][u32]` / `[u32]` **[V]** | `03` §5.4 |
+| 15004 / 15009 / 15015 | `[]` / `[u16][u32]` / `[u32]` **[V]** | `03` §5.4; replies RE'd 2026-12-16: 15004→`15014` list-empty (inferred), 15009→`15008` state (verified), 15015 = no reply (state echo) |
 | **6061** | `[u32 kind]` (kind 0 = MyItemShop `button_item`, 1 = ItemShop `button_myitem`) **[V]** | MyItem/inventory request → **M7a server answer:** `6062` ack + `6066` empty list (see S2C rows) |
 | **6101** | **empty** **[V]** | `button_skill` / `button_myskill` → skill panel request → **M7a server answer:** `6102 [u32 0]` |
 | **8724** | `[u8 want]` **[V]** (M7b) | `sub_5EE370` @258045 — owner match-config toggle: `(profile+5308 + want + 2) % 2` → 0 = time system / 1 = score system; gated `profile+6864 == 1` (room owner). **M7b server:** rebroadcasts `8725` + `8727` to the room |
@@ -314,6 +314,7 @@ v111 == 4  (list refresh variant — group-scoped)
 
 | op | layout | notes |
 |---|---|---|
+| 15008 | `[u32 0][u16 keyA][u32 keyB][u16 v44][u16 n1][n1×(u16,u32,f32,f32)][u16 n2][n2×(u16,u32,u32,u32)]` = **16+12n1+14n2 B** **[V]** (RE 2026-12-16) | recv pump `case 15008` → `sub_A6F3E0`: status0 → quest-key (keyA,keyB) lookup `sub_AD64B0` (miss ⇒ create `CDataMyQuest`, key → +4/+8, v44 → +30); objective rows → `sub_AD4F00` (u16+u32+2×f32); reward rows → `sub_AD4FA0` (u16+3×u32); status≠0 ⇒ reads nothing (inert). **Reply to C2S 15009** (Mission `button_msg_yes`) |
 | 15010 | `[u32 type==0][u16 questId][u32 param]` = **10 B packed** (param read unaligned @6); other types ignored **[V]** (M8e fix) | recv pump `sub_A60CD0` `case 15010` → `sub_A70070` redirect → comp62 `sub_5ECE70` `case 0x3AA2` → **`sub_5F4970`** (NOT `sub_A6FAA0` — M5 attribution corrected; `sub_A72340` does not exist in the export). Gate `dword_11B680C` (stage-gate); type0 → quest-mgr **erase entry (questId, param)** (`sub_AD6340` — vector remove by elem+4/+8 match) + `sub_5F4B70` which, if `comp62+2264 ≠ 0`, **auto-sends C2S `15015 [u32]`** back; then (type or not) shows comp66. **M5 server answer (14 B zeros)** still parses: type0, questId=0, param=0 → erase misses, extra 4 B ignored; expect the 15015 echo |
 | 15012 | `[u32 type==0][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]` **[V]** (M8e full) | recv pump `case 15012` → **`sub_A6FAA0`** directly (sole caller). v30/v31 = quest key `(u16, u32)` looked up via `sub_AD64B0` (elem+4/+8) — **miss ⇒ whole handler aborts (pure no-op)**; v32 is read and **never used** (skip field) — the M8e "v31/v32" answer: v31 = key param stored/erased, v32 = dead. n>0 rows: 14 B each `[u16 type][u32 x][u32 y][u32 amount]` stored via `sub_AD4FA0`; amount>0 accumulates into **profile +3912/+3916/+3920** (dwords `v27[624..626]`, base = profile+1416) for type 1/2/4 — the same +3912/+3916 slots 6011 writes, then quest name → `T_MSG_QUEST_12` popup + comp66 show. **M5 server answer:** 14 B all-zero → lookup (0,0) misses ⇒ nothing applied |
 | 15014 | `[u32 n][n × {u16, u32, u16, u16 m, m × (28 B sub-record …)}]` **[P]** *(M5 fix: header is a **dword** count — `v43 = *a2`, `Src = a2+1` (+4 B); `u16` reading it also works for n<65536)* | `sub_A6EDE0` — NPC quest list (gated by `dword_11B680C`, the stage-gate flag). **M5 server answer:** `[u32 0]` (4 B, empty list) |
@@ -323,9 +324,15 @@ v111 == 4  (list refresh variant — group-scoped)
 fns fixed):** C2S `15007`→`15010` (`sub_A6F920` → client `sub_5F4970`),
 `15011`→`15012` (`sub_A6FEF0` → client `sub_A6FAA0`), `15013`→`15014`
 (`sub_A6F310` → `sub_A6EDE0`), `15017`→`15016` (`sub_A700C0` → `sub_A6EBF0`).
-Gated/debug C2S `15004`/`15009`/`15015` (stage-gate flag) and
-`15018`–`15020` (debug chat `"%d %d %f"`) are safely ignored with an
-info log — their reply opcodes (`15008`/`15021`) are not RE-verified yet.
+Gated C2S `15004`/`15009`/`15015` (stage-gate flag `dword_11B680C`) and
+debug chat `15018`–`15020` — replies **RE'd 2026-12-16**:
+`15004` (empty; fired from the `sub_81AE40` room-state path via
+`sub_5F4750`) → **`15014` list-empty** (pairing inferred — logged);
+`15009` `[u16 keyA][u32 keyB]` (Mission `button_msg_yes` → `sub_5F4A70`)
+→ **`15008` state** (layout row below; key echoed, both tables empty);
+`15015` = fire-and-forget state echo, **no reply** (logged);
+`15021` = pure console echo of `15018`–`15020` (`[cheat] Quest Cheat
+OK/Failed!!`, no state) — never sent by us.
 **M8e:** `15015` is additionally *auto-sent by the client* right after it
 processes a `15010` (`sub_5F4B70`, when `comp62+2264 ≠ 0`) — expect it as a
 follow-up to our 15010, not only as a manual gated send.
@@ -527,5 +534,5 @@ on `6046` cancel / conn-B drain).
   plus `6708` state snapshot with scores first; layouts in `05` §3.5) —
   confirm via the inner histogram on a live match (M8), remaining shop-band
   actions (`6069` undress → `6070`, `6073`, buy flows — safe-ignored
-  with log), `15008`/`15021` formats, leaver layer-switch confirmation
+  with log), leaver layer-switch confirmation
   on a live client.

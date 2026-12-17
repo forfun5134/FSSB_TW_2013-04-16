@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { migrate, openDb } from "../src/db/sqlite";
 import { KNOWN_C2S, KNOWN_INNER } from "../src/proto/catalog";
 import {
+  build15008State,
   buildQuestNpcListEmpty,
   buildQuestRewardEmpty,
   buildQuestUpdateEmpty,
@@ -67,6 +68,17 @@ describe("quest builders (docs/09 §3)", () => {
     expect(b.length).toBe(6);
     expect(u32(b, 0)).toBe(0);
     expect(u16(b, 4)).toBe(0);
+  });
+
+  test("15008 state: 16 B, key echoed, both tables empty (RE 2026-12-16)", () => {
+    const b = build15008State(0x1234, 0xdeadbeef);
+    expect(b.length).toBe(16);
+    expect(u32(b, 0)).toBe(0); // status 0
+    expect(u16(b, 4)).toBe(0x1234); // keyA
+    expect(u32(b, 6)).toBe(0xdeadbeef); // keyB
+    expect(u16(b, 10)).toBe(0); // v44
+    expect(u16(b, 12)).toBe(0); // n1 objectives
+    expect(u16(b, 14)).toBe(0); // n2 rewards
   });
 });
 
@@ -175,6 +187,25 @@ describe("quest C2S → safe replies (integration)", () => {
       const q4 = await c.reader.readEncrypted(c.codec);
       expect(q4.op).toBe(15012);
       expect(q4.payload.length).toBe(14);
+
+      // 15009 → 15008 state (16 B, key echoed — RE 2026-12-16)
+      const ask = new Uint8Array([7, 0, 0xe8, 0x03, 0, 0]); // keyA=7, keyB=1000
+      c.write(c.codec.encodeC2S(15009, ask));
+      const q5 = await c.reader.readEncrypted(c.codec);
+      expect(q5.op).toBe(15008);
+      expect(q5.payload.length).toBe(16);
+      expect(u32(q5.payload, 0)).toBe(0); // status 0
+      expect(u16(q5.payload, 4)).toBe(7); // keyA echoed
+      expect(u32(q5.payload, 6)).toBe(1000); // keyB echoed
+      expect(u16(q5.payload, 12)).toBe(0); // n1 = 0
+      expect(u16(q5.payload, 14)).toBe(0); // n2 = 0
+
+      // 15004 (empty refresh) → 15014 list-empty (pairing inferred)
+      c.write(c.codec.encodeC2S(15004, new Uint8Array(0)));
+      const q6 = await c.reader.readEncrypted(c.codec);
+      expect(q6.op).toBe(15014);
+      expect(q6.payload.length).toBe(4);
+      expect(u32(q6.payload, 0)).toBe(0);
     } finally {
       c?.end();
       server.close();
