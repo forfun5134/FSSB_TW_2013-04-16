@@ -124,7 +124,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8037 status0 `?` fields ×3 | 0 | UNVERIFIED-0 — `sub_665170` only stores them; semantics open (flagged in `proto/char.ts`) |
 | 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
 | 6011 feature n | 0 | no char-feature model — open (name/level are REAL now) |
-| 6009 sub/v101 | 0 | semantics of the 16 B sub-string + trailing u32 not RE'd — UNVERIFIED-0 |
+| 6009 sub/v101 | 0 | −42 path: `strcpy(this+304, [16B@19][15B@4])` + `this+320 = u32@35` then event200 passes both to `sub_5A7D80` — i.e. @19 is the string HEAD, not an opaque sub-field; exact per-status semantics (which statuses carry which role) still UNVERIFIED-0 |
 
 **Rule of thumb going forward:** any new handler must classify every field
 it emits with a tag from this document's legend; a bare `0` without a tag
@@ -150,8 +150,14 @@ is a review failure.
    bands fit, exact real-server values unknowable from assets). Remaining
    sub-gaps: tabs 1-3 have no channel data (honest empty), 6010 server-reject
    signal to the client undocumented [I], 6007 u16@61/@64/@65/u32@66/70/74
-   UNVERIFIED-0, `sub_A723B0` (15402 Logic reader) unread.
-2. **6009 −42/−41 201 B record layout** (league/club profiles) — RE next.
+   UNVERIFIED-0.
+2. **6009 −42/−41 201 B record** — ✅ LAYOUT RE'd (2026-12-17): header
+   `[u32 −42/−41][15B@4][16B@19][u32@35]` + **201 B null-terminated Big5
+   string @39** (comp19 notice text); −42 → event200 → `sub_5E9130` →
+   C2S 6121; −41 → comp51 buttons on; Logic `sub_A72440` mirrors (default
+   path sends 6121 via `sub_C6E650(32118, 6121, …)`); 15402 Logic reader
+   `sub_A723B0` = forwarder to `sub_6317E0` (closed). Remaining: league/
+   club feature model (when to EMIT −42/−41) + event200 flag source [I].
 3. **6013 push timing / 8038 reply pairing** — [I], docs/10 live rows.
 4. **15014 28 B quest rows** — record layout RE'd; fill from `quest_*` tables.
 5. **6011 field semantics** beyond name/level (feature list ids).
