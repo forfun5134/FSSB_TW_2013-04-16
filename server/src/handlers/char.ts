@@ -112,7 +112,7 @@ export function registerCharHandlers({ db }: { db: Db }): void {
 
     conn.send(
       8037,
-      build8037State({ id: char.id, typeId, slot: req.slot, appearance: req.p.slice(0, 9) }),
+      build8037State({ id: char.id, appearance: req.p.slice(0, 9) }),
     );
     log.info(
       `${conn.remote} 8036 create '${name}' ok (char ${char.id}, type ${typeId}, slot ${req.slot}) → 8037 status0`,

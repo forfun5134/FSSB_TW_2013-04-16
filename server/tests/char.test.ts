@@ -90,13 +90,16 @@ describe("char builders/parsers (docs/09 §3.2)", () => {
     expect(req.pos).toBe(0);
   });
 
-  test("8037 status0: 124 B, id/type/slot + real appearance pairs", () => {
-    const b = build8037State({ id: 42, typeId: 307, slot: 1, appearance: [11, 22, 33] });
+  test("8037 status0: 124 B, charactertype/skincolor/height/weight + pairs", () => {
+    const b = build8037State({ id: 42, appearance: [11, 22, 33] });
     expect(b.length).toBe(124);
     expect(u32(b, 0)).toBe(42); // char id
-    expect(u32(b, 4)).toBe(307); // type id
-    expect(u32(b, 8)).toBe(1); // slot
-    expect(u32(b, 20)).toBe(0); // exp % — new character (real 0%)
+    expect(u32(b, 4)).toBe(22); // charactertype = p[1] (RE: text_charactertype)
+    expect(u32(b, 8)).toBe(33); // skincolor = p[2] (RE: text_skincolor)
+    expect(u32(b, 12)).toBe(170); // height min cm (CreateChar_1 preset)
+    expect(u32(b, 16)).toBe(190); // height max cm (else-template preset)
+    expect(u32(b, 20)).toBe(180); // height cm — p[3] absent → config default
+    expect(u32(b, 24)).toBe(70); // weight kg — config default [V]
     expect(u32(b, 28)).toBe(11); // customize pair 0 = real appearance param
     expect(u32(b, 32)).toBe(0); // empty stack
     expect(u32(b, 36)).toBe(22);
@@ -172,9 +175,13 @@ describe("char creation over the wire (integration)", () => {
       const ack = await expectOp(c, 8037);
       expect(ack.length).toBe(124);
       expect(u32(ack, 0)).toBeGreaterThan(0); // db char id (real)
-      expect(u32(ack, 4)).toBe(308); // type id from the request
+      expect(u32(ack, 4)).toBe(7); // charactertype = p[1] (RE: text_charactertype)
+      expect(u32(ack, 8)).toBe(7); // skincolor = p[2] (RE: text_skincolor)
+      expect(u32(ack, 12)).toBe(170); // height min (CreateChar_1 preset)
+      expect(u32(ack, 16)).toBe(190); // height max (else-template preset)
+      expect(u32(ack, 20)).toBe(180); // height cm — p[3]=0 → config default [I]
+      expect(u32(ack, 24)).toBe(70); // weight kg — config default [V]
       expect(u32(ack, 28)).toBe(7); // appearance param echoed into slot 0
-      expect(u32(ack, 20)).toBe(0); // new char = 0% (real initial state)
 
       // duplicate → status2 code -1 (T_MSG_CHAR_012)
       c.write(c.codec.encodeC2S(8036, make8036("Hero01")));

@@ -38,7 +38,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 |---|---|---|---|---|
 | 15001 | C2S | credentials (magic + login id + password) | REAL-REQ | [V] docs/09 §1 |
 | 1501 | S2C | auth result 0/1 | DERIVED (password verify) | [V] |
-| 1004 | S2C | session bootstrap: status, 21 B token, config k/v pairs | REAL-DB (token, account) — `count N` = HONEST-0 (no server config pairs yet) | [V] docs/09 §1; N>0 = future real config |
+| 1004 | S2C | session bootstrap: status, 21 B token, config k/v pairs + **37 B stage blob** (RE'd 2026-12-17: 32 B court atlas = profile[1887+2k] pairs + mode profile[1190] + stage entry `[0][1][1][0][0]` — @16 of the blob must be 0, old [0,1,0,0,0] caused the mode-2 bug, fixed) | REAL-DB (token, account) + REAL court atlas (`court_ground_ad` p01..p10 pairs, keys 0..9 = court slot; N=10) | [V] docs/09 §1; stage-entry byte16 fix = correctness patch |
 | 3407/3408 | C2S/S2C | file-verification cursor → empty ack | HONEST-0 (no file manifest served) | [V] |
 | 20001/20002 | S2C/C2S | error.log upload — discarded | NONE-POSSIBLE (telemetry) | [V] log-only |
 
@@ -49,15 +49,15 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 1003/1023 | C2S | stage entry: P blob + token/password; `charName @70,15` echoes client profile+4057 | REAL-REQ (validated), **db character overrides** the echoed name | [V] docs/09 §2; override = server-authoritative choice |
 | 6013 | S2C | create-character gate `T_MSG_CHAR_002` (pushed after 1004 when account has no character) | REAL-DB (absence of row) | **[I] push timing — live-verify** |
 | 8036 | C2S | **create character** 73 B: cmd, slot, 15 B name, 12 appearance/type params, pos | REAL-REQ — stored verbatim into `characters.appearance` JSON | [V] sender `sub_664730` |
-| 8037 | S2C | create reply: status 0 = 124 B state (db id, type id, slot, appearance pairs, exp% 0 = genuine new char; three `?` fields = UNVERIFIED-0) / status 2 = −1 dup, −3 banned word, −4 symbol | REAL-DB + REAL-REQ; banned list = **ASSET** (`curse.pak` → `banned_words`, 609 unique) | [V] reader `sub_665170`; field `?`s flagged |
+| 8037 | S2C | create reply: status 0 = 124 B state — **all fields RE'd 2026-12-17** (id@0 [I], charactertype@4, skincolor@8, height MIN/MAX@12/16, height@20, weight@24=70 [V], exp%@28 genuine 0, 12 customize pairs byte472+20j — docs/09 row has the full map) / status 2 = −1 dup, −3 banned word, −4 symbol | REAL-DB + REAL-REQ; banned list = **ASSET** (`curse.pak` → `banned_words`, 609 unique) | [V] reader `sub_665170`; no mystery fields remain |
 | 8038 | C2S | announce current char name (15 B) | REAL-REQ | [V] sender `sub_623B20` |
 | 8038 reply | S2C | rebind session → push 6011 with real db name | REAL-DB | **[I] pairing — live-verify** |
 | 6009 | S2C | channel-list reply code0 39 B `[0][15B name][16B sub][u32]` — carries the **real character name** (was empty) | REAL-DB (`conn.charName`) | name slot [V]; pairing 6008/6010→6009 [V]/[I] |
-| 6011 | S2C | char-features type1 87 B: name@20, Lv@35→+4236, points@51→+3912, money@55→+3916 | REAL-DB (name, level, points, money — quest-state wave 2026-12-17; level schema default 1 = genuine start, points default 15000 = T_MSG_ITEM_092 evidence); feature list n = HONEST-0 (no feature model — **open**) | [V] layout; @39/@43/@47/@59/@63/@67/@73 UNVERIFIED-0 |
+| 6011 | S2C | char-features type1 87 B — ALL fields RE'd 2026-12-17 (reader `sub_70D5E0`): @4/8/12/16 dead; @20 name; @35→+4236; @39→+4436; @43→+4248 dropdown gate (sole writer, keep 0 [I]); @47→+4252; @51→+3912; @55→+3916 money; @59→+4256; @63→+4072 [V]; @67→+4076 FaceID (`sub_B14160`, gate `sub_61B360`: contains && +4252∈{1,2}); u16@71 dead; u16@73→+4268 PCBang; **n@75 = REAL-REQ account-item list (n=0 honest)**; tail→+4240/+4244 | REAL-DB (name, level, points, money — quest-state wave 2026-12-17; level schema default 1 = genuine start, points default 15000 = T_MSG_ITEM_092 evidence); feature n = HONEST-0 (no feature model — **open**) | [V] layout; all former UNVERIFIED-0 markers closed by RE |
 | 6201 | C2S | alt create (8 B, no name) — special-char create; **Lv16+ rule** + fixed asset name (see below) | REAL-DB (max level, `special_chars` from `specialcharacter_info.pak`) | shipped (special wave 2026-12-17) |
 | 8716→8717 | C2S/S2C | group request → **team list** `[u16 0][u32 n]` + n×39 B (teamId + 33 B name) | **ASSET** (`teamstring.bml` → `special_teams`, 39 rows); group→team filter not derivable → all teams [I] | shipped |
-| 8053→8052 | C2S/S2C | empty list request → **char slots** 12 + 55n B; **E@35 = face_id** (client map → sp_text TEXT1/CharName chain RE'd), token[0..3] = face_id (8043 echo), state 0 selectable; A/C/D/F underivable → 0 | **ASSET** (`special_chars`: characterstring.bml + special_text.txt, 104 rows) | shipped |
-| 8043→8044 | C2S/S2C | slot select (23 B token echo) → 104 B state `[0][13×0][12×0]` + face_id remembered for 6201 | REAL-REQ (token); 8044 detail/ability fields have no asset source → 0 [V] | shipped (honest zeros) |
+| 8053→8052 | C2S/S2C | empty list request → **char slots** 12 + **54n** B (wire stride = reader `sub_668E70` Src 4+23+4+4+4+14+1 — the old 55 B was the padded struct size and **misaligned record 2+**; fixed 2026-12-17); **E@35 = face_id** (client map → sp_text TEXT1/CharName chain RE'd), token[0..3] = face_id (8043 echo), state@53 0 selectable; A/C/D/F write-only [V]; F[0] low byte = select gate (≠2 → allow) | **ASSET** (`special_chars`: characterstring.bml + special_text.txt, 104 rows) | shipped (stride fixed) |
+| 8043→8044 | C2S/S2C | slot select (23 B token echo) → 104 B state `[0][13×0][12×0]` + face_id remembered for 6201; **RE'd 2026-12-17**: 13 detail fields = write-only on Special1 (no reader anywhere in class) [V]; 12 abilities = Special1 stat panel `sub_66B840` family (run/jump/str/pass/dribble/rebound/block/steal/2pt/3pt/drive/close @byte388+8i, max dword **hardcoded 100**, display `value/10 "." value%10`) — **values = playernote data, `SNSD_PLAYERNOTE.txt` absent from all paks** → 0 (shows 0.0) [V] | REAL-REQ (token); ability values underivable (no asset) | shipped (honest zeros) |
 | 8051 | C2S | team page `[u16 key][u16 group]` | REAL-REQ (logged) | no-reply [I] |
 | 6201 reply | S2C | 8037: status2 **−6** (max level <16, T_MSG_CHAR_046) / status2 **1** (no 8043 selection) [V] / status0 create with fixed Big5 `char_name`, next free slot, pos 6, appearance 0 (model fixed client-side) | REAL-DB + **ASSET** name | shipped |
 | 8054/8502/8504/8506/8508/8503/8507/8509 | S2C | `CreateChar_Special1` 8054 (no reader located) + **PCBang** create variants (8502/8504/8506/8508 C2S / 8503/8507/8509 S2C) | not implemented | open (PCBang needs PCBang-create RE) |
@@ -125,21 +125,21 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 
 | Where | Zero | Why it is honest (or flagged) |
 |---|---|---|
-| 1004 `count N` | 0 | no server config pairs defined yet — HONEST-0; when config exists, fill with real k/v (RE: `profile[1887+2·key]`) |
+| 1004 `count N` | 0 | **no longer zero** — ship-side update 2026-12-17: N = 10 REAL court-atlas pairs (`court_ground_ad` p01..p10 → profile[1887+2k], key<10 rule) + the 37 B stage blob RE'd (docs/09 §S2C 1004). Generic config pairs beyond key 9 still unmodeled → if N grows past the atlas, keep HONEST-0 for unknown keys |
 | 3408 | empty | no file manifest served (client accepts; docs/09 §1) |
-| 6066 record fields @52/@56, rec0, @88 | 0 | UNVERIFIED-0 — renderer (`sub_74C330`) never reads them; the Item-layer variant reads rec0 as v6[0] (semantics open) |
-| 6066 type@84 = −1, k = 0, state = 0 | −1/0 | type-id mapping (0/20/957/4100–4200 special tables) not derivable from assets → −1 = info panel hidden (render-verified clean path); no stat-line source → k=0; unequipped bag item → state 0 [I] |
+| 6066 record fields @52/@56, rec0, @88 | 0 | RE'd 2026-12-17 (renderer `sub_74C330` full read audit): **rec0 = item INSTANCE id** (click `button_itemlock` → cmd28 lock carries rec0 = our `character_items` rowid; feed gate `rec0 ∈ (−10,0)` = synthetic negatives) — REAL-DB shipped; **@52/@88 = never read on this path** [V]; **@56 = item-lock flag** (read `*((_WORD*)v162+32)` @411725 → button badge case1 `dword_11B68FC` → `button_itemlock_%d` vs `button_sell_%d`) — shipped 0 (badge 0 → dead branch, visually identical) |
+| 6066 type@84 = −1, k = 0, state = 0 | −1/0 | type-id mapping (0/20/957/4100–4200 special tables) not derivable from assets → −1 = info panel hidden (render-verified clean path); no stat-line source → k=0 (type0 stat rows read v162[j+27]/[j+39] but only for 3001401/3001411/957/4100..4200 types); unequipped bag item → state 0 [I]; Item-layer variant (`sub_AF63A0`, 188 B) reads only rec0/name/type-0 rows — docs/06:662 conflict stands (our reply = MyItem shape, only sent in reply to 6061) |
 | 6116 nCounts/3×u16 = 0 | 0 | no skill-point/slot economy modeled (honest); totalOwned/m/records REAL from `character_skills` |
 | 6070 = `[u32 −1]` | terminator | honest: no equip/use action can emit a real event yet (event stream parser `sub_74B5C0` re'd: mode/u32 TLV until −1) |
 | 6102 = `[u32 0]` | status | correct-by-design: packet carries NO list (4 readers verified) |
 | 15016 | id 0 | quest update has no content source — HONEST-0 no-op (15010/15012/15014 now REAL via migration 003) |
-| 8037 status0 `?` fields ×3 | 0 | UNVERIFIED-0 — `sub_665170` only stores them; semantics open (flagged in `proto/char.ts`) |
+| 8037 status0 `?` fields ×3 | 0 | **RE'd 2026-12-17** (reader `sub_665170` else-branch @312341): **all seven fields now sourced** — @0=id [I], @4=charactertype 1..5, @8=skincolor, @12=height MIN, @16=height MAX (180/190 template), @20=height cm, @24=weight 70 [V] (client `CUICharEditInfo::applyInfo` hardcodes); pairs byte472+20j = per-slot appearance (slot15 = height). None of @0..@24 is a mystery field anymore (the old "×3 ?" row referred to the label-less tail — now closed) |
 | 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
 | 6011 feature n | 0 | no char-feature model — open (name/level are REAL now) |
 | 6009 sub/v101 | 0 | −42 path: `strcpy(this+304, [16B@19][15B@4])` + `this+320 = u32@35` then event200 passes both to `sub_5A7D80` — i.e. @19 is the string HEAD, not an opaque sub-field; exact per-status semantics (which statuses carry which role) still UNVERIFIED-0 |
-| 8052 A@0 / C@27 / D@31 / 7×u16 F | 0 | UNVERIFIED-0 — the Special1 renderers (`sub_66A940`/`sub_66BBF0`/`sub_66B840`) only read E@35, state@54 and echo the 23 B token; A/C/D/F never read on this path (semantics open) |
-| 8052 state@54 = 0 | 0 | [I] all slots selectable — account ownership of specials is not modeled (1 would show T_INFO_CHANGE_CHARACTER_02 on click) |
-| 8044 13×u32 + 12×u32 | 0 | UNVERIFIED-0/underivable — the 13 store into detail fields (this+79..96, no reader RE'd) and the 12 are ability-style values with a client-hardcoded max of 100; **no asset source exists** (`SNSD_PLAYERNOTE.txt` is absent from all paks; only `ui_game.pak/ui_playernote.bml` template) |
+| 8052 A@0 / C@27 / D@31 / 7×u16 F | 0 | **RE'd 2026-12-17 — write-only [V]** (grep of the whole `CreateChar_Special1` span: only `sub_668E70` stores them; the renderers read E/state and echo the 23 B token only). Exception: **F[0] low byte = select gate** — `sub_668200`'s caller at313479 sends8043 only when `byte(record+40 struct) ≠ 2` → 0 = selectable. Wire stride corrected 55→54 B this pass (see §6 8052 row) |
+| 8052 state@53 = 0 | 0 | [I] all slots selectable — account ownership of specials is not modeled (1 would show T_INFO_CHANGE_CHARACTER_02 on click; state offset = 53 on the 54 B wire record, 54 in the padded struct) |
+| 8044 13×u32 + 12×u32 | 0 | **RE'd 2026-12-17**: the 13 detail fields (a2[1..13] → this+79..90,96 = byte316..352 + byte384) are **write-only** — no reader anywhere in `CreateChar_Special1` [V]; the 12 values = the Special1 stat-panel abilities (`sub_66B840` family, byte388+8i, max dword **hardcoded 100**, rendered `value/10 "." value%10` + gauge; binding order run, jump, str, pass, dribble, rebound, block, steal, 2point, 3point, drive, close). Values = per-char playernote data; **`SNSD_PLAYERNOTE.txt` absent from all paks** (only `ui_game.pak/ui_playernote.bml` template) → no source → 0 (displays 0.0) [V] |
 | 8717 u16@4 (B field) | 0 | [V] flows into the auto-sent C2S 8051, which we do not interpret; teamId@0 + 33 B name are REAL from teamstring.bml |
 | 6201 appearance = 0 | 0 | special models are fixed client-side via the FaceID map — customize/appearance params have no asset source (documented in handlers/special.ts) |
 
@@ -187,15 +187,21 @@ is a review failure.
    npc/stage/script/ui_mission); 15007/15009/15011/15013/15004 all REAL.
    Remaining here: objective **progress** tracking (completion is trusted
    from the client 15011 today) [I].
-5. **6011 field semantics** beyond name/level/points/money (feature list
-   ids; @39/@43/@47/@59/@63/@67/@73 UNVERIFIED-0).
+5. **6011 field semantics** — ✅ DONE (RE 2026-12-17, reader `sub_70D5E0`
+   full head decode): dead @4/8/12/16, name@20, @35→+4236, @39→+4436,
+   @43→+4248 dropdown gate (keep 0 [I]), @47→+4252, @51→+3912, @55→+3916,
+   @59→+4256, @63→+4072 [V], @67→+4076 FaceID (gate +4252∈{1,2}),
+   u16@71 dead, u16@73→+4268 PCBang, n@75 account-item list (n=0 honest),
+   tail→+4240/+4244. Remaining: the n=75 account-item LIST content [open].
 6. **Inventory/skill lists** — ✅ DONE (inventory wave 2026-12-17): migration
    004 `character_items`/`character_skills` (DERIVED starters, granted at
    create + backfill), 6066 real records (39 B shape, renderer-verified
    semantics), 6113→6116 / 6115→6114 real lists, 6117→6118 no-op ack.
    Remaining here: equip/unequip MUTATION (6117 changes lists — needs the
-   equip-slot model), 6066 @52/@56/@88 field semantics, Item-layer 6066
-   variant (dormant), item use/consume events for 6070.
+   equip-slot model), Item-layer 6066 variant (dormant), item use/consume
+   events for 6070. **6066 @52/@56/@88/rec0 — ✅ RE'd 2026-12-17**
+   (rec0 = item instance id = `character_items` rowid → shipped REAL;
+   @56 = item-lock flag → button badge, shipped 0; @52/@88 never read [V]).
 7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — ✅ CORE DONE
    (special wave 2026-12-17): Lv16+ rule (8037 status2 −6, T_MSG_CHAR_046),
    8716→8717 team list, 8053→8052 char slots (E = face_id → sp_text chain
@@ -203,6 +209,13 @@ is a review failure.
    8043→8044 select + face_id echo, 6201 special create (fixed asset name),
    8036 cmd0/1/5 documented no-reply + cmd3 dead. Remaining here:
    PCBang band 8502/8504/8506/8508 + 8503/8507/8509, 8054 reader not
-   located, 8051 reply [I], group→team membership filter [I], 8044
-   detail/ability fields + 8052 A/C/D/F underivable (§7).
-8. **UNVERIFIED-0 fields** listed in §7 — each needs one decompile pass.
+   located, 8051 reply [I], group→team membership filter [I].
+   **8044 detail/ability + 8052 A/C/D/F — ✅ RE'd 2026-12-17** (§7:
+   13 detail write-only [V]; 12 = stat-panel abilities run..close, values
+   underivable; A/C/D/F write-only, F[0] low = select gate; **8052 wire
+   stride corrected 55→54 B — the old size misaligned record 2+**).
+8. **UNVERIFIED-0 fields** listed in §7 — **sweep in progress (2026-12-17)**:
+   ✅ closed this pass: 1004 (stage blob RE'd + entry-byte fix), 6011 head,
+   8037 status0, 6066 rec0/@52/@56/@88, 8044, 8052 (stride fix + gates).
+   Still open in §7: 6069 state0, 6116 nCounts, 6070 `-1` tail, 15016 id,
+   6009 sub/v101, 6201 appearance, 8717 u16@4, PCBang band (§6).

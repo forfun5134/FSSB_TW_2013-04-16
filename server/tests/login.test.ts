@@ -1,7 +1,15 @@
 /** M2 login: 15001/1501/1004/3407/3408 (docs/03 §5, docs/09 §1). */
 
 import { describe, expect, test } from "bun:test";
-import { build1004, build1501, build3408Empty, newToken, parse15001, MAGIC_15001 } from "../src/proto/connA";
+import {
+  build1004,
+  build1004StageEntry,
+  build1501,
+  build3408Empty,
+  newToken,
+  parse15001,
+  MAGIC_15001,
+} from "../src/proto/connA";
 import { connectAndHandshake, plainFrame } from "./helpers/net";
 import { loadConfig } from "../src/config";
 import { startServer } from "../src/index";
@@ -45,16 +53,33 @@ describe("connA builders/parsers (docs/03 §5)", () => {
     expect(u32(fail, 4)).toBe(1);
   });
 
-  test("build1004 layout: 77B, token@4, count@35=0", () => {
+  test("build1004 layout: login variant 77+8N, token@4, court pairs@35", () => {
     const token = newToken();
     expect(token.length).toBe(20);
     const body = build1004({ token });
-    expect(body.length).toBe(77);
+    expect(body.length).toBe(77 + 80); // 10 court-weight pairs (RE 2026-12-17)
     expect(u32(body, 0)).toBe(0); // status
     expect(new TextDecoder().decode(body.subarray(4, 24))).toBe(token);
     expect(body[24]).toBe(0); // NUL pad
-    expect(u32(body, 35)).toBe(0); // count
+    expect(u32(body, 35)).toBe(10); // count = court grounds
     expect(u32(body, 25)).toBe(1); // v78 default
+    // pair k: [u32 key=k][u32 weight=10] at 39+8k; blob37 + flag follow
+    expect(u32(body, 39)).toBe(0);
+    expect(u32(body, 43)).toBe(10);
+    expect(u32(body, 39 + 8 * 9)).toBe(9);
+    expect(u32(body, 39 + 8 * 9 + 4)).toBe(10);
+    expect(u32(body, 119)).toBe(0); // blob37 starts after pairs (zeros)
+    expect(body[156]).toBe(0); // flag tail
+  });
+
+  test("build1004StageEntry: 20 B config frame [0][1][1][0][0]", () => {
+    const body = build1004StageEntry();
+    expect(body.length).toBe(20);
+    expect(u32(body, 0)).toBe(0); // status → entry-ack ok
+    expect(u32(body, 4)).toBe(1); // @4 Lobby byte5712 branch [V]
+    expect(u32(body, 8)).toBe(1); // @8 VSLobby/Channel byte5712 [V]
+    expect(u32(body, 12)).toBe(0); // @12 dword4736 = normal entry [I]
+    expect(u32(body, 16)).toBe(0); // @16 byte5713=0 → profile mode0 [I]
   });
 
   test("build3408Empty is [0][0]", () => {
@@ -96,10 +121,11 @@ describe("login flow over TCP", () => {
 
       const r2 = await c.reader.readEncrypted(c.codec);
       expect(r2.op).toBe(1004);
-      expect(r2.payload.length).toBe(77);
+      expect(r2.payload.length).toBe(77 + 80); // login body + 10 court pairs
       expect(u32(r2.payload, 0)).toBe(0);
       const token = new TextDecoder().decode(r2.payload.subarray(4, 24)).replace(/\0+$/, "");
       expect(token.length).toBe(20);
+      expect(u32(r2.payload, 35)).toBe(10); // court-ground weight count
 
       // file-verify: any cursor → empty 3408
       c.write(c.codec.encodeC2S(3407, new Uint8Array([0, 0, 0, 0])));

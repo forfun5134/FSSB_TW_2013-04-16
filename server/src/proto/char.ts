@@ -62,34 +62,47 @@ export function parse8036(body: Uint8Array): CreateChar8036 {
 }
 
 /**
- * S2C 8037 status 0 (124 B) — the client's create-complete state frame.
- * Field plan (RE sub_665170 status-0 branch; [I] marks the assignments the
- * decompile only shows being *stored*, not the semantics of):
- *   ① char id (db, real)      ② type id 300/302/307/308 (from 8036)
- *   ③ slot (from 8036)        ④..⑤ unverified (0 — new-char initial)
- *   ⑥ exp/progress % (0 = a genuinely new character, not a placeholder)
- *   ⑦ unverified (0)
+ * S2C 8037 status 0 (124 B) — CreateChar_2's state frame (reader sub_665170
+ * status-0 branch; semantics RE'd from the CreateChar_2 field usage):
+ *   ① @0  char id (db) — stored to byte208, never displayed post-create [I]
+ *   ② @4  charactertype 1..5 — p[1] (byte212); sub_662930 text_charactertype
+ *         switches `value-1` → T_INFO_DATA_062/063/064/139/140 ("男子 1"…)
+ *   ③ @8  skincolor option value — p[2] (byte216); text_skincolor switch
+ *         0..8 → T_INFO_DATA_526/191..193/313..315/516/515
+ *   ④ @12 height MIN cm — byte228 = height_left clamp floor; 170 =
+ *         CreateChar_1's config preset (sub_65F220), carried to this layer
+ *         by the sub_662230 memcpy(this+188, cfg, 0x48) handoff
+ *   ⑤ @16 height MAX cm — byte232 = height_right clamp; 190 = the
+ *         else-template preset [I: the type5/6 template uses 180]
+ *   ⑥ @20 height cm — byte220 = text_height ("%d cm") + cmd0's 4th value;
+ *         echo of p[3], default 180 (CreateChar_1 preset — the form's own
+ *         starting height). NOT exp%: the progress call is height/100
+ *         (metres on the height gauge).
+ *   ⑦ @24 weight kg — byte224 = text_weight ("%d kg"); 70 = CreateChar_1's
+ *         config default. No client-side writer (no weight control) → the
+ *         value is server-side only [V]; 70 is the client's own default.
  *   then 12 × {u32,u32} customize slots: the 9 real appearance params from
  *   8036 map to the first 9 pairs [I] (count 0 = no stack), the remaining 3
  *   pairs are empty slots (0,0) — an empty customize list is the true
- *   initial state of a freshly created character.
+ *   initial state of a freshly created character. Rendered by sub_6631C0
+ *   into the s_vartexture_stat_* digit widgets (value/10, value%10, bar).
  */
 export function build8037State(opts: {
   id: number;
-  typeId: number;
-  slot: number;
-  appearance: number[]; // the 12 p[] params from 8036
+  /** the p[0..8] appearance params from 8036 cmd2 (zeros for special — no appearance on the wire) */
+  appearance: number[];
 }): Uint8Array {
   const out = new Uint8Array(124);
   const dv = new DataView(out.buffer);
   const put = (o: number, v: number) => dv.setUint32(o, v >>> 0, true);
-  put(0, opts.id);
-  put(4, opts.typeId);
-  put(8, opts.slot);
-  // ④⑤ @12,@16 stay 0 — semantics unverified in sub_665170 (documented)
-  // ⑥ @20 = 0% — new character has no exp (real initial state)
-  // ⑦ @24 stays 0 — semantics unverified
   const app = opts.appearance;
+  put(0, opts.id); // ① char id [I]
+  put(4, app[1] ?? 0); // ② charactertype (p[1] = byte212)
+  put(8, app[2] ?? 0); // ③ skincolor (p[2] = byte216)
+  put(12, 170); // ④ height min — CreateChar_1 config preset (real source)
+  put(16, 190); // ⑤ height max — else-template preset [I: type5/6 → 180]
+  put(20, app[3] || 180); // ⑥ height cm — p[3] echo, 180 = config default
+  put(24, 70); // ⑦ weight kg — config default [V: no wire source]
   for (let j = 0; j < 12; j++) {
     const off = 28 + j * 8;
     put(off, app[j] ?? 0); // customize item id (real appearance param)

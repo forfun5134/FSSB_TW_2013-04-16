@@ -82,16 +82,32 @@ export function buildInventoryEmpty(): Uint8Array {
 }
 
 export interface InvItemRow {
+  id: number; // character_items rowid — the per-instance row id (rec0)
   code: number; // itemshop.txt code (client resolves name/icon)
 }
 
 /**
  * S2C 6066 with REAL records (inventory wave).  Record = 39 B fixed shape:
- * [u32 0][code][u32 0 @52][u16 0 @56][u32 0 @60 category][u32 tag 0]
- * [u32 0xFFFFFFFF type @84 = info panel hidden][u32 0 @88][u32 0 badge]
- * [u32 0 k][u8 0 state].  tag/type/badge/k zeros are the renderer's clean
- * plain-item path (badge switch case0, no time/stack text, no stat lines);
- * @52/@56 semantics UNVERIFIED-0 (renderer never reads them).
+ * [u32 rec0][code][u32 @52][u16 @56][u32 cat][u32 tag 0]
+ * [u32 0xFFFFFFFF type @84 = info panel hidden][u32 @88][u32 badge]
+ * [u32 k][u8 state].
+ * Field semantics RE'd 2026-12-17 (sub_749330 parse + sub_74C330 renderer +
+ * MyItemShop click handlers):
+ *   rec0  = item INSTANCE id — the button_itemlock click sends it back as
+ *           (rec0, code) in cmd 28 (sub_7855F0), and button_feed fires only
+ *           for rec0 ∈ (−10,0) → send 7087 [rec0] — a real positive
+ *           character_items.id is the honest value (feed branch stays dead
+ *           for non-feed items) [V: official id space = their db]
+ *   @56   = item-LOCK flag (u16) — badge switch case 1 + config
+ *           dword_11B68FC: ≠0 → button_itemlock shown / button_sell hidden;
+ *           0 → both shown.  We send badge 0 (case0) so the branch never
+ *           runs; 0 = unlocked is the true state of a bag item [V]
+ *   @52   = stored into the name blob (Destination[11]), never read by the
+ *           renderer or click paths [V] → 0
+ *   @88   = stored (v18), never read [V] → 0
+ *   cat/tag/type/badge/k zeros = the renderer's clean plain-item path
+ *   (badge switch case0, no time/stack text, no stat lines); type −1 =
+ *   info panel hidden.
  */
 export function build6066Inventory(
   kind: number,
@@ -106,15 +122,15 @@ export function build6066Inventory(
   putU32(out, 12, n);
   let o = 16;
   for (const it of items) {
-    putU32(out, o, 0); // rec0 — renderer never reads it [I]
+    putU32(out, o, it.id >>> 0); // rec0 = instance id (lock cmd28 carries it)
     putU32(out, o + 4, it.code >>> 0);
-    putU32(out, o + 8, 0); // @52 UNVERIFIED-0
-    out[o + 12] = 0; // @56 u16 UNVERIFIED-0
+    putU32(out, o + 8, 0); // @52 write-only [V]
+    out[o + 12] = 0; // @56 u16 = item-lock flag (0 = unlocked) [V]
     out[o + 13] = 0;
     putU32(out, o + 14, 0); // @60 category 0 = plain (badge switch case0)
     putU32(out, o + 18, 0); // tag 0 = no time/stack payload
     putU32(out, o + 22, 0xffffffff); // type@84 = -1 → info panel hidden
-    putU32(out, o + 26, 0); // @88 unused by renderer [I]
+    putU32(out, o + 26, 0); // @88 write-only [V]
     putU32(out, o + 30, 0); // badge switch @244 → case0
     putU32(out, o + 34, 0); // k = 0 stat lines (no source)
     out[o + 38] = 0; // state@252 = plain (no equipped badge)

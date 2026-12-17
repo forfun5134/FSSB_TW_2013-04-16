@@ -232,8 +232,9 @@ describe("M3 lobby/room/stage over TCP", () => {
       const c3 = await connectAndHandshake(port);
       c3.write(c3.codec.encodeC2S(1003, make1003("m3alice", "AliceChar", "pw-alice", "deadbeef")));
       const hs = await expectOp(c3, 1004);
-      expect(hs.length).toBe(77);
+      expect(hs.length).toBe(20); // stage-entry config frame (VSLobby/Channel readers)
       expect(u32(hs, 0)).toBe(0); // entry accepted
+      expect(u32(hs, 16)).toBe(0); // mode0 — normal account (byte5713=0)
       c3.end();
     } finally {
       server.close();

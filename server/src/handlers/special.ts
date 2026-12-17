@@ -148,7 +148,7 @@ export function registerSpecialHandlers({ db }: { db: Db }): void {
     conn.charName = special.char_name;
     conn.send(
       8037,
-      build8037State({ id: char.id, typeId: req.typeId, slot, appearance: new Array<number>(12).fill(0) }),
+      build8037State({ id: char.id, appearance: new Array<number>(12).fill(0) }),
     );
     log.info(
       `${conn.remote} 6201 special create '${special.char_name}' (face ${faceId}, type ${req.typeId}, slot ${slot}, char ${char.id}) → 8037 status0`,

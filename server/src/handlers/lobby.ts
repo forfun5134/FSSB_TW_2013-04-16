@@ -33,7 +33,7 @@ import {
   parse8019,
   parseStageHandshake,
 } from "../proto/lobby";
-import { build1004, newToken } from "../proto/connA";
+import { build1004StageEntry, newToken } from "../proto/connA";
 import { build6013Gate } from "../proto/char";
 import { channelById } from "../state/channels";
 import { verifyPassword, findAccountByLogin, findCharactersByAccount, type Db } from "../db/sqlite";
@@ -134,11 +134,14 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     conn.charName = main?.name ?? (hs.charName || id);
     if (main) conn.charId = main.id;
     world.bind(accountId, conn.charName, conn);
-    // entry-accepted: full 1004 (status 0) with the existing/new token
+    // entry-accepted: stage-variant 1004 (20 B config frame — VSLobby/
+    // Channel/Lobby readers; NO token: C2S 1003 already carried it.
+    // The old full-body reply made byte5713=1 → profile mode2 for every
+    // normal account — fixed 2026-12-17, see build1004StageEntry docs.)
     const sess2 = sessions.findByAccount(accountId);
     const token = sess2?.token ?? newToken();
     if (!sess2) sessions.create(accountId, id, token, conn);
-    conn.send(1004, build1004({ token }));
+    conn.send(1004, build1004StageEntry());
     // No character on the account → create gate (T_MSG_CHAR_002).  Push
     // timing after the stage 1004 is inferred [I] — live-verify docs/10.
     if (!main) {

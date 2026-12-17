@@ -70,21 +70,28 @@ describe("shop builders (docs/09 §3.1)", () => {
     expect(u32(b, 12)).toBe(0); // n records
   });
 
-  test("6066 REAL records: 16 + 39/row, kind echo, code@4, type=-1", () => {
-    const b = build6066Inventory(1, [{ code: 100401 }, { code: 310001 }]);
+  test("6066 REAL records: 16 + 39/row, kind echo, rec0=id, code@4, type=-1", () => {
+    const b = build6066Inventory(1, [
+      { id: 501, code: 100401 },
+      { id: 502, code: 310001 },
+    ]);
     expect(b.length).toBe(16 + 78);
     expect(u32(b, 0)).toBe(1); // mode = 6061 kind [I]
     expect(u32(b, 4)).toBe(2); // totalCount
     expect(u32(b, 12)).toBe(2); // n
     // record 0 @16
-    expect(u32(b, 16)).toBe(0); // rec0
+    expect(u32(b, 16)).toBe(501); // rec0 = instance id (RE: lock cmd28)
     expect(u32(b, 20)).toBe(100401); // item code
+    expect(u32(b, 24)).toBe(0); // @52 write-only [V]
+    expect(u32(b, 28) & 0xffff).toBe(0); // @56 = item-lock flag, unlocked [V]
     expect(u32(b, 30)).toBe(0); // category @60
     expect(u32(b, 34)).toBe(0); // tag 0
     expect(u32(b, 38)).toBe(0xffffffff); // type @84 = -1 (info hidden)
+    expect(u32(b, 42)).toBe(0); // @88 write-only [V]
     expect(u32(b, 50)).toBe(0); // k = 0
     expect(b[54]).toBe(0); // state u8
     // record 1 @55
+    expect(u32(b, 55)).toBe(502); // rec0
     expect(u32(b, 59)).toBe(310001);
   });
 

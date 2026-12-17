@@ -65,11 +65,11 @@ export function registerShopHandlers(opts: { db: Db }): void {
     const items =
       conn.charId !== undefined
         ? (db
-            .query("SELECT item_code FROM character_items WHERE char_id = ? ORDER BY sort, item_code")
-            .all(conn.charId) as { item_code: number }[])
+            .query("SELECT rowid AS id, item_code FROM character_items WHERE char_id = ? ORDER BY sort, item_code")
+            .all(conn.charId) as { id: number; item_code: number }[])
         : [];
     conn.send(6062, buildShopOpenAck());
-    conn.send(6066, build6066Inventory(kind >>> 0, items.map((r) => ({ code: r.item_code }))));
+    conn.send(6066, build6066Inventory(kind >>> 0, items.map((r) => ({ id: r.id, code: r.item_code }))));
     log.info(`${conn.remote} shop C2S 6061 (kind=${kind >>> 0}) → 6062 ack + 6066 n=${items.length}`);
   });
 

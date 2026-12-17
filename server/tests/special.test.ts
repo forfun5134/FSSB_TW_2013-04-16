@@ -64,17 +64,19 @@ describe("special builders (docs/09 §3.3)", () => {
     expect(u32(b, 6 + 39)).toBe(2); // rec1 teamId
   });
 
-  test("8052: 12 B header + 55 B records, face_id in token@4 and E@35", () => {
+  test("8052: 12 B header + 54 B records, face_id in token@4 and E@35", () => {
     const b = build8052Chars([
       { faceId: 9, charId: "ALICE", charName: "艾莉絲" },
       { faceId: 10, charId: "HOWL", charName: "豪爾" },
     ]);
-    expect(b.length).toBe(12 + 110);
+    expect(b.length).toBe(12 + 108); // 54 B packed stride (sub_668E70 Src)
     expect(u32(b, 8)).toBe(2); // count @8
     expect(u32(b, 12 + 4)).toBe(9); // 23 B token carries face_id (echoed by 8043)
     expect(u32(b, 12 + 35)).toBe(9); // E = sp_text map key
-    expect(b[12 + 54]).toBe(0); // state = selectable
-    expect(u32(b, 12 + 55 + 35)).toBe(10); // rec1 E
+    expect(b[12 + 53]).toBe(0); // state = selectable
+    expect(u32(b, 12 + 54)).toBe(0); // rec1 A starts at 54 (no drift)
+    expect(u32(b, 12 + 54 + 4)).toBe(10); // rec1 token face_id
+    expect(u32(b, 12 + 54 + 35)).toBe(10); // rec1 E
   });
 
   test("8044: 104 B status0 frame", () => {

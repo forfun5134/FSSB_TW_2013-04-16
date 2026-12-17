@@ -659,7 +659,7 @@ inner packets (P2P event 6 / connection B 9005).
 | **6057** | Logic sub_A60CD0 |
 | **6062** | Lobby 0x6F4690 → `sub_70B860` · UI:ClubLobby:: → `sub_64AF20` · UI:CoachCardShop:: → `sub_8DC980` · UI:ItemShop:: → `sub_6D3520` · UI:Lobby:: → `sub_70B860` · UI:MyCoachCard:: → `sub_8EE370` · UI:MyItemShop:: → `sub_750C40` · UI:MySkillShop:: → `sub_75F0D0` (+3 more) |
 | **6064** | UI:Item:: → `sub_AF8F80` · UI:ItemShop:: → `sub_6DB4E0` · UI:MyItemShop:: → `sub_74BE20` |
-| **6066** | UI:Item:: → `sub_AF63A0` · UI:MyItemShop:: → `sub_749330` |
+| **6066** | UI:Item:: → `sub_AF63A0` (parses a **different, dormant** record shape — the Item layer never sends 6061, so `sub_749330`'s MyItemShop shape is normative for our replies; see docs/09 6066 row) · UI:MyItemShop:: → `sub_749330` |
 | **6068** | Lobby 0x6F4690 → `sub_718D10` · UI:ClubLobby:: → `sub_643D60` · UI:Item:: → `sub_AF5B50` · UI:ItemShop:: → `sub_6D49D0` · UI:Lobby:: → `sub_718D10` |
 | **6070** | Channel 0x617160 → `sub_621AE0` · UI:Channel:: → `sub_621AE0` · UI:CreateChar_2:: · UI:Item:: → `sub_AF7170` · UI:ItemShop:: → `sub_6D7CB0` · UI:MyItemShop:: → `sub_74B5C0` · UI:SpecialClothesShop:: → `sub_469F10` |
 | **6076** | Room 0x80D250 → `sub_817690` · Logic sub_A60CD0 · UI:Room:: → `sub_817690` · UI:VSLobby:: → `sub_AAAEA0` |
