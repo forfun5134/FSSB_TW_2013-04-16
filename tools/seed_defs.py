@@ -49,6 +49,25 @@ def tsv_rows(blob: bytes) -> list[list[str]]:
     return [header] + rows
 
 
+def bml_text(blob: bytes) -> str:
+    """Decode a .bml asset: bytewise XOR 0xFF of UTF-8 XML (docs/07)."""
+    return bytes(b ^ 0xFF for b in blob).decode("utf-8", errors="replace")
+
+
+def bml_pairs(text: str, item_tag: str, key_tag: str, val_tag: str) -> list[tuple[str, str]]:
+    """Extract (key, val) pairs from `<item_tag><key_tag>..</key_tag><val_tag>..</val_tag>..`."""
+    import re
+
+    items = re.findall(rf"<{item_tag}>(.*?)</{item_tag}>", text, re.S)
+    out: list[tuple[str, str]] = []
+    for it in items:
+        k = re.search(rf"<{key_tag}>(.*?)</{key_tag}>", it, re.S)
+        v = re.search(rf"<{val_tag}>(.*?)</{val_tag}>", it, re.S)
+        if k and v:
+            out.append((k.group(1).strip(), v.group(1).strip()))
+    return out
+
+
 def main() -> None:
     items = tsv_rows(pak_entries(ROOT / "item_text.pak")["itemshop.txt"])
     skills = tsv_rows(pak_entries(ROOT / "text_data.pak")["skillshop.txt"])
@@ -120,10 +139,52 @@ def main() -> None:
                     f"VALUES ({int(row[0])}, {q(row[1])}, {int(dtype)});"
                 )
 
+    # --- special-char band: specialcharacter_info.pak (wave 2026-12-17) ---
+    # face_id ← characterstring.bml (FaceID↔CharacterName); name/text ←
+    # special_text.txt (cp950 TSV) joined on CharID; teams/groups ← bmls.
+    special = pak_entries(ROOT / "specialcharacter_info.pak")
+    charstring = bml_pairs(bml_text(special["characterstring.bml"]), "Character", "FaceID", "CharacterName")
+    sptext: dict[str, list[str]] = {}
+    for row in tsv_rows(special["special_text.txt"])[1:]:
+        if row and row[0].strip():
+            sptext[row[0].strip()] = row
+    n_special = 0
+    for face_s, char_id in charstring:
+        if not face_s.lstrip("-").isdigit():
+            continue
+        row = sptext.get(char_id)
+        char_name = row[1].strip() if row and len(row) > 1 and row[1].strip() else char_id
+        text1 = row[2].strip() if row and len(row) > 2 else ""
+        text2 = row[3].strip() if row and len(row) > 3 else ""
+        out.append(
+            f"INSERT OR IGNORE INTO special_chars(face_id, char_id, char_name, text1, text2) "
+            f"VALUES ({int(face_s)}, {q(char_id)}, {q(char_name)}, {q(text1)}, {q(text2)});"
+        )
+        n_special += 1
+    n_teams = 0
+    for team_id, team_name in bml_pairs(bml_text(special["teamstring.bml"]), "Team", "TeamID", "TeamName"):
+        if not team_id.isdigit():
+            continue
+        out.append(
+            f"INSERT OR IGNORE INTO special_teams(team_id, team_name) VALUES ({int(team_id)}, {q(team_name)});"
+        )
+        n_teams += 1
+    n_groups = 0
+    for group_id, group_name in bml_pairs(bml_text(special["groupstring.bml"]), "Group", "GroupID", "GroupName"):
+        if not group_id.isdigit():
+            continue
+        out.append(
+            f"INSERT OR IGNORE INTO special_groups(group_id, group_name) VALUES ({int(group_id)}, {q(group_name)});"
+        )
+        n_groups += 1
+
     out.append("COMMIT;")
     out.append("")
     OUT.write_text("\n".join(out), encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}: {len(items)-1} items, {len(skills)-1} skills")
+    print(
+        f"wrote {OUT.relative_to(ROOT)}: {len(items)-1} items, {len(skills)-1} skills, "
+        f"{n_special} special chars, {n_teams} teams, {n_groups} groups"
+    )
 
 
 if __name__ == "__main__":

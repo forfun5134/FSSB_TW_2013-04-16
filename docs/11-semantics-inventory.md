@@ -54,8 +54,13 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8038 reply | S2C | rebind session → push 6011 with real db name | REAL-DB | **[I] pairing — live-verify** |
 | 6009 | S2C | channel-list reply code0 39 B `[0][15B name][16B sub][u32]` — carries the **real character name** (was empty) | REAL-DB (`conn.charName`) | name slot [V]; pairing 6008/6010→6009 [V]/[I] |
 | 6011 | S2C | char-features type1 87 B: name@20, Lv@35→+4236, points@51→+3912, money@55→+3916 | REAL-DB (name, level, points, money — quest-state wave 2026-12-17; level schema default 1 = genuine start, points default 15000 = T_MSG_ITEM_092 evidence); feature list n = HONEST-0 (no feature model — **open**) | [V] layout; @39/@43/@47/@59/@63/@67/@73 UNVERIFIED-0 |
-| 6201 | C2S | alt create (8 B, no name) — special-char flows | not implemented (NONE for main flow) | [V] logged |
-| 8044/8052/8054/8717/8503… | C2S | `CreateChar_Special*` / PCBang create variants | not implemented | [V] catalog-only |
+| 6201 | C2S | alt create (8 B, no name) — special-char create; **Lv16+ rule** + fixed asset name (see below) | REAL-DB (max level, `special_chars` from `specialcharacter_info.pak`) | shipped (special wave 2026-12-17) |
+| 8716→8717 | C2S/S2C | group request → **team list** `[u16 0][u32 n]` + n×39 B (teamId + 33 B name) | **ASSET** (`teamstring.bml` → `special_teams`, 39 rows); group→team filter not derivable → all teams [I] | shipped |
+| 8053→8052 | C2S/S2C | empty list request → **char slots** 12 + 55n B; **E@35 = face_id** (client map → sp_text TEXT1/CharName chain RE'd), token[0..3] = face_id (8043 echo), state 0 selectable; A/C/D/F underivable → 0 | **ASSET** (`special_chars`: characterstring.bml + special_text.txt, 104 rows) | shipped |
+| 8043→8044 | C2S/S2C | slot select (23 B token echo) → 104 B state `[0][13×0][12×0]` + face_id remembered for 6201 | REAL-REQ (token); 8044 detail/ability fields have no asset source → 0 [V] | shipped (honest zeros) |
+| 8051 | C2S | team page `[u16 key][u16 group]` | REAL-REQ (logged) | no-reply [I] |
+| 6201 reply | S2C | 8037: status2 **−6** (max level <16, T_MSG_CHAR_046) / status2 **1** (no 8043 selection) [V] / status0 create with fixed Big5 `char_name`, next free slot, pos 6, appearance 0 (model fixed client-side) | REAL-DB + **ASSET** name | shipped |
+| 8054/8502/8504/8506/8508/8503/8507/8509 | S2C | `CreateChar_Special1` 8054 (no reader located) + **PCBang** create variants (8502/8504/8506/8508 C2S / 8503/8507/8509 S2C) | not implemented | open (PCBang needs PCBang-create RE) |
 
 ## 3. Channel / lobby
 
@@ -132,6 +137,11 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
 | 6011 feature n | 0 | no char-feature model — open (name/level are REAL now) |
 | 6009 sub/v101 | 0 | −42 path: `strcpy(this+304, [16B@19][15B@4])` + `this+320 = u32@35` then event200 passes both to `sub_5A7D80` — i.e. @19 is the string HEAD, not an opaque sub-field; exact per-status semantics (which statuses carry which role) still UNVERIFIED-0 |
+| 8052 A@0 / C@27 / D@31 / 7×u16 F | 0 | UNVERIFIED-0 — the Special1 renderers (`sub_66A940`/`sub_66BBF0`/`sub_66B840`) only read E@35, state@54 and echo the 23 B token; A/C/D/F never read on this path (semantics open) |
+| 8052 state@54 = 0 | 0 | [I] all slots selectable — account ownership of specials is not modeled (1 would show T_INFO_CHANGE_CHARACTER_02 on click) |
+| 8044 13×u32 + 12×u32 | 0 | UNVERIFIED-0/underivable — the 13 store into detail fields (this+79..96, no reader RE'd) and the 12 are ability-style values with a client-hardcoded max of 100; **no asset source exists** (`SNSD_PLAYERNOTE.txt` is absent from all paks; only `ui_game.pak/ui_playernote.bml` template) |
+| 8717 u16@4 (B field) | 0 | [V] flows into the auto-sent C2S 8051, which we do not interpret; teamId@0 + 33 B name are REAL from teamstring.bml |
+| 6201 appearance = 0 | 0 | special models are fixed client-side via the FaceID map — customize/appearance params have no asset source (documented in handlers/special.ts) |
 
 **Rule of thumb going forward:** any new handler must classify every field
 it emits with a tag from this document's legend; a bare `0` without a tag
@@ -147,6 +157,9 @@ is a review failure.
 | `mission.pak/quest_title.txt` | `quest_titles` | 62+ | client-side qkey→title lookup for 15008/15014 (server sends ids) |
 | `mission.pak/quest_targetmode.txt` | `quest_targetmodes` | 8 | 15014 b_field candidates (mode/place) [I] |
 | `mission.pak/quest_targettype.txt` | `quest_targettypes` | 30+ | 15008/15014 objective `target` ids (text-aligned qkey↔tt mapping) |
+| `specialcharacter_info.pak` (characterstring.bml + special_text.txt) | `special_chars` | 104 | **8052 face_id → 6201 fixed name** (E chain: map[face_id]=char_id → sp_text TEXT1/CharName) |
+| `specialcharacter_info.pak` (teamstring.bml) | `special_teams` | 39 | 8717 team list |
+| `specialcharacter_info.pak` (groupstring.bml) | `special_groups` | 9 | 8716 group context (1/15 = SpecialCharacter …) |
 
 ## 9. Open semantic gaps (priority order)
 
@@ -183,6 +196,13 @@ is a review failure.
    Remaining here: equip/unequip MUTATION (6117 changes lists — needs the
    equip-slot model), 6066 @52/@56/@88 field semantics, Item-layer 6066
    variant (dormant), item use/consume events for 6070.
-7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — requires the
-   Lv16+ rule (`T_MSG_CHAR_046`) and special-char assets.
+7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — ✅ CORE DONE
+   (special wave 2026-12-17): Lv16+ rule (8037 status2 −6, T_MSG_CHAR_046),
+   8716→8717 team list, 8053→8052 char slots (E = face_id → sp_text chain
+   fully RE'd through characterstring.bml/special_text.txt, migration 005),
+   8043→8044 select + face_id echo, 6201 special create (fixed asset name),
+   8036 cmd0/1/5 documented no-reply + cmd3 dead. Remaining here:
+   PCBang band 8502/8504/8506/8508 + 8503/8507/8509, 8054 reader not
+   located, 8051 reply [I], group→team membership filter [I], 8044
+   detail/ability fields + 8052 A/C/D/F underivable (§7).
 8. **UNVERIFIED-0 fields** listed in §7 — each needs one decompile pass.

@@ -68,9 +68,14 @@ export function registerCharHandlers({ db }: { db: Db }): void {
       return;
     }
     if (req.cmd !== 2) {
-      // cmds 3/5 = special-char variants (sub_664CC0/664DC0/664FE0) — not
-      // implemented; log for live capture rather than guessing a reply.
-      log.info(`${conn.remote} 8036 cmd=${req.cmd} (non-create variant) — logged, no reply`);
+      // 8036 cmd table (senders RE'd 2026-12-17): cmd0 = 24 B appearance
+      // sync (sub_664590), cmd1 = 34 B extended sync incl. type id + pos
+      // (sub_664DC0), cmd3 = 4 B DEAD CODE (sub_664CC0 has no callers),
+      // cmd5 = 20 B gated this+284==6 special position (sub_664FE0).
+      // cmd0/1/5 are state pushes: the client neither disables the create
+      // button nor waits for a reply — logged, no reply [I] (see
+      // handlers/special.ts for the special band's 6201/8043 chain).
+      log.info(`${conn.remote} 8036 cmd=${req.cmd} (sync variant) — logged, no reply [I]`);
       return;
     }
 

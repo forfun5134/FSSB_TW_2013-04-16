@@ -54,6 +54,8 @@ export class Connection {
   listTab?: number;
   /** Last NPC id from C2S 15013 — reused by the 15004 quest refresh. */
   questNpcId?: number;
+  /** face_id selected via C2S 8043 — consumed by the C2S 6201 special create. */
+  pendingSpecialFaceId?: number;
 
   constructor(
     private readonly socket: SocketLike,

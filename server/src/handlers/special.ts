@@ -1,0 +1,157 @@
+/**
+ * Special-character band handlers (RE 2026-12-17 — docs/11 §9 gap7).
+ *
+ *   C2S 8716 [u16 group] → S2C 8717 team list (special_teams, seeded from
+ *                          teamstring.bml) — group→team membership is not
+ *                          derivable from assets, so all teams are sent [I].
+ *   C2S 8053 []          → S2C 8052 char list (special_chars: face_id →
+ *                          client-side map → sp_text name/TEXT1 lookup).
+ *   C2S 8043 [sub-op][23 B token] → S2C 8044 state (fields underivable →
+ *                          zeros, docs/11 §7) + remembers face_id for 6201.
+ *   C2S 8051 [u16][u16]  → logged, no reply [I] (the client updates its
+ *                          team index locally before sending; 8717's reader
+ *                          auto-sends 8051 without gating on a reply).
+ *   C2S 6201 [u32 typeId][u32 selector] → S2C 8037:
+ *        account max level < 16 → status2 code −6 (T_MSG_CHAR_046, RE'd
+ *          popup in sub_665170) — the Lv16+ rule from docs/11 §9 gap7;
+ *        no 8043 selection on this connection → status2 code 1 (the RE'd
+ *          silent re-enable path, sub_665170 case1) [V];
+ *        otherwise create the special character with the FIXED Big5 name
+ *          from special_chars.char_name (6201 carries no name — the asset
+ *          table is the only name source), next free slot, appearance
+ *          params 0 (special models are fixed client-side; customize
+ *          underivable → 0, documented) → status0 real state.
+ */
+
+import { createCharacter, findCharacterByName, type Db, type CharacterRow } from "../db/sqlite";
+import { logger } from "../logger";
+import { build8037Error, build8037State } from "../proto/char";
+import {
+  build8044State,
+  build8052Chars,
+  build8717Teams,
+  parse6201,
+  parse8043,
+  parseU16,
+} from "../proto/special";
+import { registerConnAHandler } from "./registry";
+
+const log = logger("special");
+
+interface SpecialCharDbRow {
+  face_id: number;
+  char_id: string;
+  char_name: string;
+}
+
+export function registerSpecialHandlers({ db }: { db: Db }): void {
+  // ---- C2S 8716 group request → 8717 team list --------------------------
+  registerConnAHandler(8716, (conn, _op, body) => {
+    const group = parseU16(body);
+    const teams = db
+      .query("SELECT team_id, team_name FROM special_teams ORDER BY team_id")
+      .all() as { team_id: number; team_name: string }[];
+    conn.send(8717, build8717Teams(teams.map((t) => ({ teamId: t.team_id, teamName: t.team_name }))));
+    log.info(`${conn.remote} special C2S 8716 (group=${group}) → 8717 teams=${teams.length} [I no group filter]`);
+  });
+
+  // ---- C2S 8053 list request → 8052 char slots --------------------------
+  registerConnAHandler(8053, (conn) => {
+    const rows = db
+      .query("SELECT face_id, char_id, char_name FROM special_chars ORDER BY face_id")
+      .all() as SpecialCharDbRow[];
+    conn.send(8052, build8052Chars(rows.map((r) => ({ faceId: r.face_id, charId: r.char_id, charName: r.char_name }))));
+    log.info(`${conn.remote} special C2S 8053 → 8052 chars=${rows.length}`);
+  });
+
+  // ---- C2S 8043 select → 8044 state (+ remember face_id for 6201) ------
+  registerConnAHandler(8043, (conn, _op, body) => {
+    const sel = parse8043(body);
+    if (sel === null) {
+      log.warn(`${conn.remote} bad 8043 (${body.length} B) — dropped`);
+      return;
+    }
+    conn.pendingSpecialFaceId = sel.faceId;
+    conn.send(8044, build8044State());
+    log.info(
+      `${conn.remote} special C2S 8043 (sub=${sel.subOp} face=${sel.faceId}) → 8044 state, pending set [I pairing]`,
+    );
+  });
+
+  // ---- C2S 8051 team page → no reply [I] --------------------------------
+  registerConnAHandler(8051, (conn, _op, body) => {
+    const key = parseU16(body);
+    const group = body.length >= 4 ? body[2]! | (body[3]! << 8) : -1;
+    log.info(`${conn.remote} special C2S 8051 (teamKey=${key} group=${group}) — no reply [I]`);
+  });
+
+  // ---- C2S 6201 special create → 8037 -----------------------------------
+  registerConnAHandler(6201, (conn, _op, body) => {
+    const req = parse6201(body);
+    if (req === null || conn.accountId === undefined) {
+      log.warn(`${conn.remote} bad 6201 or unbound account — dropped`);
+      return;
+    }
+
+    // Lv16+ rule: 8037 status2 code −6 → T_MSG_CHAR_046 (RE'd popup).
+    const maxRow = db
+      .query("SELECT MAX(level) AS m FROM characters WHERE account_id = ?")
+      .get(conn.accountId) as { m: number | null } | undefined;
+    const maxLevel = maxRow?.m ?? 0;
+    if (maxLevel < 16) {
+      conn.send(8037, build8037Error(-6));
+      log.info(`${conn.remote} 6201 special create rejected (max level ${maxLevel} < 16) → 8037 code −6`);
+      return;
+    }
+
+    const faceId = conn.pendingSpecialFaceId;
+    if (faceId === undefined) {
+      // No 8043 selection on this connection — official behavior unknown;
+      // status2 code 1 is the RE'd silent re-enable path (no popup) [V].
+      conn.send(8037, build8037Error(1));
+      log.info(`${conn.remote} 6201 without 8043 selection → 8037 code 1 (silent re-enable) [V]`);
+      return;
+    }
+
+    const special = db
+      .query("SELECT face_id, char_id, char_name FROM special_chars WHERE face_id = ?")
+      .get(faceId) as SpecialCharDbRow | null;
+    if (special === null) {
+      conn.send(8037, build8037Error(1));
+      log.warn(`${conn.remote} 6201 unknown face_id ${faceId} → 8037 code 1 [V]`);
+      return;
+    }
+    if (findCharacterByName(db, special.char_name)) {
+      // Same special char already created — duplicate name path is the
+      // only client-rendered code that genuinely applies here.
+      conn.send(8037, build8037Error(-1));
+      log.info(`${conn.remote} 6201 special '${special.char_name}' already exists → 8037 code −1`);
+      return;
+    }
+
+    // Next free slot (6201 carries no slot — the client shows the char in
+    // whichever slot the server assigns via 8037).
+    const slotRow = db
+      .query("SELECT COALESCE(MAX(slot), -1) + 1 AS s FROM characters WHERE account_id = ?")
+      .get(conn.accountId) as { s: number };
+    const slot = slotRow.s;
+    // appearance params: special models are fixed client-side (FaceID map);
+    // customize/appearance params have no asset source → 0, documented.
+    const char = createCharacter(db, conn.accountId, special.char_name, slot, req.typeId, {
+      p: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      pos: 6, // special position (cmd5 gate / 8037 case1 pos==6 branch)
+      rawType: req.selector,
+      specialFaceId: faceId,
+    });
+
+    conn.charId = char.id;
+    conn.charName = special.char_name;
+    conn.send(
+      8037,
+      build8037State({ id: char.id, typeId: req.typeId, slot, appearance: new Array<number>(12).fill(0) }),
+    );
+    log.info(
+      `${conn.remote} 6201 special create '${special.char_name}' (face ${faceId}, type ${req.typeId}, slot ${slot}, char ${char.id}) → 8037 status0`,
+    );
+  });
+}
