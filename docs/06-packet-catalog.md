@@ -1176,7 +1176,7 @@ inner packets (P2P event 6 / connection B 9005).
 | **8044** | UI:CreateChar_Special1:: → `sub_66A070` · UI:CreateChar_Special2:: → `sub_6746A0` |
 | **8050** | Room 0x80D250 → `sub_83CF10` · UI:Room:: → `sub_83CF10` |
 | **8052** | UI:CreateChar_Special1:: → `sub_668E70` |
-| **8054** | UI:CreateChar_Special1:: |
+| **8054** | UI:CreateChar_Special1:: → `sub_668D90` (case 0x1F76 of `sub_668C50`) |
 | **8056** | Room 0x80D250 → `sub_80F530` · UI:Room:: → `sub_80F530` |
 | **8058** | Logic sub_A28430 |
 | **8060** | Room 0x80D250 → `sub_80F490` · UI:Room:: → `sub_80F490` |

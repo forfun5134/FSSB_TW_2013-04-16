@@ -56,6 +56,9 @@ export class Connection {
   questNpcId?: number;
   /** face_id selected via C2S 8043 — consumed by the C2S 6201 special create. */
   pendingSpecialFaceId?: number;
+  /** Last C2S 8043 sub-op-0 echo fields (mode@27 → profile+6600, x@31 → this+484). */
+  pendingSpecialMode?: number;
+  pendingSpecialX?: number;
 
   constructor(
     private readonly socket: SocketLike,

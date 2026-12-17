@@ -71,7 +71,11 @@ export function build8717Teams(rows: readonly SpecialTeamRow[]): Uint8Array {
   let o = 6;
   for (const r of rows) {
     dv.setUint32(o, r.teamId >>> 0, true); // A [I] = TeamID
-    dv.setUint16(o + 4, 0, true); // B — flows into the auto-sent 8051, which we ignore [V]
+    // B = team key — VERIFIED 2026-12-17: sub_6691F0's tail auto-sends this
+    // u16 in C2S 8051 (and the carousel clicks re-send it). The asset has
+    // no separate key column → we send TeamID (all ids fit u16) [V — a
+    // real-server capture would confirm key==TeamID vs index].
+    dv.setUint16(o + 4, r.teamId & 0xffff, true);
     // 33 B name, NUL-padded ASCII (teamstring.bml names are ASCII)
     const name = r.teamName.slice(0, 32);
     for (let i = 0; i < name.length; i++) out[o + 6 + i] = name.charCodeAt(i) & 0xff;
@@ -141,11 +145,55 @@ export function parse6201(body: Uint8Array): { typeId: number; selector: number 
   return { typeId: dv.getUint32(0, true), selector: dv.getUint32(4, true) };
 }
 
-/** C2S 8043 — recover face_id from our 23 B token (B[0..3]). */
-export function parse8043(body: Uint8Array): { subOp: number; faceId: number } | null {
+/**
+ * S2C 8054 — special-char bar-page stat push (reader `sub_668D90`, dispatch
+ * case 0x1F76 in `sub_668C50`), **56 B**: `[u32 status][u32 x][12×u32 value]`
+ *   · status@0 → Special1 `this+500` **and profile+6600** (the special-create
+ *     mode/flags field — the typeId switch at 260660 maps typeIds 301…399 →
+ *     modes {1,16,31,41}/−1). We **echo the mode the client itself put in
+ *     C2S 8043 @27** (Special1's this+500 = its own profile+6600) → the store
+ *     is a no-op, never a clobber.
+ *   · x@4 → `this+484` (echoed back in 8043 @31 when page-state this+512==15;
+ *     also carried in the confirm buffer `sub_668690` @157) — echo of 8043@31.
+ *   · 12×u32 value → `byte220+8i` = the **bar page** abilities (widgets
+ *     bar_run1…bar_close1 via `sub_66C850`, digits value/10 "." value%10;
+ *     the max dword @byte224+8i is a **client-side literal 100**, not on the
+ *     wire). Values = per-char playernote data — `SNSD_PLAYERNOTE.txt` is
+ *     absent from every pak → no source → 0 [V] (bars empty, same as 8044).
+ * Trigger: no C2S sibling exists (odd/even pairing + Special1's C2S set
+ * {8053,8716,8051,8043} checked); strongest structural fit = select-time
+ * companion to 8043→8044 [V] — shipped that way (idempotent echo).
+ */
+export function build8054State(mode: number, x: number): Uint8Array {
+  const out = new Uint8Array(56);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, mode >>> 0, true); // status → profile+6600 (echoed)
+  dv.setUint32(4, x >>> 0, true); // x → this+484 (echoed)
+  // 12 ability values → byte220+8i; max=100 is client-side [V] no source
+  return out;
+}
+
+/**
+ * C2S 8043 — recover face_id from our 23 B token (B[0..3]).
+ * Sub-op 0 (Special1 select, 35 B) also carries the mode echo fields:
+ * @27 = this+500 (= profile+6600 mode) and @31 = this+484 (−1 unless
+ * page-state==15). Only valid for sub-op 0 — sub-op 6 (Special2, 51 B)
+ * has a different layout (name@4, token@19, mode@42) and is not parsed.
+ */
+export function parse8043(body: Uint8Array): {
+  subOp: number;
+  faceId: number;
+  mode: number | null;
+  x: number | null;
+} | null {
   if (body.length < 8) return null;
   const dv = new DataView(body.buffer, body.byteOffset, body.byteLength);
-  return { subOp: dv.getUint32(0, true), faceId: dv.getUint32(4, true) };
+  const subOp = dv.getUint32(0, true);
+  const faceId = dv.getUint32(4, true);
+  if (subOp === 0 && body.length >= 35) {
+    return { subOp, faceId, mode: dv.getUint32(27, true), x: dv.getUint32(31, true) };
+  }
+  return { subOp, faceId, mode: null, x: null };
 }
 
 /** C2S 8716 / 8051 / 8053 / 8056-ish trivial bodies. */

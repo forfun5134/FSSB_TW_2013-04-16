@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "../src/config";
 import { startServer } from "../src/index";
-import { build8044State, build8052Chars, build8717Teams } from "../src/proto/special";
+import { build8044State, build8052Chars, build8054State, build8717Teams } from "../src/proto/special";
 import { STAGE_MAGIC } from "../src/proto/lobby";
 import { connectAndHandshake, type TestClient } from "./helpers/net";
 
@@ -60,8 +60,10 @@ describe("special builders (docs/09 §3.3)", () => {
     expect(b.length).toBe(6 + 78);
     expect(u32(b, 2)).toBe(2); // count @2 (dword)
     expect(u32(b, 6)).toBe(1); // rec0 teamId
+    expect(b[10]! | (b[11]! << 8)).toBe(1); // u16@4 = team key → auto-8051
     expect(String.fromCharCode(b[12]!, b[13]!, b[14]!)).toBe("Thu");
     expect(u32(b, 6 + 39)).toBe(2); // rec1 teamId
+    expect(b[10 + 39]! | (b[11 + 39]! << 8)).toBe(2); // rec1 key
   });
 
   test("8052: 12 B header + 54 B records, face_id in token@4 and E@35", () => {
@@ -83,6 +85,15 @@ describe("special builders (docs/09 §3.3)", () => {
     const b = build8044State();
     expect(b.length).toBe(104);
     expect(u32(b, 0)).toBe(0); // status → store path in sub_66A070
+  });
+
+  test("8054: 56 B bar-page frame with mode/x echo", () => {
+    const b = build8054State(1, 0xffffffff);
+    expect(b.length).toBe(56); // 4+4+12×4 (max=100 is client-side)
+    expect(u32(b, 0)).toBe(1); // status → profile+6600 (echoed mode)
+    expect(u32(b, 4)).toBe(0xffffffff); // x → this+484 (echoed)
+    expect(u32(b, 8)).toBe(0); // ability[0] → byte220 [V] no source
+    expect(u32(b, 52)).toBe(0); // ability[11] → byte308
   });
 });
 
@@ -124,14 +135,28 @@ describe("special C2S → replies (integration)", () => {
       expect(u32(chars.payload, 8)).toBe(104); // characterstring.bml rows
       expect(u32(chars.payload, 12 + 35)).toBe(9); // first E = face 9
 
-      // 8043 select face 9 → 8044 state + pending remembered
+      // 8043 select face 9 → 8044 state + 8054 bar push + pending remembered
       const sel = new Uint8Array(35);
       new DataView(sel.buffer).setUint32(0, 0, true); // sub-op 0
       new DataView(sel.buffer).setUint32(4, 9, true); // our 23 B token
+      // @27 mode / @31 x = 0 in this synthetic select → echoed into 8054
       c.write(c.codec.encodeC2S(8043, sel));
       const state = await c.reader.readEncrypted(c.codec);
       expect(state.op).toBe(8044);
       expect(state.payload.length).toBe(104);
+      const bars = await c.reader.readEncrypted(c.codec);
+      expect(bars.op).toBe(8054);
+      expect(bars.payload.length).toBe(56);
+      expect(u32(bars.payload, 0)).toBe(0); // mode echo (@27)
+      expect(u32(bars.payload, 4)).toBe(0); // x echo (@31)
+      expect(u32(bars.payload, 8)).toBe(0); // ability[0] [V]
+
+      // 8051 team page now refreshes 8054 (mode tracked from the select)
+      c.write(c.codec.encodeC2S(8051, new Uint8Array([3, 0, 15, 0])));
+      const refresh = await c.reader.readEncrypted(c.codec);
+      expect(refresh.op).toBe(8054);
+      expect(refresh.payload.length).toBe(56);
+      expect(u32(refresh.payload, 0)).toBe(0); // same echoed mode
 
       // 6201 → Lv16+ rule: only a level-1 char exists → status2 code −6
       c.write(c.codec.encodeC2S(6201, new Uint8Array([2, 0, 0, 0, 0xe9, 0xa9, 0x3b, 0])));

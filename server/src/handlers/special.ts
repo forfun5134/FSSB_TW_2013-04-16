@@ -29,6 +29,7 @@ import { build8037Error, build8037State } from "../proto/char";
 import {
   build8044State,
   build8052Chars,
+  build8054State,
   build8717Teams,
   parse6201,
   parse8043,
@@ -64,7 +65,7 @@ export function registerSpecialHandlers({ db }: { db: Db }): void {
     log.info(`${conn.remote} special C2S 8053 → 8052 chars=${rows.length}`);
   });
 
-  // ---- C2S 8043 select → 8044 state (+ remember face_id for 6201) ------
+  // ---- C2S 8043 select → 8044 state + 8054 bar stats (+ face_id) --------
   registerConnAHandler(8043, (conn, _op, body) => {
     const sel = parse8043(body);
     if (sel === null) {
@@ -73,16 +74,37 @@ export function registerSpecialHandlers({ db }: { db: Db }): void {
     }
     conn.pendingSpecialFaceId = sel.faceId;
     conn.send(8044, build8044State());
-    log.info(
-      `${conn.remote} special C2S 8043 (sub=${sel.subOp} face=${sel.faceId}) → 8044 state, pending set [I pairing]`,
-    );
+    // Sub-op 0 also pushes 8054 (bar-page values): status/x are ECHOES of
+    // the client's own @27/@31 → profile+6600/this+484 stay unchanged [V
+    // trigger, shipped as select-time companion — idempotent by design].
+    if (sel.subOp === 0 && sel.mode !== null && sel.x !== null) {
+      conn.pendingSpecialMode = sel.mode;
+      conn.pendingSpecialX = sel.x;
+      conn.send(8054, build8054State(sel.mode, sel.x));
+      log.info(
+        `${conn.remote} special C2S 8043 (sub=0 face=${sel.faceId} mode=${sel.mode}) → 8044 + 8054 (56 B echo)`,
+      );
+    } else {
+      log.info(
+        `${conn.remote} special C2S 8043 (sub=${sel.subOp} face=${sel.faceId}) → 8044 state, pending set [I pairing]`,
+      );
+    }
   });
 
-  // ---- C2S 8051 team page → no reply [I] --------------------------------
+  // ---- C2S 8051 team page → 8054 once the mode is known [V trigger] -----
   registerConnAHandler(8051, (conn, _op, body) => {
     const key = parseU16(body);
-    const group = body.length >= 4 ? body[2]! | (body[3]! << 8) : -1;
-    log.info(`${conn.remote} special C2S 8051 (teamKey=${key} group=${group}) — no reply [I]`);
+    const pageState = body.length >= 4 ? body[2]! | (body[3]! << 8) : -1;
+    if (conn.pendingSpecialMode !== undefined) {
+      // Team carousel re-select: refresh the bar-page push with the same
+      // echoed mode/x (values stay honest-0 [V] — no playernote source).
+      conn.send(8054, build8054State(conn.pendingSpecialMode, conn.pendingSpecialX ?? 0xffffffff));
+      log.info(`${conn.remote} special C2S 8051 (teamKey=${key} page=${pageState}) → 8054 refresh`);
+    } else {
+      log.info(
+        `${conn.remote} special C2S 8051 (teamKey=${key} page=${pageState}) — no reply (mode unknown) [I]`,
+      );
+    }
   });
 
   // ---- C2S 6201 special create → 8037 -----------------------------------

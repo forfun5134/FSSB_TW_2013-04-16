@@ -60,7 +60,8 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8043→8044 | C2S/S2C | slot select (23 B token echo) → 104 B state `[0][13×0][12×0]` + face_id remembered for 6201; **RE'd 2026-12-17**: 13 detail fields = write-only on Special1 (no reader anywhere in class) [V]; 12 abilities = Special1 stat panel `sub_66B840` family (run/jump/str/pass/dribble/rebound/block/steal/2pt/3pt/drive/close @byte388+8i, max dword **hardcoded 100**, display `value/10 "." value%10`) — **values = playernote data, `SNSD_PLAYERNOTE.txt` absent from all paks** → 0 (shows 0.0) [V] | REAL-REQ (token); ability values underivable (no asset) | shipped (honest zeros) |
 | 8051 | C2S | team page `[u16 key][u16 group]` | REAL-REQ (logged) | no-reply [I] |
 | 6201 reply | S2C | 8037: status2 **−6** (max level <16, T_MSG_CHAR_046) / status2 **1** (no 8043 selection) [V] / status0 create with fixed Big5 `char_name`, next free slot, pos 6, appearance 0 (model fixed client-side) | REAL-DB + **ASSET** name | shipped |
-| 8054/8502/8504/8506/8508/8503/8507/8509 | S2C | `CreateChar_Special1` 8054 (no reader located) + **PCBang** create variants (8502/8504/8506/8508 C2S / 8503/8507/8509 S2C) | not implemented | open (PCBang needs PCBang-create RE) |
+| 8054 | S2C | **RE'd + shipped 2026-12-17** — 56 B `[u32 status][u32 x][12×u32 value]`, reader `sub_668D90` (case 0x1F76 of `sub_668C50`); status→profile+6600+this+500, x→this+484, values→byte220+8i = bar page (`sub_66C850`, max=100 client-side). No C2S sibling → push; **shipped as 8043-sub-op-0 companion (status/x = echoes of @27/@31, idempotent)** + 8051 refresh once mode tracked | ECHO (mode/x from 8043) + values [V] no playernote source → 0 | shipped (bars page data path live) |
+| 8502/8504/8506/8508/8503/8507/8509 | C2S/S2C | **PCBang** create variants (8502/8504/8506/8508 C2S senders `sub_899200`/`sub_623EE0`/`sub_899130`/`sub_898FA0`; 8503/8507/8509 S2C readers `sub_8996E0`/`sub_8995E0`/`sub_8992B0` in `CreateChar_PCBang`) | not implemented | open (PCBang-create RE next) |
 
 ## 3. Channel / lobby
 
@@ -140,7 +141,8 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8052 A@0 / C@27 / D@31 / 7×u16 F | 0 | **RE'd 2026-12-17 — write-only [V]** (grep of the whole `CreateChar_Special1` span: only `sub_668E70` stores them; the renderers read E/state and echo the 23 B token only). Exception: **F[0] low byte = select gate** — `sub_668200`'s caller at313479 sends8043 only when `byte(record+40 struct) ≠ 2` → 0 = selectable. Wire stride corrected 55→54 B this pass (see §6 8052 row) |
 | 8052 state@53 = 0 | 0 | [I] all slots selectable — account ownership of specials is not modeled (1 would show T_INFO_CHANGE_CHARACTER_02 on click; state offset = 53 on the 54 B wire record, 54 in the padded struct) |
 | 8044 13×u32 + 12×u32 | 0 | **RE'd 2026-12-17**: the 13 detail fields (a2[1..13] → this+79..90,96 = byte316..352 + byte384) are **write-only** — no reader anywhere in `CreateChar_Special1` [V]; the 12 values = the Special1 stat-panel abilities (`sub_66B840` family, byte388+8i, max dword **hardcoded 100**, rendered `value/10 "." value%10` + gauge; binding order run, jump, str, pass, dribble, rebound, block, steal, 2point, 3point, drive, close). Values = per-char playernote data; **`SNSD_PLAYERNOTE.txt` absent from all paks** (only `ui_game.pak/ui_playernote.bml` template) → no source → 0 (displays 0.0) [V] |
-| 8717 u16@4 (B field) | 0 | [V] flows into the auto-sent C2S 8051, which we do not interpret; teamId@0 + 33 B name are REAL from teamstring.bml |
+| 8054 12×u32 values | 0 | [V] no playernote source (`SNSD_PLAYERNOTE.txt` absent from all paks — same evidence as 8044's abilities); they feed the bar page `byte220+8i` (bar_run1…bar_close1, digits value/10.value%10, max=100 client-side) → bars render empty, visually identical to the ctor-zero state. status/x are NOT zeros — they echo 8043 @27/@31 (ECHO tag) |
+| 8717 u16@4 (B field) | teamId | **RE'd 2026-12-17 — VERIFIED purpose**: record u16@4 = the **team key** that (a) `sub_6691F0`'s tail auto-sends in C2S 8051 right after the list parse and (b) the carousel clicks re-send (`*(record+4)` of the current node). teamstring.bml has only TeamID+TeamName — **no separate key column** → we send `teamId & 0xffff` [V — key==TeamID assumed; index would be the alternative]. teamId@0 + 33 B name are REAL; all 39 ids fit u16 |
 | 6201 appearance = 0 | 0 | special models are fixed client-side via the FaceID map — customize/appearance params have no asset source (documented in handlers/special.ts) |
 
 **Rule of thumb going forward:** any new handler must classify every field
@@ -208,14 +210,19 @@ is a review failure.
    fully RE'd through characterstring.bml/special_text.txt, migration 005),
    8043→8044 select + face_id echo, 6201 special create (fixed asset name),
    8036 cmd0/1/5 documented no-reply + cmd3 dead. Remaining here:
-   PCBang band 8502/8504/8506/8508 + 8503/8507/8509, 8054 reader not
-   located, 8051 reply [I], group→team membership filter [I].
+   PCBang band 8502/8504/8506/8508 + 8503/8507/8509, group→team
+   membership filter [I].
+   **8054 reader + reply — ✅ RE'd + shipped 2026-12-17** (56 B, see §6;
+   no C2S sibling → pushed as 8043 companion with echoed mode/x + 8051
+   refresh), **8717 u16@4 = team key — ✅ VERIFIED** (feeds the auto-8051;
+   now sent as teamId), **8051 reply — ✅ shipped** (8054 once mode known).
    **8044 detail/ability + 8052 A/C/D/F — ✅ RE'd 2026-12-17** (§7:
    13 detail write-only [V]; 12 = stat-panel abilities run..close, values
    underivable; A/C/D/F write-only, F[0] low = select gate; **8052 wire
    stride corrected 55→54 B — the old size misaligned record 2+**).
 8. **UNVERIFIED-0 fields** listed in §7 — **sweep in progress (2026-12-17)**:
    ✅ closed this pass: 1004 (stage blob RE'd + entry-byte fix), 6011 head,
-   8037 status0, 6066 rec0/@52/@56/@88, 8044, 8052 (stride fix + gates).
+   8037 status0, 6066 rec0/@52/@56/@88, 8044, 8052 (stride fix + gates),
+   8054 (reader+reply shipped), 8717 u16@4 (team key verified), 8051 reply.
    Still open in §7: 6069 state0, 6116 nCounts, 6070 `-1` tail, 15016 id,
-   6009 sub/v101, 6201 appearance, 8717 u16@4, PCBang band (§6).
+   6009 sub/v101, 6201 appearance, PCBang band (§6), group→team filter [I].
