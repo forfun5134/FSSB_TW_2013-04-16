@@ -17,15 +17,17 @@ Opcode lives in the frame header (bytes 4..5). Body starts at frame byte 8.
 ```
 sub_C6E5C0(); sub_C6E540(); sub_C6E450();          // tear down connection A
 sub_C6E590(resolve(sub_5A7CF0(profile) → host, port)); // reconnect to next stage
-sub_5F5330(this, 0);                               // send stage handshake: 1003 + 1023
+sub_5F5330(this, 0);                               // stage handshake: 1023 only (a2=0)
 ```
 
 So a single TCP connection A walks through server stages (login → channel → lobby/room …),
 each stage beginning with its own first packet. The host:port for each stage comes from
 the profile (filled by earlier server responses or by command line — see §5).
 
-Stage-handshake candidates observed: **15001** (login stage, §5), **1003 + 1023**
-(channel enter, `sub_5F5330` / `sub_623490` / `sub_636F30` / `sub_648340` — one per
+Stage-handshake candidates observed: **15001** (login stage, §5), **1003 *or* 1023**
+(one per connect — never both from one trigger; `09` §2 M8e: nine twin composers,
+`sub_5F5330` paths always send 1023, 1003 only on `dword_11B6844`-gated 6082
+reconnects — `sub_5F5330` / `sub_623490` / `sub_636F30` / `sub_648340` … one per
 channel type), **15004/15009/15015** family (gated by `dword_11B680C`).
 
 ## 3. Receive dispatch (S2C)
@@ -106,7 +108,7 @@ S2C counterparts exist in `sub_A60CD0`'s table (15008/15010/15012/15014/15016/15
 
 | dir | op | builder/handler | notes |
 |---|---|---|---|
-| C2S | 1003, 1023 | `sub_5F5330` etc. | stage handshake after channel-enter reconnect |
+| C2S | 1003, 1023 | nine twin composers (`sub_5F5330`, `sub_623490`, …) | stage handshake after channel-enter/reconnect — **one per connect** (1023 default; 1003 only when `dword_11B6844`/IDCheck path, `09` §2 M8e) |
 | C2S | 6078 | `sub_5F5210` | |
 | C2S | 32101 | `sub_A29BD0` reply | `[u32 v][u32 -2][u32 0]` in response to S2C 32100 |
 | C2S | 20002 | `sub_72C230` | reply to S2C 20001 |

@@ -72,7 +72,8 @@ function sendUserList(conn: Connection, v16: number, channel: number): void {
 export function registerLobbyHandlers(opts: LobbyOptions): void {
   const { db } = opts;
 
-  // ---- stage handshake (Process_EnterChannel → 1003 + 1023) ----
+  // ---- stage handshake (Process_EnterChannel → 1023, or 1003 on flagged
+  // 6082 reconnects; one per connect — 09 §2 M8e) ----
   const onStageHandshake = (conn: Connection, op: number, body: Uint8Array): void => {
     let hs;
     try {

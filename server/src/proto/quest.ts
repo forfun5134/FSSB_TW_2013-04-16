@@ -2,10 +2,20 @@
  * Quest/mission reply builders (M5) — docs/09 §3 (C2S 15007/15011/15013/15017
  * and gated/debug variants), parsers RE'd from FreeStyleU_DEVM.exe.c:
  *
- * - S2C 15010 / 15012 (sub_A6FAA0 @775385, sub_A72340 @775600):
+ * - S2C 15010 (client `sub_5F4970` via pump case15010 → `sub_A70070` →
+ *   comp62 `sub_5ECE70` case 0x3AA2): `[u32 type==0][u16 questId][u32 param]`
+ *   — 10 B packed (param read unaligned @6); other types ignored. Client
+ *   erases the (questId,param) entry, **auto-sends C2S 15015 [u32]** (when
+ *   comp62+2264≠0) and shows comp66. Our 14 B all-zero answer parses as
+ *   type0/id0/param0 (erase misses, trailing 4 B ignored).
+ * - S2C 15012 (client `sub_A6FAA0`, recv-pump case 15012):
  *     [u32 status][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]
- *   status != 0 ⇒ client takes early-error path; n = 0 ⇒ no reward rows applied.
- *   Our success-empty answer: all zeros, 14 B.
+ *   status != 0 ⇒ client takes early-error path; (v30,v31) lookup miss ⇒
+ *   whole handler no-op; n = 0 ⇒ no reward rows applied. Our success-empty
+ *   answer: all zeros, 14 B → guaranteed (0,0) miss.
+ *   (M8e fix: the M5-era attribution "15010/15012 = sub_A6FAA0/sub_A72340"
+ *   was wrong — `sub_A72340` does not exist in the export, and 15010 is
+ *   `sub_5F4970`.)
  * - S2C 15014 (sub_A6EDE0 @774982): [u32 n][n × quest records (28 B sub-rows)].
  *   n = 0 ⇒ no records — 4 B.
  * - S2C 15016 (sub_A6EBF0 @774921): [u32 questId][u16 x]; questId lookup miss
@@ -27,7 +37,8 @@ function putU32(b: Uint8Array, off: number, v: number): void {
   b[off + 3] = (v >>> 24) & 0xff;
 }
 
-/** S2C 15010 / 15012 — quest action → reward grant, success with no rewards. */
+/** S2C 15010 / 15012 — quest action ack: success, nothing applied
+ *  (15010 = entry-erase no-op, 15012 = reward grant with n=0 → lookup miss). */
 export function buildQuestRewardEmpty(): Uint8Array {
   const out = new Uint8Array(14);
   putU32(out, 0, 0); // status = 0 (success)

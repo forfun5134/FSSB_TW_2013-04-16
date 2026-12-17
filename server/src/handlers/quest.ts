@@ -1,9 +1,10 @@
 /**
  * Quest/mission C2S handlers (M5) — docs/09 §3, docs/08 §7.
  *
- * Pairs (RE-verified builders/parsers, see proto/quest.ts):
- *   15007 [u16 id][u32 arg][u32]   → 15010 reward-empty  (sub_A6F920  → sub_A6FAA0)
- *   15011 [u16 id][u32 arg][u32]   → 15012 reward-empty  (sub_A6FEF0  → sub_A72340)
+ * Pairs (RE-verified builders/parsers, see proto/quest.ts; M8e fn fixes):
+ *   15007 [u16 id][u32 arg][u32]   → 15010  (sub_A6F920  → sub_5F4970; the
+ *                                        14 B zero body parses as type0/id0/param0)
+ *   15011 [u16 id][u32 arg][u32]   → 15012 reward-empty  (sub_A6FEF0  → sub_A6FAA0)
  *   15013 [u32]                    → 15014 list-empty    (sub_A6F310  → sub_A6EDE0)
  *   15017 [u16][u32]               → 15016 update-empty  (sub_A700C0  → sub_A6EBF0)
  *

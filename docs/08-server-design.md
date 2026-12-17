@@ -54,9 +54,12 @@ known ops → info, else warn), display defs seeded from client paks
 `bun test` 57/57 green, `tsc --noEmit` (TypeScript 7.1.1-rc) clean.
 Next: M8 live — client acceptance runs (M1–M7b) + inner histogram
 confirmation of the score/time/movement chains (1000-band counts),
-remaining shop-band actions (`6069`/`6073`/buy — safe-ignored);
-offline leftovers: `3004` stride, `6009`/`6011` tails, `15010`
-v31/v32, `sub_5F5330` a2.
+remaining shop-band actions (`6069`/`6073`/buy — safe-ignored).
+Offline leftovers all closed in **M8e**: `3004` stride (=63 B record →
+answers `3005`), `6009` count (=1) / `6011` tail (`[u32 n][n×u32]`),
+`15010`/`15012` split (`sub_5F4970`/`sub_A6FAA0`), `sub_5F5330` a2
+(= only 1023 from those paths; 1003 exists on flagged 6082 reconnects —
+`09` §2/§4/§6).
 
 ## 1. Goal and scope
 
@@ -205,10 +208,11 @@ In-memory mirrors of the client's model (`03` §2):
 - `Room { id, name, host, stage, state: idle|loading|playing|result,
   slots[8], ready[], settings }`
 - Stage enter: client runs `Process_EnterChannel` → tears down, reconnects to
-  the stage endpoint, sends **1003 + 1023** handshake (`03` §2) — the stage
+  the stage endpoint, sends **one** `1023` handshake (`a2=0`; the `1003`
+  with-IP variant only fires on flagged 6082 reconnects — `09` §2 M8e) — the stage
   listener must accept the second connection as the *same account* (link by
-  IP+account, or a one-time stage ticket the client echoes — verify from
-  `sub_5F5330` bodies when implementing).
+  IP+account, or a one-time stage ticket the client echoes — verified from
+  `sub_5F5330` bodies: token = profile+5602 @209 in 1023 / @225 in 1003).
 - Room lifecycle opcodes (create/join/leave/ready/start) are transcribed from
   `06` §1 (3001/3003/3005/3007/4001/4003/4005/5001/5031/5033/5041/5060/…)
   into `handlers/room.ts`; exact body layouts are read from each client
@@ -285,7 +289,8 @@ Superseded in part by `09-message-bodies.md` (hand-decoded bodies):
 - ~~Stage linking~~ — resolved: token = profile+5602, delivered in S2C 1004,
   echoed in C2S 1003/1023 (offsets in `09` §2).
 - ~~3408 MD5~~ — resolved: standard lowercase MD5 of local file (cwd+path).
-- Still open: 3001/3002/3004 entry formats, 5002 chat fields, channel
-  user-list packets, 1501-vs-1004 ordering (confirm with live PacketLog).
+- Still open (live): 5002 chat fields, channel
+  user-list packets, 1501-vs-1004 ordering (confirm with live PacketLog);
+  `3001`/`3002`/`3004` formats now closed (`09` §4, M8d/M8e).
 - Whether P2P (RakNet) negotiation needs server participation beyond address
   exchange (`05` §3 routing flags `11B69B0`/`11B687C` decide loopback vs P2P).

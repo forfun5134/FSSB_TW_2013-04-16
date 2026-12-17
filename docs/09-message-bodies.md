@@ -52,7 +52,8 @@ status = 0 → session setup (parse continues at offset 4):
 ```
 **Server rule:** after successful 1501, send 1004 with status 0 and a 21-byte
 token (random, ≤20 chars + NUL); token is echoed by the client in C2S 1003/1023
-(offset 205..225/229) — validate it there.
+(token @225..246 in the 246 B 1003 / @209..230 in the 230 B 1023) — validate it
+there.
 
 ### C2S 3407 / S2C 3408 — **file verification**, not accounts [V]
 (`sub_72BBB0`; initial send at line 395491; MD5 = `CMD5Checksum` file mode
@@ -110,7 +111,30 @@ then:
   + **21 B token = profile+5602** → total **246 B**.
 - **C2S 1023** (a2==0, follow-up) = `P` + u32 + 21 B token → total **230 B**.
 
-Callers send 1003 then 1023 per `03` §2. Server validates: id/password/token
+**M8e — which handshake is actually sent (a2 resolved):** there are **nine**
+twin composers containing this exact `if (a2≠0) 1003 else 1023` branch —
+`sub_5F5330`, `sub_623490`, `sub_636F30`, `sub_648340`, `sub_6883D0`,
+`sub_6ADE60`, `sub_7117B0`, `sub_730360`, `sub_A735D0` — and **each call sends
+exactly one of the two, never both**. Rule found from the call sites:
+- `sub_5F5330` (Process_EnterChannel family): **all three callers pass
+  a2=0 → only 1023** — its 1003-with-IP branch is unreachable. Triggers:
+  ① S2C `1004` → `CInterfaceLayer_VSLobby::sub_A879E0` case `0x3EC` →
+  `sub_AA1550` → stage connect `sub_C6E590` ok → `sub_5F5330(this,0)`;
+  ② S2C `6082` → `sub_5EB290` → (gates `sub_5FC7E0`/`sub_5F5E00`) →
+  `sub_5F2D40` (writes "Process_EnterChannel TCPClientDisconnected!" log when
+  profile+6604==1 && +4828==3, resolves, reconnects) → `sub_5F5330(this,0)`.
+- a2=1 (**→1003**) callers exist and are gated by config flag
+  **`dword_11B6844 != 0`** (no code writers — bulk-config like the `11B69xx`
+  family): `sub_623490` from `sub_620760` (6082 Channel connect path) and a
+  case-10 UI path in `sub_618C30`, `sub_A735D0` from `sub_A72F90` (6082 logic
+  pump); plus `sub_6ADE60` from `sub_6AE650` (6082 IDCheck) which sends 1003
+  straight after a successful reconnect without the flag test.
+- a2=0 (**→1023**) everywhere else (all `sub_5F5330` paths + the 0-branches
+  of the twins).
+
+So a stage connect receives **one** handshake — 1023 by default, 1003 only on
+the flagged/IDCheck 6082-reconnect paths. (The old "sends 1003 + 1023"
+reading of `03` §2 was wrong.) Server validates: id/password/token
 (= the 1004 token) and binds the connection as that account's stage session.
 
 **M3 implementation notes** (decoded from `sub_A245B0`-adjacent paths):
@@ -171,7 +195,7 @@ the `08` open item.
 |---|---|---|
 | 3001 | `[u32=1][u32 filter 0..3][u32 param][u32 page]` (16 B; default path degrades to `[u32=1][u32 page]` 8 B) **[P]** | builders `sub_713560`/`sub_713B10`/line 386814 — room-list request: filter via button state (remap 9→11/10→12 when `button_Filter_new`==4), param = selection (a2=9) or current page (a2=10..12), page/direction a4 ∈ {−1,0,1} normalized to 1 |
 | 3003 | variants: `[]` \| `[u32=2]` \| `[u32=0][u32 arg]` **[V]** | `sub_60A9C0`, `sub_60AD60`, `sub_830260` — list refresh / mode request |
-| 3005 | create-room variants: `[u32 0][u32 0][33 B name][17 B][u32][u32][+u8 gate][u32 -1][u32 -1]` (`sub_7121C0`) or `[u32 1][u32 channel][33 B name][17 B][u32×4]` (`sub_7125E0`, 74 B) **[V]** | both carry name+17 B → legacy **room create** (M3 treats as alias of 8019) |
+| 3005 | create-room variants: `[u32 0][u32 0][33 B name][17 B][u32][u32][+u8 gate][u32 -1][u32 -1]` (`sub_7121C0`, 74/75 B) or `[u32 1][u32 channel][33 B name][17 B][u32×4]` (`sub_7125E0`, 74 B) **[V]** | both carry name+17 B → legacy **room create** (M3 treats as alias of 8019). **M8e:** `sub_7121C0`'s sole caller = `sub_6F1310` case cmd1 — the **response to S2C 3004** (echoes the pushed record back; see 3004 row). `sub_655180` (ClubLobby twin, same layout, caller `sub_644C40` case cmd1) exists for the club channel |
 | 3007 | `[u32 src][u32 f][u32 id(-1 or ≥0)][u32 a3][u32 a4]` = 20 B **[V]** | `sub_648920` + `sub_7127C0` — list/detail **query** (f=1 ⇔ id=-1); also fired by the 200-tick refresh path `sub_712E00` — answer with a 3002 burst (or one record for f=0,id≥0) |
 | **8005** | `[u32 0][u32 roomId]` (8 B) **[V]** | `sub_712AE0` else-branch — **the room-list join opcode** (row double-click). `a2==-1` variant sends **`[u32 1]` = quick-join** (M6 fix: quickjoin/quickstart buttons — NOT leave-room; leave is `8007`); packed `[u32 1][u8][u32][u32][u8]` (14 B) form when `dword_11B6A84≠0` (channel-layer `sub_645C50` sends `[u32 0][u32][u32]`) |
 | **8007** | `[u32 0]` (4 B) **[V]** | `sub_8124F0`/`sub_5E10A0`/`sub_AAE220` — **LEAVE room** (M6 RE: fired by room-back button only when in-room state via `sub_808DB0`; the not-in-room path sends `4001` instead). Server: remove player, `8008 [0]` ack to leaver, record/list refresh |
@@ -203,7 +227,7 @@ the `08` open item.
 
 | op | layout | handler behavior |
 |---|---|---|
-| 3004 | `[u32 type][…]` **[V]** | `sub_5FFB60`: type ∈ {0,1,4,10,11} forwarded raw to room-list component; {2,3,5..9,12,13} ignored; 14 → forwarded only if profile+5708==1. Tail layout = component-internal (**[?]** next decode target) |
+| 3004 | `[u32 type][33 B name][17 B sub][u32 id][u32 n][u8 flag]` = **63 B fixed record** (one per packet — no stride/list) **[V]** (M8e) | `sub_5FFB60` (case `0xBBC` in **both** Lobby `sub_6F4690` and Room `sub_80D250`): type ∈ {0,1,4,10,11} → `comp23`/`comp28` (fallback when 23 inactive) `vtable+160 = OnCommand(cmd=1, payload, len)`; {2,3,5..9,12,13} dropped; 14 → only if profile+5708==1. Target handler = **`CInterfaceLayer_Lobby::sub_6F1310` case cmd1** (vtable `0x1093684` slot **40 = +160** → `0x6f1310` proven in `tools/out/vtables.json`; comp23/28-instance-class link is [P] from payload-shape match): reads type@0 into a dead local (filter already applied), name@4, sub@37, id@54, n@58, flag@62 → mirrors flag to this+2448 → **responds with C2S `3005`** type-0 (`sub_7121C0`: `[u32 0][u32 0][name][sub][id][n][+u8 if byte_11B6A99][u32 -1][u32 -1]`, 74/75 B) — i.e. server must expect a 3005 echo after sending 3004 (server never sends 3004 today) |
 | **3002** | see below **[V]** | `sub_709E00` — room list protocol |
 | **5002** | `[u32 type][u8 flag][u32 if type==5][15 B sender][u32 textlen][text NUL]` **[V]** | `sub_819DD0` chat broadcast; type: 3=room, 2=club, 4=team, 9=alarm (sets sprite), 5=extra u32; text sanitized when `dword_11B6A80`; routed to scroll per type (0/1/3 general/room, 2 club, 4 team) |
 | 4002 / 8008 | `[u32 status]` (+tail unused on success) **[V]** | `sub_81AE40`: status 1 → popup `T_MSG_MATCH_060`; status 0 → enter-room UI transitions (gates obj+1893/1894/2016; profile+5708 selects layer 57 vs 2) |
@@ -247,8 +271,8 @@ v111 == 4  (list refresh variant — group-scoped)
 | 3006 (Lobby) | `[u32 code][u32 a][u32 b]` **[P]** | `sub_707E00`: code0+b0 → profile+4824=1 + UI enter; code1+b0 → other UI path |
 | 3008 (Lobby) | `[u32][u32][u32 v51][u32 v50]` **[P]** | `sub_7083E0`: v51==1 && v50==-1 → … |
 | 6007 (Channel) | `[u32 v16][u32 n][n × 78 B]` **[V]** | `sub_6181C0`→`sub_6321D0` CHANNEL list; entry = `u32 + 41 B + 4×u32 + u16 + 3×u8 + 3×u32`; feeds `scroll_channel_list` |
-| 6009 (Channel) | `[u32 status]` + data **[P]** | `sub_61FB00` league result: status −32..−38 → `T_MSG_LEAGUE_016..020/012` popups; success branch parses 15 B@4, 16 B@19, u32@35, u32@39, then 201 B (0xC9) records |
-| 6011 (Lobby) | `[u32==1][u32][u32][u32][u32][15 B charname][u32 level→+4236][u32][u32][u32][u32…]` **[P]** | `sub_70D5E0` user-info sync into profile (+4057 name, +4236 Lv, +4436, +4248/4252, +1416+3912 …) |
+| 6009 (Channel) | `[u32 status]` then **(per status)** — see note **[V]** (M8e full) | `sub_61FB00` league/club result; shared head: name15B@4, sub16B@19, `v101=u32@35`, record payload@39. **code 0** → `sub_5A7D80(profile, name, v101)` store + `sub_5E9130` refresh (no record). **−42** → **exactly one** 201B record @39 (no count field, no loop) + `name→this+304`, `this+320 = v101` + comps 1/19 (`sub_7855F0(comp19, this, 200,0,0)`). **−41** → one 201B record + comps 1/19/51 (`sub_6331E0(comp51,1)`). **else** → message popup via `sub_784FF0/784EB0/7855F0` + `CInterfaceLayerCommand(comp1,1,comp19)` + `sub_788350`: −1→`MATCH_034`, −2→`LEAGUE_002`, −3→`CLUB_022`, −4→`TOUR_ENTER_ERROR_01`, −5→`TOUR_ENTER_ERROR_02`, −6→`CHAR_010` (−5/−4 also read the u32@39 — the would-be record field — into a dead local while formatting), −21→`LEAGUE_001`, −22→`LEAGUE_006`, −23→`MATCH_018`, −24→`LEAGUE_005`, −25→`LEAGUE_007`, −26→`LEAGUE_012`, −27→`LEAGUE_013`, −28→`LEAGUE_014`, −30→`CLUB_041`, −31→`LEAGUE_015`, −32→`LEAGUE_016`, −34→`LEAGUE_017`, −35→`LEAGUE_018`, −36→`LEAGUE_019`, −37→`LEAGUE_020`, −38→`LEAGUE_012` (−33/−29/−7..−20/−39+ → default, no popup) |
+| 6011 (Lobby) | `[u32 type==1]` + 71 B head + `[u32 n][n×u32 id][u32][u32]` **[V]** (M8e full) | `sub_70D5E0` = `CInterfaceLayer_Lobby::Process_CharFeature` (debug string "InterfaceLayer_Lobby.cpp:8805"); type≠1 → no-op. Head: 4×u32 (dead locals), 15B name→profile+4057, u32→+4236 (Lv), u32→+4436, u32→+4248, u32→+4252, u32→+3912 (via +1416 base), u32→+3916, u32→+4256, u32→+4072, u32→+4076, u16 (dead), u16→+4268. Then byte profile+6699 gates pure-UI button visibility (item/skill/cash/gacha/club/mailbox, or comp cmd3 forward). **Count = u32 `n` (≤ any), each entry = plain u32 id** resolved `sub_557630` into the char-feature list (profile+4056+28, cleared first); **tail = u32→profile+4240, u32→+4244**; everything after is UI refresh (champion-count text `T_TOUR_CHAMPION_COUNT`) — **no further payload reads**. Total = `83 + 4n` B |
 | 6013 (Channel) | `[u32==1]` **[V]** | `sub_6215D0`: ==1 → popup `T_MSG_CHAR_002` |
 | 6017 (Room) | `[u32][u32][15 B][17 B…]` **[P]** | `sub_813C60` — same 15/17 B blob pattern as 3002 records |
 | 6021 (Room) | `[u32 status]` **[V]** | `sub_80E3B0`: −4/−5 → `T_MSG_PRACTICEROOM_ERR_02`, −6 → … practice-room errors |
@@ -287,15 +311,21 @@ v111 == 4  (list refresh variant — group-scoped)
 
 | op | layout | notes |
 |---|---|---|
-| 15010 / 15012 | `[u32 status==0][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]` **[P]** | `sub_A6FAA0`/`sub_A72340` — mission/quest reward grant (id 1/2/4 accumulate profile +624/+625/+626). **M5 server answer:** 14 B all-zero (`status=0`, `n=0`) → client applies nothing |
+| 15010 | `[u32 type==0][u16 questId][u32 param]` = **10 B packed** (param read unaligned @6); other types ignored **[V]** (M8e fix) | recv pump `sub_A60CD0` `case 15010` → `sub_A70070` redirect → comp62 `sub_5ECE70` `case 0x3AA2` → **`sub_5F4970`** (NOT `sub_A6FAA0` — M5 attribution corrected; `sub_A72340` does not exist in the export). Gate `dword_11B680C` (stage-gate); type0 → quest-mgr **erase entry (questId, param)** (`sub_AD6340` — vector remove by elem+4/+8 match) + `sub_5F4B70` which, if `comp62+2264 ≠ 0`, **auto-sends C2S `15015 [u32]`** back; then (type or not) shows comp66. **M5 server answer (14 B zeros)** still parses: type0, questId=0, param=0 → erase misses, extra 4 B ignored; expect the 15015 echo |
+| 15012 | `[u32 type==0][u16 v30][u32 v31][u16 v32][u16 n][n × (u16 id, u32, u32, u32 amount)]` **[V]** (M8e full) | recv pump `case 15012` → **`sub_A6FAA0`** directly (sole caller). v30/v31 = quest key `(u16, u32)` looked up via `sub_AD64B0` (elem+4/+8) — **miss ⇒ whole handler aborts (pure no-op)**; v32 is read and **never used** (skip field) — the M8e "v31/v32" answer: v31 = key param stored/erased, v32 = dead. n>0 rows: 14 B each `[u16 type][u32 x][u32 y][u32 amount]` stored via `sub_AD4FA0`; amount>0 accumulates into **profile +3912/+3916/+3920** (dwords `v27[624..626]`, base = profile+1416) for type 1/2/4 — the same +3912/+3916 slots 6011 writes, then quest name → `T_MSG_QUEST_12` popup + comp66 show. **M5 server answer:** 14 B all-zero → lookup (0,0) misses ⇒ nothing applied |
 | 15014 | `[u32 n][n × {u16, u32, u16, u16 m, m × (28 B sub-record …)}]` **[P]** *(M5 fix: header is a **dword** count — `v43 = *a2`, `Src = a2+1` (+4 B); `u16` reading it also works for n<65536)* | `sub_A6EDE0` — NPC quest list (gated by `dword_11B680C`, the stage-gate flag). **M5 server answer:** `[u32 0]` (4 B, empty list) |
 | 15016 | `[u32 id][u16 x]` **[P]** | `sub_A6EBF0` — single quest update; `id` looked up via `sub_5CA900`, miss ⇒ no-op. **M5 server answer:** `[u32 0][u16 0]` (6 B, guaranteed miss) |
 
-**M5 reply pairing (implemented, `server/src/handlers/quest.ts`):**
-C2S `15007`→`15010`, `15011`→`15012`, `15013`→`15014`, `15017`→`15016`.
+**M5 reply pairing (implemented, `server/src/handlers/quest.ts`; M8e handler
+fns fixed):** C2S `15007`→`15010` (`sub_A6F920` → client `sub_5F4970`),
+`15011`→`15012` (`sub_A6FEF0` → client `sub_A6FAA0`), `15013`→`15014`
+(`sub_A6F310` → `sub_A6EDE0`), `15017`→`15016` (`sub_A700C0` → `sub_A6EBF0`).
 Gated/debug C2S `15004`/`15009`/`15015` (stage-gate flag) and
 `15018`–`15020` (debug chat `"%d %d %f"`) are safely ignored with an
 info log — their reply opcodes (`15008`/`15021`) are not RE-verified yet.
+**M8e:** `15015` is additionally *auto-sent by the client* right after it
+processes a `15010` (`sub_5F4B70`, when `comp62+2264 ≠ 0`) — expect it as a
+follow-up to our 15010, not only as a manual gated send.
 
 **M7a shop reply pairing (implemented, `server/src/handlers/shop.ts`):**
 C2S `6061` → `6062 [u32 0]` + `6066` empty header (16 B), C2S `6101` →
@@ -332,8 +362,11 @@ on `6046` cancel / conn-B drain).
 3. `1004 [0][token21][u32][u32][u8][u8][N=0…][37 B][u8]` — N=0 acceptable
 4. if client sends `3407 [cur]` → `3408 [0][0]`
 5. channel/lobby: `1502 [param]` / `1503` (+ack 1504) as notices; room list
-   via `3002`/`3004` families (entry format pending)
-6. on stage connect: validate `1003`/`1023` (token == step-3 token)
+   via `3002` (record format exact, §4) — `3004` is now decoded too (63 B
+   single record → client answers with `3005`; we never send 3004)
+6. on stage connect: validate `1003`/`1023` (token == step-3 token; the
+   client sends **one** of them per connect — usually `1023`, `1003` only on
+   the `dword_11B6844`/IDCheck 6082-reconnect paths, see §2)
 7. before loading ends: `8066 [type][sys20][sys24][ip][port][u32…]`
 8. room flow: `4002 [0]` → `4006 [15B?][charname]` → expect `4001`;
    room state via `8004`/`8024`, enter-room cue `8010` → **`8725 [0]` +
@@ -361,12 +394,26 @@ on `6046` cancel / conn-B drain).
 - ~~3408 MD5~~ — **resolved**: standard lowercase MD5 of the local file
   (cwd + record path); record layout is (51 B path, 33 B hex).
 - Stage 1003/1023 exact token check — **resolved** (profile+5602 from 1004).
-- Still open: `3004` component-internal entry stride (the type switch
-  forwarded to layer component), `6009` success-branch record count,
-  `6011` full field tail, `sub_5F5330` a2 source (which caller sends 1003
-  vs 1023 first), order of 1501 vs 1004 (confirm live with PacketLog),
-  15010 reward field semantics (v31/v32 meanings),
-  6009/6011 push timing.
+- Still open (live-only): order of 1501 vs 1004 (confirm live with
+  PacketLog), `6009`/`6011` push timing (when the server must send them).
+- Resolved in this revision: **M8e round**: `3004` stride fully decoded —
+  63 B single record (`type` u32 dead-read, name 33 B@4, sub 17 B@37,
+  id u32@54, n u32@58, flag u8@62) forwarded by `sub_5FFB60` to comp23/28
+  `vtable+160 = OnCommand(cmd=1)`, target **proven** = `sub_6F1310` case1
+  (CInterfaceLayer_Lobby vtable `0x1093684` slot40 → `0x6f1310`,
+  `tools/out/vtables.json`) which **answers C2S 3005** (`sub_7121C0`);
+  `6009` count = **exactly one** 201 B record on −42/−41 (no count field,
+  no loop) + full message ladder −1..−38 captured; `6011` tail = `[u32 n]
+  [n × u32 id]` feature-id list (+ tail u32 → profile+4240/4244), fn
+  identified as `CInterfaceLayer_Lobby::Process_CharFeature`, type≠1 no-op;
+  `sub_5F5330` a2 = **all callers pass 0 → only 1023** ever sent from those
+  paths (nine 1003/1023 twin composers exist; 1003 only on
+  `dword_11B6844`-gated 6082-reconnect paths — "1003 + 1023 both" was
+  wrong); `15010` vs `15012` **split corrected**: 15010 → `sub_5F4970`
+  (10 B `[u32 0][u16 questId][u32 param@6]`, erase + auto-`15015` echo +
+  comp66 show; 15007-pair), 15012 → `sub_A6FAA0` (v31 = quest-key param,
+  v32 = dead skip; `sub_A72340` does not exist); profile accumulators
+  +3912/+3916/+3920.
 - Resolved in this revision: **M8d round**: exact code tables —
   `6025`/`8070` (state4 pre-branch `MATCH_077` + −1..−10 → NET/LEAGUE
   messages), `6047` (0/1/≥2 × state5 → MATCH_055/029/056/024/012),
