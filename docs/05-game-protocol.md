@@ -207,7 +207,10 @@ sides match on every opcode once per-branch code duplication is accounted for
 
 **Half-float mode** — coordinate fields are dual-encoded; no direct writer for the
 flags exists in the decompile (bulk config copy presumed; live capture fixes the
-active mode — the server must parse BOTH variants):
+active mode). Server stance: our conn-B relay forwards inner payloads verbatim,
+so the mode is **server-neutral** — it only matters (a) if we ever *originate*
+movement-band packets (currently none — 1200 row) and (b) when decoding captured
+payloads for debugging (parse BOTH variants):
 
 | flag | opcodes | effect |
 |---|---|---|
@@ -281,7 +284,7 @@ this dispatcher never consumes — consumer elsewhere or server-side).
 | 1101 | **variable**: `[u32 a][u32 n0][raw n0][u32×4][f32][u32 cnt] cnt×{[u32 n][raw n]}[u32 z]`; `n0 = dword_11B6CF0 ? CF0−1 : 0`; raw = length-prefixed blobs (`dword_11B6D14[60]` triples) | sub_A4DA90 | sub_A5ABF0/4719A0/B333C0; R |
 | 1102 | `[u32]` | sub_A4E2A0 | world+340; R |
 | 1103 | `[u32]` | sub_A4DEE0 | sub_A5B520/A5B550; this+20/+188; R |
-| 1200 | handler reads `[u32×4][f32×6]` — **no client composer found** (inbound-only, likely server-originated) | sub_A572F0 | world+1552; R |
+| 1200 | `[u32×4][f32×6]` — **no client composer exists (verified)**: zero composer inits with `1200`/`0x4B0` anywhere in the binary; `case 1200` in `sub_A4BE60` → `sub_A572F0` only re-serializes the received arg-list and re-emits through out-router `sub_A57890` | sub_A572F0 (relay) | world+1552 gate; obj+4=0; R |
 | 1230 | `[u8]` | sub_A4CEE0 | **relay-translation: re-emits opcode 1231** `[u8]`; R |
 | 1231 | `[u8]` — composed only inside the 1230 handler | — | outbound form of 1230 |
 | 1240 | `[u8×3]` | sub_A4D080 | **relay-translation: re-emits opcode 1241** `[u8×3]`; R |
@@ -294,8 +297,15 @@ this dispatcher never consumes — consumer elsewhere or server-side).
 Same-pattern sibling: case 1304 → `sub_A4CFA0` re-emits **1305** (`[u8×2]`
 translation, outside this band). Server stance: relay-only — the movement band
 rides the same conn-B pipe as the inner band (M4 relay + hash dedupe + histogram
-already cover it); no field interpretation needed server-side unless live capture
-shows the server must originate any of these (candidates: 1200).
+already cover it); no field interpretation needed server-side. **1200 origin
+CLOSED: the client never composes it** (no composer init with `1200`/`0x4B0` in
+the whole binary — only the `case 1200` re-relay path `sub_A572F0`→`sub_A57890`),
+so if 1200 ever appears on the wire the *server* originated it: live PacketLog
+check = either we must then compose `[u32×4][f32×6]` (gameplay-object/ball state
+candidate) or the opcode is dead and stays unimplemented. Relay re-serialization
+note: movement-band relay fns re-encode per the local flag (e.g. `sub_A57590`
+`case 1015`: `dword_11B6A68`≠0 → u16 half + `sub_A424B0` decode, else f32) —
+irrelevant server-side because our relay forwards inner payloads byte-for-byte.
 
 ## 4. Out-router `sub_A57890` (line ~756xxx)
 
@@ -321,8 +331,11 @@ channels. Always disambiguate by channel; `06-packet-catalog.md` tags each entry
    **RESOLVED (M8c):** full table in §3.7 — payload layouts, half-float mode flags
    (`dword_11B696C`/`11B6A68`), compose/loopback/relay path, handler apply effects,
    compose-only orphans (1029/1030/1036/1037) and relay-translations (1230→1231,
-   1240→1241). Open remainder: which half-float mode is active in the live build
-   (no flag writer in the decompile) — fixed by M8 capture.
+   1240→1241). Follow-ups closed in the 1200-origin round: half-float mode is
+   **server-neutral** (verbatim relay; no originated movement packets; the flags
+   only steer the client's own relay re-encoding, e.g. `sub_A57590` case 1015),
+   and 1200 is **verified client-never-composed** → server-or-dead, decided by the
+   M8 PacketLog (presence ⇒ we compose `[u32×4][f32×6]`; absence ⇒ dead).
 2. Exact vtable slot mapping for the `v32 −= 6501` band (slots 368–428 → functions).
    **RESOLVED (M8b):** full case → opcode → per-layer handler table in §3.6.
    Method: scan `.rdata` for the function pointer, walk back to the vtable start
