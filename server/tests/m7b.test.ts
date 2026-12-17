@@ -104,6 +104,8 @@ describe("M7b match config + timer (integration)", () => {
       expect(cfg[0]).toBe(0);
       expect(u32(cfg, 1)).toBe(240);
       await expectOp(c, 3002);
+      await expectOp(c, 6017); // M8e: occupancy t4 clear
+      await expectOp(c, 6017); // M8e: occupancy t1 self
 
       // owner toggles to score system → broadcast 8725 [1] + 8727 score
       c.write(c.codec.encodeC2S(8724, new Uint8Array([1])));
@@ -145,6 +147,8 @@ describe("M7b match config + timer (integration)", () => {
       await expectOp(c, 8725);
       await expectOp(c, 8727);
       await expectOp(c, 3002);
+      await expectOp(c, 6017); // M8e: occupancy t4 clear
+      await expectOp(c, 6017); // M8e: occupancy t1 self
 
       // owner starts the match
       c.write(c.codec.encodeC2S(6022, new Uint8Array(4)));

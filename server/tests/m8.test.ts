@@ -87,6 +87,8 @@ describe("M8a score-chain inner relay", () => {
       await expectOp(c1, 8725);
       await expectOp(c1, 8727);
       await expectOp(c1, 3002);
+      await expectOp(c1, 6017); // M8e: occupancy t4 clear
+      await expectOp(c1, 6017); // M8e: occupancy t1 self
       await expectOp(c2, 3002);
 
       // peer joins
@@ -98,7 +100,11 @@ describe("M8a score-chain inner relay", () => {
       await expectOp(c2, 8725);
       await expectOp(c2, 8727);
       await expectOp(c2, 3002);
+      await expectOp(c2, 6017); // M8e: t4 clear
+      await expectOp(c2, 6017); // M8e: t1 alice
+      await expectOp(c2, 6017); // M8e: t1 bob
       await expectOp(c1, 3002);
+      await expectOp(c1, 6017); // M8e: t1 bob (peer announce)
 
       // start
       c1.write(c1.codec.encodeC2S(6022, new Uint8Array(4)));

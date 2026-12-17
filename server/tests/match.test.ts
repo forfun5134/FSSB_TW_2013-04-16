@@ -96,6 +96,8 @@ async function setUpRoom(c1: TestClient, c2: TestClient): Promise<number> {
   await expectOp(c1, 8725); // M7b match config push (system)
   await expectOp(c1, 8727); // M7b match config push (time payload)
   await expectOp(c1, 3002); // self record
+  await expectOp(c1, 6017); // M8e: occupancy t4 clear
+  await expectOp(c1, 6017); // M8e: occupancy t1 self
   await expectOp(c2, 3002); // bob sees the new room (list refresh from his 6006? no —)
   return roomId;
 }
@@ -121,7 +123,11 @@ describe("M4 match + connection B", () => {
       await expectOp(c2, 8725); // M7b config push on room enter
       await expectOp(c2, 8727);
       await expectOp(c2, 3002); // self broadcast
+      await expectOp(c2, 6017); // M8e: t4 clear
+      await expectOp(c2, 6017); // M8e: t1 alice
+      await expectOp(c2, 6017); // M8e: t1 bob
       await expectOp(c1, 3002); // alice record update
+      await expectOp(c1, 6017); // M8e: t1 bob (peer announce)
 
       // ---- owner starts ----
       c1.write(c1.codec.encodeC2S(6022, new Uint8Array(4)));

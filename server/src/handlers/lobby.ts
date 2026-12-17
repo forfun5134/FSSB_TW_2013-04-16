@@ -14,6 +14,9 @@ import {
   build4006,
   build5002,
   build6007,
+  build6017Type1,
+  build6017Type3,
+  build6017Type4,
   build6025,
   build8010,
   buildStatus,
@@ -49,6 +52,24 @@ function requireUser(conn: Connection): number | null {
 /** Broadcast the current record of a room to its channel (per-user listSel). */
 function broadcastRoomRecord(room: WorldRoom): void {
   world.broadcastRoomRecord(room);
+}
+
+/** M8e: S2C 6017 burst on room enter — t4 clears stale local members first,
+ * then one t1 ADD per current occupant (incl. self; docs/09 §4). */
+function send6017Burst(conn: Connection, room: WorldRoom): void {
+  conn.send(6017, build6017Type4());
+  for (const p of room.players.values()) {
+    conn.send(6017, build6017Type1(p.slot, p.name, 0));
+  }
+}
+
+/** M8e: announce a new occupant (t1) to everyone already in the room. */
+function broadcast6017Member(room: WorldRoom, exceptId: number, p: { slot: number; name: string }): void {
+  const t1 = build6017Type1(p.slot, p.name, 0);
+  for (const id of room.players.keys()) {
+    if (id === exceptId) continue;
+    world.users.get(id)?.conn?.send(6017, t1);
+  }
 }
 
 /** Full room list burst: reset + one record per room (sub_709E00 model). */
@@ -164,6 +185,7 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     conn.send(8010, build8010(room.id, room.name));
     sendMatchConfig(conn, room); // M7b: 8725/8727 (room UI reads profile+5308)
     broadcastRoomRecord(room);
+    send6017Burst(conn, room); // M8e: room occupancy (creator is the only member)
   };
 
   registerConnAHandler(8019, (conn, _op, body) => {
@@ -198,6 +220,9 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     conn.send(8010, build8010(room.id, room.name));
     sendMatchConfig(conn, room); // M7b: 8725/8727
     broadcastRoomRecord(room);
+    // M8e: room occupancy — joiner gets t4+t1 burst, peers get the joiner's t1
+    send6017Burst(conn, room);
+    broadcast6017Member(room, accountId, room.players.get(accountId)!);
   };
 
   /** C2S 8005 mode1 = quick-join (sub_712AE0 a2==-1, quickjoin/quickstart

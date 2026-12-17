@@ -77,6 +77,8 @@ async function createRoom(c: TestClient, name: string): Promise<number> {
   await expectOp(c, 8725); // M7b match config push
   await expectOp(c, 8727);
   await expectOp(c, 3002); // self record
+  await expectOp(c, 6017); // M8e: occupancy t4 clear
+  await expectOp(c, 6017); // M8e: occupancy t1 self
   return u32(cue, 0);
 }
 
@@ -128,7 +130,11 @@ describe("M6 room lifecycle", () => {
       await expectOp(c2, 8725); // M7b config push
       await expectOp(c2, 8727);
       await expectOp(c2, 3002); // self broadcast
+      await expectOp(c2, 6017); // M8e: t4 clear
+      await expectOp(c2, 6017); // M8e: t1 alice
+      await expectOp(c2, 6017); // M8e: t1 bob
       await expectOp(c1, 3002); // alice record update
+      await expectOp(c1, 6017); // M8e: t1 bob (peer announce)
 
       // ---- alice leaves (8007) → 8008 ack + record shows 1 player ----
       c1.write(c1.codec.encodeC2S(8007, new Uint8Array(4)));
@@ -141,6 +147,7 @@ describe("M6 room lifecycle", () => {
       expect(u32(list1, 4)).toBe(0); // case0 reset
       const listRec = await expectOp(c1, 3002); // …and the room record (bob only)
       expect(u32(listRec, 66)).toBe(1);
+      await expectOp(c2, 6017); // M8e: t3 alice (leave) on bob
       const recBob = await expectOp(c2, 3002); // bob sees updated record
       expect(u32(recBob, 4)).toBe(1);
       expect(u32(recBob, 66)).toBe(1); // n = 1 (bob himself)

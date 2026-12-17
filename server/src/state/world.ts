@@ -4,7 +4,7 @@
  */
 
 import type { Connection } from "../net/connection";
-import { build3002Room, type RoomRecord } from "../proto/lobby";
+import { build3002Room, build6017Type3, type RoomRecord } from "../proto/lobby";
 
 export interface WorldUser {
   accountId: number;
@@ -166,11 +166,20 @@ export class World {
     const room = this.rooms.get(u.roomId);
     u.roomId = 0;
     if (!room) return null;
+    const gone = room.players.get(accountId);
     room.players.delete(accountId);
     if (room.players.size === 0) {
       this.rooms.delete(room.id);
-    } else if (room.ownerId === accountId) {
-      room.ownerId = room.players.keys().next().value!;
+    } else {
+      // M8e: remaining occupants get S2C 6017 t3 DELETE for the leaver
+      // (docs/09 §4; covers both C2S 8007 and disconnect via unbind).
+      if (gone) {
+        const t3 = build6017Type3(gone.slot, gone.name);
+        for (const id of room.players.keys()) this.users.get(id)?.conn?.send(6017, t3);
+      }
+      if (room.ownerId === accountId) {
+        room.ownerId = room.players.keys().next().value!;
+      }
     }
     return room;
   }

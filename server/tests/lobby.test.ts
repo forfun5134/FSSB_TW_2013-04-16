@@ -8,6 +8,9 @@ import {
   build3002Reset,
   build3002Room,
   build6007,
+  build6017Type1,
+  build6017Type3,
+  build6017Type4,
   build8010,
   STAGE_MAGIC,
 } from "../src/proto/lobby";
@@ -124,6 +127,12 @@ describe("M3 lobby/room/stage over TCP", () => {
       expect(cstr(rec1, 8 + 4, 33)).toBe("TestRoom");
       expect(u32(rec1, 8 + 58)).toBe(1); // subcount
 
+      // M8e: room occupancy burst — t4 clear + t1 self (6017)
+      expect(u32(await expectOp(c1, 6017), 0)).toBe(4);
+      const self1 = await expectOp(c1, 6017);
+      expect(u32(self1, 0)).toBe(1);
+      expect(cstr(self1, 8, 15)).toBe("m3alice");
+
       // ---- bob: login, enter channel, sees alice + room, joins ----
       const c2 = await connectAndHandshake(port);
       await login(c2, "m3bob", "pw-bob");
@@ -153,8 +162,20 @@ describe("M3 lobby/room/stage over TCP", () => {
       await expectOp(c2, 8727);
       // both sides receive the updated record (2 players)
       await expectOp(c2, 3002); // self broadcast (join)
+      // M8e: joiner burst — t4 + t1(alice) + t1(bob)
+      expect(u32(await expectOp(c2, 6017), 0)).toBe(4);
+      const pA = await expectOp(c2, 6017);
+      expect(u32(pA, 0)).toBe(1);
+      expect(cstr(pA, 8, 15)).toBe("m3alice");
+      const pB = await expectOp(c2, 6017);
+      expect(u32(pB, 0)).toBe(1);
+      expect(cstr(pB, 8, 15)).toBe("m3bob");
       const recA = await expectOp(c1, 3002);
       expect(u32(recA, 8 + 58)).toBe(2);
+      // M8e: alice learns bob's t1
+      const t1bob = await expectOp(c1, 6017);
+      expect(u32(t1bob, 0)).toBe(1);
+      expect(cstr(t1bob, 8, 15)).toBe("m3bob");
 
       // ---- ready + start ----
       c2.write(c2.codec.encodeC2S(15301, new Uint8Array(0)));
@@ -236,5 +257,30 @@ describe("M3 builders (unit)", () => {
     expect(cue.length).toBe(68);
     expect(u32(cue, 0)).toBe(9);
     expect(cstr(cue, 4, 33)).toBe("Nine");
+  });
+
+  // M8e: 6017 room user list (docs/09 §4 — sub_813C60/sub_B0BE80/sub_982800)
+  test("build6017 t1/t3/t4 exact layout", () => {
+    const t1 = build6017Type1(3, "Alice", 1);
+    expect(t1.length).toBe(150); // full record, n=0 (69 + 16+17+24+24)
+    expect(u32(t1, 0)).toBe(1); // type ADD
+    expect(u32(t1, 4)).toBe(3); // slot → member+16
+    expect(cstr(t1, 8, 15)).toBe("Alice");
+    expect(u32(t1, 23)).toBe(1); // iChief → member+736 (sub_834880)
+    expect(u32(t1, 65)).toBe(0); // equipment id count
+    // trailing fields all zero (17 B sub blob @102, tail u32s)
+    for (const off of [27, 31, 37, 61, 69, 98, 102, 119, 143, 146]) {
+      expect(u32(t1, off)).toBe(0);
+    }
+
+    const t3 = build6017Type3(3, "Alice");
+    expect(t3.length).toBe(23);
+    expect(u32(t3, 0)).toBe(3); // type DELETE
+    expect(u32(t3, 4)).toBe(3);
+    expect(cstr(t3, 8, 15)).toBe("Alice");
+
+    const t4 = build6017Type4();
+    expect(t4.length).toBe(8);
+    expect(u32(t4, 0)).toBe(4); // type CLEAR-ALL
   });
 });

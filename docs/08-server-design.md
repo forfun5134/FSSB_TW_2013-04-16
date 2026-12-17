@@ -57,11 +57,12 @@ confirmation of the score/time/movement chains (1000-band counts),
 remaining shop-band actions (`6069`/`6073`/buy — safe-ignored).
 M8e-tail observables for the run: 6025 `code0` accept → client writes
 `start.log` (`S2C_STARTGAME_REQ  6025  Process_StartGame`) and loads;
-reject `−1` → `T_MSG_NET_012` popup; **room occupancy** — server never
-sends `6017` (`Process_RoomUserList`, decoded in `09`), so if other
-players' slots/avatars stay empty, implement t1 ADD / t3 DELETE
-(33 B / name-only layouts) and retest (`RoomUserList.log` appears only
-once 6017 flows).
+reject `−1` → `T_MSG_NET_012` popup; **room occupancy** — 6017 now sent
+(t4+t1 burst on enter, t1 to peers, t3 on leave; `iChief=0`, `n=0`
+default avatar — layouts in `09` §4), so other players' slots should
+render; `RoomUserList.log` (`Update User` / `iChief = %d`) confirms the
+client processed it. Deferred: in-match `iChief=1` TeamMemberInfo and
+equipment `n>0` avatars.
 Offline leftovers all closed in **M8e**: `3004` stride (=63 B record →
 answers `3005`), `6009` count (=1) / `6011` tail (`[u32 n][n×u32]`),
 `15010`/`15012` split (`sub_5F4970`/`sub_A6FAA0`), `sub_5F5330` a2

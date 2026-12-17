@@ -163,6 +163,52 @@ export function build6025(code: number): Uint8Array {
   return out;
 }
 
+/**
+ * S2C 6017 — room user list (RE'd M8e: `sub_813C60` Room / `sub_B0BE80`
+ * ObserverSystem / `sub_982800` GamePlayGround all parse the SAME bytes;
+ * docs/09 §4). Every layer reads the full t1 record:
+ *
+ *  t1 ADD   150 B (n=0): `[u32 1][u32 slot@4][15 B name@8][u32 iChief@23]
+ *            [u32@27][u16@31][u16@33][u8@35][u8@36][u32×7 @37..61]
+ *            [u32 n@65][n×u32 equipIds][u32×4][17 B][u32×6][u32×6]`
+ *            → member: slot=+16, iChief=+736, @27=+704, @31=+708, @33=+710,
+ *              @35=+700, @36=+701, @37=+684 … @61=+32 (team), n ids → equip
+ *              list, tail → +904..+996 / +952 (17 B) / +48 / +696.
+ *  t3 DEL   23 B: `[u32 3][u32 slot][15 B name]` — removes member + actor.
+ *  t4 CLEAR  8 B: `[u32 4][u32 0]` — wipes the whole local member list.
+ *
+ * `iChief` (member+736) is the value `sub_834880` returns (6025/6047 tails)
+ * and is read by send-gate `sub_A3AD00` — lobby sends **0** (in-match
+ * TeamMemberInfo iChief=1 flow not yet implemented; t1 leaves member+20=0
+ * so the gate's id-match never fires).
+ */
+export function build6017Type1(slot: number, name: string, iChief = 0): Uint8Array {
+  const out = new Uint8Array(150);
+  putU32(out, 0, 1); // type ADD
+  putU32(out, 4, slot >>> 0);
+  out.set(fixed(name, 15), 8);
+  putU32(out, 23, iChief >>> 0); // → member+736 "iChief"
+  // 27..64 stay 0 (+704/+708/+710/+700/+701/+684/+976/+692/+688/+24/+28/+32)
+  putU32(out, 65, 0); // n = 0 equipment ids (default avatar)
+  // 69..149 stay 0 ([226..229], 17 B sub, [232..237], [12],[174],[230..231],
+  // [248..249])
+  return out;
+}
+
+export function build6017Type3(slot: number, name: string): Uint8Array {
+  const out = new Uint8Array(23);
+  putU32(out, 0, 3); // type DELETE
+  putU32(out, 4, slot >>> 0);
+  out.set(fixed(name, 15), 8);
+  return out;
+}
+
+export function build6017Type4(): Uint8Array {
+  const out = new Uint8Array(8);
+  putU32(out, 0, 4); // type CLEAR-ALL
+  return out;
+}
+
 // ---------- C2S parsers ----------
 
 export interface Req6006 {
