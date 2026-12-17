@@ -1,0 +1,3 @@
+tools/out/
+server/data/
+*.db
