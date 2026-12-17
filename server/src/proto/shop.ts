@@ -46,3 +46,27 @@ export function buildInventoryEmpty(): Uint8Array {
   putU32(out, 12, 0); // n = 0 records
   return out;
 }
+
+/** S2C 6064 — shop back-nav ack for C2S 6063 (button_icon_goback).
+ *  [u32 0] — status0 closes popup comps 61/19 + refresh (sub_6DB4E0 @361941). */
+export function buildShopBackAck(): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, 0);
+  return out;
+}
+
+/** S2C 6068 type5 — inert ack for the info-tab query (C2S 6067):
+ *  [u32 5] — sub_6D49D0 skips EVERY payload read on type5 (pure return). */
+export function buildInfoAck(): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, 5);
+  return out;
+}
+
+/** S2C 6070 — empty item-op event stream (reply to C2S 6069 undress):
+ *  [u32 0xFFFFFFFF] — sub_6D7CB0's `while (type != -1)` exits immediately. */
+export function buildItemEventEmpty(): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, 0xffffffff);
+  return out;
+}

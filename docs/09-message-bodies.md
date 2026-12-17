@@ -337,15 +337,23 @@ OK/Failed!!`, no state) — never sent by us.
 processes a `15010` (`sub_5F4B70`, when `comp62+2264 ≠ 0`) — expect it as a
 follow-up to our 15010, not only as a manual gated send.
 
-**M7a shop reply pairing (implemented, `server/src/handlers/shop.ts`):**
+**M7a/M8 shop reply pairing (implemented, `server/src/handlers/shop.ts`):**
 C2S `6061` → `6062 [u32 0]` + `6066` empty header (16 B), C2S `6101` →
-`6102 [u32 0]`. Remaining shop-band C2S (`6065`, `6069` undress → `6070`
-event stream, `6073` local refresh, `6078`–`6099`, `6103`–`6175` …) stay
-on the catalog-aware ignore fallback — their reply opcodes/layouts are
-not RE-verified yet. **M8b close for `6065`:** no `case 0x17B1` exists in
-any S2C dispatcher — `6065` is C2S-only (ack `12 B zeros` / command
-`[action][arg][0]`) and needs no dedicated reply; ignore+log stands
-(revisit only if a live client stalls waiting for a shop update).
+`6102 [u32 0]`. **RE 2026-12-16 round** added three more pairs:
+C2S `6063` (empty; `button_icon_goback`) → **`6064 [u32 0]`** (status0
+closes comps 61/19 + refresh, `sub_6DB4E0`);
+C2S `6067 [u32 viewFlag][u32 12][u32 0]` (info-tab query, `sub_641790`;
+viewFlag = profile+4072∈{4,5}) → **`6068 [u32 5]`** (type5 skips every
+payload read in `sub_6D49D0` — inert ack);
+C2S `6069` 20 B `[u32 0][u32 1][u32 a1][u32 -1][u32 -1]` (undress/item-op,
+~25 call sites) → **`6070 [u32 0xFFFFFFFF]`** — 6070 is a
+`[type][…] …` stream terminated by `[u32 -1]` (`sub_6D7CB0` while-loop);
+terminator-only = empty event stream, no-op.
+No-reply by design: **`6065`** (M8b: no `case 0x17B1` in any S2C
+dispatcher — C2S-only) and **`6073`** (`button_lobby_characterinfo_original`
+local-sync: the client does its local toggle `sub_45C330` *before* sending,
+nothing waits). Remaining band (`6078`–`6099`, `6103`–`6175` …) stays on
+the catalog-aware ignore fallback.
 
 **M7b match config + timer (implemented, `server/src/handlers/match.ts`):**
 duration source found — C2S `8724`/`8726` are the owner controls

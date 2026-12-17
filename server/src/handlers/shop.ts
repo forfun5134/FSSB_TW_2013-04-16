@@ -7,15 +7,29 @@
  *     (sub_6D3520 @358270 parses 6062 status; sub_749330 @410105 parses 6066).
  *   6101 (empty)     → 6102 [u32 0]                          (skill panel open-ack)
  *     composed by button_skill / button_myskill (sub_6D3960 @358383).
+ *   6063 (empty)     → 6064 [u32 0]   (RE 2026-12-16) — button_icon_goback
+ *     back-nav; status0 closes comps 61/19 + refresh (sub_6DB4E0 @361941).
+ *   6067 [u32×3]     → 6068 [u32 5]   (RE 2026-12-16) — info-tab query from
+ *     sub_641790 (args = [viewFlag][12][0], viewFlag = profile+4072∈{4,5});
+ *     type5 skips every payload read in sub_6D49D0 — inert ack.
+ *   6069 (20 B)      → 6070 [u32 -1]  (RE 2026-12-16) — undress/item-op;
+ *     6070 = `[type][…] … [u32 -1]` event stream, terminator-only = no-op
+ *     (sub_6D7CB0 while-loop exits on -1).
  *
- * Everything else in the 6061–6172 band stays on the catalog-aware
- * "known C2S — safely ignored" fallback in index.ts: their reply opcodes or
- * layouts are not RE-verified (6069 undress → 6070 event stream, 6073
- * local-refresh, 6065 action-ack, …).
+ * No reply by design: 6065 (C2S-only ack, M8b), 6073 (local-sync —
+ * button_lobby_characterinfo_original does its local toggle sub_45C330
+ * BEFORE sending, nothing waits). Remaining band (6078–6099, 6103–6175 …)
+ * stays on the catalog-aware ignore fallback in index.ts.
  */
 
 import { logger } from "../logger";
-import { buildInventoryEmpty, buildShopOpenAck } from "../proto/shop";
+import {
+  buildInfoAck,
+  buildInventoryEmpty,
+  buildItemEventEmpty,
+  buildShopBackAck,
+  buildShopOpenAck,
+} from "../proto/shop";
 import { registerConnAHandler } from "./registry";
 
 const log = logger("shop");
@@ -34,5 +48,24 @@ export function registerShopHandlers(): void {
   registerConnAHandler(6101, (conn) => {
     log.info(`${conn.remote} shop C2S 6101 → 6102 ack`);
     conn.send(6102, buildShopOpenAck());
+  });
+
+  // back-nav (button_icon_goback) → status ack
+  registerConnAHandler(6063, (conn) => {
+    log.info(`${conn.remote} shop C2S 6063 (back) → 6064 status0`);
+    conn.send(6064, buildShopBackAck());
+  });
+
+  // info-tab query [viewFlag][12][0] → inert type5 ack
+  registerConnAHandler(6067, (conn, _op, body) => {
+    const flag = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
+    log.info(`${conn.remote} shop C2S 6067 info (flag=${flag >>> 0}) → 6068 type5`);
+    conn.send(6068, buildInfoAck());
+  });
+
+  // undress / item-op (20 B) → empty event stream
+  registerConnAHandler(6069, (conn, _op, body) => {
+    log.info(`${conn.remote} shop C2S 6069 item-op (${body.length} B) → 6070 terminator`);
+    conn.send(6070, buildItemEventEmpty());
   });
 }

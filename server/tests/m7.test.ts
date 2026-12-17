@@ -89,12 +89,35 @@ describe("shop C2S → safe replies (integration)", () => {
       expect(s3.payload.length).toBe(4);
       expect(u32(s3.payload, 0)).toBe(0);
 
-      // 6073 (local refresh) stays on the ignore fallback: the next frame
+      // 6063 (back-nav) → 6064 status0 (RE 2026-12-16)
+      c.write(c.codec.encodeC2S(6063, new Uint8Array(0)));
+      const s4 = await c.reader.readEncrypted(c.codec);
+      expect(s4.op).toBe(6064);
+      expect(s4.payload.length).toBe(4);
+      expect(u32(s4.payload, 0)).toBe(0);
+
+      // 6067 (info query [flag][12][0]) → 6068 type5 inert ack
+      c.write(c.codec.encodeC2S(6067, new Uint8Array([0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0])));
+      const s5 = await c.reader.readEncrypted(c.codec);
+      expect(s5.op).toBe(6068);
+      expect(s5.payload.length).toBe(4);
+      expect(u32(s5.payload, 0)).toBe(5);
+
+      // 6069 (item-op 20 B) → 6070 [u32 -1] event-stream terminator
+      const undress = new Uint8Array(20);
+      undress[4] = 1; // mode field per sub_45AF10 layout
+      c.write(c.codec.encodeC2S(6069, undress));
+      const s6 = await c.reader.readEncrypted(c.codec);
+      expect(s6.op).toBe(6070);
+      expect(s6.payload.length).toBe(4);
+      expect(u32(s6.payload, 0)).toBe(0xffffffff);
+
+      // 6073 (local sync) stays on the ignore fallback: the next frame
       // after it must be the 6006 → 6007 roundtrip, not a 6073 reply.
       c.write(c.codec.encodeC2S(6073, new Uint8Array(0)));
       c.write(c.codec.encodeC2S(6006, new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 0])));
-      const s4 = await c.reader.readEncrypted(c.codec);
-      expect(s4.op).toBe(6007);
+      const s7 = await c.reader.readEncrypted(c.codec);
+      expect(s7.op).toBe(6007);
     } finally {
       c?.end();
       server.close();

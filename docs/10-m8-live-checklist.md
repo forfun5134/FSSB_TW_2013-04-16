@@ -62,7 +62,7 @@ bun server/tools/smoke.ts             # must print SMOKE PASS 15/15 first
 | 4.3 | leave a room | possible `quest C2S 15004 (refresh) → 15014 list-empty` (inferred pairing — note if it fires) |
 | 4.4 | open item/skill shop | 6061 → 6062 + 6066; 6101 → 6102 (catalog opens, M7a) |
 | 4.5 | view own features | `6012 feature query → 6011 type1 n=0 (name=…)` |
-| 4.6 | buy/undress attempts | safe-ignored logs (6069/6073 unanswered = known-open, not a failure) |
+| 4.6 | back-nav / undress / info tab | `6063 (back) → 6064 status0`, `6069 item-op → 6070 terminator`, `6067 info → 6068 type5` (all RE'd; log lines present = pair confirmed live) |
 
 ## 5. Log-line quick index (grep targets)
 
@@ -91,7 +91,10 @@ plain len ... exceeds max      → platform HTTP probes (benign)
 5. **Leaver layer-switch confirmation**, **half-float mode capture**
    (byte-for-byte relay — if the client renders half-float, no server code
    changes), **score-chain visual** (§3.4).
-6. **Shop buy flows** (6069 → 6070, 6073) — safe-ignored pending RE.
+6. **Shop buy flow specifics** — 6063/6067/6069 replies are RE'd minimal
+   acks (status0 / type5 / terminator); if a shop UI still stalls after
+   them, capture which packet the client was waiting on (6078–6099 /
+   6103–6175 band remains on ignore+log).
 
 ## 7. M8 pass criteria
 
