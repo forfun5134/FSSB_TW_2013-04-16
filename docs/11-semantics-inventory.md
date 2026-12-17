@@ -134,7 +134,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 6116 nCounts/3×i16 | (m,0,0)/(−1,−1,−1) | **RE'd 2026-12-17** (reader @420253 + render @419964): 3 catCounts segment rows cumulatively (sum covers m; tab mapping [V]); 3×i16 = per-category hours as "%d小時" with **−1 = blank** → all −1 = no hour text (no hour economy). totalOwned/m/records REAL from `character_skills` |
 | 6070 = `[u32 −1]` | terminator | honest: no equip/use action can emit a real event yet — **parser fully RE'd 2026-12-17** (`sub_74B5C0` @410978): event = `[mode][code][textId→sub_5E9BF0]` + mode≤1 → 2 B + code 11/12 → +u32, until lone −1; code semantics deferred until an item-op model exists [V]. 6069 request also RE'd: 20 B default `[op=0][1][id][−1][−1]` + 8 B RandomCard `[op][id]` (op 7 special) |
 | 6102 = `[u32 0]` | status | correct-by-design: packet carries NO list (4 readers verified) |
-| 15016 | id 0 | quest update has no content source — HONEST-0 no-op (15010/15012/15014 now REAL via migration 003) |
+| 15016 | id 0 | **RE'd 2026-12-17** (reader `sub_A6EBF0` → `sub_AD7D80` state-map upsert: `x` = per-quest u16 state, enum [V]; `id` = key in the `(this+3)` provider table — **contents unpinned [V]**, id ≠ QKey proven for sibling scene providers; quest_title QKeys 1..207 lack the literal ids 88/1002) — id 0 = guaranteed miss = honest no-op (15010/15012/15014 REAL via migration 003) |
 | 8037 status0 `?` fields ×3 | 0 | **RE'd 2026-12-17** (reader `sub_665170` else-branch @312341): **all seven fields now sourced** — @0=id [I], @4=charactertype 1..5, @8=skincolor, @12=height MIN, @16=height MAX (180/190 template), @20=height cm, @24=weight 70 [V] (client `CUICharEditInfo::applyInfo` hardcodes); pairs byte472+20j = per-slot appearance (slot15 = height). None of @0..@24 is a mystery field anymore (the old "×3 ?" row referred to the label-less tail — now closed) |
 | 8037 exp% | 0 | genuine: a newly created character has 0 % exp (HONEST-0) |
 | 6011 feature n | 0 | no char-feature model — open (name/level are REAL now) |
@@ -228,5 +228,5 @@ is a review failure.
    ✅ closed this pass: 1004 (stage blob RE'd + entry-byte fix), 6011 head,
    8037 status0, 6066 rec0/@52/@56/@88, 8044, 8052 (stride fix + gates),
    8054 (reader+reply shipped), 8717 u16@4 (team key verified), 8051 reply.
-   Still open in §7: 15016 id,
-   6009 sub/v101, 6201 appearance, PCBang band (§6), group→team filter [I].
+   Still open in §7: 6009 sub/v101, 6201 appearance,
+   PCBang band (§6), group→team filter [I].
