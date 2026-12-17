@@ -244,10 +244,20 @@ export function build6017Type4(): Uint8Array {
  * (sub_61FB00 Channel layer / sub_A72440 Logic) — no record, no popup.
  * Used as the reply to C2S 6008 (channel-list tab) and 6010 (entrance).
  */
-export function build6009Code0(name = "", sub = ""): Uint8Array {
+/** S2C 6009 code0 — RE sub_61FB00 @280990 (2026-12-17):
+ *  `[u32 0][15B tail@4][16B head@19][u32 port@35]` — the client composes
+ *  `Source = [16B head][15B tail]` and strcpy's it into **profile+596 =
+ *  reconnect hostname** (gethostbyname in sub_620760, triggered only by
+ *  S2C 6082 disconnect-reconnect); port@35 → **profile+852 = reconnect
+ *  port**. The old charName-in-tail reading was wrong: tail@4 is the
+ *  hostname SPLIT (head ≤16 B NUL-terminated, tail continues to 31 B),
+ *  and with an empty head strcpy stops at byte0 anyway. */
+export function build6009Code0(host = "", port = 0): Uint8Array {
   const out = new Uint8Array(39);
-  out.set(fixed(name, 15), 4);
-  out.set(fixed(sub, 16), 19);
+  const hb = fixed(host, 31); // NUL-padded, ≤31 B (16 head + 15 tail)
+  out.set(hb.subarray(16, 31), 4); // tail → Source[16..30]
+  out.set(hb.subarray(0, 16), 19); // head → Source[0..15]
+  putU32(out, 35, port >>> 0); // profile+852 reconnect port
   return out;
 }
 

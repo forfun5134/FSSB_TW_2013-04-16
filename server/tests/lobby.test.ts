@@ -346,6 +346,9 @@ describe("M3 builders (unit)", () => {
       const r1 = await expectOp(c, 6009);
       expect(r1.length).toBe(39);
       expect(u32(r1, 0)).toBe(0); // code0 = store + refresh (no record)
+      // RE sub_61FB00: head@19 = reconnect host → profile+596, port@35 → +852
+      expect(cstr(r1, 19, 16)).toBe("127.0.0.1"); // config.gameHost
+      expect(u32(r1, 35)).toBe(port); // conn.listenPort (this listener)
 
       // 6010 entrance [u32 entryId][17B pass] → 6009 code0 (39 B)
       const ent = new Uint8Array(21);
@@ -354,6 +357,8 @@ describe("M3 builders (unit)", () => {
       const r2 = await expectOp(c, 6009);
       expect(r2.length).toBe(39);
       expect(u32(r2, 0)).toBe(0);
+      expect(cstr(r2, 19, 16)).toBe("127.0.0.1");
+      expect(u32(r2, 35)).toBe(port);
 
       // 6012 feature query [u32 id] → 6011 type1 n=0 (87 B, name = login id)
       c.write(c.codec.encodeC2S(6012, new Uint8Array([5, 0, 0, 0])));

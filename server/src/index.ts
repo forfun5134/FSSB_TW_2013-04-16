@@ -31,7 +31,7 @@ export function startServer(config: Config = loadConfig()): RunningServer {
   const db = openDb(config.dbPath);
   migrate(db);
   registerLoginHandlers({ db, autoCreate: process.env.AUTO_CREATE !== "0" });
-  registerLobbyHandlers({ db });
+  registerLobbyHandlers({ db, config });
   registerMatchHandlers({ db, config });
   registerQuestHandlers({ db });
   registerShopHandlers({ db });
@@ -54,6 +54,7 @@ export function startServer(config: Config = loadConfig()): RunningServer {
             conn = new Connection(socket, nextId++, {
               heartbeat,
               idleMs: config.idleMs,
+              listenPort: port,
               log: (lvl, msg) => log[lvl](`[${label}] ${msg}`),
               onPacket: (c, op, body) => {
                 const h = kind === "A" ? getConnAHandler(op) : getConnBHandler(op);

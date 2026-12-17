@@ -44,6 +44,8 @@ const log = logger("lobby");
 
 export interface LobbyOptions {
   db: Db;
+  /** Reconnect address for S2C 6009 code0 (host → profile+596, listen port → +852). */
+  config: import("../config").Config;
 }
 
 function requireUser(conn: Connection): number | null {
@@ -94,7 +96,7 @@ function sendChannelList(conn: Connection, tab: number): void {
 }
 
 export function registerLobbyHandlers(opts: LobbyOptions): void {
-  const { db } = opts;
+  const { db, config } = opts;
 
   // ---- stage handshake (Process_EnterChannel → 1023, or 1003 on flagged
   // 6082 reconnects; one per connect — 09 §2 M8e) ----
@@ -181,8 +183,8 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     if (requireUser(conn) === null) return;
     const tab = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
     conn.listTab = tab >>> 0;
-    conn.send(6009, build6009Code0(conn.charId !== undefined ? conn.charName! : ""));
-    log.debug(`${conn.remote} 6008 channel-list tab=${tab >>> 0} → 6009 code0 (name='${conn.charName ?? ""}')`);
+    conn.send(6009, build6009Code0(config.gameHost, conn.listenPort ?? config.loginPort));
+    log.debug(`${conn.remote} 6008 channel-list tab=${tab >>> 0} → 6009 code0 (reconnect ${config.gameHost}:${conn.listenPort ?? config.loginPort})`);
   });
 
   // C2S 6121 [empty] — list request fired by the client after every 6009
@@ -236,7 +238,7 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
       }
       if (!reject) world.joinChannel(accountId, def.id);
     }
-    conn.send(6009, build6009Code0(conn.charId !== undefined ? conn.charName! : ""));
+    conn.send(6009, build6009Code0(config.gameHost, conn.listenPort ?? config.loginPort));
     if (reject) {
       log.info(`${conn.remote} 6010 enter ch=${chId >>> 0} REJECTED (${reject}) → 6009 code0 refresh [I]`);
     } else {

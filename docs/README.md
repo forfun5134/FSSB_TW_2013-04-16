@@ -21,7 +21,7 @@ Source material:
 | [05-game-protocol.md](05-game-protocol.md) | Inner game opcodes (P2P/relay), dispatchers, routing, score/time chains (§3.5), 6501-band handler map (§3.6), movement band 1000–1245 layouts (§3.7) | verified structure, catalog generated |
 | [06-packet-catalog.md](06-packet-catalog.md) | Generated master catalog: 410 C2S / 953 S2C / 107 inner opcodes → senders/handlers | generated (`tools/gen_catalog.py`) |
 | [07-assets.md](07-assets.md) | `PGFN` `.pak` format (parser verified), DFile/DFileGPack loaders, encodings (Big5/CP949/XOR-FF) | verified |
-| [08-server-design.md](08-server-design.md) | Design for the TypeScript 7.1 + Bun 1.4.5 + SQLite server | M0–M8 + special-char band implemented in `server/` (79 tests green) |
+| [08-server-design.md](08-server-design.md) | Design for the TypeScript 7.1 + Bun 1.4.5 + SQLite server | M0–M8 + special-char band implemented in `server/` (80 tests green) |
 | [09-message-bodies.md](09-message-bodies.md) | Hand-decoded reply/body layouts: login bootstrap (1501/1004/3407/3408), stage 1003/1023, conn-B address (8066/8072), room flow, shop opens (6062/6066/6102), quest family (15008–15021), channel flow (6006/6007/6008/6010/6121/15401/15402/6012), character creation (8036/8037/8038/6013) | verified core |
 | [10-m8-live-checklist.md](10-m8-live-checklist.md) | Operator checklist for the first real-client run: log lines to capture, pass criteria, known-open items | ready for live run |
 | [11-semantics-inventory.md](11-semantics-inventory.md) | Per-opcode semantic inventory: meaning + data-source tag (REAL/ASSET/[I]/HONEST-0/…), zero-fill audit, pak→table map, open gaps | living document |

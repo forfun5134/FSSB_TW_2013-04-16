@@ -26,7 +26,7 @@ bun server/tools/smoke.ts             # must print SMOKE PASS 15/15 first
 | 1.1 | enter ID/password | `login ok '<id>' (account N), token issued` |
 | 1.2 | — | watch **order of `1501` vs `1004`** (open item — note which arrives first) |
 | 1.3 | stage reconnect | `[stage-A:100xx] handshake complete — encrypted` (1003 vs 1023 path noted in docs/09 §2); **fresh account (no character) → `stage … (no char) → 6013 create gate [I]`** — the 「點選[創造角色]」popup should appear right after 1004 (timing [I] — if it appears later or not at all, note when) |
-| 1.4 | channel screen opens | `6008 channel-list tab=N → 6009 code0 (name=…)` when tabs/refresh clicked; **channel list renders** (client-side data + our ack). After a character exists the 6009 name field carries the **real character name** (was empty). Empty/stale list = report (v101=0 is a known UNVERIFIED-0) |
+| 1.4 | channel screen opens | `6008 channel-list tab=N → 6009 code0 (reconnect host:port)` when tabs/refresh clicked; **channel list renders** (client-side data + our ack). RE 2026-12-17: 6009 code0 = **reconnect address** (profile+596/+852 — NOT a char name; consumed only on S2C 6082, which we never send). Empty/stale list = report |
 | 1.5 | pick a channel | initial `6006` (empty body) → `6007` **channel list** (6 records, `新手頻道` etc., pop = online count). Tab switch/refresh → `6008 [tab] → 6009 code0 → 6121 (empty) → 6007 (tab echo)`. Row click → `15401 (41 B) → 15402 status0` → `6010 [ch][17B] → 6009 code0` + pop bump. Level outside band → silent reject (no join, still 6009 code0 — [I] exact reject signal undocumented, note whether anything pops client-side). A **「點選[創造角色]」popup** (6013 status1) is also a valid outcome when charless — note which happened |
 | 1.6 | **create character** | click 創造角色 → `8036 create '<name>' ok (char N, type T, slot S) → 8037 status0`; duplicate name → popup「這個暱稱已被使用」(`rejected (duplicate name) → 8037 status2 code=-1`); cursed word → `code=-3`; symbol → `code=-4` (banned list = curse.pak, 609 words). Then `8038 announce '<name>' → bound char N → 6011 type1 (real name) [I]` — **verify the client accepts this 6011 reply** (pairing inferred) |
 
@@ -86,8 +86,9 @@ plain len ... exceeds max      → platform HTTP probes (benign)
 ## 6. Known-open items (report, don't panic)
 
 1. **1501 vs 1004 order** — record which the client processes first.
-2. **Channel list content** — 6009 code0 carries zeros; if the screen shows
-   an empty/stale list, that's the known limitation (no channel data model).
+2. **Channel list content** — 6007 carries the real `CHANNEL_DEFS` rows; if
+   the screen shows an empty/stale list, note it (6009 code0 itself is only
+   the reconnect address since the 2026-12-17 RE, not list data).
 3. **6010 pairing** — 6009-code0 vs 6013-创角 prompt: note which reply the
    client acts on (log line `6010 entrance …` identifies the moment).
 4. **In-match iChief=1 TeamMemberInfo / equipment avatars (n>0)** — deferred

@@ -219,7 +219,9 @@ describe("char creation over the wire (integration)", () => {
       c2.write(c2.codec.encodeC2S(6008, new Uint8Array(4)));
       const list = await expectOp(c2, 6009);
       expect(list.length).toBe(39);
-      expect(cstr(list, 4, 15)).toBe("Hero01"); // real char name, not login id
+      // RE sub_61FB00: @19 = reconnect host → profile+596 (NOT a display
+      // name — the char name ships in 6011, asserted above)
+      expect(cstr(list, 19, 16)).toBe("127.0.0.1");
     } finally {
       c?.end();
       c2?.end();

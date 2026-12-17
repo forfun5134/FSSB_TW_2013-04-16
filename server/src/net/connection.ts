@@ -20,6 +20,9 @@ export interface ConnectionOptions {
   log?: (level: "debug" | "info" | "warn" | "error", msg: string) => void;
   /** Idle timeout ms (client drops at 120s; server symmetric). Default 120_000. */
   idleMs?: number;
+  /** TCP listen port that accepted this connection (S2C 6009 code0
+   *  reconnect-port source — profile+852; docs/09 6009). */
+  listenPort?: number;
 }
 
 type Phase = "wait10" | "wait12" | "ready" | "closed";
@@ -59,6 +62,8 @@ export class Connection {
   /** Last C2S 8043 sub-op-0 echo fields (mode@27 → profile+6600, x@31 → this+484). */
   pendingSpecialMode?: number;
   pendingSpecialX?: number;
+  /** Listen port that accepted this connection (S2C 6009 code0 port@35). */
+  readonly listenPort?: number;
 
   constructor(
     private readonly socket: SocketLike,
@@ -70,6 +75,7 @@ export class Connection {
       idleMs: options.idleMs ?? 120_000,
       ...options,
     };
+    this.listenPort = options.listenPort;
     this.remote = "conn#" + id;
     this.idleTimer = setInterval(() => {
       if (Date.now() - this.lastRecv > this.opts.idleMs) {
