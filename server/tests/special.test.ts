@@ -119,7 +119,7 @@ describe("special C2S → replies (integration)", () => {
 
       // bind a character (needed for the account-level Lv16 query to see rows)
       c.write(c.codec.encodeC2S(8036, make8036("Sperner")));
-      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 0)).toBeGreaterThan(0);
+      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 4)).toBeGreaterThan(0); // char id @4 (status0 @0)
 
       // 8716 (group 15) → 8717 full team list (teamstring.bml, seeded)
       c.write(c.codec.encodeC2S(8716, new Uint8Array([15, 0])));
@@ -171,11 +171,12 @@ describe("special C2S → replies (integration)", () => {
       c.write(c.codec.encodeC2S(6201, new Uint8Array([2, 0, 0, 0, 0xe9, 0xa9, 0x3b, 0])));
       const created = await c.reader.readEncrypted(c.codec);
       expect(created.op).toBe(8037);
-      expect(created.payload.length).toBe(124);
-      expect(u32(created.payload, 0)).toBeGreaterThan(0); // new char id
+      expect(created.payload.length).toBe(128);
+      expect(u32(created.payload, 0)).toBe(0); // status0 discriminator
+      expect(u32(created.payload, 4)).toBeGreaterThan(0); // new char id
       const special = server.db
         .query("SELECT name, slot, level FROM characters WHERE id = ?")
-        .get(u32(created.payload, 0)) as { name: string; slot: number; level: number };
+        .get(u32(created.payload, 4)) as { name: string; slot: number; level: number };
       expect(special.name).toBe("艾莉絲"); // special_text.txt CharName (fixed, Big5)
       expect(special.level).toBe(1);
       expect(special.slot).toBe(1); // next free slot after Sperner(0)
@@ -205,7 +206,7 @@ describe("special C2S → replies (integration)", () => {
       expect((await c.reader.readEncrypted(c.codec)).op).toBe(1501);
       expect((await c.reader.readEncrypted(c.codec)).op).toBe(1004);
       c.write(c.codec.encodeC2S(8036, make8036("Veteran")));
-      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 0)).toBeGreaterThan(0);
+      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 4)).toBeGreaterThan(0); // char id @4 (status0 @0)
       server.db.query("UPDATE characters SET level = 20 WHERE name = 'Veteran'").run();
 
       // no 8043 on this connection → benign code 1, no popup [V]

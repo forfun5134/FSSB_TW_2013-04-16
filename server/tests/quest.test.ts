@@ -249,7 +249,7 @@ describe("quest state lifecycle (integration, migration 003)", () => {
 
       // create a character → conn.charId bound (accept/complete need it)
       c.write(c.codec.encodeC2S(8036, make8036("Quester")));
-      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 0)).toBeGreaterThan(0);
+      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 4)).toBeGreaterThan(0); // char id @4 (status0 @0)
 
       // 15013 [u32 npc=0] → 15014 with the 8 DERIVED starter quests
       c.write(c.codec.encodeC2S(15013, new Uint8Array(4)));

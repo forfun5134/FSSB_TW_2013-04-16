@@ -217,7 +217,7 @@ describe("shop C2S → safe replies (integration)", () => {
 
       // bind a character (starter loadout granted at create)
       c.write(c.codec.encodeC2S(8036, make8036("Stocker")));
-      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 0)).toBeGreaterThan(0);
+      expect(u32((await c.reader.readEncrypted(c.codec)).payload, 4)).toBeGreaterThan(0); // char id @4 (status0 @0)
 
       // 6061 → 6062 + 6066 with the 4 DERIVED starter items
       c.write(c.codec.encodeC2S(6061, new Uint8Array([0, 0, 0, 0])));

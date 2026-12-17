@@ -103,9 +103,10 @@ plain len ... exceeds max      → platform HTTP probes (benign)
 7. **Character flow [I] items** — (a) 6013 gate push timing (after 1004 vs
    later); (b) 8038 → 6011 pairing (if the client ignores our 6011, capture
    what it waits for instead — candidates: 9303 comp63 command, a 6009
-   refresh, or nothing at all); (c) 8037 status0 `?` fields ×3 are
-   UNVERIFIED-0 (docs/11 §7) — if the create screen mis-renders progress,
-   capture the client-side values.
+   refresh, or nothing at all); (c) **8037 status0 layout RE-FIXED
+   2026-12-17** (128 B with the status discriminator @0 — the old 124 B
+   id@0 layout fell into the reader's wrong switch branch) — if the create
+   screen mis-renders after the fix, capture the client-side values.
 
 ## 7. M8 pass criteria
 

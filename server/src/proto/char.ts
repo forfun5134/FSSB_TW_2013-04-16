@@ -62,49 +62,52 @@ export function parse8036(body: Uint8Array): CreateChar8036 {
 }
 
 /**
- * S2C 8037 status 0 (124 B) — CreateChar_2's state frame (reader sub_665170
- * status-0 branch; semantics RE'd from the CreateChar_2 field usage):
- *   ① @0  char id (db) — stored to byte208, never displayed post-create [I]
- *   ② @4  charactertype 1..5 — p[1] (byte212); sub_662930 text_charactertype
+ * S2C 8037 status 0 (128 B) — CreateChar_2's state frame. RE-fixed
+ * 2026-12-17: reader `sub_665170` @312044 does `v122 = *a2` — **@0 is the
+ * STATUS discriminator** (0 → body from a2+1; 1 → detail; 5 → 1 dword);
+ * the old 124 B layout without the status dword sent id≥1 at @0 and fell
+ * into the wrong switch branch. Layout = [u32 status=0] + 124 B body:
+ *   ① @4  char id (db) — stored to byte208, never displayed post-create [I]
+ *   ② @8  charactertype 1..5 — p[1] (byte212); sub_662930 text_charactertype
  *         switches `value-1` → T_INFO_DATA_062/063/064/139/140 ("男子 1"…)
- *   ③ @8  skincolor option value — p[2] (byte216); text_skincolor switch
+ *   ③ @12 skincolor option value — p[2] (byte216); text_skincolor switch
  *         0..8 → T_INFO_DATA_526/191..193/313..315/516/515
- *   ④ @12 height MIN cm — byte228 = height_left clamp floor; 170 =
+ *   ④ @16 height MIN cm — byte228 = height_left clamp floor; 170 =
  *         CreateChar_1's config preset (sub_65F220), carried to this layer
  *         by the sub_662230 memcpy(this+188, cfg, 0x48) handoff
- *   ⑤ @16 height MAX cm — byte232 = height_right clamp; 190 = the
+ *   ⑤ @20 height MAX cm — byte232 = height_right clamp; 190 = the
  *         else-template preset [I: the type5/6 template uses 180]
- *   ⑥ @20 height cm — byte220 = text_height ("%d cm") + cmd0's 4th value;
- *         echo of p[3], default 180 (CreateChar_1 preset — the form's own
- *         starting height). NOT exp%: the progress call is height/100
- *         (metres on the height gauge).
- *   ⑦ @24 weight kg — byte224 = text_weight ("%d kg"); 70 = CreateChar_1's
- *         config default. No client-side writer (no weight control) → the
- *         value is server-side only [V]; 70 is the client's own default.
- *   then 12 × {u32,u32} customize slots: the 9 real appearance params from
- *   8036 map to the first 9 pairs [I] (count 0 = no stack), the remaining 3
- *   pairs are empty slots (0,0) — an empty customize list is the true
- *   initial state of a freshly created character. Rendered by sub_6631C0
- *   into the s_vartexture_stat_* digit widgets (value/10, value%10, bar).
+ *   ⑥ @24 height cm — byte220 = text_height ("%d cm") + cmd0's 4th value;
+ *         echo of p[3], default 180 (CreateChar_1 preset). v58[55] →
+ *         `text_height` sprintf + scale `height/100` (NOT exp% — the old
+ *         docs' exp%@28 was a phantom; the else-branch reads exactly 7 dwords)
+ *   ⑦ @28 weight kg — byte224 = text_weight ("%d kg"); 70 = CreateChar_1's
+ *         config default. No client-side writer → server-side only [V].
+ *   then 12 × {u32,u32} customize slots @32+ (byte472+20j): the 9 real
+ *   appearance params from 8036 map to the first 9 pairs [I] (count 0 = no
+ *   stack), the remaining 3 are empty (0,0) — an empty customize list is
+ *   the true initial state of a freshly created character. Rendered by
+ *   sub_6631C0 into the s_vartexture_stat_* digit widgets.
  */
 export function build8037State(opts: {
   id: number;
   /** the p[0..8] appearance params from 8036 cmd2 (zeros for special — no appearance on the wire) */
   appearance: number[];
 }): Uint8Array {
-  const out = new Uint8Array(124);
+  const out = new Uint8Array(128);
   const dv = new DataView(out.buffer);
   const put = (o: number, v: number) => dv.setUint32(o, v >>> 0, true);
   const app = opts.appearance;
-  put(0, opts.id); // ① char id [I]
-  put(4, app[1] ?? 0); // ② charactertype (p[1] = byte212)
-  put(8, app[2] ?? 0); // ③ skincolor (p[2] = byte216)
-  put(12, 170); // ④ height min — CreateChar_1 config preset (real source)
-  put(16, 190); // ⑤ height max — else-template preset [I: type5/6 → 180]
-  put(20, app[3] || 180); // ⑥ height cm — p[3] echo, 180 = config default
-  put(24, 70); // ⑦ weight kg — config default [V: no wire source]
+  put(0, 0); // status 0 = success (reader discriminator @0)
+  put(4, opts.id); // ① char id [I]
+  put(8, app[1] ?? 0); // ② charactertype (p[1] = byte212)
+  put(12, app[2] ?? 0); // ③ skincolor (p[2] = byte216)
+  put(16, 170); // ④ height min — CreateChar_1 config preset (real source)
+  put(20, 190); // ⑤ height max — else-template preset [I: type5/6 → 180]
+  put(24, app[3] || 180); // ⑥ height cm — p[3] echo, 180 = config default
+  put(28, 70); // ⑦ weight kg — config default [V: no wire source]
   for (let j = 0; j < 12; j++) {
-    const off = 28 + j * 8;
+    const off = 32 + j * 8;
     put(off, app[j] ?? 0); // customize item id (real appearance param)
     put(off + 4, 0); // stack count — empty for a new character
   }

@@ -382,7 +382,9 @@ describe("M3 builders (unit)", () => {
       await login(c, "chre", "pw-chre");
       // real char → 6010 has a db level to validate (schema default 1)
       c.write(c.codec.encodeC2S(8036, make8036("Hero01")));
-      expect(u32(await expectOp(c, 8037), 0)).toBeGreaterThan(0);
+      const cr = await expectOp(c, 8037);
+      expect(u32(cr, 0)).toBe(0); // status0 discriminator
+      expect(u32(cr, 4)).toBeGreaterThan(0); // db char id
       c.write(c.codec.encodeC2S(8038, fixed("Hero01", 15)));
       await expectOp(c, 6011);
 
