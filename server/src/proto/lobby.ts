@@ -16,6 +16,8 @@
  *      5001 [u32 type][u32 len][text len+1] (+optional15B block);
  *      5031 [15B charname][101B text][u32 target];
  *      1003/1023 stage handshake = P(205B) + … (docs/09 §2).
+ *      6008 [u32 tab]; 6010 [u32 entryId][17B str]; 6012 [u32 id]
+ *      (RE 2026-12-16 round: channel-list/entrance/feature queries).
  */
 
 export const STAGE_MAGIC = "A187FC0631150D53";
@@ -206,6 +208,33 @@ export function build6017Type3(slot: number, name: string): Uint8Array {
 export function build6017Type4(): Uint8Array {
   const out = new Uint8Array(8);
   putU32(out, 0, 4); // type CLEAR-ALL
+  return out;
+}
+
+/**
+ * S2C 6009 code0 (39 B): [u32 0][15B name][16B sub][u32 v101].
+ * code0 = store (name, v101) + UI refresh on both readers
+ * (sub_61FB00 Channel layer / sub_A72440 Logic) — no record, no popup.
+ * Used as the reply to C2S 6008 (channel-list tab) and 6010 (entrance).
+ */
+export function build6009Code0(name = "", sub = ""): Uint8Array {
+  const out = new Uint8Array(39);
+  out.set(fixed(name, 15), 4);
+  out.set(fixed(sub, 16), 19);
+  return out;
+}
+
+/**
+ * S2C 6011 type1 n=0 (87 B) — reader sub_70D5E0 offsets re-derived this round:
+ * [u32 1][4×u32 dead][15B name@20][u32 Lv@35 + 8×u32][u16 dead@71][u16@73]
+ * [u32 n@75][n×u32 id][u32 tail@79][u32 tail@83] → 87 + 4n
+ * (docs/09's former "83+4n" total was off by 4). name → profile+4057.
+ */
+export function build6011Type1(name: string): Uint8Array {
+  const out = new Uint8Array(87);
+  putU32(out, 0, 1); // type == 1 gate
+  out.set(fixed(name, 15), 20);
+  putU32(out, 75, 0); // n = 0 — empty feature list (unresolved ids skipped)
   return out;
 }
 

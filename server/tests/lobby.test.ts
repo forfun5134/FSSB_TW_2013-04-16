@@ -286,4 +286,39 @@ describe("M3 builders (unit)", () => {
     expect(t4.length).toBe(8);
     expect(u32(t4, 0)).toBe(4); // type CLEAR-ALL
   });
+
+  // RE round 2026-12-16: channel-list 6008 / entrance 6010 / feature 6012
+  test("6008/6010/6012 queries get 6009 code0 / 6011 type1 replies", async () => {
+    const port = testPort();
+    const server = await boot(port);
+    try {
+      const c = await connectAndHandshake(port);
+      await login(c, "m3query", "pw-query");
+
+      // 6008 channel-list tab refresh → 6009 code0 (39 B)
+      c.write(c.codec.encodeC2S(6008, new Uint8Array([2, 0, 0, 0])));
+      const r1 = await expectOp(c, 6009);
+      expect(r1.length).toBe(39);
+      expect(u32(r1, 0)).toBe(0); // code0 = store + refresh (no record)
+
+      // 6010 entrance [u32 entryId][17B pass] → 6009 code0 (39 B)
+      const ent = new Uint8Array(21);
+      ent[0] = 7; // entryId
+      c.write(c.codec.encodeC2S(6010, ent));
+      const r2 = await expectOp(c, 6009);
+      expect(r2.length).toBe(39);
+      expect(u32(r2, 0)).toBe(0);
+
+      // 6012 feature query [u32 id] → 6011 type1 n=0 (87 B, name = login id)
+      c.write(c.codec.encodeC2S(6012, new Uint8Array([5, 0, 0, 0])));
+      const r3 = await expectOp(c, 6011);
+      expect(r3.length).toBe(87);
+      expect(u32(r3, 0)).toBe(1); // type == 1 gate
+      expect(cstr(r3, 20, 15)).toBe("m3query"); // name → profile+4057
+      expect(u32(r3, 75)).toBe(0); // n = 0
+      c.end();
+    } finally {
+      server.close();
+    }
+  }, 15000);
 });

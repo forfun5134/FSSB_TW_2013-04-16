@@ -14,6 +14,8 @@ import {
   build4006,
   build5002,
   build6007,
+  build6009Code0,
+  build6011Type1,
   build6017Type1,
   build6017Type3,
   build6017Type4,
@@ -150,6 +152,35 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     // channel user-list sync: others already in ch learn about the joiner
     // (full 6007 replacement — sub_6321D0 clears+refills; docs/08 §9)
     world.broadcastUserList(ch, accountId);
+  });
+
+  // ---- channel-list tab refresh (C2S 6008 [u32 tab] ← button_channel_list_*)
+  // → S2C 6009 code0 (store + refresh; docs/09 §4 RE round 2026-12-16) ----
+  registerConnAHandler(6008, (conn, _op, body) => {
+    if (requireUser(conn) === null) return;
+    const tab = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
+    conn.send(6009, build6009Code0());
+    log.debug(`${conn.remote} 6008 channel-list tab=${tab >>> 0} → 6009 code0`);
+  });
+
+  // ---- channel entrance (C2S 6010 [u32 entryId][17B pass] ← ChannelEntrance
+  // popup textinput_entrancepass; pairing 6010→6009 inferred from layer +
+  // code0-benign — live-verify, body logged for capture) → 6009 code0 ----
+  registerConnAHandler(6010, (conn, _op, body) => {
+    if (requireUser(conn) === null) return;
+    const entryId = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
+    conn.send(6009, build6009Code0());
+    log.info(`${conn.remote} 6010 entrance entry=${entryId >>> 0} len=${body.length} → 6009 code0`);
+  });
+
+  // ---- char-feature query (C2S 6012 [u32 id] ← Item/Shop UIs) → S2C 6011
+  // type1 n=0 (docs/09 §4; receivers = exactly the 6012 senders' layers) ----
+  registerConnAHandler(6012, (conn) => {
+    const accountId = requireUser(conn);
+    if (accountId === null) return;
+    const u = world.users.get(accountId)!;
+    conn.send(6011, build6011Type1(u.name));
+    log.debug(`${conn.remote} 6012 feature query → 6011 type1 n=0 (name=${u.name})`);
   });
 
   // enter-channel confirmation / status
