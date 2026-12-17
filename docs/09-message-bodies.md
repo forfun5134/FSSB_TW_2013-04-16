@@ -274,7 +274,7 @@ v111 == 4  (list refresh variant — group-scoped)
 | 6009 (Channel) | `[u32 status]` then **(per status)** — see note **[V]** (M8e full) | `sub_61FB00` league/club result; shared head: name15B@4, sub16B@19, `v101=u32@35`, record payload@39. **code 0** → `sub_5A7D80(profile, name, v101)` store + `sub_5E9130` refresh (no record). **−42** → **exactly one** 201B record @39 (no count field, no loop) + `name→this+304`, `this+320 = v101` + comps 1/19 (`sub_7855F0(comp19, this, 200,0,0)`). **−41** → one 201B record + comps 1/19/51 (`sub_6331E0(comp51,1)`). **else** → message popup via `sub_784FF0/784EB0/7855F0` + `CInterfaceLayerCommand(comp1,1,comp19)` + `sub_788350`: −1→`MATCH_034`, −2→`LEAGUE_002`, −3→`CLUB_022`, −4→`TOUR_ENTER_ERROR_01`, −5→`TOUR_ENTER_ERROR_02`, −6→`CHAR_010` (−5/−4 also read the u32@39 — the would-be record field — into a dead local while formatting), −21→`LEAGUE_001`, −22→`LEAGUE_006`, −23→`MATCH_018`, −24→`LEAGUE_005`, −25→`LEAGUE_007`, −26→`LEAGUE_012`, −27→`LEAGUE_013`, −28→`LEAGUE_014`, −30→`CLUB_041`, −31→`LEAGUE_015`, −32→`LEAGUE_016`, −34→`LEAGUE_017`, −35→`LEAGUE_018`, −36→`LEAGUE_019`, −37→`LEAGUE_020`, −38→`LEAGUE_012` (−33/−29/−7..−20/−39+ → default, no popup) |
 | 6011 (Lobby) | `[u32 type==1]` + 71 B head + `[u32 n][n×u32 id][u32][u32]` **[V]** (M8e full) | `sub_70D5E0` = `CInterfaceLayer_Lobby::Process_CharFeature` (debug string "InterfaceLayer_Lobby.cpp:8805"); type≠1 → no-op. Head: 4×u32 (dead locals), 15B name→profile+4057, u32→+4236 (Lv), u32→+4436, u32→+4248, u32→+4252, u32→+3912 (via +1416 base), u32→+3916, u32→+4256, u32→+4072, u32→+4076, u16 (dead), u16→+4268. Then byte profile+6699 gates pure-UI button visibility (item/skill/cash/gacha/club/mailbox, or comp cmd3 forward). **Count = u32 `n` (≤ any), each entry = plain u32 id** resolved `sub_557630` into the char-feature list (profile+4056+28, cleared first); **tail = u32→profile+4240, u32→+4244**; everything after is UI refresh (champion-count text `T_TOUR_CHAMPION_COUNT`) — **no further payload reads**. Total = `83 + 4n` B |
 | 6013 (Channel) | `[u32==1]` **[V]** | `sub_6215D0`: ==1 → popup `T_MSG_CHAR_002` |
-| 6017 (Room) | `[u32][u32][15 B][17 B…]` **[P]** | `sub_813C60` — same 15/17 B blob pattern as 3002 records |
+| 6017 (Room) | type-switch **[V]** (M8e): **t1 ADD** `[u32 1][u32 a@4][15 B name@8][u32@23][u32@27][u16@31]` (33 B); **t2 UPDATE** `[u32 2][u32 a@4][15 B name@8][u32@23][u32@27][u16@31][u16@33][u32@35][u32@39]` (43 B); **t3 DELETE** `[u32 3][u32 a][15 B name]`; **t4 CLEAR-ALL** header only (8 B) | `sub_813C60` = `CInterfaceLayer_Room::Process_RoomUserList` ("RoomUserList.log" writes `Update User`/`iChief = %d` — live-observable). Common prefix `a@4 → member+16` (slot), **`u32@23 → member+736 = "iChief"`** (0/1/2 — the value `sub_834880` returns; gates 6025/6047 tails), `@27 → +704`, `@31 → +708`; t2 adds `@33 → +710`, `@35 → +48`, `@39 → +696`, slot-change → actor visuals (state5 → random `EVENT_FACE_*`), self && `dword_11B690C` → `this+1852 = (+704==1)`; t1 find-or-create member (`sub_5A7FD0`) + DGrpActor (+720 ptr, +728=0.1f), t3 tears down picture frames, t4 clears the whole list. Same prefix in twins: Lobby `sub_B0BE80` (case `0x1781`, longer roster tail incl 17 B sub-blob), VSLobby `sub_AA1BB0`, logic `sub_982800`. **Server never sends 6017** → member +736 stays 0 / list unpopulated — M8-live watch (room occupancy/avatars may be missing until we implement it) |
 | 6021 (Room) | `[u32 status]` **[V]** | `sub_80E3B0`: −4/−5 → `T_MSG_PRACTICEROOM_ERR_02`, −6 → … practice-room errors |
 | 6077 (Channel) | `[u32@0][u32 SP@4][u32 BP@8]` **[V]** | `sub_6216D0` → profile SP/BP display (`text_userinfo_sp/bp`) |
 
@@ -282,12 +282,12 @@ v111 == 4  (list refresh variant — group-scoped)
 
 | op | layout | notes |
 |---|---|---|
-| 6025 / 8070 | `[u32 code]` **[V]** (M8d exact) | `sub_818590` (code → `this+2136`): pre-branch **`code ≠ −8 && room state(this+1228)==4` → `T_MSG_MATCH_077`** (chat scroll); then if code≠0: hide `vartexgroup_ping`[0..9] + UI cmds; code table → chat scroll: **−1→`T_MSG_NET_012`, −2→`T_MSG_NET_025`, −3→`T_MSG_LEAGUE_008`, −4→`T_MSG_LEAGUE_009`, −5→`T_MSG_LEAGUE_010`, −6→`T_MSG_NET_013`, −7→`T_MSG_NET_014`, −10→`T_MSG_NET_025`**; code0 → store only (no code branch; still fires the state4 pre-branch); −8/−9/positives → no code message (tail gate `sub_834880==1`). **Our server sends 0 (accept) / −1 (reject → NET_012)** |
+| 6025 / 8070 | `[u32 code]` **[V]** (M8d table + M8e tail/startgame) | `sub_818590` — **shared** Room case `0x1789`(6025)/`0x1F86`(8070) (code → `this+2136`): pre-branch **`code ≠ −8 && room state(this+1228)==4` → `T_MSG_MATCH_077`** (chat scroll); then if code≠0: hide `vartexgroup_ping`[0..9] + UI cmds; code table → chat scroll: **−1→`T_MSG_NET_012`, −2→`T_MSG_NET_025`, −3→`T_MSG_LEAGUE_008`, −4→`T_MSG_LEAGUE_009`, −5→`T_MSG_LEAGUE_010`, −6→`T_MSG_NET_013`, −7→`T_MSG_NET_014`, −10→`T_MSG_NET_025`** (−6/−7/−10 additionally re-show via comp1/19 command + `this+1924=0`); −8/−9/positives → no code message. **M8e tail (code≠0):** gate `sub_834880(self)` = self-member **`+736` ("iChief", fed by S2C 6017 @23; 0 if no member record)**: **==1** → `this+1884=1`, `this+1853=0`, f32@+1888=0, comp446/447 set, **state4 → comp448 + `button_quickinventory` + `button_skillbag` shown**; else → comp447 off, state4 && `==2` → comp448, `dword_11B690C` → comp462 on. **M8e: code0 ≠ "store only" — it is the STARTGAME path** (corrects M8d): `CInterfaceLayerCommand(4,0)` + logic/render pushes keyed by role `profile+4740` (==16 → one pair, ==128 → another, default → third pair + `this+160=1`), writes client **`start.log` = `S2C_STARTGAME_REQ\t6025\tProcess_StartGame\tLogicLayer Start`** (live-observable), then if `dword_11B69A8` → match-net bring-up (`sub_A00C90/A01000/A02D90` + addr profile+4756/6768/6772) and **registers every room member as peer** (`sub_A023C0` over member list) — skipped when `profile+6744` (conn-B already armed by 8066). **Our server sends 0 (accept → startgame) / −1 (reject → NET_012)** |
 | 6030 | `[u32 n][n × 15 B name]` **[P]** | `sub_816B00` — name list fill |
 | 6033 | `[u32 × ~6]` **[P]** | `sub_819BF0` — stores into room obj (incl. +4752/+4756 region) |
 | 6039, 6142, 6144, 6146, 6171, 6186, 6222 | `[u8 flag][+u16 if flag==1]` **[V]** | `sub_A6C560`/`sub_81B900`: flag 0 → popup `T_MSG_FRIEND_007`; flag 1 → forward raw to layer-32 component |
 | 6041 | `[u32 …]` **[P]** | `sub_81BAC0` |
-| 6047 | `[u32 code]` **[V]** (M8d exact) | `sub_819600` → chat scroll `textscroll_chat`: **code0 → state(this+1228)==5 ? `T_MSG_MATCH_055` : `T_MSG_MATCH_029`; code1 → state==5 ? `T_MSG_MATCH_056` : `T_MSG_MATCH_024`; code≥2 → `T_MSG_MATCH_012`** (state==4 runs an extra tail after the message) |
+| 6047 | `[u32 code]` **[V]** (M8d table + M8e tail) | `sub_819600` → chat scroll `textscroll_chat`: **code0 → state(this+1228)==5 ? `T_MSG_MATCH_055` : `T_MSG_MATCH_029`; code1 → state==5 ? `T_MSG_MATCH_056` : `T_MSG_MATCH_024`; code≥2 → `T_MSG_MATCH_012`**. **M8e tail (full):** if state4 → show `button_quickinventory` + `button_skillbag`; then gate `sub_834880(self)` (self-member +736 "iChief" from 6017): **==1** → same UI set as 6025 (`this+1884=1/+1853=0/f32+1888=0`, comp446/447, state4 → comp448) + **`sub_831840(this)` refresh**; else → comp447 off, `dword_11B690C` block (state≠5 → comp447 off; `profile+5708≠1` → `profile+4752==6 || state5` ? comp462 off : comp462 on×2), state4 && `==2` → comp448; finally **hide `vartexgroup_ping[0..9]`** — same ping hide as 6025 |
 | 8004 | `[u32 cmd][u32 …]` **[P]** | `sub_834150` — room state: cmd0 → obj+260 = 0/1, obj+248 = next u32 |
 | 8010 | `[u32][u32 flag]…` **[P]** | `sub_8350E0` — enter-room transition (plays "RoomIn", `T_MSG_FRIENDLYMATCH_01` when `dword_11B6AFC==1`), `sub_805F10(4)` |
 | 8064 | **empty (body unused)** **[V]** | **game end → result screen** (M6): Logic pump dispatches `8064`/`8107`/`8280`/`8405`/`7013` → `sub_A2C910` "GameENDPacket" (logs `GameEnd Gamemode`, switches to layer 57/2). `8107` = return-to-lobby end (clears profile+4824, the 8007-vs-4001 gate), `8280` = error end + `T_MSG_NET_045`, `8405` = tournament end. Server sends plain `8064` when the match finishes |
@@ -395,7 +395,31 @@ on `6046` cancel / conn-B drain).
   (cwd + record path); record layout is (51 B path, 33 B hex).
 - Stage 1003/1023 exact token check — **resolved** (profile+5602 from 1004).
 - Still open (live-only): order of 1501 vs 1004 (confirm live with
-  PacketLog), `6009`/`6011` push timing (when the server must send them).
+  PacketLog), `6009`/`6011` push timing (when the server must send them),
+  and **whether room occupancy/avatars render without 6017** (server never
+  sends it — member +736 stays 0; implement the decoded t1–t3 if live shows
+  empty slots). Client-side observables for the run: `start.log`
+  (`S2C_STARTGAME_REQ … Process_StartGame`) on accept, `RoomUserList.log`
+  (`Update User` / `iChief = %d`) if 6017 ever arrives.
+- Resolved in this revision: **M8e tail round** (the two M8d unread
+  tails): **6025/8070 `code0` = STARTGAME path** — corrects M8d "store
+  only": `CInterfaceLayerCommand(4,0)` + role pushes (`profile+4740`
+  16/128/default → three command pairs, default also `this+160=1`),
+  client `start.log` line `S2C_STARTGAME_REQ\t6025\tProcess_StartGame\t
+  LogicLayer Start`, then match-net bring-up + **register every room member
+  as peer** (`sub_A023C0`, skipped when `profile+6744` conn-B armed);
+  **tail gate `sub_834880(self)`** = self-member **+736 "iChief"** (fed by
+  S2C 6017 @23, 0 if no member): ==1 → `this+1884=1/+1853=0/f32+1888=0`,
+  comp446/447, **state4 → comp448 + `button_quickinventory` +
+  `button_skillbag`**; else → comp447 off, state4 && ==2 → comp448,
+  `dword_11B690C` → comp462 (6025); **6047 tail** = state4 buttons, same
+  gate (+ `sub_831840` refresh), `dword_11B690C`/`profile+5708`/
+  `+4752==6` comp462 rules, then hide `vartexgroup_ping[0..9]`;
+  **6017 fully decoded** = `Process_RoomUserList` t1 ADD 33 B / t2 UPDATE
+  43 B / t3 DELETE / t4 CLEAR-ALL, prefix `a@4→member+16`, **`@23→+736
+  iChief`**, `@27→+704`, `@31→+708` (+ t2 `@33→+710`, `@35→+48`,
+  `@39→+696`), twins Lobby `sub_B0BE80` / VSLobby `sub_AA1BB0` / logic
+  `sub_982800` — see rows 6017/6025/6047.
 - Resolved in this revision: **M8e round**: `3004` stride fully decoded —
   63 B single record (`type` u32 dead-read, name 33 B@4, sub 17 B@37,
   id u32@54, n u32@58, flag u8@62) forwarded by `sub_5FFB60` to comp23/28
