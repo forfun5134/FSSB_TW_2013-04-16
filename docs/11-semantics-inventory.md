@@ -61,7 +61,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 8051 | C2S | team page `[u16 key][u16 group]` | REAL-REQ (logged) | no-reply [I] |
 | 6201 reply | S2C | 8037: status2 **−6** (max level <16, T_MSG_CHAR_046) / status2 **1** (no 8043 selection) [V] / status0 create with fixed Big5 `char_name`, next free slot, pos 6, appearance 0 (model fixed client-side) | REAL-DB + **ASSET** name | shipped |
 | 8054 | S2C | **RE'd + shipped 2026-12-17** — 56 B `[u32 status][u32 x][12×u32 value]`, reader `sub_668D90` (case 0x1F76 of `sub_668C50`); status→profile+6600+this+500, x→this+484, values→byte220+8i = bar page (`sub_66C850`, max=100 client-side). No C2S sibling → push; **shipped as 8043-sub-op-0 companion (status/x = echoes of @27/@31, idempotent)** + 8051 refresh once mode tracked | ECHO (mode/x from 8043) + values [V] no playernote source → 0 | shipped (bars page data path live) |
-| 8502/8504/8506/8508/8503/8507/8509 | C2S/S2C | **PCBang** create variants (8502/8504/8506/8508 C2S senders `sub_899200`/`sub_623EE0`/`sub_899130`/`sub_898FA0`; 8503/8507/8509 S2C readers `sub_8996E0`/`sub_8995E0`/`sub_8992B0` in `CreateChar_PCBang`) | not implemented | open (PCBang-create RE next) |
+| 8502→8503, 8504→8505, 8506→8507, 8508→8509 | C2S/S2C | **PCBang create band — structures ALL RE'd 2026-12-17** (full table in docs/09 §PCBang): empty/empty/[u32]/[15B name+3×u32] requests ↔ state-screen/`[i16 status]`-eligibility/12 B digits/`[i16 status]`-ack. **GATE: only reachable when 1004 status −18/−19 sets `profile+6593=1`** (base dispatcher `sub_5F0CD0`, popups T_MSG_ENTH_001/002) — our server sends status 0 → flow unreachable | not implemented (deliberate: partial band would stall the screen; 8503's modelId/percent/groups data sources also unlocated) | **RE done, implementation gated** [I] — needs a product decision on PCBang accounts + 8503 data RE |
 
 ## 3. Channel / lobby
 
@@ -210,8 +210,11 @@ is a review failure.
    fully RE'd through characterstring.bml/special_text.txt, migration 005),
    8043→8044 select + face_id echo, 6201 special create (fixed asset name),
    8036 cmd0/1/5 documented no-reply + cmd3 dead. Remaining here:
-   PCBang band 8502/8504/8506/8508 + 8503/8507/8509, group→team
-   membership filter [I].
+   **PCBang band — structures ✅ RE'd 2026-12-17 (docs/09 §PCBang),**
+   **implementation gated** on 1004 status −18/−19 → `profile+6593` (our
+   login always sends 0; needs a product decision) + 8503 data sources
+   (modelId/percent/groups) still unlocated; group→team membership
+   filter [I].
    **8054 reader + reply — ✅ RE'd + shipped 2026-12-17** (56 B, see §6;
    no C2S sibling → pushed as 8043 companion with echoed mode/x + 8051
    refresh), **8717 u16@4 = team key — ✅ VERIFIED** (feeds the auto-8051;

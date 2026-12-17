@@ -61,6 +61,38 @@ token (random, ≤20 chars + NUL); token is echoed by the client in C2S 1003/102
 (token @225..246 in the 246 B 1003 / @209..230 in the 230 B 1023) — validate it
 there.
 
+**Full status table (RE'd 2026-12-17 from the base dispatcher `sub_5F0CD0`
+@259263 — this layer always sees 1004 before/alongside the Login-layer
+`sub_72AF20` parse):**
+
+| status | client action |
+|---|---|
+| **0** (and any unlisted) | no popup here; the Login layer's `sub_72AF20` runs the bootstrap (token/config/stage) |
+| **−18** | `T_MSG_ENTH_001` popup + **`profile+6593 = 1` → PCBang session ON** + `sub_5F7DB0(…,1,nullptr)` proceed (opens the PCBang band, see below) |
+| **−19** | `T_MSG_ENTH_002` popup + **`profile+6593 = 1` → PCBang session ON** + proceed |
+| −21 | `T_MSG_LEAGUE_001` |
+| −22 | `T_MSG_LEAGUE_006` |
+| −23 | `T_MSG_MATCH_018` |
+| −24 | `T_MSG_LEAGUE_005` |
+| −25 | `T_MSG_LEAGUE_007` |
+| −26 | `T_MSG_LEAGUE_012` |
+| −27 | `T_MSG_LEAGUE_013` |
+| −28 | `T_MSG_LEAGUE_014` |
+| −29/−30/−33/−39/−40 | **silent no-op** (return without popup) |
+| −31 | `T_MSG_LEAGUE_015` |
+| −32 | `T_MSG_LEAGUE_016` |
+| −34 | `T_MSG_LEAGUE_017` |
+| −35 | `T_MSG_LEAGUE_018` |
+| −36 | `T_MSG_LEAGUE_019` |
+| −37 | `T_MSG_LEAGUE_020` |
+| −38 | `T_MSG_LEAGUE_012` |
+| −41 | `T_MSG_MENTOR_003` |
+
+(−50/−51/−31/−11/−3/−2 and the generic `T_MSG_NET_004` fallback are handled
+by the Login-layer parse `sub_72AF20` as documented above; the two tables
+coexist because both dispatchers receive the packet.) The Logic-layer mirror
+of the −18/−19 flag set is `sub_A37FD0` @749825 (same `profile+6593 = 1`).
+
 ### C2S 3407 / S2C 3408 — **file verification**, not accounts [V]
 (`sub_72BBB0`; initial send at line 395491; MD5 = `CMD5Checksum` file mode
 line 679935: `cwd + record-as-path`, read 1 KB chunks, hex via `"%02x"` →
@@ -435,6 +467,28 @@ Stage handshake (1003/1023) → if the account has **no** character, push
 has one, bind `conn.charName` from db (authoritative over the handshake
 blob) so 6009/6011 replies carry the **real** character name instead of
 the login id / empty string.
+
+### PCBang create band (8502–8509) — RE'd 2026-12-17, NOT implemented [I]
+
+**Gate:** the flow only exists when `profile+6593 = 1`, which the client sets
+**only on 1004 status −18/−19** (base dispatcher `sub_5F0CD0`, popups
+`T_MSG_ENTH_001/002`; Logic mirror `sub_A37FD0`). Our server always sends
+status 0 → the band is unreachable → handlers deliberately not shipped
+(a partial band would stall the screen mid-flow).
+
+**Pairings (dispatch switch in `CreateChar_PCBang`, cases 0x2137/0x213B/
+0x213D + the Channel layer for 8504/8505):**
+
+| op | dir | body | semantics |
+|---|---|---|---|
+| 8502 | C2S | **empty** (`sub_899200`, sent at PCBang-screen init @555363) | request create-screen state |
+| 8503 | S2C | `[u32 modelId][u32 ?][u32 cfgId][u32 percent][u32 n1][n1×u32 itemIds][u32 n2][n2×{u32,u32,u32 k, k×u32}]` (reader `sub_8996E0`) | modelId → `sub_57B400` id/name table → showroom model; cfgId → `customize\item\c%d.xml`; itemIds → `i%4d.xml` (feature-resolved `sub_557630`); percent → gauge `value/100`; n2 = nested grouped list (24 B records: u32, u32, ptr→k×u32). **Data sources for modelId/percent/groups not located** → reply deferred |
+| 8504 | C2S | **empty** (`sub_623EE0`, Channel class) | PCBang eligibility check |
+| 8505 | S2C | `[i16 status]` (reader `sub_623140`) | **0 = proceed** (cmd3 → child layer 12), **1/2/3 = `T_PCBANG_ERROR_01/02/03`** popups |
+| 8506 | C2S | `[u32 id]` (`sub_899130`, payload = list index − 1 @555943) | id query from a screen list click |
+| 8507 | S2C | `[u32 num][u32][u32]` = 12 B (reader `sub_8995E0`) | num → three digit widgets (hundreds/tens/units `num/100`, `num%100/10`, `num%100%10`) at this+352/356/360; the other two u32 → this+248/252 (readers not traced) |
+| 8508 | C2S | **31 B** `[15 B name][u32][u32][u32]` (`sub_898FA0` — name from `textinput_charid`, three u32 = this+64/65/66 appearance fields) | PCBang **create request** |
+| 8509 | S2C | `[i16 status]` (reader `sub_8992B0`) | **0 = success** (cmd3 → layer transition), **−1 = `T_MSG_CHAR_012`** (dup name), **−2 = `T_MSG_CHAR_013`** |
 
 ---
 
