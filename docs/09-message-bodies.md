@@ -403,10 +403,18 @@ closes comps 61/19 + refresh, `sub_6DB4E0`);
 C2S `6067 [u32 viewFlag][u32 12][u32 0]` (info-tab query, `sub_641790`;
 viewFlag = profile+4072∈{4,5}) → **`6068 [u32 5]`** (type5 skips every
 payload read in `sub_6D49D0` — inert ack);
-C2S `6069` 20 B `[u32 0][u32 1][u32 a1][u32 -1][u32 -1]` (undress/item-op,
-~25 call sites) → **`6070 [u32 0xFFFFFFFF]`** — 6070 is a
-`[type][…] …` stream terminated by `[u32 -1]` (`sub_6D7CB0` while-loop);
-terminator-only = empty event stream, no-op.
+C2S `6069` — **two sender shapes (RE'd 2026-12-17)**: (a) `sub_45AF10`
+@66574 **20 B `[u32 op=0][u32 1][u32 a1][u32 -1][u32 -1]`** (~25 call sites,
+the default undress/item-op); (b) `sub_4658E0` @71226 **8 B `[u32 op][u32 id]`**
+(RandomCard slot path — `op == 7` → special branch: `1−(this+2676)` vs
+`sub_467090`, id membership check in list `this+2772`, then appends
+`[id, v7[4]]` before sending) → **`6070 [u32 0xFFFFFFFF]`** — 6070 is an
+event stream; **parser `sub_74B5C0` @410978: per event `[u32 mode][u32
+code][u32 textId → sub_5E9BF0 → string]`, mode ≤ 1 ⇒ +2 bytes (2nd stored
+`this+188`), code 11/12 ⇒ +u32**, loop until a lone `[u32 -1]`
+(`sub_6D7CB0` while-loop); terminator-only = empty event stream, no-op.
+Event-code action semantics = needed only when we can EMIT events
+(item-op model absent) → deferred [V].
 No-reply by design: **`6065`** (M8b: no `case 0x17B1` in any S2C
 dispatcher — C2S-only) and **`6073`** (`button_lobby_characterinfo_original`
 local-sync: the client does its local toggle `sub_45C330` *before* sending,
