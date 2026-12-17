@@ -4,7 +4,8 @@
  */
 
 import type { Connection } from "../net/connection";
-import { build3002Room, build6007, build6017Type3, type RoomRecord } from "../proto/lobby";
+import { build3002Room, build6007, build6017Type3, type ChannelRecord, type RoomRecord } from "../proto/lobby";
+import { CHANNEL_DEFS, channelsForTab } from "./channels";
 
 export interface WorldUser {
   accountId: number;
@@ -62,8 +63,26 @@ export class World {
   readonly rooms = new Map<number, WorldRoom>();
   private nextRoomId = 1;
 
-  constructor(channelIds: number[] = [1, 2, 3, 4]) {
+  constructor(channelIds: number[] = CHANNEL_DEFS.map((c) => c.id)) {
     for (const id of channelIds) this.channels.set(id, new Set());
+  }
+
+  /** Live occupancy of a channel (REAL online count → 6007 pop field). */
+  channelPop(channelId: number): number {
+    return this.channels.get(channelId)?.size ?? 0;
+  }
+
+  /** 6007 payload for a tab: defs + live pops (docs/09 §4, docs/11 §3). */
+  channelList(tab: number): ChannelRecord[] {
+    return channelsForTab(tab).map((c) => ({
+      id: c.id,
+      name: c.name,
+      pop: this.channelPop(c.id),
+      capacity: c.capacity,
+      minLevel: c.minLevel,
+      maxLevel: c.maxLevel,
+      open: c.open,
+    }));
   }
 
   /** Upsert the online user bound to a connection (login or stage). */
@@ -107,17 +126,23 @@ export class World {
     const ch = u.channel;
     this.channels.get(ch)?.delete(accountId);
     u.channel = 0;
-    // channel user-list sync (docs/08 §9): remaining members get a full 6007
+    // channel-list sync (docs/08 §9): remaining members get a full 6007
     // refresh (sub_6321D0 clears + refills — replacement semantics, safe).
-    this.broadcastUserList(ch, accountId);
+    this.broadcastChannelList(ch, accountId);
   }
 
-  /** Full 6007 to every connected member of `channelId` except `exceptId`. */
-  broadcastUserList(channelId: number, exceptId: number): void {
+  /**
+   * Full 6007 (channel list with live pops) to every connected member of
+   * `channelId` except `exceptId`.  Tab = the affected channel's tab from
+   * CHANNEL_DEFS (the client renders only when it matches its open tab —
+   * sub_633330); members are asked to re-request via 6008/6121 if needed.
+   */
+  broadcastChannelList(channelId: number, exceptId: number): void {
     const members = this.channelUsers(channelId).filter((x) => x.conn && x.accountId !== exceptId);
     if (members.length === 0) return;
-    const users = this.channelUsers(channelId).map((x) => ({ id: x.accountId, name: x.name }));
-    for (const m of members) m.conn!.send(6007, build6007(m.listV16, users));
+    const tab = CHANNEL_DEFS.find((c) => c.id === channelId)?.tab ?? 0;
+    const payload = build6007(tab, this.channelList(tab));
+    for (const m of members) m.conn!.send(6007, payload);
   }
 
   channelUsers(channelId: number): WorldUser[] {

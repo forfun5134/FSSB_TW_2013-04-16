@@ -15,6 +15,7 @@ import {
   build5002,
   build6007,
   build6009Code0,
+  build15402Status,
   build6011Type1,
   build6017Type1,
   build6017Type3,
@@ -34,6 +35,7 @@ import {
 } from "../proto/lobby";
 import { build1004, newToken } from "../proto/connA";
 import { build6013Gate } from "../proto/char";
+import { channelById } from "../state/channels";
 import { verifyPassword, findAccountByLogin, findCharactersByAccount, type Db } from "../db/sqlite";
 import { registerConnAHandler } from "./registry";
 import { startMatch, abortMatch, sendMatchConfig } from "./match";
@@ -85,12 +87,10 @@ function sendRoomList(conn: Connection, listSel: number, subtype: number): void 
   }
 }
 
-function sendUserList(conn: Connection, v16: number, channel: number): void {
-  const users =
-    channel === 0
-      ? [...world.users.values()].filter((x) => x.conn)
-      : world.channelUsers(channel);
-  conn.send(6007, build6007(v16, users.map((x) => ({ id: x.accountId, name: x.name }))));
+/** S2C 6007 = CHANNEL LIST (RE 2026-12-16 — sub_6321D0 fills the
+ *  ChannelList popup; fields = id/name/level-band/occupancy, not users). */
+function sendChannelList(conn: Connection, tab: number): void {
+  conn.send(6007, build6007(tab, world.channelList(tab)));
 }
 
 export function registerLobbyHandlers(opts: LobbyOptions): void {
@@ -161,31 +161,85 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     if (!world.channels.has(ch)) ch = world.channels.keys().next().value ?? 1;
     world.joinChannel(accountId, ch);
     const u = world.users.get(accountId)!;
-    u.listV16 = req.u1; // 6007 v16 (channel tab) echoed on future broadcasts
+    u.listV16 = req.u1; // 6007 tab echoed on future broadcasts
+    conn.listTab = req.u1;
     log.debug(`${conn.remote} 6006 enter channel ${ch} (u1=${req.u1} type=${req.type})`);
-    sendUserList(conn, req.u1, ch);
-    // channel user-list sync: others already in ch learn about the joiner
-    // (full 6007 replacement — sub_6321D0 clears+refills; docs/08 §9)
-    world.broadcastUserList(ch, accountId);
+    sendChannelList(conn, req.u1);
+    // channel-list sync: others already in ch get a full 6007 refresh with
+    // updated pops (sub_6321D0 clears+refills; docs/08 §9)
+    world.broadcastChannelList(ch, accountId);
   });
 
-  // ---- channel-list tab refresh (C2S 6008 [u32 tab] ← button_channel_list_*)
-  // → S2C 6009 code0 (store + refresh; docs/09 §4 RE round 2026-12-16) ----
+  // ---- channel-list tab refresh (C2S 6008 [u32 tab] ← button_channel_refresh
+  // sub_631400; tab remap 2↔3 happens client-side) → S2C 6009 code0, then
+  // the client follows with C2S 6121 (sub_5E9130) which we answer with the
+  // 6007 list for that tab (RE chain 2026-12-16, docs/09 §4) ----
   registerConnAHandler(6008, (conn, _op, body) => {
     if (requireUser(conn) === null) return;
     const tab = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
+    conn.listTab = tab >>> 0;
     conn.send(6009, build6009Code0(conn.charId !== undefined ? conn.charName! : ""));
     log.debug(`${conn.remote} 6008 channel-list tab=${tab >>> 0} → 6009 code0 (name='${conn.charName ?? ""}')`);
   });
 
-  // ---- channel entrance (C2S 6010 [u32 entryId][17B pass] ← ChannelEntrance
-  // popup textinput_entrancepass; pairing 6010→6009 inferred from layer +
-  // code0-benign — live-verify, body logged for capture) → 6009 code0 ----
-  registerConnAHandler(6010, (conn, _op, body) => {
+  // C2S 6121 [empty] — list request fired by the client after every 6009
+  // code0 (sub_5E9130); no client-side reader exists → server-only consume.
+  registerConnAHandler(6121, (conn) => {
     if (requireUser(conn) === null) return;
-    const entryId = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
+    const tab = conn.listTab ?? 0;
+    sendChannelList(conn, tab);
+    log.debug(`${conn.remote} 6121 list request → 6007 tab=${tab}`);
+  });
+
+  // ---- C2S 15401 [41B = profile+1416 prefix] ← button_channel_list_select_N
+  // (sub_6316D0) → S2C 15402 [u32 status] (sub_6317E0): status 0 = enter
+  // accepted (client skips local checks → fires 6010 confirm with the
+  // channel id).  The request body does NOT name the channel — level/full
+  // validation therefore happens at 6010 where the id arrives [I]. ----
+  registerConnAHandler(15401, (conn, _op, body) => {
+    if (requireUser(conn) === null) return;
+    conn.send(15402, build15402Status(0));
+    log.info(`${conn.remote} 15401 enter-channel (${body.length} B profile prefix) → 15402 status0 [I]`);
+  });
+
+  // ---- channel enter confirm (C2S 6010 [u32 channelId][17B pass]) — fired
+  // by sub_6320D0 right after 15402 status0 (pass = gated-channel input,
+  // empty here) → validate against CHANNEL_DEFS (level band via db char,
+  // capacity via live pop) then join + S2C 6009 code0.  Reject = no join +
+  // 6009 code0 refresh + WARN (the client's own MATCH_018 popup only runs
+  // on 15402 status≠0 — server-side reject signal undocumented [I]). ----
+  registerConnAHandler(6010, (conn, _op, body) => {
+    const accountId = requireUser(conn);
+    if (accountId === null) return;
+    const chId = body.length >= 4 ? body[0]! | (body[1]! << 8) | (body[2]! << 16) | (body[3]! << 24) : 0;
+    const def = channelById(chId >>> 0);
+    let reject: string | null = null;
+    if (!def) reject = `unknown channel ${chId >>> 0}`;
+    else if (!def.open) reject = `channel ${def.id} closed`;
+    else if (world.channelPop(def.id) >= def.capacity) reject = `channel ${def.id} full`;
+    else {
+      // level band: db character level (schema default 1 = genuine start)
+      let level = 1;
+      if (conn.charId !== undefined) {
+        const row = db.query("SELECT level FROM characters WHERE id = ?").get(conn.charId) as
+          | { level: number }
+          | null;
+        if (row) level = row.level;
+      } else {
+        reject = "no character";
+      }
+      if (!reject && (level < def.minLevel || level > def.maxLevel)) {
+        reject = `level ${level} outside ${def.minLevel}..${def.maxLevel}`;
+      }
+      if (!reject) world.joinChannel(accountId, def.id);
+    }
     conn.send(6009, build6009Code0(conn.charId !== undefined ? conn.charName! : ""));
-    log.info(`${conn.remote} 6010 entrance entry=${entryId >>> 0} len=${body.length} → 6009 code0 (name='${conn.charName ?? ""}')`);
+    if (reject) {
+      log.info(`${conn.remote} 6010 enter ch=${chId >>> 0} REJECTED (${reject}) → 6009 code0 refresh [I]`);
+    } else {
+      log.info(`${conn.remote} 6010 enter channel ${chId >>> 0} ok → joined + 6009 code0`);
+      world.broadcastChannelList(chId >>> 0, accountId);
+    }
   });
 
   // ---- char-feature query (C2S 6012 [u32 id] ← Item/Shop UIs) → S2C 6011
@@ -203,8 +257,7 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
     const accountId = requireUser(conn);
     if (accountId === null) return;
     conn.send(4002, buildStatus(0));
-    const u = world.users.get(accountId)!;
-    sendUserList(conn, 0, u.channel);
+    sendChannelList(conn, conn.listTab ?? 0);
   });
 
   // ---- room list ----

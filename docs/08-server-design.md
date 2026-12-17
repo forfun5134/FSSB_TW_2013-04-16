@@ -262,7 +262,7 @@ logic would reject; full anti-cheat is out of scope.
 | **M0 scaffolding** | project boots, config, DB migrate, logger | `bun test` green, server binds |
 | **M1 transport** | framer + coder + handshake + heartbeat | client reaches “connected”, no disconnect for 5 min |
 | **M2 login** | 15001/1501/3407/3408, accounts in SQLite | client shows lobby instead of `T_MSG_NET_048` |
-| **M3 lobby/room** | channels, user list, chat, room lifecycle, stage handshake | two clients see each other, room starts |
+| **M3 lobby/room** | channels (6006→6007 list, 6008/6121 tab chain, 15401/15402/6010 enter), chat, room lifecycle, stage handshake | two clients see each other, room starts |
 | **M4 match** | conn-B session + inner relay + result | full game playable, score recorded, return to lobby |
 | **M5 breadth** ✅ | quest family answered (`15007/15011/15013/15017`), catalog-aware safe-ignore log for the rest, item/skill defs seeded from paks | catalog opcodes answered or safely ignored with log — **met** (41 tests) |
 | **M6 lifecycle** ✅ | leave-room `8007`, quick-join `8005` mode1, game-end S2C `8064` on match finish | room leave/dissolve + match end observable by clients — **met** (48 tests) |
@@ -299,8 +299,9 @@ Superseded in part by `09-message-bodies.md` (hand-decoded bodies):
 - ~~3408 MD5~~ — resolved: standard lowercase MD5 of local file (cwd+path).
 - Still open (live): 1501-vs-1004 ordering (confirm with live PacketLog);
   `3001`/`3002`/`3004`/`5002` formats closed (`09` §4, M8d/M8e); channel
-  user-list sync implemented (full-6007 broadcast on enter/leave — `09`
-  6007 row; live-verify tab/v16 echo behavior).
+  list implemented (6006→6007, 6008→6009→6121→6007 tab chain, 15401→
+  15402, 6010 level/capacity gate — `09` 6006-6010/6121/15401/15402 rows;
+  live-verify tab echo + reject behavior).
 - ~~Whether P2P (RakNet) negotiation needs server participation beyond address
   exchange~~ — **RESOLVED**: no P2P component in our server. RakNet peer registration
   (`sub_A023C0` over the room-member list, inside S2C 6025-code0 `sub_818590`)

@@ -50,6 +50,8 @@ export class Connection {
   /** Bound character (set by C2S 8036 create / 8038 announce / handshake). */
   charId?: number;
   charName?: string;
+  /** Last requested channel-list tab (C2S 6008 u32) — echoed in 6007. */
+  listTab?: number;
 
   constructor(
     private readonly socket: SocketLike,

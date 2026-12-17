@@ -84,7 +84,7 @@ async function main(): Promise<void> {
   await login(c2, `smoke${RUN}b`);
   say("c1/c2 login (1501 → 1004)");
 
-  // ---- 2. channel entry + 6007 user lists + entry broadcast ----
+  // ---- 2. channel entry + 6007 channel lists + entry broadcast ----
   const ch = new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 0]); // channel 1, tab 1
   c1.write(c1.codec.encodeC2S(6006, ch));
   await expectOp(c1, 6007);

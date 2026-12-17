@@ -61,10 +61,13 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 
 | Op | Dir | Meaning | Data source | Status |
 |---|---|---|---|---|
-| 6006 | C2S | channel select | REAL-REQ; channels = server-defined ids | [V] |
-| 6007 | S2C | user list `[v16][count][78 B ×]` (id + name) | REAL-DB (online users, real char names) | [V] |
-| 6008 | C2S | channel-list tab request `[u32]` | REAL-REQ | [V] |
-| 6010 | C2S | channel entrance `[u32 entryId][17 B pass]` | REAL-REQ (logged) | [V]; 6010→6009 pairing [I] live |
+| 6006 | C2S | initial channel-ready `[empty]` (sole sender sub_7120E0; NOT a select) | REAL-REQ; server auto-joins default channel | [V] |
+| 6007 | S2C | **channel list** `[tab][count][78 B ×]` — id/name/pop/cap/minLv/maxLv/open | DERIVED config (`CHANNEL_DEFS`) + REAL-DB pop (live online count) | [V] |
+| 6008 | C2S | channel-list tab request `[u32]` | REAL-REQ → stored `conn.listTab` | [V] |
+| 6121 | C2S | list request `[empty]` (after every 6009 code0, sub_5E9130) | REAL-REQ → server replies 6007 | [V] (server-side pairing [I]) |
+| 15401 | C2S | enter-channel select `[41 B profile+1416 prefix]` (no channel id!) | REAL-REQ → 15402 status0 [I] | [V] |
+| 15402 | S2C | enter-channel result `[u32 status]` (0 = accept → client fires 6010) | DERIVED (status0 accept) | [V] |
+| 6010 | C2S | enter-channel confirm `[u32 channelId][17 B pass]` ← sub_6320D0 | REAL-REQ; server validates band/capacity (db char level) | [V]; 6010→6009 code0 pairing [I] |
 | 6012 | C2S | char-feature query `[u32 id]` | REAL-REQ | [V] |
 | 6017 | S2C | room member burst t1/t3/t4 (150/23/8 B) | REAL-DB (room state) | [V] |
 | 6025 | S2C | start-accept / NET_012 | DERIVED | [V] |
@@ -140,14 +143,20 @@ is a review failure.
 
 ## 9. Open semantic gaps (priority order)
 
-1. **Channel list content** (6009's real record set; level-gate rules from
-   `T_MSG_ARENA_001`) — no pak table located; RE the Channel layer's list
-   construction or capture live.
-2. **6013 push timing / 8038 reply pairing** — [I], docs/10 live rows.
-3. **15014 28 B quest rows** — record layout RE'd; fill from `quest_*` tables.
-4. **6011 field semantics** beyond name/level (feature list ids).
-5. **Inventory/skill lists** — fill from `item_defs`/`skill_defs` once the
+1. **Channel list wave** — ✅ DONE (RE + implementation 2026-12-16):
+   6006 empty-body, 6007 packed channel records (pop/cap/bands/open),
+   6008→6009→6121→6007 tab chain, 15401→15402, 6010 level/capacity gate,
+   `CHANNEL_DEFS` DERIVED (新手頻道 cap 14 = T_MSG_CHAR_025 evidence; other
+   bands fit, exact real-server values unknowable from assets). Remaining
+   sub-gaps: tabs 1-3 have no channel data (honest empty), 6010 server-reject
+   signal to the client undocumented [I], 6007 u16@61/@64/@65/u32@66/70/74
+   UNVERIFIED-0, `sub_A723B0` (15402 Logic reader) unread.
+2. **6009 −42/−41 201 B record layout** (league/club profiles) — RE next.
+3. **6013 push timing / 8038 reply pairing** — [I], docs/10 live rows.
+4. **15014 28 B quest rows** — record layout RE'd; fill from `quest_*` tables.
+5. **6011 field semantics** beyond name/level (feature list ids).
+6. **Inventory/skill lists** — fill from `item_defs`/`skill_defs` once the
    per-character item model is decided (schema already has `items`/`skills`).
-6. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — requires the
+7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — requires the
    Lv16+ rule (`T_MSG_CHAR_046`) and special-char assets.
-7. **UNVERIFIED-0 fields** listed in §7 — each needs one decompile pass.
+8. **UNVERIFIED-0 fields** listed in §7 — each needs one decompile pass.

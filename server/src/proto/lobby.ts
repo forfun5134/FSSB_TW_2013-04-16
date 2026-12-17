@@ -57,23 +57,48 @@ function fixed(s: string, len: number): Uint8Array {
 
 // ---------- S2C builders ----------
 
-export interface User78 {
+export interface ChannelRecord {
   id: number;
   name: string;
+  pop: number; // live occupancy (world membership)
+  capacity: number;
+  minLevel: number;
+  maxLevel: number;
+  open: number; // 0 → client shows "closed" texture (sub_6321D0 node+66)
 }
 
-/** S2C 6007 — channel user list (sub_6321D0). v16 echoed from C2S 6006 u1. */
-export function build6007(v16: number, users: User78[]): Uint8Array {
-  const out = new Uint8Array(8 + 78 * users.length);
-  putU32(out, 0, v16 >>> 0);
-  putU32(out, 4, users.length);
+/**
+ * S2C 6007 — CHANNEL LIST (RE 2026-12-16: sub_6181C0 → sub_6321D0 fills
+ * the ChannelList popup; NOT a user list — node fields are name/level-band/
+ * occupancy-bar).  Layout: [u32 tab][u32 n][n × 78 B], record =
+ * `[u32 id][41B name][u32 pop][u32 cap][u32 minLv][u32 maxLv][u16][u8 open]
+ *  [u8][u8][u32][u32][u32]` (packed stream; sub_6321D0 Src walk).
+ * `tab` (former "v16") is echoed from C2S 6008 u32 / last requested tab —
+ * the client renders only when it matches the open list tab (sub_633330).
+ */
+export function build6007(tab: number, channels: ChannelRecord[]): Uint8Array {
+  const out = new Uint8Array(8 + 78 * channels.length);
+  putU32(out, 0, tab >>> 0);
+  putU32(out, 4, channels.length);
   let o = 8;
-  for (const u of users) {
-    putU32(out, o, u.id >>> 0);
-    out.set(fixed(u.name, 41), o + 4);
-    // remaining fields (4×u32, u16, 3×u8, 3×u32) stay zero
+  for (const c of channels) {
+    putU32(out, o, c.id >>> 0);
+    out.set(fixed(c.name, 41), o + 4);
+    putU32(out, o + 45, c.pop >>> 0);
+    putU32(out, o + 49, c.capacity >>> 0);
+    putU32(out, o + 53, c.minLevel >>> 0);
+    putU32(out, o + 57, c.maxLevel >>> 0);
+    // u16 @61 + u8 @64/@65 + u32 @66/@70/@74: semantics UNVERIFIED-0
+    out[o + 63] = c.open & 0xff;
     o += 78;
   }
+  return out;
+}
+
+/** S2C 15402 — enter-channel result (sub_6317E0): [u32 status]; 0 = ok. */
+export function build15402Status(status: number): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, status >>> 0);
   return out;
 }
 

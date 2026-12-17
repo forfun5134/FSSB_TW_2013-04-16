@@ -14,6 +14,7 @@ import {
   build8010,
   STAGE_MAGIC,
 } from "../src/proto/lobby";
+import { encodeBig5Fixed } from "../src/proto/big5";
 
 function u32(b: Uint8Array, off: number): number {
   return (b[off]! | (b[off + 1]! << 8) | (b[off + 2]! << 16) | (b[off + 3]! << 24)) >>> 0;
@@ -29,6 +30,33 @@ function fixed(s: string, len: number): Uint8Array {
   const out = new Uint8Array(len);
   out.set(new TextEncoder().encode(s.slice(0, len)));
   return out;
+}
+
+/** Big5 expected-string for cstr comparisons (cstr = latin1 decode). */
+function b5(s: string): string {
+  return new TextDecoder("latin1").decode(encodeBig5Fixed(s, 41)).replace(/\0+$/, "");
+}
+
+/** C2S 8036 create body (73 B, layout RE sub_664730 — same as char.test). */
+function make8036(name: string): Uint8Array {
+  const b = new Uint8Array(73);
+  const dv = new DataView(b.buffer);
+  dv.setUint32(0, 2, true); // cmd = create
+  b.set(fixed(name, 15), 8);
+  const app = [11, 22, 33, 44, 55, 66, 77, 88, 99];
+  for (let i = 0; i < 9; i++) dv.setUint32(23 + i * 4, app[i]!, true);
+  dv.setUint32(59, 0, true);
+  dv.setUint32(63, 0x3ba9e9, true);
+  dv.setUint32(67, 302, true);
+  dv.setUint16(71, 0, true);
+  return b;
+}
+
+/** C2S 6010 enter-confirm body: [u32 channelId][17 B pass]. */
+function joinBody(ch: number): Uint8Array {
+  const b = new Uint8Array(21);
+  new DataView(b.buffer).setUint32(0, ch, true);
+  return b;
 }
 
 function make15001(id: string, pw: string): Uint8Array {
@@ -93,11 +121,17 @@ describe("M3 lobby/room/stage over TCP", () => {
       const c1 = await connectAndHandshake(port);
       const token1 = await login(c1, "m3alice", "pw-alice");
 
-      c1.write(c1.codec.encodeC2S(6006, new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 0])));
+      c1.write(c1.codec.encodeC2S(6006, new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0, 0])));
       const list1 = await expectOp(c1, 6007);
-      expect(u32(list1, 0)).toBe(1); // v16 echo
-      expect(u32(list1, 4)).toBe(1); // only alice
-      expect(cstr(list1, 12, 41)).toBe("m3alice");
+      expect(u32(list1, 0)).toBe(0); // tab echo
+      expect(u32(list1, 4)).toBe(6); // CHANNEL list (RE 2026-12-16), tab0
+      // Big5 on the wire (cstr is latin1) — round-trip via encodeBig5Fixed
+      expect(cstr(list1, 12, 41)).toBe(
+        new TextDecoder("latin1").decode(encodeBig5Fixed("新手頻道", 41)).replace(/\0+$/, ""),
+      );
+      expect(u32(list1, 8 + 45)).toBe(1); // ch1 pop = alice (live occupancy)
+      expect(u32(list1, 8 + 53)).toBe(1); // min level band
+      expect(u32(list1, 8 + 57)).toBe(14); // 新手頻道 cap (T_MSG_CHAR_025)
 
       // room list request → reset only (no rooms yet)
       c1.write(c1.codec.encodeC2S(3001, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])));
@@ -136,14 +170,13 @@ describe("M3 lobby/room/stage over TCP", () => {
       // ---- bob: login, enter channel, sees alice + room, joins ----
       const c2 = await connectAndHandshake(port);
       await login(c2, "m3bob", "pw-bob");
-      c2.write(c2.codec.encodeC2S(6006, new Uint8Array([1, 0, 0, 0, 1, 0, 0, 0, 0])));
+      c2.write(c2.codec.encodeC2S(6006, new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0, 0])));
       const list2 = await expectOp(c2, 6007);
-      expect(u32(list2, 4)).toBe(2); // alice + bob
-      expect(cstr(list2, 12, 41)).toBe("m3alice");
-      expect(cstr(list2, 12 + 78, 41)).toBe("m3bob");
+      expect(u32(list2, 4)).toBe(6); // full channel list again
+      expect(u32(list2, 8 + 45)).toBe(2); // ch1 pop = alice + bob
       const sync1 = await expectOp(c1, 6007); // channel sync: bob's entry → alice
-      expect(u32(sync1, 4)).toBe(2);
-      expect(cstr(sync1, 12 + 78, 41)).toBe("m3bob");
+      expect(u32(sync1, 4)).toBe(6);
+      expect(u32(sync1, 8 + 45)).toBe(2); // alice sees updated occupancy
 
       c2.write(c2.codec.encodeC2S(3001, new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0])));
       await expectOp(c2, 3002); // reset
@@ -223,16 +256,28 @@ describe("M3 lobby/room/stage over TCP", () => {
 });
 
 describe("M3 builders (unit)", () => {
-  test("build6007 sizes", () => {
+  test("build6007 sizes + channel record fields (RE 2026-12-16)", () => {
     const b = build6007(7, [
-      { id: 1, name: "a" },
-      { id: 2, name: "b" },
+      { id: 1, name: "a", pop: 3, capacity: 100, minLevel: 1, maxLevel: 14, open: 1 },
+      { id: 2, name: "b", pop: 0, capacity: 50, minLevel: 15, maxLevel: 19, open: 0 },
     ]);
     expect(b.length).toBe(8 + 78 * 2);
-    expect(u32(b, 0)).toBe(7);
+    expect(u32(b, 0)).toBe(7); // tab (rendered only when it matches sub_633330)
     expect(u32(b, 4)).toBe(2);
-    expect(cstr(b, 12, 41)).toBe("a");
-    expect(cstr(b, 12 + 78, 41)).toBe("b");
+    expect(u32(b, 8)).toBe(1); // record0 id
+    expect(cstr(b, 12, 41)).toBe("a"); // name @ record+4
+    expect(u32(b, 8 + 45)).toBe(3); // pop (live occupancy)
+    expect(u32(b, 8 + 49)).toBe(100); // capacity
+    expect(u32(b, 8 + 53)).toBe(1); // min level
+    expect(u32(b, 8 + 57)).toBe(14); // max level
+    expect(b[8 + 63]).toBe(1); // open flag (byte @63)
+    const r2 = 8 + 78;
+    expect(cstr(b, r2 + 4, 41)).toBe("b");
+    expect(u32(b, r2 + 45)).toBe(0);
+    expect(u32(b, r2 + 49)).toBe(50);
+    expect(u32(b, r2 + 53)).toBe(15);
+    expect(u32(b, r2 + 57)).toBe(19);
+    expect(b[r2 + 63]).toBe(0); // closed → client shows closed texture
   });
 
   test("build3002Room record offsets", () => {
@@ -317,6 +362,74 @@ describe("M3 builders (unit)", () => {
       expect(cstr(r3, 20, 15)).toBe("m3query"); // name → profile+4057
       expect(u32(r3, 75)).toBe(0); // n = 0
       c.end();
+    } finally {
+      server.close();
+    }
+  }, 15000);
+
+  test("channel RE chain: 6008→6009→6121→6007 (tab echo), 15401→15402, 6010 level gate", async () => {
+    const port = testPort();
+    const server = await boot(port);
+    let c: TestClient | null = null;
+    try {
+      c = await connectAndHandshake(port);
+      await login(c, "chre", "pw-chre");
+      // real char → 6010 has a db level to validate (schema default 1)
+      c.write(c.codec.encodeC2S(8036, make8036("Hero01")));
+      expect(u32(await expectOp(c, 8037), 0)).toBeGreaterThan(0);
+      c.write(c.codec.encodeC2S(8038, fixed("Hero01", 15)));
+      await expectOp(c, 6011);
+
+      // 6008 tab0 → 6009 code0; 6121 → 6007 with tab echo + 6 channels
+      c.write(c.codec.encodeC2S(6008, new Uint8Array(4)));
+      expect(u32(await expectOp(c, 6009), 0)).toBe(0); // code0
+      c.write(c.codec.encodeC2S(6121, new Uint8Array(0)));
+      const l0 = await expectOp(c, 6007);
+      expect(u32(l0, 0)).toBe(0); // tab echoed (sub_633330 render gate)
+      expect(u32(l0, 4)).toBe(6);
+      expect(cstr(l0, 12, 41)).toBe(b5("新手頻道"));
+      expect(u32(l0, 8 + 53)).toBe(1); // min level
+      expect(u32(l0, 8 + 57)).toBe(14); // max level (T_MSG_CHAR_025 cap)
+      expect(u32(l0, 8 + 45)).toBe(0); // ch1 pop (nobody joined yet)
+
+      // tab 2 has no configured channels → honest empty list
+      c.write(c.codec.encodeC2S(6008, new Uint8Array([2, 0, 0, 0])));
+      expect(u32(await expectOp(c, 6009), 0)).toBe(0);
+      c.write(c.codec.encodeC2S(6121, new Uint8Array(0)));
+      const l2 = await expectOp(c, 6007);
+      expect(u32(l2, 0)).toBe(2);
+      expect(u32(l2, 4)).toBe(0);
+
+      // restore tab 0 (6121 answers conn.listTab — later pop checks need it)
+      c.write(c.codec.encodeC2S(6008, new Uint8Array(4)));
+      await expectOp(c, 6009);
+      c.write(c.codec.encodeC2S(6121, new Uint8Array(0)));
+      await expectOp(c, 6007);
+
+      // 15401 (41 B profile+1416 prefix) → 15402 status0 (accept)
+      c.write(c.codec.encodeC2S(15401, new Uint8Array(41)));
+      expect(u32(await expectOp(c, 15402), 0)).toBe(0);
+
+      // 6010 gate: level 1 → ch2 band 15..19 → REJECTED (pop stays 0)
+      c.write(c.codec.encodeC2S(6010, joinBody(2)));
+      await expectOp(c, 6009); // code0 either way [I: reject signal]
+      c.write(c.codec.encodeC2S(6121, new Uint8Array(0)));
+      expect(u32(await expectOp(c, 6007), 8 + 78 + 45)).toBe(0); // ch2 pop
+
+      // level 1 → ch1 band 1..14 → joined (pop 1)
+      c.write(c.codec.encodeC2S(6010, joinBody(1)));
+      await expectOp(c, 6009);
+      c.write(c.codec.encodeC2S(6121, new Uint8Array(0)));
+      expect(u32(await expectOp(c, 6007), 8 + 45)).toBe(1); // ch1 pop
+
+      // db level 16 → ch2 (15..19) now passes; ch1 (1..14) now rejects
+      server.db.query("UPDATE characters SET level = 16 WHERE name = 'Hero01'").run();
+      c.write(c.codec.encodeC2S(6010, joinBody(2)));
+      await expectOp(c, 6009);
+      c.write(c.codec.encodeC2S(6121, new Uint8Array(0)));
+      const after = await expectOp(c, 6007);
+      expect(u32(after, 8 + 78 + 45)).toBe(1); // ch2 pop (left ch1 → 0)
+      expect(u32(after, 8 + 45)).toBe(0); // ch1 pop
     } finally {
       server.close();
     }
