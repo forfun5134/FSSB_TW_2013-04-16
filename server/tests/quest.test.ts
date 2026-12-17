@@ -8,6 +8,7 @@ import { migrate, openDb } from "../src/db/sqlite";
 import { KNOWN_C2S, KNOWN_INNER } from "../src/proto/catalog";
 import {
   build15008State,
+  buildQuestNpcList,
   buildQuestNpcListEmpty,
   buildQuestRewardEmpty,
   buildQuestUpdateEmpty,
@@ -57,10 +58,32 @@ describe("quest builders (docs/09 §3)", () => {
     expect(u16(b, 12)).toBe(0); // zero rewards
   });
 
-  test("npc-list-empty: 4 B count 0", () => {
+  test("npc-list-empty: 2 B u16 count 0 (RE 2026-12-17: header is u16)", () => {
     const b = buildQuestNpcListEmpty();
-    expect(b.length).toBe(4);
-    expect(u32(b, 0)).toBe(0);
+    expect(b.length).toBe(2);
+    expect(u16(b, 0)).toBe(0);
+  });
+
+  test("npc-list full layout: u16 header + record (u16,u32,u16) + m/k 14B rows", () => {
+    const b = buildQuestNpcList([
+      { a: 7, qkey: 1, b: 2, objectives: [[1, 10, 20, 30]], rewards: [[4, 1, 2, 3]] },
+    ]);
+    // 2 + (2+4+2) + 2 + 14 + 2 + 14 = 42
+    expect(b.length).toBe(42);
+    expect(u16(b, 0)).toBe(1); // n
+    expect(u16(b, 2)).toBe(7); // a
+    expect(u32(b, 4)).toBe(1); // qkey
+    expect(u16(b, 8)).toBe(2); // b
+    expect(u16(b, 10)).toBe(1); // m
+    expect(u16(b, 12)).toBe(1); // objective row u16
+    expect(u32(b, 14)).toBe(10);
+    expect(u32(b, 18)).toBe(20);
+    expect(u32(b, 22)).toBe(30);
+    expect(u16(b, 26)).toBe(1); // k
+    expect(u16(b, 28)).toBe(4); // reward row u16
+    expect(u32(b, 30)).toBe(1);
+    expect(u32(b, 34)).toBe(2);
+    expect(u32(b, 38)).toBe(3);
   });
 
   test("update-empty: 6 B questId 0 (lookup miss ⇒ no-op)", () => {
@@ -172,8 +195,8 @@ describe("quest C2S → safe replies (integration)", () => {
       c.write(c.codec.encodeC2S(15013, new Uint8Array(4)));
       const q2 = await c.reader.readEncrypted(c.codec);
       expect(q2.op).toBe(15014);
-      expect(q2.payload.length).toBe(4);
-      expect(u32(q2.payload, 0)).toBe(0);
+      expect(q2.payload.length).toBe(2); // u16 header (RE 2026-12-17)
+      expect(u16(q2.payload, 0)).toBe(0);
 
       // 15017 → 15016 (6 B, questId 0)
       c.write(c.codec.encodeC2S(15017, new Uint8Array(6)));
@@ -204,8 +227,8 @@ describe("quest C2S → safe replies (integration)", () => {
       c.write(c.codec.encodeC2S(15004, new Uint8Array(0)));
       const q6 = await c.reader.readEncrypted(c.codec);
       expect(q6.op).toBe(15014);
-      expect(q6.payload.length).toBe(4);
-      expect(u32(q6.payload, 0)).toBe(0);
+      expect(q6.payload.length).toBe(2); // u16 header (RE 2026-12-17)
+      expect(u16(q6.payload, 0)).toBe(0);
     } finally {
       c?.end();
       server.close();

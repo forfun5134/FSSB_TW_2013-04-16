@@ -16,8 +16,14 @@
  *   (M8e fix: the M5-era attribution "15010/15012 = sub_A6FAA0/sub_A72340"
  *   was wrong — `sub_A72340` does not exist in the export, and 15010 is
  *   `sub_5F4970`.)
- * - S2C 15014 (sub_A6EDE0 @774982): [u32 n][n × quest records (28 B sub-rows)].
- *   n = 0 ⇒ no records — 4 B.
+ * - S2C 15014 (sub_A6EDE0 @774982): **[u16 n]** (header is a u16 — the
+ *   reader signature is `_WORD *a2`, `v43 = *a2` (u16), `Src = a2 + 1`
+ *   (+2 B); the earlier "dword count" note was wrong), then per NPC-quest
+ *   record: `[u16 a][u32 qkey][u16 b][u16 m][m × (u16,u32,u32,u32)=14 B
+ *   objective rows][u16 k][k × (u16,u32,u32,u32)=14 B reward rows]`.
+ *   qkey → client-side `sub_AD5040` resolves the title from the local
+ *   questTitle table (mission.pak) — the server only needs the id.
+ *   n = 0 ⇒ empty list — 2 B. Content needs the quest-state model (open).
  * - S2C 15016 (sub_A6EBF0 @774921): [u32 questId][u16 x]; questId lookup miss
  *   (sub_5CA900 → 0) ⇒ pure no-op — 6 B with questId = 0.
  *
@@ -49,9 +55,55 @@ export function buildQuestRewardEmpty(): Uint8Array {
   return out;
 }
 
-/** S2C 15014 — NPC quest list, empty list. */
+/** S2C 15014 — NPC quest list, empty list ([u16 n = 0]). */
 export function buildQuestNpcListEmpty(): Uint8Array {
-  return new Uint8Array(4); // n = 0 records
+  return new Uint8Array(2); // u16 n = 0 records
+}
+
+export interface QuestNpcRow {
+  a: number; // u16 @record+0 (stored CDataNPCQuest+4)
+  qkey: number; // u32 → client resolves title via sub_AD5040
+  b: number; // u16 (stored CDataNPCQuest+60)
+  objectives: readonly (readonly [number, number, number, number])[]; // m × 14 B
+  rewards: readonly (readonly [number, number, number, number])[]; // k × 14 B
+}
+
+/**
+ * S2C 15014 — full NPC quest list (layout RE sub_A6EDE0 2026-12-17).
+ * Sub-row field SEMANTICS are UNVERIFIED-0 (which u32 = count/param) —
+ * only wire shape is proven; populate once quest state exists.
+ */
+export function buildQuestNpcList(rows: readonly QuestNpcRow[]): Uint8Array {
+  let size = 2;
+  for (const r of rows) size += 8 + 2 + r.objectives.length * 14 + 2 + r.rewards.length * 14;
+  const out = new Uint8Array(size);
+  putU16(out, 0, rows.length);
+  let o = 2;
+  for (const r of rows) {
+    putU16(out, o, r.a & 0xffff);
+    putU32(out, o + 2, r.qkey >>> 0);
+    putU16(out, o + 6, r.b & 0xffff);
+    o += 8;
+    putU16(out, o, r.objectives.length);
+    o += 2;
+    for (const [x, y, z, w] of r.objectives) {
+      putU16(out, o, x & 0xffff);
+      putU32(out, o + 2, y >>> 0);
+      putU32(out, o + 6, z >>> 0);
+      putU32(out, o + 10, w >>> 0);
+      o += 14;
+    }
+    putU16(out, o, r.rewards.length);
+    o += 2;
+    for (const [x, y, z, w] of r.rewards) {
+      putU16(out, o, x & 0xffff);
+      putU32(out, o + 2, y >>> 0);
+      putU32(out, o + 6, z >>> 0);
+      putU32(out, o + 10, w >>> 0);
+      o += 14;
+    }
+  }
+  return out;
 }
 
 /**

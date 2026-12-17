@@ -159,7 +159,12 @@ is a review failure.
    `sub_A723B0` = forwarder to `sub_6317E0` (closed). Remaining: league/
    club feature model (when to EMIT −42/−41) + event200 flag source [I].
 3. **6013 push timing / 8038 reply pairing** — [I], docs/10 live rows.
-4. **15014 28 B quest rows** — record layout RE'd; fill from `quest_*` tables.
+4. **15014 content** — ✅ LAYOUT closed (2026-12-17): u16 header (M5
+   "dword" was wrong), record `[u16 a][u32 qkey][u16 b][u16 m][m×14 B][u16 k][k×14 B]`,
+   qkey → client-side title lookup. Remaining = **quest-state model**
+   (per-character active/completed + objective progress) before any real
+   rows can be sent — no NPC→quest assignment exists in the paks (probed:
+   npc/stage/script/ui_mission) → assignment would be DERIVED config.
 5. **6011 field semantics** beyond name/level (feature list ids).
 6. **Inventory/skill lists** — fill from `item_defs`/`skill_defs` once the
    per-character item model is decided (schema already has `items`/`skills`).
