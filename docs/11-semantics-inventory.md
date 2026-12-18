@@ -107,6 +107,10 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 6113→6116 | C2S/S2C | equip-pool list (skill panel open) | REAL-DB (`character_skills` equipped=0 + owned count; kind/skill_no REAL from skillshop.txt, starter set DERIVED) [I pairing] | shipped REAL |
 | 6115→6114 | C2S/S2C | equipped-skill list (refresh) | REAL-DB (`character_skills` equipped=1) [I pairing] | shipped REAL |
 | 6117→6118 | C2S/S2C | equip/unequip action → silent success | REAL-REQ echo (kind/skill_no); **mutation not modeled** [I] — refresh round-trip keeps state consistent | shipped (no-op) |
+| 6886→6887, 6888→6889, 6890→6891 | C2S/S2C | ActionSlot tab (持有動作) inventory + Key/Ceremony slot lists (RE 2026-12-18) | **honest empty** — action codes exist only in actionslot.txt (catalog); no ownership table, absent from item_defs → n=0 [I] | shipped honest-0 |
+| 6892→6893 | C2S/S2C | ActionSlot equip/remove → status0 (client re-fires trio); −2/−3 = T_INFO_DATA_628/629 popups | REAL-REQ echo; **no slot model** — status0 no-op [I] (unreachable while inventory empty) | shipped (no-op) |
+| 6897→6898 | C2S/S2C | ActionSlot reset → status0 (client re-fires trio) | status echo | shipped |
+| 6895/6896 | C2S/S2C | cross-layer action-usage event (Lobby/Room/VSLobby) | **not RE'd** [open] — game-layer, server never sends | documented |
 | 6076/6077 | S2C | equipment pushes | no equipment model — skipped | documented |
 
 ## 6. Match / conn-B / relay
@@ -131,7 +135,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 6066 record fields @52/@56, rec0, @88 | 0 | RE'd 2026-12-17 (renderer `sub_74C330` full read audit): **rec0 = item INSTANCE id** (click `button_itemlock` → cmd28 lock carries rec0 = our `character_items` rowid; feed gate `rec0 ∈ (−10,0)` = synthetic negatives) — REAL-DB shipped; **@52/@88 = never read on this path** [V]; **@56 = item-lock flag** (read `*((_WORD*)v162+32)` @411725 → button badge case1 `dword_11B68FC` → `button_itemlock_%d` vs `button_sell_%d`) — shipped 0 (badge 0 → dead branch, visually identical) |
 | 6066 type@84 = −1, k = 0, state = 0 | −1/0 | type-id mapping (0/20/957/4100–4200 special tables) not derivable from assets → −1 = info panel hidden (render-verified clean path); no stat-line source → k=0 (type0 stat rows read v162[j+27]/[j+39] but only for 3001401/3001411/957/4100..4200 types); unequipped bag item → state 0 [I]; Item-layer variant (`sub_AF63A0`, 188 B) reads only rec0/name/type-0 rows — docs/06:662 conflict stands (our reply = MyItem shape, only sent in reply to 6061) |
 | 6084 skill points | not sent | **RE'd 2026-12-17** = `[u32 remaining][u32 spent]` → profile+4440/4444 (+ vartexture digits; docs/09) — no skill-point economy/source → not sent (digits show 00 = honest) |
-| 6116 nCounts/3×i16 | (m,0,0)/(−1,−1,−1) | **RE'd 2026-12-17** (reader @420253 + render @419964): 3 catCounts segment rows cumulatively (sum covers m; tab mapping [V]); 3×i16 = per-category hours as "%d小時" with **−1 = blank** → all −1 = no hour text (no hour economy). totalOwned/m/records REAL from `character_skills` |
+| 6116 nCounts/3×i16 | (m,0,0)/(−1,−1,−1) | **RE'd 2026-12-17** (reader @420253 + render @419964): 3 catCounts segment rows cumulatively (sum covers m; **sole read = the hour label @419957 — NOT a tab filter; band meaning [V]**; tabs pinned 2026-12-18: 持有技能=6113[2], 持有FREE STYLE=6113[3], 持有動作=ActionSlot band 6886+); 3×i16 = per-category hours as "%d小時" with **−1 = blank** → all −1 = no hour text (no hour economy). totalOwned/m/records REAL from `character_skills` |
 | 6070 = `[u32 −1]` | terminator | honest: no equip/use action can emit a real event yet — **parser fully RE'd 2026-12-17** (`sub_74B5C0` @410978): event = `[mode][code][textId→sub_5E9BF0]` + mode≤1 → 2 B + code 11/12 → +u32, until lone −1; code semantics deferred until an item-op model exists [V]. 6069 request also RE'd: 20 B default `[op=0][1][id][−1][−1]` + 8 B RandomCard `[op][id]` (op 7 special) |
 | 6102 = `[u32 0]` | status | correct-by-design: packet carries NO list (4 readers verified) |
 | 15016 | id 0 | **RE'd 2026-12-17** (reader `sub_A6EBF0` → `sub_AD7D80` state-map upsert: `x` = per-quest u16 state, enum [V]; `id` = key in the `(this+3)` provider table — **contents unpinned [V]**, id ≠ QKey proven for sibling scene providers; quest_title QKeys 1..207 lack the literal ids 88/1002) — id 0 = guaranteed miss = honest no-op (15010/15012/15014 REAL via migration 003) |
@@ -200,9 +204,13 @@ is a review failure.
    004 `character_items`/`character_skills` (DERIVED starters, granted at
    create + backfill), 6066 real records (39 B shape, renderer-verified
    semantics), 6113→6116 / 6115→6114 real lists, 6117→6118 no-op ack.
-   Remaining here: equip/unequip MUTATION (6117 changes lists — needs the
-   equip-slot model), Item-layer 6066 variant (dormant), item use/consume
-   events for 6070. **6066 @52/@56/@88/rec0 — ✅ RE'd 2026-12-17**
+   **ActionSlot band (6886-6893, 6897/6898) ✅ RE'd + shipped 2026-12-18**
+   (持有動作 tab = button_skill_radio child 2 → state 7139=5; three tabs
+   pinned from myskillshop_base02.png labels: 持有技能/持有FREE STYLE/持有
+   動作): all lists honest n=0 (no ownership/slot source), 6892/6897 →
+   status0 no-op. Remaining here: equip/unequip MUTATION (6117 changes
+   lists — needs the equip-slot model), Item-layer 6066 variant (dormant),
+   item use/consume events for 6070, 6895/6896 action-usage event [open]. **6066 @52/@56/@88/rec0 — ✅ RE'd 2026-12-17**
    (rec0 = item instance id = `character_items` rowid → shipped REAL;
    @56 = item-lock flag → button badge, shipped 0; @52/@88 never read [V]).
 7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — ✅ CORE DONE

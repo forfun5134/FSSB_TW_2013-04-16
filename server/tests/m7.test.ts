@@ -11,6 +11,10 @@ import {
   build6114Equipped,
   build6116Pool,
   build6118Status,
+  build6887ActionInv,
+  build6893ActionResult,
+  build6898ResetAck,
+  buildActionSlotSlots,
   buildInventoryEmpty,
   buildShopOpenAck,
 } from "../src/proto/shop";
@@ -119,6 +123,41 @@ describe("shop builders (docs/09 §3.1)", () => {
     expect(u32(res, 0)).toBe(0); // status silent success
     expect(u32(res, 4)).toBe(2);
     expect(u32(res, 8)).toBe(1);
+  });
+
+  test("ActionSlot builders (6887/6889/6893/6898)", () => {
+    // 6887 inventory: [u16 n][n×[u32 code][u8 panel][u32 sec]] = 2 + 9n
+    const inv = build6887ActionInv([
+      { code: 10010001, panel: 1, sec: 3600 },
+      { code: 10010002, panel: 0, sec: 0 },
+    ]);
+    expect(inv.length).toBe(2 + 18);
+    expect(inv[0]).toBe(2); // u16 n (little-endian)
+    expect(u32(inv, 2)).toBe(10010001);
+    expect(inv[6]).toBe(1); // panel → Key list
+    expect(u32(inv, 7)).toBe(3600);
+    expect(u32(inv, 11)).toBe(10010002);
+    expect(inv[15]).toBe(0); // panel → Ceremony list
+    expect(u32(inv, 16)).toBe(0);
+
+    // 6889/6891 slots: [u16 n][n×[u32 code][u32 sec]] = 2 + 8n
+    const slots = buildActionSlotSlots([{ code: 0xffffffff, sec: 0 }]);
+    expect(slots.length).toBe(10);
+    expect(slots[0]).toBe(1);
+    expect(u32(slots, 2)).toBe(0xffffffff); // −1 = empty slot
+    expect(u32(slots, 6)).toBe(0);
+
+    // 6893 = 9 B [i16 status][u8][u8][u32][u8] (tail unused → zeros)
+    const act = build6893ActionResult(0);
+    expect(act.length).toBe(9);
+    expect(act[0] | (act[1]! << 8)).toBe(0);
+    expect(act[2]).toBe(0);
+    expect(u32(act, 4)).toBe(0);
+
+    // 6898 = 2 B [i16 status]
+    const rst = build6898ResetAck(0);
+    expect(rst.length).toBe(2);
+    expect(rst[0] | (rst[1]! << 8)).toBe(0);
   });
 });
 
@@ -260,6 +299,63 @@ describe("shop C2S → safe replies (integration)", () => {
       expect(u32(act.payload, 0)).toBe(0);
       expect(u32(act.payload, 4)).toBe(2);
       expect(u32(act.payload, 8)).toBe(1);
+    } finally {
+      c?.end();
+      server.close();
+    }
+  }, 15000);
+
+  test("ActionSlot tab trio: 6886/6888/6890 → empty lists, 6892/6897 → status0", async () => {
+    const port = testPort();
+    const cfg = loadConfig({
+      SERVER_HOST: "127.0.0.1",
+      LOGIN_PORT: String(port),
+      STAGE_PORTS: String(port + 1),
+      CONNB_PORT: String(port + 2),
+      DB_PATH: join(mkdtempSync(join(tmpdir(), "fssb-m7-action-")), "m7a.db"),
+      LOG_LEVEL: "error",
+    });
+    const server = startServer(cfg);
+    let c: TestClient | null = null;
+    try {
+      c = await connectAndHandshake(port);
+      c.write(c.codec.encodeC2S(15001, make15001("m7action", "pw")));
+      expect((await c.reader.readEncrypted(c.codec)).op).toBe(1501);
+      expect((await c.reader.readEncrypted(c.codec)).op).toBe(1004);
+
+      // tab2 (持有動作) click fires the trio — all three answer n=0
+      // (no ownership/slot source — honest empty, RE 2026-12-18)
+      c.write(c.codec.encodeC2S(6886, new Uint8Array(0)));
+      const inv = await c.reader.readEncrypted(c.codec);
+      expect(inv.op).toBe(6887);
+      expect(inv.payload.length).toBe(2);
+      expect(inv.payload[0]).toBe(0); // u16 n = 0
+
+      c.write(c.codec.encodeC2S(6888, new Uint8Array(0)));
+      const key = await c.reader.readEncrypted(c.codec);
+      expect(key.op).toBe(6889);
+      expect(key.payload.length).toBe(2);
+      expect(key.payload[0]).toBe(0);
+
+      c.write(c.codec.encodeC2S(6890, new Uint8Array(0)));
+      const cer = await c.reader.readEncrypted(c.codec);
+      expect(cer.op).toBe(6891);
+      expect(cer.payload.length).toBe(2);
+      expect(cer.payload[0]).toBe(0);
+
+      // 6892 assign/remove → 6893 status0 (9 B; client re-fires the trio)
+      c.write(c.codec.encodeC2S(6892, new Uint8Array([1, 1, 1, 0, 1, 0, 1, 0, 1])));
+      const res = await c.reader.readEncrypted(c.codec);
+      expect(res.op).toBe(6893);
+      expect(res.payload.length).toBe(9);
+      expect(res.payload[0] | (res.payload[1]! << 8)).toBe(0); // status0
+
+      // 6897 reset → 6898 status0 (2 B)
+      c.write(c.codec.encodeC2S(6897, new Uint8Array(0)));
+      const rst = await c.reader.readEncrypted(c.codec);
+      expect(rst.op).toBe(6898);
+      expect(rst.payload.length).toBe(2);
+      expect(rst.payload[0] | (rst.payload[1]! << 8)).toBe(0);
     } finally {
       c?.end();
       server.close();

@@ -18,6 +18,19 @@
  *     → 6118 [u32 0][kind][skillNo] silent success — equip MUTATION is not
  *       modeled yet (lists stay consistent because the client's refresh
  *       round-trip returns the same static DERIVED state) [I].
+ *   ActionSlot tab band (RE 2026-12-18 — 持有動作 = button_skill_radio
+ *     child 2 → layer state 7139=5; docs/09 §3.1b):
+ *   6886 (empty) → 6887 [u16 n][n×[u32 code][u8 panel][u32 sec]] inventory
+ *     (reader sub_767910; panel 1 = Key list, else Ceremony) — n=0 honest
+ *     (no ownership source: actionslot.txt = catalog only).
+ *   6888 (empty) → 6889 [u16 n][n×[u32 code][u32 sec]] Key slots (rows 5..9)
+ *   6890 (empty) → 6891 same → Ceremony slots (rows 15..19; −1 = empty) —
+ *     both n=0 honest (no slot model).
+ *   6892 [u8 list][u8 op][u32 code] (+ [u8 slot] if list==1) → 6893
+ *     [i16 status][u8][u8][u32][u8]: status0 → client re-fires the trio;
+ *     −2/−3 → T_INFO_DATA_628/629 popups. We answer status0 (no-op) [I].
+ *   6897 (empty, reset button) → 6898 [i16 0] → client re-fires the trio.
+ *   (6895/6896 = cross-layer action-usage event — NOT yet RE'd.)
  *   6063 (empty)     → 6064 [u32 0]   (RE 2026-12-16) — button_icon_goback
  *     back-nav; status0 closes comps 61/19 + refresh (sub_6DB4E0 @361941).
  *   6067 [u32×3]     → 6068 [u32 5]   (RE 2026-12-16) — info-tab query from
@@ -41,6 +54,10 @@ import {
   build6114Equipped,
   build6116Pool,
   build6118Status,
+  build6887ActionInv,
+  build6893ActionResult,
+  build6898ResetAck,
+  buildActionSlotSlots,
   buildInfoAck,
   buildItemEventEmpty,
   buildShopBackAck,
@@ -121,6 +138,40 @@ export function registerShopHandlers(opts: { db: Db }): void {
     const no = body.length >= 8 ? body[4]! | (body[5]! << 8) | (body[6]! << 16) | (body[7]! << 24) : 0;
     conn.send(6118, build6118Status(kind >>> 0, no >>> 0, 0));
     log.info(`${conn.remote} shop C2S 6117 action (kind=${kind >>> 0} no=${no >>> 0}) → 6118 status0 [I no-op]`);
+  });
+
+  // ---- ActionSlot tab (持有動作) — RE 2026-12-18, docs/09 §3.1b ----
+  // The third MySkillShop tab (button_skill_radio child 2 → layer state
+  // 7139=5) fires this trio instead of 6113/6115. No action-ownership or
+  // slot model exists (actionslot.txt = catalog only) → honest empty lists;
+  // the client renders blank Key/Ceremony panels (identical to no-reply,
+  // but the pairs are now complete).
+  registerConnAHandler(6886, (conn) => {
+    conn.send(6887, build6887ActionInv());
+    log.info(`${conn.remote} shop C2S 6886 (ActionSlot inventory) → 6887 n=0 [I no ownership source]`);
+  });
+  registerConnAHandler(6888, (conn) => {
+    conn.send(6889, buildActionSlotSlots());
+    log.info(`${conn.remote} shop C2S 6888 (Key slots) → 6889 n=0 [I no slot model]`);
+  });
+  registerConnAHandler(6890, (conn) => {
+    conn.send(6891, buildActionSlotSlots());
+    log.info(`${conn.remote} shop C2S 6890 (Ceremony slots) → 6891 n=0 [I no slot model]`);
+  });
+  // 6892 [u8 list][u8 op][u32 code] (+ [u8 slot] when list==1) → 6893
+  // status0 → the client re-fires the whole trio (still empty). Unreachable
+  // while the inventory is empty (equip needs a selected row) — kept for
+  // protocol completeness, same no-op pattern as 6117→6118 [I].
+  registerConnAHandler(6892, (conn, _op, body) => {
+    const list = body.length >= 1 ? body[0]! : 0;
+    const op = body.length >= 2 ? body[1]! : 0;
+    conn.send(6893, build6893ActionResult(0));
+    log.info(`${conn.remote} shop C2S 6892 (list=${list} op=${op}, ${body.length} B) → 6893 status0 [I no-op]`);
+  });
+  // 6897 (reset button, ActionSlot mode) → 6898 status0 → client re-fires trio
+  registerConnAHandler(6897, (conn) => {
+    conn.send(6898, build6898ResetAck(0));
+    log.info(`${conn.remote} shop C2S 6897 (ActionSlot reset) → 6898 status0`);
   });
 
   // back-nav (button_icon_goback) → status ack

@@ -61,7 +61,7 @@ bun server/tools/smoke.ts             # must print SMOKE PASS 15/15 first
 | 4.1 | accept a mission (if UI reachable) | `button_msg_accept` → `quest C2S 15007 → 15010`; `button_msg_yes` → `15009 key=(A,B) → 15008 state (16 B)` |
 | 4.2 | after any 15010 | follow-up `15015 state-echo (no reply expected)` (auto-send; only when stage-gate `dword_11B680C` is on — **absence is not a failure**) |
 | 4.3 | leave a room | possible `quest C2S 15004 (refresh) → 15014 list-empty` (inferred pairing — note if it fires) |
-| 4.4 | open item/skill shop | 6061 → 6062 + 6066; 6101 → 6102 (catalog opens, M7a) |
+| 4.4 | open item/skill shop | 6061 → 6062 + 6066; 6101 → 6102 (catalog opens, M7a). In MySkillShop click the three tabs: 持有技能/持有FREE STYLE fire `6113[2]/[3] → 6116`; 持有動作 fires `6886+6888+6890 → 6887/6889/6891` all **n=0** (honest empty — panels blank; RE 2026-12-18), reset → `6897 → 6898 [0]` |
 | 4.5 | view own features | `6012 feature query → 6011 type1 n=0 (name=<real char name>)` — name is now db-backed (empty only before a character exists) |
 | 4.6 | back-nav / undress / info tab | `6063 (back) → 6064 status0`, `6069 item-op → 6070 terminator`, `6067 info → 6068 type5` (all RE'd; log lines present = pair confirmed live) |
 

@@ -207,6 +207,78 @@ export function build6118Status(kind: number, no: number, status = 0): Uint8Arra
   return out;
 }
 
+/**
+ * S2C 6887 — ActionSlot inventory (reader `sub_767910` @422364):
+ * `[u16 n][n × [u32 code][u8 panel][u32 sec]]` = 2 + 9n. panel 1 → the Key
+ * list (this+29660), else → the Ceremony list (this+29676); sec feeds the
+ * `text_ActionSlot_Inventory_period%d` duration text via sub_769FE0
+ * (天/小時/分鐘 from seconds). No action-ownership source exists (codes
+ * live only in actionslot.txt; no DB table, absent from item_defs) →
+ * the server sends n = 0 (honest empty).
+ */
+export function build6887ActionInv(
+  rows: readonly { code: number; panel: number; sec: number }[] = [],
+): Uint8Array {
+  const out = new Uint8Array(2 + 9 * rows.length);
+  out[0] = rows.length & 0xff;
+  out[1] = (rows.length >> 8) & 0xff;
+  let o = 2;
+  for (const r of rows) {
+    putU32(out, o, r.code >>> 0);
+    out[o + 4] = r.panel & 0xff;
+    putU32(out, o + 5, r.sec >>> 0);
+    o += 9;
+  }
+  return out;
+}
+
+/**
+ * S2C 6889 / 6891 — ActionSlot slot assignments (readers `sub_767B50`
+ * @422418 / `sub_767E10` @422502): `[u16 n][n × [u32 code][u32 sec]]` =
+ * 2 + 8n. 6889 fills widget rows 5..9 (Key slots, ≤5), 6891 rows 15..19
+ * (Ceremony slots, 5); empty slot = code −1 (the `!= -1` gate at
+ * @423237). No slot model exists → n = 0 (honest empty).
+ */
+export function buildActionSlotSlots(
+  rows: readonly { code: number; sec: number }[] = [],
+): Uint8Array {
+  const out = new Uint8Array(2 + 8 * rows.length);
+  out[0] = rows.length & 0xff;
+  out[1] = (rows.length >> 8) & 0xff;
+  let o = 2;
+  for (const r of rows) {
+    putU32(out, o, r.code >>> 0);
+    putU32(out, o + 4, r.sec >>> 0);
+    o += 8;
+  }
+  return out;
+}
+
+/**
+ * S2C 6893 — ActionSlot equip/remove result (reader `sub_769E20` @423408):
+ * `[i16 status][u8][u8][u32][u8]` = 9 B. status 0 → the client re-fires
+ * 6886+6890+6888 (full refresh); −2 → T_INFO_DATA_628「動作欄位不足…」;
+ * −3 → T_INFO_DATA_629「示威動作必須…」. Tail @2..@8 is read but never
+ * used on any path → zeros.
+ */
+export function build6893ActionResult(status = 0): Uint8Array {
+  const out = new Uint8Array(9);
+  out[0] = status & 0xff;
+  out[1] = (status >> 8) & 0xff;
+  return out;
+}
+
+/**
+ * S2C 6898 — ActionSlot reset ack (reader `sub_76A350` @423600):
+ * `[i16 status]`; status 0 → the client re-fires 6886+6888+6890.
+ */
+export function build6898ResetAck(status = 0): Uint8Array {
+  const out = new Uint8Array(2);
+  out[0] = status & 0xff;
+  out[1] = (status >> 8) & 0xff;
+  return out;
+}
+
 /** S2C 6064 — shop back-nav ack for C2S 6063 (button_icon_goback).
  *  [u32 0] — status0 closes popup comps 61/19 + refresh (sub_6DB4E0 @361941). */
 export function buildShopBackAck(): Uint8Array {
