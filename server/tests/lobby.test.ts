@@ -350,22 +350,47 @@ describe("M3 builders (unit)", () => {
       expect(cstr(r1, 19, 16)).toBe("127.0.0.1"); // config.gameHost
       expect(u32(r1, 35)).toBe(port); // conn.listenPort (this listener)
 
-      // 6010 entrance [u32 entryId][17B pass] → 6009 code0 (39 B)
+      // 6010 entrance [u32 entryId][17B pass]. RE 2026-12-17: the reject
+      // signal = 6009 [−23] → client popup table (sub_61FB00) shows
+      // T_MSG_MATCH_018 「等級不符合，無法進入該頻道。」; accept = 6009 code0.
+      // Unknown channel 7 → reject.
       const ent = new Uint8Array(21);
-      ent[0] = 7; // entryId
+      ent[0] = 7; // entryId — no such channel
       c.write(c.codec.encodeC2S(6010, ent));
       const r2 = await expectOp(c, 6009);
-      expect(r2.length).toBe(39);
-      expect(u32(r2, 0)).toBe(0);
-      expect(cstr(r2, 19, 16)).toBe("127.0.0.1");
-      expect(u32(r2, 35)).toBe(port);
+      expect(r2.length).toBe(4);
+      expect(u32(r2, 0)).toBe(0xffffffe9); // −23 as u32
 
-      // 6012 feature query [u32 id] → 6011 type1 n=0 (87 B, name = login id)
+      // accept path: create a character (binds conn.charId) → 6010 ch=1
+      // (新手頻道 Lv1..14, fresh char = Lv1) → 6009 code0 (39 B)
+      c.write(c.codec.encodeC2S(8036, make8036("LobbyHero")));
+      const cr = await expectOp(c, 8037);
+      expect(u32(cr, 0)).toBe(0); // status0 = created
+      const ok = new Uint8Array(21);
+      new DataView(ok.buffer).setUint32(0, 1, true); // ch 1
+      c.write(c.codec.encodeC2S(6010, ok));
+      const r2b = await expectOp(c, 6009);
+      expect(r2b.length).toBe(39);
+      expect(u32(r2b, 0)).toBe(0);
+      expect(cstr(r2b, 19, 16)).toBe("127.0.0.1");
+      expect(u32(r2b, 35)).toBe(port);
+
+      // level reject: ch=2 = 初級頻道 Lv15..19, char is Lv1 → −23
+      const lvl = new Uint8Array(21);
+      new DataView(lvl.buffer).setUint32(0, 2, true);
+      c.write(c.codec.encodeC2S(6010, lvl));
+      const r2c = await expectOp(c, 6009);
+      expect(r2c.length).toBe(4);
+      expect(u32(r2c, 0)).toBe(0xffffffe9); // −23
+
+      // 6012 feature query [u32 id] → 6011 type1 n=0 (87 B, name = the
+      // bound char name — LobbyHero was created above; charless fallback
+      // would be the login id)
       c.write(c.codec.encodeC2S(6012, new Uint8Array([5, 0, 0, 0])));
       const r3 = await expectOp(c, 6011);
       expect(r3.length).toBe(87);
       expect(u32(r3, 0)).toBe(1); // type == 1 gate
-      expect(cstr(r3, 20, 15)).toBe("m3query"); // name → profile+4057
+      expect(cstr(r3, 20, 15)).toBe("LobbyHero"); // name → profile+4057
       expect(u32(r3, 75)).toBe(0); // n = 0
       c.end();
     } finally {

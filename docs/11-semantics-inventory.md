@@ -73,7 +73,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 6121 | C2S | list request `[empty]` (after every 6009 code0, sub_5E9130) | REAL-REQ → server replies 6007 | [V] (server-side pairing [I]) |
 | 15401 | C2S | enter-channel select `[41 B profile+1416 prefix]` (no channel id!) | REAL-REQ → 15402 status0 [I] | [V] |
 | 15402 | S2C | enter-channel result `[u32 status]` (0 = accept → client fires 6010) | DERIVED (status0 accept) | [V] |
-| 6010 | C2S | enter-channel confirm `[u32 channelId][17 B pass]` ← sub_6320D0 | REAL-REQ; server validates band/capacity (db char level) | [V]; 6010→6009 code0 pairing [I] |
+| 6010 | C2S | enter-channel confirm `[u32 channelId][17 B pass]` ← sub_6320D0 | REAL-REQ; server validates band/capacity (db char level); accept → 6009 code0, **reject → 6009 [−23] → T_MSG_MATCH_018** (RE 2026-12-17) | [V] |
 | 6012 | C2S | char-feature query `[u32 id]` | REAL-REQ | [V] |
 | 6017 | S2C | room member burst t1/t3/t4 (150/23/8 B) | REAL-DB (room state) | [V] |
 | 6025 | S2C | start-accept / NET_012 | DERIVED | [V] |
@@ -171,9 +171,9 @@ is a review failure.
    6008→6009→6121→6007 tab chain, 15401→15402, 6010 level/capacity gate,
    `CHANNEL_DEFS` DERIVED (新手頻道 cap 14 = T_MSG_CHAR_025 evidence; other
    bands fit, exact real-server values unknowable from assets). Remaining
-   sub-gaps: tabs 1-3 have no channel data (honest empty), 6010 server-reject
-   signal to the client undocumented [I], 6007 u16@61/@64/@65/u32@66/70/74
-   UNVERIFIED-0.
+   sub-gaps: tabs 1-3 have no channel data (honest empty), 6007 u16@61/
+   @64/@65/u32@66/70/74 UNVERIFIED-0. (6010 server-reject signal CLOSED
+   2026-12-17: 6009 [−23] → T_MSG_MATCH_018 popup — see §4 6010 row.)
 2. **6009 −42/−41 201 B record** — ✅ LAYOUT RE'd (2026-12-17): header
    `[u32 −42/−41][15B@4][16B@19][u32@35]` + **201 B null-terminated Big5
    string @39** (comp19 notice text); −42 → event200 → `sub_5E9130` →

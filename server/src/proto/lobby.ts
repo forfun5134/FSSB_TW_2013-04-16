@@ -262,6 +262,19 @@ export function build6009Code0(host = "", port = 0): Uint8Array {
 }
 
 /**
+ * S2C 6009 non-code0 (4 B `[i32 status]` only — no address block; the
+ * popup is derived CLIENT-side from the value via sub_61FB00's table).
+ * −23 → T_MSG_MATCH_018 「等級不符合，無法進入該頻道。」 = the RE'd
+ * channel-enter REJECT signal (docs/09 6010 row; the same text the
+ * client's own local gate shows on 15402 status≠0).
+ */
+export function build6009Status(status: number): Uint8Array {
+  const out = new Uint8Array(4);
+  putU32(out, 0, status | 0);
+  return out;
+}
+
+/**
  * S2C 6011 type1 n=0 (87 B) — reader sub_70D5E0 offsets:
  * [u32 1][4×u32 dead][15B name@20][u32 Lv@35][u32@39→+4436][u32@43→+4248]
  * [u32@47→+4252][u32@51→+3912 points][u32@55→+3916 game money][u32@59→+4256]

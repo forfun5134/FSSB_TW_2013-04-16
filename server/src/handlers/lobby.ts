@@ -15,6 +15,7 @@ import {
   build5002,
   build6007,
   build6009Code0,
+  build6009Status,
   build15402Status,
   build6011Type1,
   build6017Type1,
@@ -210,9 +211,11 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
   // ---- channel enter confirm (C2S 6010 [u32 channelId][17B pass]) — fired
   // by sub_6320D0 right after 15402 status0 (pass = gated-channel input,
   // empty here) → validate against CHANNEL_DEFS (level band via db char,
-  // capacity via live pop) then join + S2C 6009 code0.  Reject = no join +
-  // 6009 code0 refresh + WARN (the client's own MATCH_018 popup only runs
-  // on 15402 status≠0 — server-side reject signal undocumented [I]). ----
+  // capacity via live pop). Accept = join + 6009 code0 (+ broadcast).
+  // Reject = NO join + **6009 [−23]** → client shows T_MSG_MATCH_018
+  // 「等級不符合，無法進入該頻道。」 (RE 2026-12-17: sub_61FB00's popup
+  // table maps −23 to that message — the same text its own local gate
+  // shows on 15402 status≠0; the old code0-on-reject was silent [bug]).
   registerConnAHandler(6010, (conn, _op, body) => {
     const accountId = requireUser(conn);
     if (accountId === null) return;
@@ -238,10 +241,11 @@ export function registerLobbyHandlers(opts: LobbyOptions): void {
       }
       if (!reject) world.joinChannel(accountId, def.id);
     }
-    conn.send(6009, build6009Code0(config.gameHost, conn.listenPort ?? config.loginPort));
     if (reject) {
-      log.info(`${conn.remote} 6010 enter ch=${chId >>> 0} REJECTED (${reject}) → 6009 code0 refresh [I]`);
+      conn.send(6009, build6009Status(-23));
+      log.info(`${conn.remote} 6010 enter ch=${chId >>> 0} REJECTED (${reject}) → 6009 [-23] MATCH_018 popup`);
     } else {
+      conn.send(6009, build6009Code0(config.gameHost, conn.listenPort ?? config.loginPort));
       log.info(`${conn.remote} 6010 enter channel ${chId >>> 0} ok → joined + 6009 code0`);
       world.broadcastChannelList(chId >>> 0, accountId);
     }
