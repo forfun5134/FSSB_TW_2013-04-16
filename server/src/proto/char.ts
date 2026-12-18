@@ -9,8 +9,9 @@
  *     length-validated client-side 4..14 bytes before send):
  *       [u32 cmd=2][u32 slot][15B name][12×u32 appearance/type][u16 pos]
  *       = 73 B exactly (v9[73] in the decompile).
- *     Other cmds seen: 3 = sub_664CC0 (variant), 5 = sub_664DC0/664FE0 —
- *     logged, not interpreted (special-char flows).
+ *     Other cmds (RE-verified 2026-12-18, sender bodies): 1 = sub_664DC0
+ *     (34 B extended sync), 3 = sub_664CC0 (4 B, DEAD — no callers),
+ *     5 = sub_664FE0 (20 B, gated this+284==6) — logged, not interpreted.
  *
  *   S2C 8037 (create reply) — reader sub_665170 @311910:
  *     status 0 = success: 7×u32 + 12×{u32,u32} = 124 B (client stores the
