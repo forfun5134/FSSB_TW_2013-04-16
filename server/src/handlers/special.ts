@@ -1,15 +1,22 @@
 /**
  * Special-character band handlers (RE 2026-12-17 — docs/11 §9 gap7).
  *
- *   C2S 8716 [u16 group] → S2C 8717 team list (special_teams, seeded from
- *                          teamstring.bml) — group→team membership is not
- *                          derivable from assets, so all teams are sent [I].
+ *   C2S 8716 [u16 page]  → S2C 8717 team list (special_teams, seeded from
+ *                          teamstring.bml). RE 2026-12-17: the u16 = the
+ *                          `ui_createchar_<page>` page id (Special1 init
+ *                          sub_667100; 15 = special page, the ==15 gates);
+ *                          no group→team mapping asset exists anywhere
+ *                          (both bml loaders parse id+name only) and the
+ *                          team carousel only renders on page 15, where
+ *                          all 39 rows = the pak's complete set → sending
+ *                          every team for any page is correct.
  *   C2S 8053 []          → S2C 8052 char list (special_chars: face_id →
  *                          client-side map → sp_text name/TEXT1 lookup).
  *   C2S 8043 [sub-op][23 B token] → S2C 8044 state (fields underivable →
  *                          zeros, docs/11 §7) + remembers face_id for 6201.
- *   C2S 8051 [u16][u16]  → logged, no reply [I] (the client updates its
- *                          team index locally before sending; 8717's reader
+ *   C2S 8051 [u16 teamKey][u16 pageState] → S2C 8054 refresh once the
+ *                          mode is known (echoed from 8043 @27); before
+ *                          any select → no reply [I] (8717's reader
  *                          auto-sends 8051 without gating on a reply).
  *   C2S 6201 [u32 typeId][u32 selector] → S2C 8037:
  *        account max level < 16 → status2 code −6 (T_MSG_CHAR_046, RE'd
@@ -46,14 +53,16 @@ interface SpecialCharDbRow {
 }
 
 export function registerSpecialHandlers({ db }: { db: Db }): void {
-  // ---- C2S 8716 group request → 8717 team list --------------------------
+  // ---- C2S 8716 page request → 8717 team list ---------------------------
+  // The u16 = ui_createchar_<page> id (RE sub_667100); no mapping asset
+  // exists and the team UI only renders on page 15 → all 39 rows correct.
   registerConnAHandler(8716, (conn, _op, body) => {
-    const group = parseU16(body);
+    const page = parseU16(body);
     const teams = db
       .query("SELECT team_id, team_name FROM special_teams ORDER BY team_id")
       .all() as { team_id: number; team_name: string }[];
     conn.send(8717, build8717Teams(teams.map((t) => ({ teamId: t.team_id, teamName: t.team_name }))));
-    log.info(`${conn.remote} special C2S 8716 (group=${group}) → 8717 teams=${teams.length} [I no group filter]`);
+    log.info(`${conn.remote} special C2S 8716 (page=${page}) → 8717 teams=${teams.length} (all — no mapping asset)`);
   });
 
   // ---- C2S 8053 list request → 8052 char slots --------------------------
