@@ -1130,7 +1130,7 @@ inner packets (P2P event 6 / connection B 9005).
 | **6889** | UI:MySkillShop:: → `sub_767B50` |
 | **6891** | UI:MySkillShop:: → `sub_767E10` |
 | **6893** | UI:MySkillShop:: → `sub_769E20` |
-| **6896** | Lobby 0x6F4690 → `sub_68E9F0` · Room 0x80D250 → `sub_843240` · UI:Lobby:: → `sub_68E9F0` · UI:Room:: → `sub_843240` · UI:VSLobby:: → `sub_AB45E0` |
+| **6896** | Lobby 0x6F4690 → `sub_B0E380` (via `CObserverSystem` singleton getter `sub_68E9F0`) · Room 0x80D250 → `sub_843240` · UI:Lobby:: → `sub_B0E380` · UI:Room:: → `sub_843240` · UI:VSLobby:: → `sub_AB45E0` |
 | **6898** | UI:MySkillShop:: → `sub_76A350` |
 | **6901** | base → `sub_5FE6A0` |
 | **7013** | Logic sub_A28430 |

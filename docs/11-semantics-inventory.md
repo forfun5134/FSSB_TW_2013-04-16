@@ -110,7 +110,7 @@ wire (TW client). Server: `TextDecoder("big5")` decode +
 | 6886→6887, 6888→6889, 6890→6891 | C2S/S2C | ActionSlot tab (持有動作) inventory + Key/Ceremony slot lists (RE 2026-12-18) | **honest empty** — action codes exist only in actionslot.txt (catalog); no ownership table, absent from item_defs → n=0 [I] | shipped honest-0 |
 | 6892→6893 | C2S/S2C | ActionSlot equip/remove → status0 (client re-fires trio); −2/−3 = T_INFO_DATA_628/629 popups | REAL-REQ echo; **no slot model** — status0 no-op [I] (unreachable while inventory empty) | shipped (no-op) |
 | 6897→6898 | C2S/S2C | ActionSlot reset → status0 (client re-fires trio) | status echo | shipped |
-| 6895/6896 | C2S/S2C | cross-layer action-usage event (Lobby/Room/VSLobby) | **not RE'd** [open] — game-layer, server never sends | documented |
+| 6895/6896 | C2S/S2C | **snapshot-ack + ActionSlot state sync** (RE 2026-12-16): 6895 `[empty]` fired by all four layers after their 6030 reader; 6896 = per-stored-player `3×[u32][u32][u32] + [u16 k] + k×[u8 type][u32][u32][u32]` → member containers + `CActionSlotManager` | **gated on 6030** — chain unreachable (server never sends 6030; its purpose/trigger [I], blind-send unsafe per 6017 precedent); gameplay meaning [V] | RE'd, deferred |
 | 6076/6077 | S2C | equipment pushes | no equipment model — skipped | documented |
 
 ## 6. Match / conn-B / relay
@@ -210,7 +210,8 @@ is a review failure.
    動作): all lists honest n=0 (no ownership/slot source), 6892/6897 →
    status0 no-op. Remaining here: equip/unequip MUTATION (6117 changes
    lists — needs the equip-slot model), Item-layer 6066 variant (dormant),
-   item use/consume events for 6070, 6895/6896 action-usage event [open]. **6066 @52/@56/@88/rec0 — ✅ RE'd 2026-12-17**
+   item use/consume events for 6070; 6895/6896 — ✅ RE'd 2026-12-16
+   (snapshot-ack + ActionSlot state sync), gated on 6030 [open]. **6066 @52/@56/@88/rec0 — ✅ RE'd 2026-12-17**
    (rec0 = item instance id = `character_items` rowid → shipped REAL;
    @56 = item-lock flag → button badge, shipped 0; @52/@88 never read [V]).
 7. **Special-char band** (6201, cmds 3/5 of 8036, 8044+) — ✅ CORE DONE

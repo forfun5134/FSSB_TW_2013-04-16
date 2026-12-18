@@ -30,7 +30,9 @@
  *     [i16 status][u8][u8][u32][u8]: status0 → client re-fires the trio;
  *     −2/−3 → T_INFO_DATA_628/629 popups. We answer status0 (no-op) [I].
  *   6897 (empty, reset button) → 6898 [i16 0] → client re-fires the trio.
- *   (6895/6896 = cross-layer action-usage event — NOT yet RE'd.)
+ *   (6895/6896 = snapshot-ack + ActionSlot state sync — RE'd
+ *     2026-12-16, gated on 6030: we never send the snapshot, so the
+ *     pair never fires; no handlers.)
  *   6063 (empty)     → 6064 [u32 0]   (RE 2026-12-16) — button_icon_goback
  *     back-nav; status0 closes comps 61/19 + refresh (sub_6DB4E0 @361941).
  *   6067 [u32×3]     → 6068 [u32 5]   (RE 2026-12-16) — info-tab query from
